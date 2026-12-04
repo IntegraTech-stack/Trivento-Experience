@@ -1,0 +1,60 @@
+/* Venti Experience — o cockpit (assets/js/maps/cockpit.js): tela inteira, sem as faixas pretas de cinema */
+.cockpit-on .cutscene::before, .cockpit-on .cutscene::after { display: none; }
+.cockpit-on .cutscene__skip { top: 12px; }
+
+/* o contador de anéis (no alto, à esquerda) */
+.ck-ui { position: fixed; inset: 0; pointer-events: none; z-index: 20; font-family: inherit; }
+.ck-hud { position: absolute; left: 16px; top: 12px; display: flex; align-items: baseline; gap: 8px; padding: 6px 12px; border-left: 3px solid #ffb547; background: rgba(13, 15, 20, 0.72); color: #fff; }
+.ck-hud span { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #ffd26a; }
+.ck-hud b { font-size: 20px; font-weight: 700; }
+.ck-hud small { font-size: 12px; color: #9aa3b0; font-weight: 400; }
+.ck-hud.is-pego { animation: ck-pego 0.5s ease-out; }
+@keyframes ck-pego { 30% { transform: scale(1.18); background: rgba(255, 181, 71, 0.45); } }
+
+/* o cartão dos controles (no começo; some sozinho) */
+.ck-cartao { position: absolute; left: 50%; top: 18%; transform: translate(-50%, 8px); display: grid; gap: 6px; padding: 14px 18px; max-width: calc(100vw - 32px);
+  border-top: 3px solid #fe0178; background: rgba(13, 15, 20, 0.82); color: #e8ecf2; font-size: 13px; opacity: 0; transition: opacity 0.4s, transform 0.4s; }
+.ck-cartao.is-on { opacity: 1; transform: translate(-50%, 0); }
+.ck-cartao b { font-size: 15px; color: #fff; }
+.ck-cartao kbd { display: inline-block; min-width: 18px; margin-right: 3px; padding: 0 4px; border: 1px solid #4a5263; border-bottom-width: 2px; border-radius: 3px; text-align: center; font-size: 11px; color: #fff; background: #1f232c; }
+.ck-cartao i { display: inline-block; min-width: 40px; font-style: normal; color: #ffd26a; }
+.ck-cartao em { font-style: normal; color: #ffd26a; }
+
+/* os botões de toque (só no celular/tablet) */
+.ck-toque { display: none; }
+.ck-ui.is-toque .ck-toque { display: block; }
+.ck-toque button { pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  border: 2px solid rgba(255, 255, 255, 0.28); border-radius: 12px; background: rgba(13, 15, 20, 0.55); color: #fff; font-size: 18px; }
+.ck-toque button.is-on { background: rgba(254, 1, 120, 0.6); border-color: #ff7ab8; }
+.ck-cruz { position: absolute; left: calc(14px + env(safe-area-inset-left)); bottom: calc(14px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(3, 46px); gap: 4px; }
+.ck-cruz [data-k="empurra"] { grid-column: 2; grid-row: 1; }
+.ck-cruz [data-k="esq"] { grid-column: 1; grid-row: 2; }
+.ck-cruz [data-k="dir"] { grid-column: 3; grid-row: 2; }
+.ck-cruz [data-k="puxa"] { grid-column: 2; grid-row: 3; }
+.ck-360 { position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); width: 76px; height: 76px; border-radius: 50% !important; font-weight: 700; font-size: 20px !important; }
+@media (max-height: 500px), (max-width: 560px) {
+  .ck-cartao { top: 12%; padding: 10px 14px; gap: 4px; font-size: 12px; }
+  .ck-cartao b { font-size: 13px; }
+}
+
+/* o Tony assumiu: os botões de toque somem; a legenda dele em ciano */
+.ck-tony .ck-toque, .ck-tony .ck-cartao { display: none !important; }
+.ck-legenda { bottom: 16px; border-left-color: #5ad8ff; }
+.ck-legenda b { color: #9ee8ff !important; }
+.ck-legenda span { font-size: 17px; }
+
+/* a chegada ao lago (chegada.js → lago.js): enquanto o lago prepara, as nuvens cobrem a tela; sem a barra de "Carregando" */
+.lago-nuvens #loading { display: none !important; }
+/* a passagem pelas nuvens (chegada.js → lago.js): enquanto o lago prepara (a página fica ocupada), três camadas
+   de nuvens seguem se mexendo com animações do navegador (que andam mesmo assim): o fundo dourado quase parado,
+   as nuvens de longe subindo devagar e as de perto passando rápido e saindo pelas bordas, como quem atravessa
+   as nuvens descendo. Quando o lago fica pronto, tudo some devagar por cima das nuvens do lago, que se abrem. */
+.nuvens-tela { position: fixed; inset: 0; pointer-events: none; overflow: hidden; transition: opacity 0.9s ease; }
+.nuvens-tela.is-sai { opacity: 0; }
+.nuvens-tela__c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; transform-origin: 50% 55%; will-change: transform; }
+.nuvens-tela__c0 { animation: nuvens-fundo 30s cubic-bezier(0.2, 0.5, 0.4, 1) forwards; }
+.nuvens-tela__c1 { animation: nuvens-longe 26s cubic-bezier(0.15, 0.55, 0.3, 1) forwards; }
+.nuvens-tela__c2 { animation: nuvens-perto 9s cubic-bezier(0.25, 0.45, 0.45, 1) forwards; }
+@keyframes nuvens-fundo { to { transform: scale(1.25); } }
+@keyframes nuvens-longe { to { transform: scale(1.7) translateY(-18%); } }
+@keyframes nuvens-perto { 70% { opacity: 1; } to { transform: scale(2.2) translateY(-55%); opacity: 0; } }

@@ -26,7 +26,7 @@
   /* O roteiro do filme                                                  */
   /* ------------------------------------------------------------------ */
   // tempos (segundos) — mude aqui para alongar ou encurtar
-  const TEMPO = { nuvens: [0.1, 1.5], parado: 3.8, desce: [3.8, 13.0], chega: [11.0, 14.0], fim: 14.6 };
+  const TEMPO = { nuvens: [0, 4.0], parado: 3.8, desce: [3.8, 13.0], chega: [11.0, 14.0], fim: 14.6 };
   // onde o jogador fica quando o jogo começa: na calçada da Av. São João (inclinada, como na foto 13)
   const P0 = (() => { const [x, y] = L.AV.world(L.S_SPAWN, L.walkMid); return { x: x * T, y: y * T }; })();
   // a câmera: centro (pixels do mundo) e quanto do mundo cabe na largura da tela (V)
@@ -226,6 +226,15 @@
     b.globalAlpha = 1;
   }
   // um quadro com a câmera alta: céu, a imagem pronta da cidade, o brilho na água, pássaros e nuvens
+  // a cópia das nuvens que a chegada (chegada.js) deixa por cima enquanto o lago prepara: some devagar,
+  // por cima das nuvens do lago (as mesmas), que então se abrem
+  function tiraNuvensTela(ja) {
+    const c = document.getElementById('nuvensTela');
+    if (!c) return;
+    if (ja) { c.remove(); return; }
+    c.classList.add('is-sai');
+    setTimeout(() => c.remove(), 900);
+  }
   function aerial(game, sc) {
     const g = sc.ctx, S = sc.S, cw = sc.canvas.width, ch = sc.canvas.height;
     sc.ox = Math.round((sc.cam.x - sc.cam.y) * S - cw / 2);
@@ -616,7 +625,13 @@
       // câmera alta (filme): só as imagens prontas; câmera baixa: o motor desenha o mapa normal
       sc.drawInstead = () => {
         const g = sc.ctx;
-        if (!st.ready) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, sc.canvas.width, sc.canvas.height); return true; }
+        if (!st.ready) {
+          // enquanto prepara: as nuvens cobrindo a tela (as mesmas da chegada, então não há tela preta na emenda)
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          if (DL.Nuvens && !st.doMenu) DL.Nuvens.desenha(g, sc.canvas.width, sc.canvas.height, 0, 1, performance.now() / 1000);
+          else { g.fillStyle = '#000'; g.fillRect(0, 0, sc.canvas.width, sc.canvas.height); }
+          return true;
+        }
         if (st.phase !== 'film' || sc.S >= Lg.AERIAL_MAX) return false;
         // atrás do menu as nuvens tapam tudo: a cidade continua andando (update), mas não precisa ser desenhada
         if (st.espera && st.jaPintou) return true;
@@ -624,6 +639,8 @@
         aerial(game, sc);
         return true;
       };
+      // o primeiro quadro já sai agora (a tela não fica um instante vazia na troca de mapa)
+      if (!st.doMenu && DL.Nuvens) { document.body.classList.add('lago-nuvens'); sc.drawInstead(); }
       // o ponto de "E" do carro fica do lado da calçada
       const car = game.world.byId.CARRO;
       car.ix = L.carUse.x;
@@ -651,12 +668,13 @@
       $('cutscene').hidden = false;
       $('cutSkip').onclick = skip;
       // ?mapa=lago&t=20 começa o filme no segundo 20 (para testar um plano)
-      const t0 = parseFloat(new URLSearchParams(location.search).get('t'));
+      const q = new URLSearchParams(location.search), t0 = q.get('mapa') === 'lago' ? parseFloat(q.get('t')) : 0; // (chegando de outra cena: do começo)
       if (t0 > 0) st.t = Math.min(t0, TEMPO.fim);
     },
 
     update(game, dt) {
       if (!st.ready) return; // ainda preparando
+      if (!st.semBarra) { st.semBarra = true; document.body.classList.remove('lago-nuvens'); tiraNuvensTela(); }
       if (st.espera) { // escondido atrás do menu, esperando o Jogar: a cidade já vai andando (carros, gente, bichos)
         if (Lg.vida) Lg.vida.update(game, Math.min(dt, 0.05), st);
         film(game, 0);
@@ -695,7 +713,8 @@
       // as nuvens da abertura
       if (st.phase === 'film' && !st.doMenu) Lg.clouds(g, sc, smooth(TEMPO.nuvens[0], TEMPO.nuvens[1], st.t), st.t);
       // entrada, Pular e saída em preto
-      let black = st.doMenu ? 0 : 1 - smooth(0, 1.0, st.t);
+      // (sem preto na entrada: as nuvens cobrem a tela e se abrem; só sem DL.Nuvens volta o preto antigo)
+      let black = st.doMenu || DL.Nuvens ? 0 : 1 - smooth(0, 1.0, st.t);
       if (st.skipAt != null) black = Math.max(black, smooth(st.skipAt, st.skipAt + 0.5, st.t));
       if (st.fadeIn != null) black = Math.max(black, 1 - smooth(st.fadeIn, st.fadeIn + 0.6, st.t));
 
@@ -706,6 +725,8 @@
     leave(game) {
       const sc = game.scene;
       if (!st.ready) Lg.cancelPrep = sc; // saiu antes de terminar o preparo
+      document.body.classList.remove('lago-nuvens');
+      tiraNuvensTela(true);
       sc.background = sc.underlay = sc.drawInstead = null;
       sc.camFree = false;
       if (Lg.som) Lg.som.leave();

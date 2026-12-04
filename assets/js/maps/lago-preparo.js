@@ -149,8 +149,8 @@
     const run = () => {
       if (Lg.cancelPrep === sc) return;
       const a = performance.now();
-      // vários passos por vez, sem segurar a página mais que ~60 ms
-      while (i < steps.length && performance.now() - a < 60) steps[i++]();
+      // vários passos por vez, sem segurar a página mais que ~30 ms (as nuvens da chegada continuam se mexendo)
+      while (i < steps.length && performance.now() - a < 30) steps[i++]();
       if (performance.now() - t0 > 300 || i < steps.length) bar(i < steps.length, i / steps.length);
       if (i < steps.length) { setTimeout(run, 0); return; }
       bar(false);

@@ -1,9 +1,10 @@
-/* Venti Experience — a CABINE (só se assiste, botão "Pular"), entre a pista e o voo.
+/* Venti Experience — a CABINE (só se assiste, botão "Pular"), entre a pista e o cockpit.
    Por dentro do avião da Trivento Educação, de lado (um corte da cabine): bagageiros em cima, luzes de
    leitura, o aviso "apertar cintos" que acende com um "ding", as poltronas e as janelas ovais. Pelas janelas
    passam o céu e as nuvens do menu (ui/menu.js: DL.CeuMenu). O jogador está sentado na janela (DL.charFrame,
    pose sentada) e a comissária de uniforme rosa, no corredor, faz a demonstração de segurança, com as falas
-   em legenda embaixo. No fim a tela escurece e vai para o voo (voo.js, do Thiago).
+   em legenda embaixo. No fim ela chama o jogador para conhecer o comandante: os dois andam pelo corredor
+   e a tela escurece e vai para o cockpit (cockpit.js).
 
    Como o voo e a viagem (abertura.js): uma tela pequena (80 px de altura, o boneco no tamanho dele, ~20 px
    por metro) ampliada com pixels nítidos; o interior é pintado UMA vez (com as janelas vazadas) e cada
@@ -34,13 +35,16 @@
     { t: [5.6, 10.6], txt: () => 'Em caso de despressurização, máscaras de oxigênio cairão automaticamente.', pose: 'talk', mostra: 'mascara' },
     { t: [10.8, 16.4], txt: () => 'Em caso de queda do Wi-Fi a bordo: mantenha a calma, desligue o roteador e ligue de novo.', pose: 'talk', mostra: 'roteador' },
     { t: [16.6, 19.2], txt: () => 'Tenham um ótimo voo!', pose: 'wave' },
+    { t: [19.6, 23.6], txt: () => 'O comandante quer conhecer você! Vem comigo até a cabine de comando.', pose: 'wave' },
   ];
-  const TL = { cinto: 0.9, legenda: [0.3, 4.2], fim: 20.2 };
+  // anda: o jogador levanta (levanta) e os dois seguem pelo corredor até a cabine de comando (para a direita)
+  const TL = { cinto: 0.9, legenda: [0.3, 4.2], levanta: [22.6, 23.0], anda: 22.8, fim: 26.6 };
+  const PASSO_S = 30; // px por segundo andando no corredor
 
   /* ------------------------------------------------------------------ */
   /* O interior (pintado uma vez, com as janelas vazadas)                */
   /* ------------------------------------------------------------------ */
-  function fazInterior(W) {
+  function fazInterior(W, aberta = FIL_JOGADOR) {
     const c = DL.mk(W, HV), g = c.getContext('2d');
     // o teto curvo, com a faixa de luz quente
     for (let y = 0; y < Y.teto; y++) R(g, 0, y, W, 1, y < 3 ? '#cfc8bb' : y < 12 ? '#e4ded3' : '#ece8e1');
@@ -66,7 +70,7 @@
       oval(g, cx - 5, y0 - 1, 10, h + 2, '#cfc8bb');
       g.save(); g.globalCompositeOperation = 'destination-out'; oval(g, cx - 4, y0, 8, h, '#000'); g.restore();
       // algumas cortinas meio fechadas (a do jogador fica aberta)
-      if (i !== FIL_JOGADOR && ((i + 9) * 5) % 3 === 0) { R(g, cx - 4, y0 + 1, 8, 5, '#f4f1ea'); R(g, cx - 4, y0 + 5, 8, 1, '#d6cfc3'); }
+      if (i !== aberta && ((i + 9) * 5) % 3 === 0) { R(g, cx - 4, y0 + 1, 8, 5, '#f4f1ea'); R(g, cx - 4, y0 + 5, 8, 1, '#d6cfc3'); }
     }
     // o piso: carpete com desenho, e as luzes do caminho de emergência
     R(g, 0, Y.piso, W, HV - Y.piso, '#3a4058');
@@ -162,9 +166,13 @@
     { fil: 6, look: { skin: '#8d5a3b', hair: '#0f0b0a', hairStyle: 'afro', shirt: '#f2c14e', pants: '#3b4250', shoes: '#16181d' } },
     { fil: 8, look: { skin: '#e0ac7e', hair: '#6b4a2a', hairStyle: 'short', shirt: '#c4b5fd', pants: '#1f2430', shoes: '#16181d' } },
   ];
+  // um nome para cada visual (para guardar os quadros: cada boneco tem os seus)
+  const IDS = new WeakMap();
+  let nIds = 0;
+  const idLook = (look) => { if (!IDS.has(look)) IDS.set(look, 'L' + nIds++ + '_'); return IDS.get(look); };
   // um quadro do boneco, ampliado 2× (guardado: cada pose é feita uma vez)
   function boneco(look, dir, pose, fechado) {
-    const k = (look === LOOK_COMISSARIA ? 'c' : look === DL.LOOKS.player ? 'p' : PASSAGEIROS.findIndex((p) => p.look === look)) + dir + pose + (fechado ? 1 : 0);
+    const k = idLook(look) + dir + pose + (fechado ? 1 : 0);
     if (S.frames[k]) return S.frames[k];
     const f = DL.charFrame(look, dir, pose, fechado), c = DL.mk(f.width * ESC, f.height * ESC), g = c.getContext('2d');
     g.imageSmoothingEnabled = false; g.drawImage(f, 0, 0, c.width, c.height);
@@ -203,14 +211,23 @@
     // 3 quem está sentado: o jogador na janela e os outros passageiros (piscando de vez em quando)
     const pisca = (k) => ((t + k * 1.7) % 4.3) < 0.13;
     const SENTA = 66; // os pés de quem está sentado
-    poeBoneco(g, boneco(DL.LOOKS.player, 'right', 'sitR', pisca(0)), xFil(FIL_JOGADOR) + 4, SENTA + balanca);
+    const levantou = t >= TL.levanta[0];
+    if (!levantou) poeBoneco(g, boneco(DL.LOOKS.player, 'right', 'sitR', pisca(0)), xFil(FIL_JOGADOR) + 4, SENTA + balanca);
     PASSAGEIROS.forEach((p, i) => { if (xFil(p.fil) < W + 10) poeBoneco(g, boneco(p.look, 'right', 'sitR', pisca(i + 1)), xFil(p.fil) + 4, SENTA + balanca); });
     g.drawImage(V.bracos, 0, balanca);
     // 4 a comissária, no corredor (mais perto de nós), virada para a cabine, com o que ela mostra
     // (no corredor, na altura da fileira 3, que está vazia: ela não tapa ninguém)
-    const f = S.fala >= 0 ? FALAS[S.fala] : null, cx = xFil(3) + 6;
+    const andou = Math.max(0, t - TL.anda) * PASSO_S, passo = (t * 6) % 2 < 1 ? 'A' : 'B';
+    const f = S.fala >= 0 ? FALAS[S.fala] : null, cx = xFil(3) + 6 + andou;
     const pose = f ? (f.pose === 'wave' ? ((t * 2.2) % 1 < 0.5 ? 'wave' : 'waveB') : (t * 5) % 1 < 0.5 ? 'talk' : 'idle') : 'idle';
-    poeBoneco(g, boneco(LOOK_COMISSARIA, 'down', pose, ((t + 0.8) % 3.9) < 0.12), cx, Y.corredor);
+    if (andou > 0) poeBoneco(g, boneco(LOOK_COMISSARIA, 'right', passo, false), cx, Y.corredor);
+    else poeBoneco(g, boneco(LOOK_COMISSARIA, 'down', pose, ((t + 0.8) % 3.9) < 0.12), cx, Y.corredor);
+    // o jogador de pé: sai da poltrona para o corredor e vai atrás dela
+    if (levantou) {
+      const k = smooth(TL.levanta[0], TL.levanta[1], t);
+      const jx = xFil(FIL_JOGADOR) + 4 + andou, jy = Math.round(SENTA + (Y.corredor - SENTA) * k);
+      poeBoneco(g, boneco(DL.LOOKS.player, 'right', andou > 0 ? passo : 'idle', false), jx, jy + (k < 1 ? balanca : 0));
+    }
     if (f && f.mostra) {
       // as mãos levantadas segurando a peça, na frente do peito
       const hy = Y.corredor - 20, sobe = smooth(f.t[0], f.t[0] + 0.5, t) * (1 - smooth(f.t[1] - 0.4, f.t[1], t));
@@ -303,10 +320,60 @@
     el.innerHTML = '<b>Voo ' + VOO() + ' · a bordo</b><span>Trivento Educação · destino Canaã dos Carajás</span>';
     void el.offsetWidth; el.classList.add('is-on');
   }
+  /* ------------------------------------------------------------------ */
+  /* A MESMA cabine para a chegada (chegada.js): o jogador olhando o lago pela janela, no fim do voo.    */
+  /* Pinta numa tela de 80 px de altura (como aqui) o interior com as janelas vazadas, as poltronas e     */
+  /* quem está sentado; a chegada põe a paisagem atrás e amplia. jog = a fileira do jogador (a janela     */
+  /* dele fica aberta); os outros passageiros vêm com a fileira contada a partir da dele (rel).           */
+  /* ------------------------------------------------------------------ */
+  const PERTO = { W: 0, jog: -1, cv: null };
+  function pintaPerto(W, jog, t, outros) {
+    if (PERTO.W !== W || PERTO.jog !== jog) {
+      Object.assign(PERTO, { W, jog, cv: DL.mk(W, HV), cv2: DL.mk(W, HV), interior: fazInterior(W, jog), poltronas: fazPoltronas(W), bracos: fazBracos(W), aviso: fazAviso(true) });
+    }
+    const g = PERTO.cv.getContext('2d');
+    g.clearRect(0, 0, W, HV);
+    g.drawImage(PERTO.interior, 0, 0);
+    // o aviso de cintos aceso (já descendo para pousar) e as luzes de leitura acesas, a do jogador e mais duas
+    g.drawImage(PERTO.aviso, Math.round(xJan(jog) - 36), Y.cinto);
+    g.globalCompositeOperation = 'lighter';
+    for (const i of [jog, jog - 2, jog + 3]) {
+      const x = xFil(i) + 5, gr = g.createLinearGradient(0, Y.bag + 2, 0, 62);
+      gr.addColorStop(0, 'rgba(255,236,180,0.1)'); gr.addColorStop(1, 'rgba(255,236,180,0)');
+      g.fillStyle = gr; g.beginPath(); g.moveTo(x, Y.bag + 2); g.lineTo(x + 2, Y.bag + 2); g.lineTo(x + 11, 62); g.lineTo(x - 9, 62); g.closePath(); g.fill();
+      R(g, x, Y.bag + 1, 2, 1, '#fff6d8');
+    }
+    g.globalCompositeOperation = 'source-over';
+    // (as poltronas e quem está sentado numa segunda tela: a chegada some com elas antes da parede)
+    const g2 = PERTO.cv2.getContext('2d');
+    g2.clearRect(0, 0, W, HV);
+    pintaSentados(g2, W, jog, t, outros);
+    return [PERTO.cv, PERTO.cv2];
+  }
+  function pintaSentados(g, W, jog, t, outros) {
+    g.drawImage(PERTO.poltronas, 0, 0);
+    const pisca = (k) => ((t + k * 1.7) % 4.3) < 0.13, SENTA = 66;
+    poeBoneco(g, boneco(DL.LOOKS.player, 'right', 'sitR', pisca(0)), xFil(jog) + 4, SENTA);
+    (outros || []).forEach((p, i) => {
+      const x = xFil(jog + p.rel) + 4;
+      if (x < -20 || x > W + 20) return;
+      // quem cochila: olho fechado, a cabeça cai um pouquinho e uns "z" sobem
+      const cai = p.dorme ? Math.round(Math.sin(t * 1.3) * 0.5 + 0.5) : 0;
+      poeBoneco(g, boneco(p.look, 'right', 'sitR', p.dorme || pisca(i + 1)), x, SENTA + cai);
+      if (p.dorme) for (let k = 0; k < 2; k++) {
+        const u = (t * 0.45 + k * 0.5) % 1, zx = Math.round(x + 5 + u * 4), zy = Math.round(SENTA - 30 - u * 8);
+        g.globalAlpha = Math.sin(u * Math.PI);
+        R(g, zx, zy, 4, 1, '#5d6b8a'); R(g, zx + 2, zy + 1, 1, 1, '#5d6b8a'); R(g, zx + 1, zy + 2, 1, 1, '#5d6b8a'); R(g, zx, zy + 3, 4, 1, '#5d6b8a');
+        g.globalAlpha = 1;
+      }
+    });
+    g.drawImage(PERTO.bracos, 0, 0);
+  }
+
   function fim(game) {
     if (S.done) return;
     S.done = true;
-    game.goTo(DL.MAPS.voo ? 'voo' : 'lago');
+    game.goTo(DL.MAPS.cockpit ? 'cockpit' : DL.MAPS.voo ? 'voo' : 'lago');
   }
 
   DL.registerMap({
@@ -353,5 +420,6 @@
       $('cutscene').hidden = true;
     },
   });
-  DL.Cabine = { S, TL, FALAS };
+  // (HV ... pintaPerto: a mesma cabine para a chegada, chegada.js)
+  DL.Cabine = { S, TL, FALAS, HV, PASSO, xFil, xJan, Y, PASSAGEIROS, pintaPerto };
 })();

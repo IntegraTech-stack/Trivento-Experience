@@ -578,7 +578,16 @@
     return c;
   }
   for (let i = 0; i < 26; i++) PUFFS.push({ img: makePuff(i * 13 + 5, 90, 46), a: hash(i * 3 + 7) * Math.PI * 2, r: Math.sqrt(hash(i * 5 + 1)) * 0.75, s: 0.9 + hash(i * 9) * 0.8 });
+  // as nuvens novas (engine/nuvens.js, as mesmas da chegada): abrem em camadas do centro para os lados;
+  // perto vai de 1 a 2 (a câmera continua descendo através delas). As antigas ficam de reserva.
   Lg.clouds = function (g, sc, k, t) {
+    if (!DL.Nuvens) return nuvensAntigas(g, sc, k, t);
+    if (k >= 1) return;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+    DL.Nuvens.desenha(g, sc.canvas.width, sc.canvas.height, k, 1 + k, performance.now() / 1000);
+    g.restore();
+  };
+  function nuvensAntigas(g, sc, k, t) {
     if (k >= 1) return;
     const cw = sc.canvas.width, ch = sc.canvas.height, sz0 = ch / 300;
     const e = k * k * (3 - 2 * k), cx = cw / 2, cy = ch / 2, R0 = Math.max(cw, ch);
@@ -597,5 +606,5 @@
       g.drawImage(p.img, Math.round(x - 45 * sz), Math.round(y - 23 * sz), Math.round(90 * sz), Math.round(46 * sz));
     }
     g.restore();
-  };
+  }
 })();
