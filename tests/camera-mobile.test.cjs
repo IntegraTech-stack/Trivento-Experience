@@ -1,0 +1,60 @@
+// Câmera do celular/tablet (assets/js/engine/camera-mobile.js): node tests/camera-mobile.test.cjs [diretório-do-projeto]
+// (a posição real do jogador na tela, com o limite das bordas do mapa, é medida no navegador: worldToScreen)
+const path = require('path'), fs = require('fs');
+const repo = process.argv[2] || path.resolve(__dirname, '..');
+global.window = { DL: {} };
+new Function(fs.readFileSync(path.join(repo, 'assets/js/engine/camera-mobile.js'), 'utf8'))();
+const CM = window.DL.CamMobile;
+let fails = 0, passes = 0;
+const ok = (c, m) => { if (c) passes++; else { fails++; console.log('  FALHOU:', m); } };
+
+const telas = [
+  ['iPhone SE em pé', 375, 667, 2], ['iPhone 12 em pé', 390, 844, 3], ['Android 360 em pé', 360, 740, 3], ['iPhone Max em pé', 430, 932, 3],
+  ['iPhone 12 deitado', 844, 390, 3], ['iPhone SE deitado', 667, 375, 2], ['iPad mini em pé', 768, 1024, 2], ['iPad deitado', 1024, 768, 2], ['tablet 800x1280', 800, 1280, 2],
+];
+// mapas: [nome, pixelH?, minS, lead]
+const mapas = [['faculdade', true, 2, [-48, 48]], ['salas', true, 2, null], ['rua/lago', true, 1, null], ['datalab', false, 2, null]];
+
+console.log('1. escala inteira, mundo visível confortável em todas as telas');
+for (const [nome, w, h, dpr] of telas) {
+  for (const [mapa, pixel, minS] of mapas) {
+    let vw, vh, P;
+    if (pixel) {
+      const p = CM.planoPixel(w, h, minS);
+      ok(Number.isInteger(p.P) && Number.isInteger(p.S) && Number.isInteger(p.k) && p.S >= minS && p.P === p.S * p.k, `${nome}/${mapa}: P=S×k inteiros (${JSON.stringify(p)})`);
+      vw = p.cw / p.S; vh = p.ch / p.S; P = p.P;
+    } else {
+      const p = CM.planoAparelho(w, h, Math.min(dpr, 2), minS);
+      ok(Number.isInteger(p.S) && p.S >= minS, `${nome}/${mapa}: S inteiro`);
+      vw = p.cw / p.S; vh = p.ch / p.S; P = p.S / Math.min(dpr, 2);
+    }
+    const menor = Math.min(vw, vh);
+    // nem perto demais (o antigo em pé: ~97 px do mundo de largura) nem longe demais (personagem minúsculo)
+    ok(menor >= 150, `${nome}/${mapa}: mostra pelo menos ~9 tiles no lado menor (${vw.toFixed(0)}×${vh.toFixed(0)})`);
+    ok(menor <= 420, `${nome}/${mapa}: não afasta demais (${vw.toFixed(0)}×${vh.toFixed(0)})`);
+    ok(24 * P >= 34, `${nome}/${mapa}: personagem (24 px do mundo) com ≥ 34 px CSS (${24 * P})`);
+  }
+}
+
+console.log('2. lead da faculdade: some na vista estreita, inteiro na larga (desktop igual)');
+ok(CM.fatorLead(195) < 0.25, 'celular em pé quase sem lead');
+ok(CM.fatorLead(360) === 1 && CM.fatorLead(720) === 1, 'vista de desktop: lead inteiro');
+ok(CM.fatorLead(100) === 0, 'vista muito estreita: sem lead');
+ok(CM.lead({ _camMobile: false, canvas: { width: 300 }, S: 2 }, [-48, 48]).join() === '-48,48', 'desktop (sem câmera mobile): lead original');
+ok(CM.lead(null, null).join() === '0,0', 'mapa sem lead');
+
+console.log('3. reorientação: girar o aparelho dá a mesma escala de mundo (sem salto de zoom)');
+ok(CM.planoPixel(390, 844, 2).P === CM.planoPixel(844, 390, 2).P, 'iPhone 12: mesmo P em pé e deitado');
+ok(CM.planoPixel(768, 1024, 2).P === CM.planoPixel(1024, 768, 2).P || Math.abs(CM.planoPixel(768, 1024, 2).P - CM.planoPixel(1024, 768, 2).P) === 1, 'iPad: P igual ou vizinho');
+
+console.log('4. ativo só com toque, fora de filme/menu');
+window.matchMedia = (q) => ({ matches: q === '(pointer: coarse)' && global.__toque });
+window.DL.zoomAtivo = () => !global.__filme;
+global.__toque = true; global.__filme = false;
+ok(CM.ativo({ camFree: false }) === true, 'toque, jogo: ativo');
+ok(CM.ativo({ camFree: true }) === false, 'câmera de cinema (camFree): não mexe');
+global.__filme = true; ok(CM.ativo({ camFree: false }) === false, 'in-cutscene/menu: não mexe');
+global.__toque = false; global.__filme = false; ok(CM.ativo({ camFree: false }) === false, 'desktop (mouse): não mexe');
+
+console.log(`\n${passes} ok, ${fails} falhas`);
+process.exit(fails ? 1 : 0);
