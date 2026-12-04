@@ -1,0 +1,41 @@
+/* Trivento Experience — janela comum dos minigames (ui/minigame.js). */
+.minigame { width: min(900px, 100%); max-height: calc(100dvh - 24px); display: flex; flex-direction: column; overflow: hidden; }
+.minigame h2 { margin: 3px 0 0; font-size: 18px; color: var(--text); }
+.minigame__hud { display: flex; gap: 18px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+.minigame__hud b { color: var(--text); font-size: 15px; }
+#minigameRecorde { margin-left: auto; color: #e8c15a; font-size: 12px; }
+.is-urgente #minigameTempo { color: var(--warn); }
+.minigame__palco { position: relative; flex: 0 0 auto; display: grid; place-items: center; background: #08090c;
+  height: min(calc((min(900px, 100vw - 32px) - 16px) / 1.6), calc(100dvh - 230px)); }
+/* o tamanho exato do canvas (mantendo a proporção) é calculado em ui/minigame.js → ajustar() */
+.minigame__palco canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; cursor: pointer; }
+.minigame__tela { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 18px;
+  background: rgba(6, 8, 12, 0.86); text-align: center; overflow: auto; }
+.minigame__tela[hidden] { display: none; }
+.minigame__instrucoes { max-width: 560px; color: var(--text); font-size: 14px; line-height: 1.6; }
+.minigame__instrucoes p { margin: 0 0 10px; }
+.minigame__legenda { display: grid; gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; text-align: left; }
+.minigame__legenda li { display: flex; justify-content: space-between; gap: 16px; padding: 6px 10px; border-radius: 6px; background: #13161e; font-size: 13px; }
+.minigame__legenda span { color: var(--dim); }
+.minigame__legenda b { color: var(--sd-verde-claro, #7ee0a1); white-space: nowrap; }
+.minigame__obs { color: var(--dim); font-size: 12px; }
+.minigame__tela h3 { margin: 0; color: var(--sd-laranja, #ec7a1c); font-size: 20px; }
+.minigame__total { margin: 0; color: var(--dim); }
+.minigame__total b { color: var(--sd-verde-claro, #7ee0a1); font-size: 34px; }
+.minigame__linhas { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; color: var(--text); font-size: 13px; }
+.minigame__ranking { margin: 4px 0 0; color: #e8c15a; font-size: 13px; }
+.minigame__dica { max-width: 520px; margin: 0; color: var(--dim); font-size: 12px; line-height: 1.5; }
+.minigame__acoes { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+.minigame__ferramentas { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.minigame__ferramentas[hidden] { display: none; }
+.minigame__ferramenta { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: #13161e; color: var(--text); font: 13px var(--font); cursor: pointer; }
+.minigame__ferramenta.is-on { border-color: var(--sd-verde-claro, #7ee0a1); background: #12301f; color: var(--sd-verde-claro, #7ee0a1); box-shadow: 0 0 0 1px var(--sd-verde-claro, #7ee0a1) inset; }
+.minigame__icone { font-size: 18px; line-height: 1; }
+@media (max-width: 600px) {
+  .minigame__ferramentas { grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px; }
+  .minigame__ferramenta { flex-direction: column; gap: 2px; font-size: 10px; padding: 6px 4px; }
+  .minigame__ferramenta kbd { display: none; }
+  .minigame__hud { gap: 12px; font-size: 12px; }
+}
+@media (pointer: coarse) { .minigame kbd { display: none; } }

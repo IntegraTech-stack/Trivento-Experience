@@ -1,0 +1,319 @@
+/* Trivento Experience — DESAFIOS, PONTOS e RANKING (P0 item 4).
+
+   Os enunciados e a conferência ficam nas salas (maps/faculdade-salas.js, ATIVIDADES_AULA).
+   Aqui fica o que vale ponto (curso e pontos de cada atividade) e onde os pontos são gravados.
+
+     DL.Cursos                               → os 8 cursos  [{ id, nome, sala }]
+     DL.Desafios.info(id)                    → { curso, pontos } ou null
+     DL.Desafios.estado(id)                  → 'concluido' | 'revelado' | 'bloqueado' | 'aberto'
+     DL.Desafios.responder(id, texto, certo) → Promise<{ motivo, pontos, curso, restantes }>
+                                               motivo: 'ok' | 'erro' | 'sem-perfil' | 'repetido' | 'revelado' | 'bloqueado' | 'sem-pontos' | 'falha'
+     DL.Desafios.revelar(id)                 → Promise (viu a resolução: o desafio deixa de valer ponto)
+     DL.Desafios.resumo()                    → { total, concluidos, totalDesafios, porCurso }
+     DL.Desafios.iniciarMinigame(id)         → Promise<partida|null>  (chamar no começo da partida)
+     DL.Desafios.registrarMinigame(id, pontos, partida) → Promise<{ motivo: 'recorde'|'sem-recorde'|'sem-perfil'|'falha', ganho, recorde }>
+     DL.Desafios.recorde(id)                 → melhor pontuação do jogador naquele minigame (0 se nunca jogou)
+     DL.Ranking.listar({ curso })            → Promise<[{ id, apelido, tipo, pontos, em }]>  (só apelido: LGPD)
+     DL.Backend                              → modo 'supabase' ou 'local' (ver config.js)
+
+   Regras (plano 6.2): cada desafio vale pontos UMA vez; depois de MAX_TENTATIVAS erros ou de ver a
+   resolução, não pontua mais. MINIGAMES (tipo 'minigame'): vale o RECORDE do jogador (pode jogar de novo
+   para melhorar; só a diferença soma). Desempate do ranking: quem atingiu a pontuação primeiro.
+
+   Bolsa: NÃO existe nada de bolsa no navegador (é surpresa). A faixa de cada jogador é calculada no
+   banco, a partir dos pontos (supabase/schema.sql → bolsa_faixas e a view bolsas_jogadores).
+
+   Modo SUPABASE (config.js preenchido): o servidor confere a resposta (rpc responder_desafio) e grava os
+   pontos junto do perfil; o navegador guarda só uma cópia do estado para desenhar a tela.
+   Modo LOCAL (config.js vazio): tudo no localStorage; o ranking junta os perfis deste aparelho. Só para demo. */
+(function () {
+  'use strict';
+  const DL = window.DL;
+  const MAX_TENTATIVAS = 5;
+
+  DL.Cursos = [
+    { id: 'ads', nome: 'ADS', sala: 'Sala 1 · ADS' },
+    { id: 'engenharias', nome: 'Engenharias', sala: 'Sala 3 (laboratório) e Sala 7' },
+    { id: 'biomedicina', nome: 'Biomedicina', sala: 'Sala 3 · Citologia Clínica' },
+    { id: 'fisioterapia', nome: 'Fisioterapia', sala: 'Sala 2 · Laboratório da Saúde' },
+    { id: 'medvet', nome: 'Medicina Veterinária', sala: 'Sala 5 · Lab. Veterinário' },
+    { id: 'edfisica', nome: 'Educação Física', sala: 'Sala 4' },
+    { id: 'agronomia', nome: 'Agronomia', sala: 'Sala 6' },
+    { id: 'arquitetura', nome: 'Arquitetura', sala: 'Sala 8' },
+  ];
+  const nomeCurso = (id) => (DL.Cursos.find((c) => c.id === id) || { nome: id }).nome;
+  DL.nomeCurso = nomeCurso;
+
+  // atividadeId (ATIVIDADES_AULA) → curso e pontos. Mantenha igual à tabela `desafios` do schema.sql.
+  const CATALOGO = {
+    // minigames (pontos = máximo da partida)
+    agro_safra: { curso: 'agronomia', pontos: 300, tipo: 'minigame', duracao: 60 },
+    // contas
+    integral: { curso: 'engenharias', pontos: 200 },
+    algebra: { curso: 'engenharias', pontos: 200 },
+    oscilador: { curso: 'engenharias', pontos: 200 },
+    probabilidade: { curso: 'ads', pontos: 200 },
+    eng_ohm: { curso: 'engenharias', pontos: 100 },
+    eng_vazao: { curso: 'engenharias', pontos: 100 },
+    ads_binario: { curso: 'ads', pontos: 100 },
+    ads_laco: { curso: 'ads', pontos: 100 },
+    bio_diluicao: { curso: 'biomedicina', pontos: 100 },
+    bio_neubauer: { curso: 'biomedicina', pontos: 100 },
+    fisio_karvonen: { curso: 'fisioterapia', pontos: 100 },
+    fisio_adm: { curso: 'fisioterapia', pontos: 100 },
+    vet_dose: { curso: 'medvet', pontos: 100 },
+    vet_hidratacao: { curso: 'medvet', pontos: 100 },
+    ef_frequencia: { curso: 'edfisica', pontos: 100 },
+    ef_velocidade: { curso: 'edfisica', pontos: 100 },
+    ef_imc: { curso: 'edfisica', pontos: 100 },
+    agro_populacao: { curso: 'agronomia', pontos: 100 },
+    agro_irrigacao: { curso: 'agronomia', pontos: 100 },
+    agro_adubo: { curso: 'agronomia', pontos: 100 },
+    arq_escala: { curso: 'arquitetura', pontos: 100 },
+    arq_area: { curso: 'arquitetura', pontos: 100 },
+    arq_rampa: { curso: 'arquitetura', pontos: 100 },
+  };
+
+  /* ---------------- cópia local do estado do jogador ---------------- */
+  const lerJSON = (k, padrao) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? padrao : v; } catch (e) { return padrao; } };
+  const gravarJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem localStorage */ } };
+  const KEY_RANK = 'trivento-ranking-local';
+  const vazio = () => ({ concluidos: {}, tentativas: {}, revelados: {} });
+  const chave = (pid) => 'trivento-pontuacao:' + pid;
+  const lerEstado = (pid) => Object.assign(vazio(), lerJSON(chave(pid), {}));
+  function perfilAtual() { return DL.Perfil ? DL.Perfil.atual() : null; }
+
+  function gravarEstado(pid, d) {
+    gravarJSON(chave(pid), d);
+    if (DL.Backend.modo !== 'local') return;
+    // modo local: atualiza a linha deste jogador no ranking do aparelho
+    const perfil = perfilAtual();
+    if (!perfil || perfil.id !== pid) return;
+    const linhas = lerJSON(KEY_RANK, []).filter((l) => l && l.id !== pid);
+    const porCurso = {};
+    let pontos = 0, em = 0;
+    for (const c of Object.values(d.concluidos)) {
+      pontos += c.pontos;
+      porCurso[c.curso] = (porCurso[c.curso] || 0) + c.pontos;
+      em = Math.max(em, c.em);
+    }
+    linhas.push({ id: pid, apelido: perfil.apelido, tipo: perfil.tipo, pontos, porCurso, em });
+    gravarJSON(KEY_RANK, linhas);
+  }
+
+  /* ---------------- backend ---------------- */
+  const cfg = window.TRIVENTO_CONFIG || {};
+  const Backend = DL.Backend = {
+    modo: cfg.supabaseUrl && cfg.supabaseAnonKey ? 'supabase' : 'local',
+    sb: null,
+    _pronto: null,
+    // carrega a biblioteca do Supabase (só no modo supabase) e recupera a sessão anônima
+    pronto() {
+      if (this.modo !== 'supabase') return Promise.resolve(null);
+      if (this._pronto) return this._pronto;
+      this._pronto = new Promise((ok, falha) => {
+        if (window.supabase) return ok();
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+        s.onload = ok; s.onerror = () => falha(new Error('Não foi possível carregar o Supabase.'));
+        document.head.appendChild(s);
+      }).then(() => {
+        this.sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+        return this.sb;
+      });
+      this._pronto.catch(() => { this._pronto = null; });
+      return this._pronto;
+    },
+    // cria o usuário anônimo e grava perfil + contato. Devolve o id (auth.uid).
+    async criarPerfil(dados) {
+      if (this.modo !== 'supabase') return null;
+      const sb = await this.pronto();
+      let { data: { session } } = await sb.auth.getSession();
+      if (!session) {
+        const r = await sb.auth.signInAnonymously();
+        if (r.error) throw r.error;
+        session = r.data.session;
+      }
+      // perfil + contato numa transação só, no servidor (o navegador não lê perfis_contato)
+      const { data, error } = await sb.rpc('criar_perfil', {
+        p_tipo: dados.tipo, p_apelido: dados.apelido, p_nome: dados.nome, p_ra: dados.ra || null,
+        p_email: dados.email || null, p_whatsapp: dados.whatsapp || null, p_curso: dados.curso || null,
+        p_aceite: dados.aceiteTermos, p_maioridade: !!dados.maioridade,
+      });
+      if (error) throw error;
+      return data || session.user.id;
+    },
+    // traz do banco o que o jogador já fez (outro aparelho, cache apagado...)
+    async sincronizar(pid) {
+      if (this.modo !== 'supabase' || !pid) return;
+      const sb = await this.pronto();
+      const { data, error } = await sb.from('tentativas').select('desafio_id, acerto, pontos, revelado, criado_em').eq('perfil_id', pid);
+      if (error || !data) return;
+      const d = vazio();
+      for (const t of data) {
+        const info = CATALOGO[t.desafio_id];
+        if (!info) continue;
+        if (t.pontos > 0) d.concluidos[t.desafio_id] = { curso: info.curso, pontos: t.pontos, em: Date.parse(t.criado_em) };
+        else if (t.revelado) d.revelados[t.desafio_id] = true;
+        else if (!t.acerto) d.tentativas[t.desafio_id] = (d.tentativas[t.desafio_id] || 0) + 1;
+      }
+      gravarEstado(pid, d);
+    },
+    async rpc(id, texto, revelar) {
+      const sb = await this.pronto();
+      const { data, error } = await sb.rpc('responder_desafio', { p_desafio: id, p_resposta: texto || '', p_revelar: !!revelar });
+      if (error) throw error;
+      return data;
+    },
+    async iniciarMinigame(id) {
+      const sb = await this.pronto();
+      const { data, error } = await sb.rpc('iniciar_minigame', { p_jogo: id });
+      if (error) throw error;
+      return data;   // id da partida
+    },
+    async registrarMinigame(partida, pontos) {
+      const sb = await this.pronto();
+      const { data, error } = await sb.rpc('registrar_minigame', { p_partida: partida, p_pontos: pontos });
+      if (error) throw error;
+      return data;   // { motivo, ganho, recorde }
+    },
+    async ranking(curso) {
+      if (this.modo !== 'supabase') {
+        return lerJSON(KEY_RANK, []).map((l) => ({
+          id: l.id, apelido: l.apelido, tipo: l.tipo, em: l.em || 0,
+          pontos: curso ? ((l.porCurso && l.porCurso[curso]) || 0) : l.pontos,
+        }));
+      }
+      const sb = await this.pronto();
+      const q = curso
+        ? sb.from('ranking_curso').select('id, apelido, tipo, pontos, em').eq('curso', curso).limit(100)
+        : sb.from('ranking_geral').select('id, apelido, tipo, pontos, em').limit(100);
+      const { data, error } = await q;
+      if (error) throw error;
+      return (data || []).map((l) => Object.assign(l, { em: l.em ? Date.parse(l.em) : 0 }));
+    },
+  };
+
+  /* ---------------- regras ---------------- */
+  function estado(id) {
+    const p = perfilAtual();
+    if (!p || !CATALOGO[id] || CATALOGO[id].tipo === 'minigame') return 'aberto';
+    const d = lerEstado(p.id);
+    if (d.concluidos[id]) return 'concluido';
+    if (d.revelados[id]) return 'revelado';
+    if ((d.tentativas[id] || 0) >= MAX_TENTATIVAS) return 'bloqueado';
+    return 'aberto';
+  }
+
+  DL.Desafios = {
+    MAX_TENTATIVAS,
+    info(id) { return CATALOGO[id] || null; },
+    ids() { return Object.keys(CATALOGO); },
+    estado,
+    tentativasRestantes(id) {
+      const p = perfilAtual();
+      return p ? Math.max(0, MAX_TENTATIVAS - (lerEstado(p.id).tentativas[id] || 0)) : MAX_TENTATIVAS;
+    },
+    // texto: o que o jogador digitou (o servidor confere); certo: a conferência local (usada no modo local)
+    async responder(id, texto, certo) {
+      const info = CATALOGO[id];
+      if (!info) return { motivo: 'sem-pontos', pontos: 0 };
+      const p = perfilAtual();
+      if (!p) return { motivo: 'sem-perfil', pontos: 0, curso: info.curso };
+      const st = estado(id);
+      if (st === 'concluido') return { motivo: 'repetido', pontos: 0, curso: info.curso };
+      if (st !== 'aberto') return { motivo: st, pontos: 0, curso: info.curso };
+
+      let r;
+      if (Backend.modo === 'supabase') {
+        try { r = await Backend.rpc(id, texto, false); }
+        catch (e) { console.warn('[Trivento] responder_desafio falhou', e); return { motivo: 'falha', pontos: 0, curso: info.curso }; }
+      } else {
+        r = certo ? { motivo: 'ok', pontos: info.pontos } : { motivo: 'erro', pontos: 0 };
+      }
+      // espelha o resultado na cópia local
+      const d = lerEstado(p.id);
+      if (r.motivo === 'ok') d.concluidos[id] = { curso: info.curso, pontos: r.pontos, em: Date.now() };
+      else if (r.motivo === 'erro') d.tentativas[id] = (d.tentativas[id] || 0) + 1;
+      else if (r.motivo === 'repetido') d.concluidos[id] = d.concluidos[id] || { curso: info.curso, pontos: info.pontos, em: Date.now() };
+      else if (r.motivo === 'revelado') d.revelados[id] = true;
+      else if (r.motivo === 'bloqueado') d.tentativas[id] = MAX_TENTATIVAS;
+      gravarEstado(p.id, d);
+      return Object.assign({ curso: info.curso, restantes: Math.max(0, MAX_TENTATIVAS - (d.tentativas[id] || 0)) }, r);
+    },
+    async revelar(id) {
+      const p = perfilAtual();
+      if (!p || !CATALOGO[id] || estado(id) !== 'aberto') return;
+      const d = lerEstado(p.id);
+      d.revelados[id] = true;
+      gravarEstado(p.id, d);
+      if (Backend.modo === 'supabase') {
+        try { await Backend.rpc(id, '', true); } catch (e) { console.warn('[Trivento] revelar falhou', e); }
+      }
+    },
+    recorde(id) {
+      const p = perfilAtual();
+      const c = p && lerEstado(p.id).concluidos[id];
+      return c ? c.pontos : 0;
+    },
+    iniciarMinigame(id) {
+      if (Backend.modo !== 'supabase' || !perfilAtual() || !CATALOGO[id]) return Promise.resolve(null);
+      return Backend.iniciarMinigame(id).catch((e) => { console.warn('[Trivento] iniciar_minigame falhou', e); return null; });
+    },
+    async registrarMinigame(id, pontos, partida) {
+      const info = CATALOGO[id];
+      const p = perfilAtual();
+      if (!info || info.tipo !== 'minigame') return { motivo: 'falha', ganho: 0, recorde: 0 };
+      if (!p) return { motivo: 'sem-perfil', ganho: 0, recorde: 0 };
+      pontos = Math.max(0, Math.min(info.pontos, Math.round(pontos) || 0));
+      const antes = this.recorde(id);
+      let r;
+      if (Backend.modo === 'supabase') {
+        const pid = await partida;
+        if (!pid) return { motivo: 'falha', ganho: 0, recorde: antes };
+        try { r = await Backend.registrarMinigame(pid, pontos); }
+        catch (e) { console.warn('[Trivento] registrar_minigame falhou', e); return { motivo: 'falha', ganho: 0, recorde: antes }; }
+      } else {
+        r = pontos > antes ? { motivo: 'recorde', ganho: pontos - antes, recorde: pontos } : { motivo: 'sem-recorde', ganho: 0, recorde: antes };
+      }
+      if (r.motivo === 'recorde') {
+        const d = lerEstado(p.id);
+        d.concluidos[id] = { curso: info.curso, pontos: r.recorde, em: Date.now() };
+        gravarEstado(p.id, d);
+      }
+      return r;
+    },
+    resumo() {
+      const porCurso = {};
+      for (const c of DL.Cursos) porCurso[c.id] = { pontos: 0, feitos: 0, total: 0 };
+      for (const info of Object.values(CATALOGO)) porCurso[info.curso].total++;
+      const p = perfilAtual();
+      let total = 0, concluidos = 0;
+      if (p) {
+        for (const c of Object.values(lerEstado(p.id).concluidos)) {
+          total += c.pontos; concluidos++;
+          if (porCurso[c.curso]) { porCurso[c.curso].pontos += c.pontos; porCurso[c.curso].feitos++; }
+        }
+      }
+      return { total, concluidos, totalDesafios: Object.keys(CATALOGO).length, porCurso };
+    },
+    // perfil novo: entra no ranking local com 0 pontos / no modo supabase, puxa o que já existe no banco
+    sincronizarPerfil() {
+      const p = perfilAtual();
+      if (!p) return Promise.resolve();
+      if (Backend.modo === 'local') { gravarEstado(p.id, lerEstado(p.id)); return Promise.resolve(); }
+      return Backend.sincronizar(p.id).catch((e) => console.warn('[Trivento] sincronizar falhou', e));
+    },
+  };
+
+  DL.Ranking = {
+    async listar(opcoes) {
+      const curso = opcoes && opcoes.curso;
+      const linhas = await Backend.ranking(curso);
+      return linhas
+        .filter((l) => !curso || l.pontos > 0)
+        .sort((a, b) => b.pontos - a.pontos || (a.em || Infinity) - (b.em || Infinity));
+    },
+    modo() { return Backend.modo; },
+  };
+})();

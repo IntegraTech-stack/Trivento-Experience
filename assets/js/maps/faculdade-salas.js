@@ -514,6 +514,9 @@
       out.push(sobre('ADS-' + k, 'notebook-ads', x, y, Object.assign({ tela, costas: !!costas, drawIso: desenharNotebook, isoH: 24, glow: tela ? 'rgba(150,170,220,0.03)' : undefined },
         ver('Ver o notebook', tela ? 'Notebook ligado, com o escudo da Serra Dourada na tela.' : 'Notebook do laboratório, com a tela apagada.'), ponto(x * T + 8, costas ? y * T - 12 : y * T + 28))));
     }
+    // desafios de ADS nos lugares vagos da 3ª fileira
+    out.push(folhaDesafio('ADS-2', 'ads_binario', 4, FILEIRAS[2], 18, 4 * T + 8, FILEIRAS[2] * T + 28));
+    out.push(folhaDesafio('ADS-2', 'ads_laco', 6, FILEIRAS[2], 18, 6 * T + 8, FILEIRAS[2] * T + 28));
     out.push(sobre('ADS-2', 'caixa-ads', 4, FILEIRAS[2], ponto(4 * T - 8, FILEIRAS[2] * T + 8)));
     out.push(sobre('ADS-4', 'copo', 6, FILEIRAS[4]));
     out.push({ kind: 'ponto', solid: false, wall: true, tx: 1, ty: 4, drawIso: () => null, dica: 'Ler os avisos', texto: 'Quadro de avisos da sala de ADS.', ponto: [T + 10, 4.5 * T] });
@@ -625,6 +628,9 @@
     M(3, 'm-cabeca', 2, 'Ver a cabeça', 'Modelo de cabeça.');
     M(3, 'm-pe', 4, 'Ver o pé', 'Modelo dos músculos do pé.');
     M(3, 'm-cerebro', 1, 'Ver o cérebro', 'Modelo didático do cérebro humano; interaja para ver uma ilustração e conhecer suas principais regiões.', 'cerebro');
+    // desafios de Fisioterapia na primeira bancada (vazia)
+    out.push(folhaDesafio('LAB-0', 'fisio_karvonen', BANCADAS[0], 2, 22, BANCADAS[0] * T + 27, 2 * T + 8));
+    out.push(folhaDesafio('LAB-0', 'fisio_adm', BANCADAS[0], 4, 22, BANCADAS[0] * T + 27, 4 * T + 8));
     // armários no fim da sala, com modelos em cima
     const rArm = [16 * T, T, 17 * T, 6 * T];
     out.push({ id: 'ARMARIO', kind: 'table', variant: 'standing', tx: 16, ty: 1, th: 5, drawIso: desenharArmario, isoRect: rArm, isoH: 24 });
@@ -1174,6 +1180,9 @@
         variant, drawIso: desenharEquipamento3, isoH: 20,
       }), ver(dica, texto), ponto(x * T + 8, y * T + 8)));
     });
+    // desafios de Engenharia no fim de duas bancadas
+    out.push(folhaDesafio('ENG-BANCADA-0', 'eng_ohm', bancadas[0], 5, 22));
+    out.push(folhaDesafio('ENG-BANCADA-2', 'eng_vazao', bancadas[2], 5, 22));
     out.push({ id: 'ENG-ARMARIO', kind: 'table', variant: 'standing', tx: 16, ty: 1, th: 5,
       drawIso: desenharArmario, isoRect: [16 * T, T, 17 * T, 6 * T], isoH: 24,
       dica: 'Ver o armário', texto: 'Armário de equipamentos do laboratório de engenharia.' });
@@ -1246,6 +1255,9 @@
         out.push(banco(x + 1, y, 'O'));
       }
     }
+    // desafios de Biomedicina entre os microscópios
+    out.push(folhaDesafio('CITO-BANCADA-0', 'bio_diluicao', 5, 3, 22));
+    out.push(folhaDesafio('CITO-BANCADA-1', 'bio_neubauer', 9, 5, 22));
     out.push({ id: 'PORTA', kind: 'porta', sala: 3, lado: 'o', tx: 0, ty: SC.porta, solid: false,
       drawIso: F.desenharPortaLado, isoRect: [T, SC.porta * T, T + 0.5, (SC.porta + 1) * T], isoH: 36,
       to: 'faculdade', toSpawn: [15, 11] });
@@ -1261,6 +1273,7 @@
       madeira: '#c4aa67', veio: '#a98e50', luz: '#ddc982', sombra: '#7b6538' },
     6: { nome: 'Sala 6 · Agronomia', materia: 'Agronomia', id: 'faculdade-sala6-aula', cena: 'sala6Aula',
       atividades: ['agro_populacao', 'agro_irrigacao', 'agro_adubo'],
+      minigame: { id: 'agro_safra', desenho: (g, sc, e) => desenharBandejaMudas(g, sc, e) },
       madeira: '#9b482b', veio: '#74331f', luz: '#b7643f', sombra: '#5d2e20' },
     8: { nome: 'Sala 8 · Arquitetura', materia: 'Arquitetura', id: 'faculdade-sala8-aula', cena: 'sala8Aula',
       atividades: ['arq_escala', 'arq_area', 'arq_rampa'],
@@ -1356,6 +1369,16 @@
           ponto(x * T + 8, y * T + 8),
         ));
       }
+    }
+    // minigame do curso em cima da mesa do professor (Trivento)
+    if (aula.minigame) {
+      const mg = DL.Minigames && DL.Minigames[aula.minigame.id];
+      out.push(Object.assign(
+        sobre('AULA-' + n + '-MESA-PROF', 'minigame', 8.5, 1, { minigameId: aula.minigame.id, drawIso: aula.minigame.desenho, drawZ: 20, isoH: 32 }),
+        { id: 'AULA-' + n + '-MINIGAME' },
+        ver('Jogar · ' + (mg ? mg.titulo : 'minigame'), 'Minigame de ' + aula.materia + ': jogue e some pontos no ranking.'),
+        ponto(9 * T, 2 * T + 8),
+      ));
     }
     out.push({ id: 'PORTA', kind: 'porta', sala: n, lado: 'l', tx: SC.W - 1, ty: SC.porta, solid: false,
       drawIso: F.desenharPortaLado,
@@ -2026,6 +2049,9 @@
         out.push(banco(b.tx + 2, y, 'O'));
       }
     });
+    // desafios de Medicina Veterinária: ao lado dos modelos, na metade direita das bancadas A e C
+    out.push(folhaDesafio('VET-BANCADA-A', 'vet_dose', bancadas[0].tx + 1.3, 3.55, 26));
+    out.push(folhaDesafio('VET-BANCADA-C', 'vet_hidratacao', bancadas[2].tx + 1.3, 3.55, 26));
     out.push(Object.assign({
       id: 'VET-ARMARIO', kind: 'armario-vet', tx: 16, ty: 1, th: 5, solid: true,
       drawIso: desenharArmario, isoH: 26,
@@ -2270,7 +2296,121 @@
       ],
       resposta: '9 m',
     }),
+    // ---- Trivento: desafios dos cursos que ainda não tinham (pontos em desafios.js) ----
+    ads_binario: atividadeNumerica({
+      materia: 'ADS', titulo: 'Binário para decimal',
+      pergunta: 'Converta o número binário 10110110 para decimal. Informe apenas o número.',
+      placeholder: 'Somente o número · Ex.: 150', cor: '#3f6fd1', valor: 182,
+      passos: [
+        'Cada posição vale uma potência de 2: 128, 64, 32, 16, 8, 4, 2, 1.',
+        'Somando as posições com 1: 128 + 32 + 16 + 4 + 2 = 182.',
+      ],
+      resposta: '182',
+    }),
+    ads_laco: atividadeNumerica({
+      materia: 'ADS', titulo: 'Contando execuções de um laço',
+      pergunta: 'Quantas vezes "cont = cont + 1" é executado?\n\nfor i de 1 até 10:\n    for j de i até 10:\n        cont = cont + 1\n\nInforme apenas o número.',
+      placeholder: 'Somente o número · Ex.: 45', cor: '#3f6fd1', valor: 55,
+      passos: [
+        'Para i = 1 o laço interno roda 10 vezes; para i = 2, 9 vezes; … ; para i = 10, 1 vez.',
+        'Total = 10 + 9 + … + 1 = 10 × 11 ÷ 2 = 55.',
+      ],
+      resposta: '55 execuções',
+    }),
+    eng_ohm: atividadeNumerica({
+      materia: 'Engenharias', titulo: 'Circuito em série',
+      pergunta: 'Uma fonte de 12 V alimenta dois resistores em série, de 4 Ω e 8 Ω. Qual é a corrente no circuito, em ampères? Informe apenas o número.',
+      placeholder: 'Somente o número · Ex.: 2', cor: '#c9772b', valor: 1,
+      passos: [
+        'Em série as resistências se somam: R = 4 + 8 = 12 Ω.',
+        'Pela Lei de Ohm, I = V ÷ R = 12 ÷ 12 = 1 A.',
+      ],
+      resposta: '1 A',
+    }),
+    eng_vazao: atividadeNumerica({
+      materia: 'Engenharias', titulo: 'Velocidade em uma tubulação',
+      pergunta: 'Uma tubulação conduz 0,02 m³/s de água e tem seção de 0,005 m². Qual é a velocidade média do escoamento, em m/s? Informe apenas o número.',
+      placeholder: 'Somente o número · Ex.: 3', cor: '#c9772b', valor: 4,
+      passos: [
+        'Pela equação da continuidade, Q = v × A.',
+        'v = Q ÷ A = 0,02 ÷ 0,005 = 4 m/s.',
+      ],
+      resposta: '4 m/s',
+    }),
+    bio_diluicao: atividadeNumerica({
+      materia: 'Biomedicina', titulo: 'Diluição de solução',
+      pergunta: 'Você tem 10 mL de uma solução a 2 mol/L e precisa diluí-la para 0,5 mol/L. Qual será o volume final, em mL? Informe apenas o número.',
+      placeholder: 'Somente o número · Ex.: 25', cor: '#b04a7a', valor: 40,
+      passos: [
+        'Na diluição, C₁ × V₁ = C₂ × V₂.',
+        'V₂ = (2 × 10) ÷ 0,5 = 40 mL.',
+      ],
+      resposta: '40 mL',
+    }),
+    bio_neubauer: atividadeNumerica({
+      materia: 'Biomedicina', titulo: 'Contagem na câmara de Neubauer',
+      pergunta: 'Na câmara de Neubauer você contou 100 células nos 4 quadrantes grandes (cada um com 0,1 µL). A amostra foi diluída 1:10. Quantas células há por µL na amostra original? Informe apenas o número.',
+      placeholder: 'Somente o número · Ex.: 1000', cor: '#b04a7a', valor: 2500,
+      passos: [
+        'Volume contado = 4 × 0,1 µL = 0,4 µL.',
+        'Células por µL na suspensão diluída = 100 ÷ 0,4 = 250.',
+        'Corrigindo a diluição 1:10: 250 × 10 = 2.500 células/µL.',
+      ],
+      resposta: '2.500 células/µL',
+    }),
+    fisio_karvonen: atividadeNumerica({
+      materia: 'Fisioterapia', titulo: 'Frequência cardíaca de treino (Karvonen)',
+      pergunta: 'Um paciente de 30 anos tem FC de repouso de 70 bpm. Usando FCmáx = 220 − idade e a fórmula de Karvonen, qual é a FC alvo para 60% de intensidade? Informe apenas o número.',
+      placeholder: 'Somente o número · Ex.: 130', cor: '#2b8a83', valor: 142,
+      passos: [
+        'FCmáx = 220 − 30 = 190 bpm.',
+        'FC de reserva = 190 − 70 = 120 bpm.',
+        'FC alvo = 70 + 0,60 × 120 = 142 bpm.',
+      ],
+      resposta: '142 bpm',
+    }),
+    fisio_adm: atividadeNumerica({
+      materia: 'Fisioterapia', titulo: 'Amplitude de movimento do joelho',
+      pergunta: 'Na goniometria, o joelho do paciente não estende totalmente (para em 10° de flexão) e flexiona até 125°. Qual é a amplitude de movimento total, em graus? Informe apenas o número.',
+      placeholder: 'Somente o número · Ex.: 120', cor: '#2b8a83', valor: 115,
+      passos: [
+        'A amplitude é a diferença entre a posição final e a inicial do movimento.',
+        'ADM = 125° − 10° = 115°.',
+      ],
+      resposta: '115°',
+    }),
+    vet_dose: atividadeNumerica({
+      materia: 'Medicina Veterinária', titulo: 'Dose de medicamento para um cão',
+      pergunta: 'Um cão de 15 kg precisa de 10 mg/kg de um medicamento com concentração de 50 mg/mL. Quantos mL devem ser administrados? Informe apenas o número.',
+      placeholder: 'Somente o número · Ex.: 2,5', cor: '#7a5a2f', valor: 3,
+      passos: [
+        'Dose total = 15 kg × 10 mg/kg = 150 mg.',
+        'Volume = 150 mg ÷ 50 mg/mL = 3 mL.',
+      ],
+      resposta: '3 mL',
+    }),
+    vet_hidratacao: atividadeNumerica({
+      materia: 'Medicina Veterinária', titulo: 'Déficit de hidratação',
+      pergunta: 'Um gato de 4 kg chegou com 8% de desidratação. Qual é o déficit de líquido, em mL? (Use déficit = peso × % de desidratação.) Informe apenas o número.',
+      placeholder: 'Somente o número · Ex.: 250', cor: '#7a5a2f', valor: 320,
+      passos: [
+        'Déficit (L) = 4 kg × 0,08 = 0,32 L.',
+        '0,32 L = 320 mL.',
+      ],
+      resposta: '320 mL',
+    }),
   };
+  // folha de desafio em cima de uma mesa/bancada de laboratório
+  function folhaDesafio(host, atividadeId, x, y, z, px, py) {
+    const atividade = ATIVIDADES_AULA[atividadeId];
+    if (!atividade) throw new Error('Atividade não encontrada: ' + atividadeId);
+    return Object.assign(
+      sobre(host, 'atividade-aula', x, y, { atividadeId, drawIso: desenharFolhaAtividade, drawZ: z, isoH: z + 4 }),
+      { id: host + '-DESAFIO-' + atividadeId },
+      ver('Resolver desafio · ' + atividade.materia, 'Desafio de ' + atividade.materia + ': informe sua resposta e some pontos no ranking.'),
+      ponto(px == null ? x * T + 8 : px, py == null ? y * T + 8 : py),
+    );
+  }
   function fecharAtividade(game) {
     const panel = document.getElementById('atividadePanel');
     if (panel) panel.classList.remove('is-open');
@@ -2331,17 +2471,63 @@
     passos.replaceChildren();
     resposta.textContent = '';
     resultado.hidden = true;
-    conferir.onclick = () => {
-      const texto = entrada.value.trim();
-      const correta = texto && atividade.validar(texto);
+    // Trivento: pontos e ranking (desafios.js)
+    const D = DL.Desafios, info = D && D.info(item.atividadeId);
+    const nivel = panel.querySelector('.atividade__nivel');
+    const textoEstado = () => {
+      if (!info) return 'Desafio · nível universitário';
+      const cab = 'Desafio · ' + DL.nomeCurso(info.curso) + ' · ' + info.pontos + ' pts';
+      if (!DL.Perfil || !DL.Perfil.atual()) return cab + ' · cadastre-se para pontuar';
+      const st = D.estado(item.atividadeId);
+      if (st === 'concluido') return cab + ' · ✓ concluído';
+      if (st === 'revelado') return cab + ' · resolução vista (não pontua mais)';
+      if (st === 'bloqueado') return cab + ' · tentativas esgotadas';
+      return cab + ' · ' + D.tentativasRestantes(item.atividadeId) + ' tentativas';
+    };
+    if (nivel) nivel.textContent = textoEstado();
+    resolver.textContent = info && D.estado(item.atividadeId) === 'aberto' && DL.Perfil && DL.Perfil.atual()
+      ? 'Ver resolução (perde os pontos)' : 'Calcular automaticamente';
+    const mostrar = (correta, texto, extra) => {
       feedback.className = 'atividade__feedback ' + (correta ? 'is-correct' : 'is-try');
-      feedback.textContent = correta
-        ? 'Resposta correta! Se quiser, confira o desenvolvimento no cálculo automático.'
-        : texto ? 'Ainda não bate. Revise seus passos ou use o cálculo automático quando precisar.'
-          : 'Digite uma resposta final para conferir.';
+      feedback.textContent = (correta
+        ? 'Resposta correta!'
+        : texto ? 'Ainda não bate. Revise seus passos.'
+          : 'Digite uma resposta final para conferir.') + (extra || '');
       feedback.hidden = false;
     };
+    conferir.onclick = async () => {
+      const texto = entrada.value.trim();
+      let correta = !!(texto && atividade.validar(texto));
+      if (!info || !texto) return mostrar(correta, texto);
+      conferir.disabled = true;
+      let r;
+      try { r = await D.responder(item.atividadeId, texto, correta); } finally { conferir.disabled = false; }
+      if (!panel.classList.contains('is-open')) return; // fechou enquanto o servidor respondia
+      if (r.motivo === 'ok' || r.motivo === 'erro') correta = r.motivo === 'ok'; // no modo supabase, quem decide é o servidor
+      let extra = '';
+      if (r.motivo === 'ok') {
+        extra = ' +' + r.pontos + ' pontos em ' + DL.nomeCurso(r.curso) + '! (R para ver o ranking)';
+        game.toast('+' + r.pontos + ' pts · ' + DL.nomeCurso(r.curso), 'ok');
+        if (DL.sfx) DL.sfx.blip();
+      } else if (r.motivo === 'erro') {
+        extra = r.restantes > 0 ? ' Restam ' + r.restantes + ' tentativas valendo pontos.' : ' As tentativas valendo pontos acabaram.';
+      } else if (r.motivo === 'sem-perfil' && correta) extra = ' Faça o cadastro para esse acerto valer pontos.';
+      else if (r.motivo === 'revelado' && correta) extra = ' (Sem pontos: a resolução já tinha sido vista.)';
+      else if (r.motivo === 'bloqueado' && correta) extra = ' (Sem pontos: as tentativas acabaram.)';
+      else if (r.motivo === 'falha') extra = ' (Sem conexão com o servidor: a pontuação não foi registrada. Tente de novo.)';
+      if (nivel) nivel.textContent = textoEstado();
+      mostrar(correta, texto, extra);
+      if (correta && r.motivo === 'sem-perfil') {
+        setTimeout(() => { fecharAtividade(game); DL.Perfil.abrirCadastro('Você acertou! Cadastre-se para os próximos acertos valerem pontos no ranking.'); }, 1400);
+      }
+    };
     resolver.onclick = () => {
+      if (info && D.estado(item.atividadeId) === 'aberto' && DL.Perfil && DL.Perfil.atual()) {
+        if (!window.confirm('Ver a resolução faz este desafio deixar de valer pontos. Continuar?')) return;
+        D.revelar(item.atividadeId);
+        if (nivel) nivel.textContent = textoEstado();
+        resolver.textContent = 'Calcular automaticamente';
+      }
       const solucao = atividade.resolver();
       passos.replaceChildren(...solucao.passos.map((texto) => {
         const passo = document.createElement('li');
@@ -2482,6 +2668,18 @@
     K.box(g, x0 + 8, y0 + 5, x0 + 17, y0 + 9, z, z + 1,
       { s: '#9ca4a7', e: '#777f83', t: '#d8dcdd' });
     return caixaTela(x0, y0, x1, y1, 0, z + 2);
+  }
+  // bandeja de mudas (minigame de Agronomia): caixa de madeira com mudinhas verdes e uma plaquinha
+  function desenharBandejaMudas(g, sc, e) {
+    const K = DL.isoKit, cx = e.px + 8, cy = e.py + 8, z = e.drawZ || 20;
+    K.isoT(g, sc);
+    K.box(g, cx - 9, cy - 5, cx + 9, cy + 5, z, z + 3, { s: '#8a5a32', e: '#6b4325', t: '#5a3a1e' });
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
+      const x = cx - 7 + i * 4.5, y = cy - 3 + j * 4.5;
+      K.box(g, x, y, x + 2, y + 2, z + 3, z + 5 + ((i + j) % 2), { s: '#2f7a2a', e: '#24611f', t: '#5fbf45' });
+    }
+    K.box(g, cx + 6, cy + 3, cx + 9, cy + 4, z + 3, z + 9, { s: '#e9e2c8', e: '#cfc7aa', t: '#f6f0da' });
+    return caixaTela(cx - 9, cy - 5, cx + 9, cy + 5, 0, z + 10);
   }
   function desenharFolhaAtividade(g, sc, e) {
     const K = DL.isoKit, cx = e.px + 8, cy = e.py + 8, z = e.drawZ || 17;
@@ -3013,6 +3211,10 @@
         if (e.kind === 'microscopio') return abrirMicroscopio(game, e);
         if (e.anatomiaId || e.kind === 'modelo-veterinario') return abrirModeloAnatomico(game, e);
         if (e.kind === 'equipamento-engenharia') return abrirEquipamentoEngenharia(game, e);
+        if (e.kind === 'minigame') {
+          if (DL.sfx) DL.sfx.blip();
+          return DL.Minigame.abrir(e.minigameId, game);
+        }
         if (e.kind === 'atividade-aula') {
           if (DL.sfx) DL.sfx.blip();
           return abrirAtividade(game, e);
