@@ -47,3 +47,24 @@
   .tk__lado { padding: 0 14px 14px; }
   .tk__cartaoCorpo { grid-template-columns: 1fr 1fr; }
 }
+
+/* o aviso de embarque (texto do alto-falante), em cima, no meio */
+.ap-aviso { position: fixed; left: 50%; top: 18px; z-index: 30; display: flex; align-items: center; gap: 12px; max-width: min(640px, calc(100vw - 32px));
+  padding: 10px 14px; border: 1px solid var(--rosa); border-radius: 8px; background: rgba(13, 15, 22, 0.92); color: #fff;
+  box-shadow: 0 0 22px rgba(254, 1, 120, 0.25); transform: translate(-50%, -12px); opacity: 0; pointer-events: none; transition: opacity 0.35s, transform 0.35s; }
+.ap-aviso.is-on { opacity: 1; transform: translate(-50%, 0); }
+.ap-aviso p { margin: 0; font-size: 13px; line-height: 1.45; }
+.ap-aviso__icone { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--rosa); position: relative; animation: ap-som 0.9s ease-in-out infinite; }
+.ap-aviso__icone::before { content: ""; position: absolute; left: 6px; top: 7px; width: 4px; height: 8px; background: #fff; box-shadow: 4px -2px 0 -1px #fff, 4px 2px 0 -1px #fff; }
+@keyframes ap-som { 50% { box-shadow: 0 0 0 5px rgba(254, 1, 120, 0.25); } }
+.in-cutscene .ap-aviso, .menu-on .ap-aviso { display: none; }
+@media (max-width: 720px) { .ap-aviso { top: 8px; } .ap-aviso p { font-size: 12px; } }
+
+/* a cabine (cabine.js): as falas da comissária em legenda, embaixo, acima da barra de cinema */
+.cab-legenda { position: fixed; left: 50%; bottom: calc(7vh + 16px); z-index: 30; display: grid; gap: 2px; max-width: min(720px, calc(100vw - 32px));
+  padding: 10px 16px; border-left: 3px solid var(--rosa); background: rgba(13, 15, 20, 0.8); color: #fff; text-align: left;
+  transform: translate(-50%, 6px); opacity: 0; pointer-events: none; transition: opacity 0.3s, transform 0.3s; }
+.cab-legenda.is-on { opacity: 1; transform: translate(-50%, 0); }
+.cab-legenda b { font-weight: 400; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rosa-claro); }
+.cab-legenda span { font-size: 15px; line-height: 1.4; }
+@media (max-width: 720px) { .cab-legenda span { font-size: 13px; } }

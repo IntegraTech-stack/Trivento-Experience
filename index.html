@@ -303,6 +303,8 @@
   <script src="assets/js/engine/camera-mobile.js?v=camera-mobile-3"></script>
   <script src="assets/js/engine/world.js"></script>
   <script src="assets/js/game.js?v=baloes-1"></script>
+  <!-- o progresso do jogador (unidades liberadas); hoje no localStorage, depois no Supabase -->
+  <script src="assets/js/progresso.js"></script>
   <script src="assets/js/ui/rack-panel.js"></script>
   <script src="assets/js/ui/terminal.js"></script>
   <script src="assets/js/ui/monitor.js"></script>
@@ -335,14 +337,16 @@
   <script src="assets/js/maps/rua.js?v=baloes-1"></script>
   <script src="assets/js/maps/datalab-saida.js?v=dominio-2"></script>
   <script src="assets/js/maps/faculdade-natal.js"></script>
-  <!-- o começo do jogo: o aeroporto (jogável) e o voo (cena, do Thiago), que termina no filme do lago -->
+  <!-- o começo do jogo: aeroporto (jogável) → pista (decolagem) → cabine (dentro do avião) → voo (do Thiago) → lago -->
   <script src="assets/js/maps/aeroporto.js"></script>
+  <script src="assets/js/maps/pista.js"></script>
+  <script src="assets/js/maps/cabine.js"></script>
   <script src="assets/js/maps/voo.js"></script>
   <!-- o menu inicial (depois do voo: ele usa o céu e as nuvens do menu) -->
   <script src="assets/js/ui/menu.js"></script>
   <script>
-    // o jogo começa no aeroporto: menu → aeroporto → voo → filme do lago → ...
-    // para testar um mapa direto: index.html?mapa=aeroporto (ou voo, lago, abertura, rua, faculdade, datalab)
+    // o jogo começa no aeroporto: menu → aeroporto → pista → cabine → voo → filme do lago → ...
+    // para testar um mapa direto: index.html?mapa=aeroporto (ou pista, cabine, voo, lago, abertura, rua, faculdade, datalab)
     // sem ?mapa o jogo abre no menu inicial, com o aeroporto sendo montado por trás; ?menu=0 pula o menu
     const url = new URLSearchParams(location.search), pedido = url.get('mapa');
     const comecar = () => DL.game.loadMap(DL.MAPS[pedido] ? pedido : 'aeroporto');

@@ -1,19 +1,24 @@
-/* Venti Experience — o AEROPORTO (o novo começo do jogo), à tarde.
+/* Venti Experience — o AEROPORTO (o novo começo do jogo), à tarde. Só o saguão: fora dele, o céu da tarde
+   (como a faculdade, que flutua no escuro).
    O jogador anda pelo saguão (parte jogável), faz o check-in no balcão da Trivento Educação, escolhe o
-   destino num mapa do Brasil (só Canaã dos Carajás está acesa; Altamira, Lorena e a unidade 4 ficam
-   apagadas, "em breve") e compra a passagem. Depois vai ao Portão 1 e aperta E: vira CENA (barras de
-   cinema, sem controle): ele entra na ponte de embarque, a ponte recolhe e o avião branco da Trivento
-   Educação sai. A viagem continua em voo.js (o voo até as nuvens do filme do lago).
+   destino num mapa do Brasil (acendem as unidades liberadas em DL.Progresso: no começo só Canaã dos
+   Carajás) e compra a passagem. Toca o aviso de embarque; ele vai ao Portão 1 e aperta E: cena curta de
+   perto (barras de cinema, sem controle), ele passa pela porta de vidro, a tela escurece e vai para a pista.
+
+   O saguão tem vida: o painel de partidas com letras que viram (split-flap) e relógio andando, a fila que
+   anda de verdade (quem termina no guichê pega a mala e vai para o portão), alguém atrasado correndo, o
+   funcionário da limpeza com o carrinho e uma criança com o balão da Trivento atrás da mãe.
 
    Como a rua (rua.js): cada peça é pintada UMA vez num sprite isométrico e cada quadro só copia.
-   Tudo desenhado por código, sem imagens, no estilo do DataLab.
+   Tudo desenhado por código, sem imagens, no estilo do DataLab. O avião e as peças de pátio (fazAviao,
+   fazSombraAviao, fazTrator, fazCone, fazGerador) ficam aqui e saem em DL.Aeroporto para a pista (pista.js).
 
-   Letras do mapa: H saguão · F vidraça · U portão (vidro) · W pátio dos aviões · Y borda
+   Letras do mapa: H saguão · F vidraça · U porta de vidro · Y borda (fora do saguão)
    (letras que nenhum outro mapa usa: DL.FLOORS e DL.SOLID_TILES são de todos os mapas. A borda era
    Z, mas a rua já usa Z; se uma letra daqui já estiver registrada, aparece um aviso no console.)
 
-   Ligação com o voo (voo.js, do Thiago): no fim da cena do embarque este mapa chama game.goTo('voo');
-   o voo, quando termina, carrega o 'lago'. O número do voo fica em DL.Viagem (lido pelo voo). */
+   A sequência: aeroporto → pista.js (taxiamento e decolagem) → cabine.js (dentro do avião) → voo.js (do
+   Thiago) → lago.js. Cada um só chama game.goTo do próximo. O número do voo fica em DL.Viagem. */
 (function () {
   'use strict';
   const DL = window.DL, T = DL.T, R = DL.R, hash = DL.hash, K = DL.isoKit, A = DL.Arte;
@@ -40,32 +45,33 @@
   /* ------------------------------------------------------------------ */
   /* Layout (tiles de 16 px)                                             */
   /* ------------------------------------------------------------------ */
-  const W = 40, H = 46;
+  const W = 30, H = 19;                            // só o saguão (e as vidraças da frente e da direita)
   const SALAO = { x0: 1, y0: 2, x1: 29, y1: 18 };  // o saguão: x 1..28, y 2..17
   const PORTAO = { x0: 24, x1: 26 };               // o vão do Portão 1 na vidraça de baixo (tiles 24 e 25)
+  const ENTRADA = { x0: 4, x1: 6 };                // a porta de entrada do saguão (tiles 4 e 5), por onde chega gente
   const VY = SALAO.y1 * T, VX = SALAO.x1 * T;      // a linha da vidraça de baixo (y) e a da direita (x)
   const HP = 76;                                   // a altura das paredes do fundo (o saguão é alto)
   const HV = 34;                                   // a altura da vidraça da frente (cortada, como na faculdade)
+  const PORTA_X = { portao: PORTAO.x0 * T, entrada: ENTRADA.x0 * T }; // onde começa cada porta de vidro (px)
   function letra(tx, ty) {
     if (tx < 0 || ty < 0 || tx >= W || ty >= H) return 'Y';
     if (tx >= SALAO.x0 && tx < SALAO.x1 && ty >= SALAO.y0 && ty < SALAO.y1) return 'H';
-    if (ty === SALAO.y1 && tx >= SALAO.x0 && tx <= SALAO.x1) return tx >= PORTAO.x0 && tx < PORTAO.x1 ? 'U' : 'F';
+    const porta = (tx >= PORTAO.x0 && tx < PORTAO.x1) || (tx >= ENTRADA.x0 && tx < ENTRADA.x1);
+    if (ty === SALAO.y1 && tx >= SALAO.x0 && tx <= SALAO.x1) return porta ? 'U' : 'F';
     if (tx === SALAO.x1 && ty >= SALAO.y0 && ty < SALAO.y1) return 'F';
-    if (tx < SALAO.x0 && ty <= SALAO.y1) return 'Y';
-    if (ty < SALAO.y0 && tx <= SALAO.x1) return 'Y';
-    return 'W';
+    return 'Y';
   }
   const ROWS = [];
   for (let y = 0; y < H; y++) { let s = ''; for (let x = 0; x < W; x++) s += letra(x, y); ROWS.push(s); }
   const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 'Y' : ROWS[y][x]);
-  const LETRAS = ['H', 'F', 'U', 'W', 'Y'];
+  const LETRAS = ['H', 'F', 'U', 'Y'];
   for (const k of LETRAS) if (DL.FLOORS[k] || DL.SOLID_TILES[k]) console.warn('aeroporto.js: a letra "' + k + '" já é usada por outro mapa (DL.FLOORS / DL.SOLID_TILES)');
-  Object.assign(DL.SOLID_TILES, { F: 1, U: 1, W: 1, Y: 1 });
+  Object.assign(DL.SOLID_TILES, { F: 1, U: 1, Y: 1 });
   for (const k of LETRAS) DL.FLOORS[k] = (g, px, py) => R(g, px, py, T, T, '#cfc8bb'); // (só até pintaChao pintar o chão de verdade)
 
-  // o avião (px do mundo): cauda em -x, nariz em +x, parado ao lado da ponte de embarque
+  // o avião (px do mundo, como ele era desenhado ao lado do saguão): cauda em -x, nariz em +x.
+  // Não aparece mais aqui; a pista (pista.js) usa o sprite pronto e o desloca (DL.Aeroporto.poe).
   const AV = { xt: 36, x0: 80, x1: 410, xn: 456, yc: 496, hw: 20, zb: 22, zt: 68 };
-  const PONTE = { x0: 386, x1: 414, y0: 290, yLiga: AV.yc - AV.hw, ySolta: AV.yc - AV.hw - 34, z0: 20, z1: 48 };
 
   /* ------------------------------------------------------------------ */
   /* Ajudas de desenho                                                   */
@@ -140,44 +146,18 @@
   DL.logoTrivento = logo;
 
   /* ------------------------------------------------------------------ */
-  /* O chão: saguão (pedra polida), pátio (concreto) e as faixas          */
+  /* O chão: só o saguão (pedra polida); fora dele fica transparente e aparece o céu da tarde (background) */
   /* ------------------------------------------------------------------ */
   const PISO = ['#ddd6ca', '#d7d0c3', '#e1dacf', '#d3ccbf'];
-  const PATIO = ['#c2bcb0', '#bbb5a9', '#c6c0b4'];
   function pintaChao(c) {
     const g = c.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-    R(g, 0, 0, c.width, c.height, '#1b1d24');
-    // pátio: placas de concreto de 64 px com juntas e manchas
-    for (let by = 0; by < H * T; by += 64) for (let bx = 0; bx < W * T; bx += 64) {
-      R(g, bx, by, 64, 64, PATIO[Math.floor(hash(bx * 7 + by * 13) * PATIO.length)]);
-      R(g, bx, by, 64, 1, '#a9a397'); R(g, bx, by, 1, 64, '#a9a397');
-      for (let i = 0; i < 26; i++) { const a = hash(bx + by * 3 + i * 17), b = hash(bx * 5 + by + i * 31); R(g, bx + Math.floor(a * 64), by + Math.floor(b * 64), 1, 1, i % 3 ? '#b3ada1' : '#cbc5b9'); }
-    }
-    // manchas de óleo / pneu, bem fracas
-    for (let i = 0; i < 40; i++) {
-      const x = 20 + hash(i * 19 + 3) * (W * T - 40), y = VY + 40 + hash(i * 23 + 7) * (H * T - VY - 60), r = 4 + hash(i * 5) * 10;
-      g.fillStyle = 'rgba(70,62,55,0.07)'; g.beginPath(); g.ellipse(x, y, r * 1.6, r, 0, 0, Math.PI * 2); g.fill();
-    }
-    // a via de serviço colada na vidraça (asfalto, tracejado branco)
-    R(g, 0, VY + 4, W * T, 30, '#5f6066'); R(g, VX + 4, 0, 34, VY + 4, '#5f6066');
-    for (let x = 0; x < W * T; x += 14) R(g, x, VY + 18, 7, 1, '#e9e7e2');
-    for (let y = 0; y < VY; y += 14) R(g, VX + 20, y, 1, 7, '#e9e7e2');
-    R(g, 0, VY + 33, W * T, 1, '#e9e7e2'); R(g, VX + 37, 0, 1, VY + 33, '#e9e7e2');
-    for (let x = 0; x < W * T; x += 3) if (hash(x * 3) > 0.5) R(g, x, VY + 4 + Math.floor(hash(x) * 29), 1, 1, '#66676d');
-    // a posição do avião: linha amarela de centro, barra de parada, a área de segurança tracejada em vermelho
-    R(g, 0, AV.yc - 1, 476, 2, '#e9b52e');
-    R(g, 474, AV.yc - 12, 2, 24, '#e9b52e'); R(g, 466, AV.yc - 12, 10, 2, '#e9b52e');
-    const tracejado = (x0, y0, x1, y1) => { const L = Math.hypot(x1 - x0, y1 - y0); for (let d = 0; d < L; d += 10) R(g, x0 + ((x1 - x0) * d) / L, y0 + ((y1 - y0) * d) / L, x1 === x0 ? 2 : 6, y1 === y0 ? 2 : 6, '#c8402e'); };
-    tracejado(24, 346, 520, 346); tracejado(24, 654, 520, 654); tracejado(24, 346, 24, 654); tracejado(520, 346, 520, 654);
-    txt(g, '1', 488, 470, 4, '#e9b52e');
-    // o saguão: pedra polida em placas de 32 px
-    for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
-      const ch = at(tx, ty);
-      if (ch !== 'H' && ch !== 'F' && ch !== 'U') continue;
-      R(g, tx * T, ty * T, T, T, '#d8d1c4');
-    }
+    g.clearRect(0, 0, c.width, c.height);
+    // o piso vai até a linha das vidraças (por baixo delas), nem um pixel para fora
+    g.save();
+    g.beginPath(); g.rect(SALAO.x0 * T, SALAO.y0 * T, VX + 3 - SALAO.x0 * T, VY + 3 - SALAO.y0 * T); g.clip();
+    // pedra polida em placas de 32 px
     for (let by = SALAO.y0 * T; by < (SALAO.y1 + 1) * T; by += 32) for (let bx = SALAO.x0 * T; bx < (SALAO.x1 + 1) * T; bx += 32) {
       const cor = PISO[Math.floor(hash(bx * 31 + by * 17) * PISO.length)];
       R(g, bx, by, 32, 32, cor);
@@ -192,7 +172,7 @@
     // o sol da tarde entra pela vidraça (de baixo e da direita): faixas inclinadas, com a sombra dos montantes
     for (let y = VY - 76; y < VY; y++) for (let x = SALAO.x0 * T; x < VX; x++) {
       const d = VY - y, src = x + d * 0.9, k = ((src % 32) + 32) % 32;
-      if (k < 3 || (src >= 384 && src < 416)) continue;
+      if (k < 3) continue;
       const q = Math.max(0, 1 - d / 76), a = 0.3 * q * q;
       if (a > 0.01) R(g, x, y, 1, 1, 'rgba(255,198,120,' + a.toFixed(3) + ')');
     }
@@ -204,6 +184,7 @@
     }
     // a sombra das paredes altas no chão, junto delas
     for (let i = 0; i < 10; i++) { R(g, SALAO.x0 * T, SALAO.y0 * T + i, VX - SALAO.x0 * T, 1, 'rgba(60,40,30,' + (0.18 - i * 0.018).toFixed(3) + ')'); R(g, SALAO.x0 * T + i, SALAO.y0 * T, 1, VY - SALAO.y0 * T, 'rgba(60,40,30,' + (0.18 - i * 0.018).toFixed(3) + ')'); }
+    g.restore();
   }
 
   /* ------------------------------------------------------------------ */
@@ -224,21 +205,80 @@
     // rodapé de aço escovado
     R(g, 0, HP - 6, w, 1, '#ffffff'); R(g, 0, HP - 5, w, 4, '#a9afb8'); R(g, 0, HP - 1, w, 1, '#7d8590');
   }
-  function painelPartidas(g, x, y) {
-    const w = 132, h = 50;
-    R(g, x - 2, y - 2, w + 4, h + 4, '#2a2f38'); R(g, x - 2, y + h + 2, w + 4, 1, '#151820');
-    R(g, x, y, w, h, '#0d1320');
-    R(g, x, y, w, 10, '#15203a');
-    txt(g, 'PARTIDAS', x + 4, y + 3, 1, '#ffc285');
-    txt(g, '16:40', x + w - 23, y + 3, 1, '#ffc285');
-    const linhas = [['CANAÃ DOS CARAJÁS', 'EMBARQUE', '#ffd27a', '#7ee0a1'], ['ALTAMIRA', 'EM BREVE', '#58627a', '#58627a'], ['LORENA', 'EM BREVE', '#58627a', '#58627a'], [UNIDADE_4.cidade.toUpperCase(), 'EM BREVE', '#58627a', '#58627a']];
-    linhas.forEach((l, i) => {
-      const ly = y + 15 + i * 9;
-      if (i === 0) R(g, x + 1, ly - 3, w - 2, 9, '#2a1430');
-      txt(g, l[0], x + 4, ly, 1, l[2]);
-      txt(g, l[1], x + w - 4 - txtW(l[1], 1), ly, 1, l[3]);
+  /* O painel de partidas, com letras que viram (split-flap). Não fica pintado na parede: é um objeto à
+     parte (PAINEL), redesenhado numa imagem pequena só quando alguma letra vira, e colado na parede. */
+  const FLAP = ' ABCDEFGHIJKLMNOPQRSTUVWXYZÁÃÇ0123456789:-'; // a ordem das plaquinhas no tambor
+  const PW = 132, PH = 50, CEL = 4, PASSO_FLAP = 0.045;
+  const COR = { amarelo: '#ffd27a', verde: '#7ee0a1', apagado: '#58627a', destino: '#ffd27a', titulo: '#ffc285' };
+  const PAINEL = { c: null, g: null, fil: [], relogio: null, status: null, suja: true, min: 16 * 60 + 40, tMin: 0 };
+  // uma fileira de plaquinhas: x, y (px no painel), quantas letras, cor, alinhamento
+  function fileira(x, y, n, cor, dir) { return { x, y, n, cor, dir, cel: Array.from({ length: n }, () => ({ cur: 0, tgt: 0, w: 0, acc: 0, vira: 0 })) }; }
+  // muda o texto da fileira: só as letras que mudam viram, em cascata da esquerda para a direita
+  function escreve(f, s, atraso) {
+    s = s.toUpperCase().slice(0, f.n);
+    s = f.dir ? s.padStart(f.n) : s.padEnd(f.n);
+    f.cel.forEach((c, i) => {
+      const k = Math.max(0, FLAP.indexOf(s[i]));
+      if (k !== c.tgt || atraso != null) { c.tgt = k; c.w = (atraso || 0) + i * 0.035; c.acc = 0; }
     });
-    for (let j = y + 11; j < y + h; j += 2) R(g, x, j, w, 1, 'rgba(255,255,255,0.025)'); // linhas de tela
+  }
+  const hora = (m) => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  function montaPainel() {
+    if (!PAINEL.c) { PAINEL.c = DL.mk(PW + 4, PH + 5); PAINEL.g = PAINEL.c.getContext('2d'); }
+    const fil = [], lib = DL.Progresso ? DL.Progresso.liberadas() : ['canaa'];
+    UNIDADES.forEach((u, i) => {
+      const y = 15 + i * 9, ativa = u.id === 'canaa';
+      const dest = fileira(4, y, 18, ativa || lib.includes(u.id) ? COR.destino : COR.apagado);
+      const st = fileira(PW - 4 - 8 * CEL, y, 8, ativa ? COR.amarelo : COR.apagado, true);
+      dest.txt = u.cidade; st.txt = ativa ? (DL.Aeroporto && DL.Aeroporto.st.passagem ? 'EMBARQUE' : 'CHECK-IN') : 'EM BREVE';
+      if (ativa) PAINEL.status = st;
+      fil.push(dest, st);
+    });
+    PAINEL.relogio = fileira(PW - 4 - 5 * CEL, 3, 5, COR.titulo);
+    PAINEL.relogio.txt = hora(PAINEL.min);
+    fil.push(PAINEL.relogio);
+    PAINEL.fil = fil;
+    // ao entrar, todas as plaquinhas começam em branco e viram uma vez até o texto
+    fil.forEach((f, i) => escreve(f, f.txt, 0.5 + Math.floor(i / 2) * 0.22));
+    PAINEL.suja = true;
+  }
+  function viraPainel(dt) {
+    PAINEL.tMin += dt;
+    if (PAINEL.tMin >= 6) { PAINEL.tMin -= 6; PAINEL.min++; escreve(PAINEL.relogio, hora(PAINEL.min)); } // o relógio anda (1 min a cada 6 s)
+    for (const f of PAINEL.fil) for (const c of f.cel) {
+      if (c.vira > 0) { c.vira -= dt; if (c.vira <= 0) PAINEL.suja = true; }
+      if (c.cur === c.tgt) continue;
+      if (c.w > 0) { c.w -= dt; continue; }
+      c.acc += dt;
+      while (c.acc >= PASSO_FLAP && c.cur !== c.tgt) { c.cur = (c.cur + 1) % FLAP.length; c.acc -= PASSO_FLAP; c.vira = PASSO_FLAP * 0.8; PAINEL.suja = true; }
+    }
+  }
+  function pintaPainel() {
+    const g = PAINEL.g, x = 2, y = 2;
+    R(g, 0, 0, PW + 4, PH + 4, '#2a2f38'); R(g, 0, PH + 4, PW + 4, 1, '#151820');
+    R(g, x, y, PW, PH, '#0d1320');
+    R(g, x, y, PW, 10, '#15203a');
+    txt(g, 'PARTIDAS', x + 4, y + 3, 1, COR.titulo);
+    R(g, x + 1, y + 12, PW - 2, 9, '#2a1430'); // a linha de Canaã dos Carajás, destacada
+    for (const f of PAINEL.fil) f.cel.forEach((c, i) => {
+      const cx = x + f.x + i * CEL, cy = y + f.y;
+      R(g, cx, cy - 1, 3, 7, '#141b2b');                            // a plaquinha
+      const ch = FLAP[c.cur];
+      if (ch !== ' ') txt(g, ch, cx, cy, 1, f.cor);
+      R(g, cx, cy + 2, 3, 1, 'rgba(0,0,0,0.45)');                   // o corte no meio (onde a plaquinha dobra)
+      if (c.vira > 0) R(g, cx, cy - 1, 3, 3, 'rgba(255,255,255,0.22)'); // virando: a metade de cima brilha
+    });
+    for (let j = y + 11; j < y + PH; j += 2) R(g, x, j, PW, 1, 'rgba(255,255,255,0.025)'); // linhas de tela
+    PAINEL.suja = false;
+  }
+  function desenhaPainel(g, sc) {
+    if (!PAINEL.c) return null;
+    if (PAINEL.suja) pintaPainel();
+    // na parede de trás (y = 32), onde a imagem da parede tinha o painel (imagem x 16.., y 14..)
+    K.setMap(g, sc, [SALAO.x0 * T + 16, 32.1, HP - 14], [1, 0, 0], [0, 0, -1]);
+    g.drawImage(PAINEL.c, 0, 0);
+    K.isoT(g, sc);
+    return null;
   }
   function posterCanaa(g, x, y) {
     const w = 84, h = 46;
@@ -257,7 +297,7 @@
     const w = VX - SALAO.x0 * T; // 448
     const img = plana(w, HP, (g) => {
       forro(g, w);
-      painelPartidas(g, 18, 16);
+      // (o painel de partidas fica em x 16..152, y 14..69: é o objeto PAINEL, com letras que viram)
       // o letreiro da Trivento Educação em cima do balcão do check-in (balcão: x 176..320 → imagem 160..304)
       const bx = 150, bw = 164;
       R(g, bx, 14, bw, 18, ROSA); R(g, bx, 14, bw, 1, ROSA_CLARO); R(g, bx, 31, bw, 1, ROSA_ESC);
@@ -313,8 +353,9 @@
   function fazVidracaS() {
     return isoSpr(SALAO.x0 * T, VY - 2, VX + 4, VY + 4, HV + 2, 2, (o, g) => {
       const y0 = VY - 2, y1 = VY + 2;
+      const vao = (x) => x === PORTA_X.portao || x === PORTA_X.entrada; // os vãos das portas (cada porta é outro objeto)
       for (let x = SALAO.x0 * T; x < VX; x += 32) {
-        if (x >= 384 && x < 416) continue; // o vão do portão (a porta é outro objeto)
+        if (vao(x)) continue;
         K.poly(g, [[x, y1, 3], [x + 32, y1, 3], [x + 32, y1, HV - 3], [x, y1, HV - 3]], 'rgba(176,208,238,0.16)', false);
         K.line(g, [x + 6, y1, HV - 6], [x + 11, y1, HV - 16], 'rgba(255,255,255,0.38)');
         K.line(g, [x + 9, y1, HV - 6], [x + 12, y1, HV - 12], 'rgba(255,255,255,0.22)');
@@ -323,8 +364,9 @@
         const pilar = (x - SALAO.x0 * T) % 128 === 0;
         K.box(g, x - (pilar ? 2 : 1), y0, x + (pilar ? 2 : 1), y1, 0, HV, pilar ? PILAR : ALU);
       }
-      K.box(g, SALAO.x0 * T, y0, 384, y1, 0, 3, { s: '#4a505b', e: '#353a43', t: '#6b717b' });
-      K.box(g, 416, y0, VX, y1, 0, 3, { s: '#4a505b', e: '#353a43', t: '#6b717b' });
+      // a soleira escura, interrompida nas portas
+      const cortes = [SALAO.x0 * T, PORTA_X.entrada, PORTA_X.entrada + 32, PORTA_X.portao, PORTA_X.portao + 32, VX];
+      for (let i = 0; i < cortes.length; i += 2) K.box(g, cortes[i], y0, cortes[i + 1], y1, 0, 3, { s: '#4a505b', e: '#353a43', t: '#6b717b' });
       K.box(g, SALAO.x0 * T, y0, VX + 2, y1, HV - 3, HV, { s: '#e9ecef', e: '#b9c0c9', t: '#ffffff' });
     });
   }
@@ -343,10 +385,11 @@
       K.box(g, x0, SALAO.y0 * T, x1, VY, HV - 3, HV, { s: '#e9ecef', e: '#b9c0c9', t: '#ffffff' });
     });
   }
-  // a porta de vidro de correr do Portão 1 (e.open de 0 a 1), com a placa rosa em cima
+  // uma porta de vidro de correr (e.open de 0 a 1) num vão da vidraça da frente (e.x0); a do Portão 1
+  // tem a placa rosa com o "1" em cima, a da entrada uma placa escura
   function desenhaPorta(g, sc, e) {
     K.isoT(g, sc);
-    const y1 = VY + 2, x0 = 384, L = 32, Hd = 30, d = clamp(e.open || 0, 0, 1) * 13;
+    const y1 = VY + 2, x0 = e.x0, L = 32, Hd = 30, d = clamp(e.open || 0, 0, 1) * 13;
     const P = (u, z) => [x0 + u, y1, z];
     for (const [a, b] of [[2 - d, 16 - d], [16 + d, L - 2 + d]]) {
       K.poly(g, [P(a, 1), P(b, 1), P(b, Hd), P(a, Hd)], 'rgba(176,208,238,0.22)', false);
@@ -356,9 +399,14 @@
     K.box(g, x0, VY - 2, x0 + 2, y1, 0, HV, ALU);
     K.box(g, x0 + L - 2, VY - 2, x0 + L, y1, 0, HV, ALU);
     K.box(g, x0, VY - 2, x0 + L, y1, Hd, HV, ALU);
-    K.box(g, x0 + 10, VY - 1, x0 + 22, y1, HV + 1, HV + 8, { s: ROSA, e: ROSA_ESC, t: ROSA_CLARO });
-    K.line(g, [x0 + 15, y1 + 0.1, HV + 6], [x0 + 15, y1 + 0.1, HV + 3], '#ffffff');
-    K.line(g, [x0 + 16, y1 + 0.1, HV + 6], [x0 + 16, y1 + 0.1, HV + 3], '#ffffff');
+    if (e.id === 'PORTAO') {
+      K.box(g, x0 + 10, VY - 1, x0 + 22, y1, HV + 1, HV + 8, { s: ROSA, e: ROSA_ESC, t: ROSA_CLARO });
+      K.line(g, [x0 + 15, y1 + 0.1, HV + 6], [x0 + 15, y1 + 0.1, HV + 3], '#ffffff');
+      K.line(g, [x0 + 16, y1 + 0.1, HV + 6], [x0 + 16, y1 + 0.1, HV + 3], '#ffffff');
+    } else {
+      K.box(g, x0 + 6, VY - 1, x0 + 26, y1, HV + 1, HV + 6, { s: '#2a2f38', e: '#1d2026', t: '#3a3f47' });
+      K.line(g, [x0 + 9, y1 + 0.1, HV + 4], [x0 + 23, y1 + 0.1, HV + 4], '#f7c843'); // "ENTRADA", em traço
+    }
     return null;
   }
 
@@ -706,49 +754,6 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* A ponte de embarque (desenhada a cada quadro: ela recolhe na cena)   */
-  /* ------------------------------------------------------------------ */
-  let FACE_PONTE = null;
-  function facePonte(L, Hh) {
-    // a lateral leste: chapa de metal com nervuras e a faixa de janelas, e "TRIVENTO" pequeno
-    const c = plana(L, Hh, (g) => {
-      R(g, 0, 0, L, Hh, '#aab1bb');
-      for (let x = 0; x < L; x += 4) R(g, x, 0, 1, Hh, '#9aa1ab');
-      R(g, 0, 0, L, 2, '#c9ced6'); R(g, 0, Hh - 2, L, 2, '#7d8590');
-      for (let x = 8; x < L - 8; x += 14) { R(g, x, 8, 9, 7, '#2b3446'); R(g, x, 8, 9, 1, '#56627a'); }
-      R(g, 0, Hh - 6, L, 1, ROSA);
-    });
-    return c;
-  }
-  function desenhaPonte(g, sc, e) {
-    K.isoT(g, sc);
-    const p = PONTE, y1 = e.yEnd, Hh = p.z1 - p.z0;
-    if (!FACE_PONTE) FACE_PONTE = facePonte(PONTE.yLiga - 318, Hh);
-    // a rotunda colada no prédio: de vidro (dá para ver quem entra pela porta do portão)
-    const ra = p.x0 - 6, rb = p.x1 + 6, rz = p.z1 + 2;
-    K.box(g, ra, p.y0, rb, 318, rz - 4, rz, { s: '#b9c0c9', e: '#9aa3b0', t: '#d8dde3' });
-    K.box(g, ra, p.y0, rb, 318, 0, 2, { s: '#5d6573', e: '#454b55', t: '#7d8590' });
-    K.poly(g, [[ra, 318, 2], [rb, 318, 2], [rb, 318, rz - 4], [ra, 318, rz - 4]], 'rgba(176,208,238,0.18)', false);
-    K.poly(g, [[rb, 318, 2], [rb, p.y0, 2], [rb, p.y0, rz - 4], [rb, 318, rz - 4]], 'rgba(150,186,222,0.2)', false);
-    for (const [a, b] of [[[ra, 318], [ra, 318]], [[rb, 318], [rb, 318]], [[rb, p.y0], [rb, p.y0]]]) K.box(g, a[0] - 1, a[1] - 1, a[0] + 1, a[1] + 1, 0, rz - 4, { s: '#c8ccd2', e: '#9aa3b0', t: '#e9ecef' });
-    K.line(g, [ra + 6, 318, rz - 10], [ra + 12, 318, rz - 22], 'rgba(255,255,255,0.4)');
-    // a perna com as rodas (anda com a ponta)
-    const ly = y1 - 34;
-    K.box(g, 396, ly - 3, 404, ly + 3, 0, p.z0, { s: '#5d6573', e: '#454b55', t: '#7d8590' });
-    K.box(g, 388, ly - 6, 412, ly + 6, 0, 6, { s: '#3a3f47', e: '#2a2e35', t: '#5d6573' });
-    // o túnel
-    K.box(g, p.x0, 318, p.x1, y1, p.z0, p.z1, { s: '#2a2f38', e: '#aab1bb', t: '#c9ced6' });
-    K.setMap(g, sc, [p.x1 + 0.05, y1, p.z1], [0, -1, 0], [0, 0, -1]);
-    const L = Math.max(1, y1 - 318);
-    g.drawImage(FACE_PONTE, FACE_PONTE.width - L, 0, L, Hh, 0, 0, L, Hh);
-    K.isoT(g, sc);
-    // a sanfona da ponta (encosta no avião)
-    K.box(g, p.x0 - 2, y1 - 8, p.x1 + 2, y1, p.z0 - 2, p.z1 + 2, { s: '#23272e', e: '#3a3f47', t: '#4a505b' });
-    for (let k = 0; k < 4; k++) K.line(g, [p.x1 + 2.05, y1 - 7 + k * 2, p.z0 - 2], [p.x1 + 2.05, y1 - 7 + k * 2, p.z1 + 2], '#2a2e35');
-    return null;
-  }
-
-  /* ------------------------------------------------------------------ */
   /* Os objetos do mapa                                                  */
   /* ------------------------------------------------------------------ */
   const items = [];
@@ -756,9 +761,11 @@
   const semSombra = {}; // (host vazio: o motor não pinta a sombra quadrada embaixo; cada peça traz a sua)
   add({ id: 'PAREDE-N', kind: 'ap', tx: 0, ty: 1, tw: 29, th: 1, isoRect: [8, 24, VX, 32], isoH: HP + 10, host: semSombra, drawIso: blit('paredeN') });
   add({ id: 'PAREDE-O', kind: 'ap', tx: 0, ty: 2, tw: 1, th: 16, isoRect: [8, 32, 16, VY], isoH: HP + 10, host: semSombra, drawIso: blit('paredeO') });
+  add({ id: 'PAINEL', kind: 'ap', tx: 2, ty: 2, tw: 9, th: 1, isoRect: [SALAO.x0 * T + 16, 32, SALAO.x0 * T + 16 + PW + 4, 33], isoH: HP, host: semSombra, drawIso: desenhaPainel });
   add({ id: 'VIDRO-S', kind: 'ap', tx: 1, ty: 18, tw: 28, th: 1, isoRect: [16, VY - 2, VX, VY + 2], isoH: HV + 6, host: semSombra, drawIso: blit('vidroS') });
   add({ id: 'VIDRO-L', kind: 'ap', tx: 29, ty: 2, tw: 1, th: 16, isoRect: [VX - 2, 32, VX + 2, VY], isoH: HV + 6, host: semSombra, drawIso: blit('vidroL') });
-  add({ id: 'PORTAO', kind: 'ap', tx: 24, ty: 18, tw: 2, th: 1, isoRect: [384, VY - 2, 416, VY + 2], isoH: HV + 10, host: semSombra, open: 0, drawIso: desenhaPorta });
+  add({ id: 'PORTAO', kind: 'ap', x0: PORTA_X.portao, tx: PORTAO.x0, ty: 18, tw: 2, th: 1, isoRect: [PORTA_X.portao, VY - 2, PORTA_X.portao + 32, VY + 2], isoH: HV + 10, host: semSombra, open: 0, drawIso: desenhaPorta });
+  add({ id: 'ENTRADA', kind: 'ap', x0: PORTA_X.entrada, tx: ENTRADA.x0, ty: 18, tw: 2, th: 1, isoRect: [PORTA_X.entrada, VY - 2, PORTA_X.entrada + 32, VY + 2], isoH: HV + 10, host: semSombra, open: 0, drawIso: desenhaPorta });
   add({ id: 'BALCAO', kind: 'ap', tx: 11, ty: 3, tw: 9, th: 1, solid: true, isoRect: [172, 40, 324, 64], isoH: 40, drawIso: (g, sc, e) => { blit('balcao')(g, sc, e); blit('logosBalcao')(g, sc, e); } });
   for (const [tx, ty] of [[10, 2], [10, 3], [20, 2], [20, 3]]) add({ kind: 'ap-bloq', tx, ty, solid: true, host: semSombra, isoRect: [tx * T, ty * T, tx * T + 1, ty * T + 1], drawIso: () => null });
   add({ id: 'FILA', kind: 'ap', tx: 11, ty: 6, tw: 8, th: 1, solid: true, isoRect: [176, 100, 308, 108], isoH: 20, host: semSombra, drawIso: blit('fila') });
@@ -774,53 +781,48 @@
   add({ id: 'MAQ-0', kind: 'ap', tx: 1, ty: 6, solid: true, isoH: 40, drawIso: blit('maq0') });
   add({ id: 'MAQ-1', kind: 'ap', tx: 1, ty: 7, solid: true, isoH: 40, drawIso: blit('maq1') });
   add({ id: 'PORTAO-BALCAO', kind: 'ap', tx: 21, ty: 16, tw: 2, th: 1, solid: true, isoH: 64, drawIso: blit('portaoBalcao') });
-  // lá fora
-  add({ id: 'SOMBRA-AVIAO', kind: 'ap', rug: true, tx: 2, ty: 22, tw: 28, th: 20, host: semSombra, dx: 0, drawIso: (g, sc, e) => { const s = PR.sombra; K.isoT(g, sc); g.globalAlpha = 0.2; g.drawImage(s.c, s.X0 + e.dx, s.Y0 + e.dx / 2); g.globalAlpha = 1; } });
-  add({ id: 'PONTE', kind: 'ap', tx: 24, ty: 18, tw: 2, th: 12, isoRect: [PONTE.x0, PONTE.y0 + 1, PONTE.x1, PONTE.yLiga], isoH: 60, host: semSombra, yEnd: PONTE.yLiga, drawIso: desenhaPonte });
-  add({ id: 'AVIAO', kind: 'ap', tx: 2, ty: 29, tw: 27, th: 4, isoRect: [AV.xt, AV.yc - AV.hw, AV.xn, AV.yc + AV.hw], isoH: 150, host: semSombra, dx: 0, drawIso: desenhaAviao });
-  add({ id: 'TRATOR', kind: 'ap', tx: 6, ty: 35, tw: 7, th: 2, isoRect: [96, 564, 214, 580], isoH: 30, host: semSombra, drawIso: blit('trator') });
-  add({ id: 'GERADOR', kind: 'ap', tx: 27, ty: 33, tw: 2, th: 1, isoRect: [430, 536, 450, 548], isoH: 20, host: semSombra, drawIso: blit('gerador') });
-  const CONES = [[470, 512], [200, 650], [26, 500], [470, 478]];
-  CONES.forEach(([x, y], i) => add({ id: 'CONE-' + i, kind: 'ap', tx: Math.floor(x / T), ty: Math.floor(y / T), isoRect: [x - 3, y - 3, x + 3, y + 3], isoH: 12, host: semSombra, drawIso: blit('cone' + i) }));
-
-  // o avião: o sprite pronto, mais as luzes que piscam (beacon vermelho em cima e embaixo, strobe nas pontas)
-  function desenhaAviao(g, sc, e) {
-    blit('aviao')(g, sc, e);
-    const t = sc.t, dx = e.dx || 0, yc = AV.yc;
-    const pisca = (x, y, z, cor, r, on) => {
-      if (!on) return;
-      const X = IX(x + dx, y), Y = IY(x + dx, y, z);
-      g.save(); g.globalCompositeOperation = 'lighter';
-      const gr = g.createRadialGradient(X, Y, 0, X, Y, r); gr.addColorStop(0, cor); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr; g.fillRect(X - r, Y - r, r * 2, r * 2); g.restore();
-      R(g, Math.round(X), Math.round(Y), 1, 1, '#ffffff');
-    };
-    const beacon = (t % 1.1) < 0.12 && e.ligado;
-    pisca(250, yc, AV.zt + 1, 'rgba(255,60,60,0.9)', 7, beacon);
-    pisca(206, yc + 138, 34, 'rgba(120,255,140,0.8)', 4, e.ligado);
-    pisca(206, yc - 138, 34, 'rgba(255,80,80,0.8)', 4, e.ligado);
-    pisca(204, yc + 138, 34, 'rgba(255,255,255,0.95)', 8, e.ligado && (t % 1.5) < 0.06);
-    return null;
-  }
 
   /* ------------------------------------------------------------------ */
-  /* Gente: atendentes, quem está na fila, quem passa com a mala          */
+  /* Gente: o saguão tem vida                                            */
+  /*   a fila anda de verdade (guichê → mala → portão), alguém atrasado   */
+  /*   corre, a limpeza passa devagar, a criança com o balão segue a mãe   */
   /* ------------------------------------------------------------------ */
   const ATENDENTE = { skin: '#e0ac7e', hair: '#2a1c16', hairStyle: 'bun', shirt: ROSA, pants: '#232a36', shoes: '#16181d' };
-  const GENTE = [
+  // quem passa de um lado para o outro (sempre o mesmo caminho)
+  const PASSANTES = [
     { look: { skin: '#c98e66', hair: '#1a1210', hairStyle: 'ponytail', shirt: '#e86a5a', pants: '#2b2f3a', shoes: '#eceff3' }, eixo: 'x', y: 9.45, a: 3, b: 26, v: 17, x: 8, mala: '#4a7ac8' },
-    { look: { skin: '#8d5a3b', hair: '#0f0b0a', hairStyle: 'buzz', shirt: '#2f6a4a', pants: '#3b4250', shoes: '#16181d' }, eixo: 'y', x: 26.4, a: 5, b: 15, v: -14, y: 12, mala: '#2a2f38' },
+    { look: { skin: '#8d5a3b', hair: '#0f0b0a', hairStyle: 'buzz', shirt: '#2f6a4a', pants: '#3b4250', shoes: '#16181d' }, eixo: 'y', x: 26.4, a: 5, b: 12.5, v: -14, y: 9, mala: '#2a2f38' },
     { look: { skin: '#f2c8a0', hair: '#6b4a2a', hairStyle: 'long', shirt: '#c4b5fd', pants: '#2a3140', shoes: '#eceff3' }, eixo: 'x', y: 16.7, a: 3.5, b: 19.5, v: 15, x: 14, mala: '#f2c14e' },
-  ];
-  const PARADOS = [
-    { look: { skin: '#e0ac7e', hair: '#2a1c16', hairStyle: 'curly', shirt: '#f2c14e', pants: '#1f2430', shoes: '#c8262e' }, x: 200, y: 78, dir: 'up', mala: '#e86a5a' },
-    { look: { skin: '#a86f4c', hair: '#1a1210', hairStyle: 'short', shirt: '#4a7ac8', pants: '#2a2f38', shoes: '#eceff3' }, x: 296, y: 78, dir: 'up', mala: '#2f6a4a' },
   ];
   const SENTADOS = [
     { look: { skin: '#f2c8a0', hair: '#c98a3c', hairStyle: 'bob', shirt: '#7ee0a1', pants: '#2a3140', shoes: '#eceff3' }, x: 5 * T + 8, y: 11 * T + 12 },
     { look: { skin: '#8d5a3b', hair: '#0f0b0a', hairStyle: 'afro', shirt: '#ff7a17', pants: '#232a36', shoes: '#16181d' }, x: 14 * T + 8, y: 14 * T + 12 },
     { look: { skin: '#c98e66', hair: '#2a1c16', hairStyle: 'short', shirt: '#a0c3ec', pants: '#3b4250', shoes: '#16181d' }, x: 20 * T + 8, y: 12 * T + 12 },
   ];
+  // os passageiros da fila (um visual para cada um, em rodízio)
+  const VISUAIS = [
+    { skin: '#e0ac7e', hair: '#2a1c16', hairStyle: 'curly', shirt: '#f2c14e', pants: '#1f2430', shoes: '#c8262e' },
+    { skin: '#a86f4c', hair: '#1a1210', hairStyle: 'short', shirt: '#4a7ac8', pants: '#2a2f38', shoes: '#eceff3' },
+    { skin: '#f2c8a0', hair: '#3a2a1c', hairStyle: 'long', shirt: '#e86a5a', pants: '#2a3140', shoes: '#16181d' },
+    { skin: '#6b4430', hair: '#0f0b0a', hairStyle: 'afro', shirt: '#7ee0a1', pants: '#3b4250', shoes: '#eceff3' },
+    { skin: '#d9a37a', hair: '#8a5a2a', hairStyle: 'bob', shirt: '#2f6a4a', pants: '#232a36', shoes: '#16181d' },
+    { skin: '#c98e66', hair: '#2a1c16', hairStyle: 'buzz', shirt: '#c4b5fd', pants: '#1f2430', shoes: '#eceff3' },
+    { skin: '#f0c49a', hair: '#c98a3c', hairStyle: 'ponytail', shirt: '#a0c3ec', pants: '#2a2f38', shoes: '#c8262e' },
+    { skin: '#8d5a3b', hair: '#1a1210', hairStyle: 'short', shirt: '#ff7a17', pants: '#3b4250', shoes: '#16181d' },
+  ];
+  const CORES_MALA = ['#e86a5a', '#2f6a4a', '#4a7ac8', '#f2c14e', '#2a2f38', '#c4b5fd', '#ff7a17', '#7d8590'];
+  const ATRASADO = { skin: '#c98e66', hair: '#1a1210', hairStyle: 'short', shirt: '#2a5a9a', pants: '#1f2430', shoes: '#eceff3' };
+  const LIMPEZA = { skin: '#a86f4c', hair: '#1a1210', hairStyle: 'cap', cap: '#3a6a8a', shirt: '#5d8aa8', pants: '#2f4f7e', shoes: '#16181d' };
+  const MAE = { skin: '#e0ac7e', hair: '#5a3a24', hairStyle: 'long', shirt: '#2f9e8f', pants: '#2a3140', shoes: '#eceff3' };
+  const CRIANCA = { skin: '#e8b48a', hair: '#5a3a24', hairStyle: 'bun', shirt: '#ffd27a', pants: '#4a7ac8', shoes: '#e86a5a' };
+
+  // os lugares (px do chão). O guichê do meio (x 248) é o do jogador.
+  const GUICHES = [{ x: 200, y: 78 }, { x: 296, y: 78 }];
+  const FILA_POS = [[324, 90], [342, 90], [360, 90], [378, 90]];                         // a fila, à direita da fita
+  const ESPERA = [[372, 238], [392, 228], [412, 240], [432, 230], [356, 226], [420, 216]]; // perto do Portão 1
+  const PORTA_EM = { portao: PORTA_X.portao + 16, entrada: PORTA_X.entrada + 16 };        // o meio de cada porta (x)
+  const DENTRO_Y = VY - 18, FORA_Y = VY + 16;                                              // um passo para dentro e para fora
+
   // a mala de rodinhas (um sprite em volta da origem; a mala anda junto com o dono)
   const MALAS = {};
   function fazMala(cor) {
@@ -834,9 +836,247 @@
       K.line(g, [-1.5, 0, 19], [1.5, 0, 19], '#3a3f47');
     }));
   }
+  // (e.pulo: a mala do atrasado vai pulando)
   function itemMala(dono, cor, ox, oy) {
-    return { kind: 'ap-mala', tx: 0, ty: 0, tw: 1, th: 1, px: 0, py: 0, isoH: 24, host: semSombra, dono, ox, oy, isoRect: [0, 0, 1, 1],
-      drawIso: (g, sc, e) => { const s = fazMala(cor), x = e.dono.x + e.ox, y = e.dono.y + e.oy; K.isoT(g, sc); g.globalAlpha = e.dono.alpha == null ? 1 : e.dono.alpha; g.drawImage(s.c, s.X0 + IX(x, y), s.Y0 + IY(x, y, 0)); g.globalAlpha = 1; } };
+    return { kind: 'ap-mala', tx: 0, ty: 0, tw: 1, th: 1, px: 0, py: 0, isoH: 24, host: semSombra, dono, ox, oy, pulo: 0, isoRect: [0, 0, 1, 1],
+      drawIso: (g, sc, e) => { const s = fazMala(cor), x = e.dono.x + e.ox, y = e.dono.y + e.oy; K.isoT(g, sc); g.globalAlpha = e.dono.alpha == null ? 1 : e.dono.alpha; g.drawImage(s.c, s.X0 + IX(x, y), s.Y0 + IY(x, y, e.pulo || 0)); g.globalAlpha = 1; } };
+  }
+  // o carrinho da limpeza: balde amarelo com água, rodo, vassoura e o saco amarelo pendurado
+  function fazCarrinho() {
+    return isoSpr(-9, -5, 9, 5, 30, 3, (o, g) => {
+      const roda = (x, y) => K.box(g, x - 1, y - 1, x + 1, y + 1, 0, 2, { s: '#202329', e: '#16181d', t: '#2e3239' });
+      for (const [x, y] of [[-7, -4], [7, -4], [-7, 4], [7, 4]]) roda(x, y);
+      K.box(g, -8, -4.5, 8, 4.5, 2, 4, { s: '#5d6573', e: '#454b55', t: '#7d8590' });                       // a base
+      K.box(g, 3, -4, 4, 4, 4, 20, { s: '#9aa3b0', e: '#7d8590', t: '#c8ccd2' });                          // o suporte
+      K.box(g, -7, -3.5, 2, 3.5, 4, 11, { s: '#f2c14e', e: '#c9982a', t: '#ffd76a' });                     // o balde
+      K.poly(g, [[-6, -2.5, 11.05], [1, -2.5, 11.05], [1, 2.5, 11.05], [-6, 2.5, 11.05]], '#5a8ab8');      // a água
+      K.box(g, -6.5, -0.5, 1.5, 0.5, 11, 12, { s: '#3a3f47', e: '#2a2e35', t: '#c8ccd2' });                // a alça
+      K.line(g, [-3, 0, 11], [-3, 0, 30], '#c8a06a'); K.box(g, -5, -3, -1, 3, 9.5, 11, { s: '#2a2e35', e: '#1d2026', t: '#3a3f47' }); // o rodo
+      K.line(g, [6, -2, 4], [7, -2, 30], '#8a6a4a');                                                     // a vassoura
+      K.box(g, 4, -4, 8, 4, 8, 20, { s: '#f2d23a', e: '#c9a82a', t: '#ffe86a' });                         // o saco amarelo
+      K.line(g, [4, 4.05, 18], [8, 4.05, 18], '#c9a82a');
+    });
+  }
+  // o balão rosa da Trivento (com o logo pequeno), visto de frente
+  let BALAO = null;
+  function fazBalao() {
+    if (BALAO) return BALAO;
+    return (BALAO = plana(13, 16, (g) => {
+      disc(g, 6, 6, 6, ROSA_ESC); disc(g, 6, 5, 5, ROSA);
+      logo(g, 6, 6, 4);
+      R(g, 3, 2, 2, 1, ROSA_CLARO); R(g, 2, 3, 1, 2, ROSA_CLARO);
+      R(g, 5, 12, 3, 1, ROSA_ESC); R(g, 6, 13, 1, 1, ROSA_ESC);
+    }));
+  }
+  // a criança: o mesmo boneco, reduzido (com uma sombra pequena no próprio quadro)
+  const MINI = new WeakMap(), K_MINI = 0.7;
+  function mini(src) {
+    let c = MINI.get(src);
+    if (c) return c;
+    const C = DL.CHAR, w = src.width, h = src.height;
+    c = DL.mk(w, h);
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = 'rgba(0,0,0,0.28)'; g.beginPath(); g.ellipse(C.AX, C.AY + 0.5, 4.5, 2.2, 0, 0, Math.PI * 2); g.fill();
+    g.drawImage(src, Math.round(C.AX - C.AX * K_MINI), Math.round(C.AY - C.AY * K_MINI), Math.round(w * K_MINI), Math.round(h * K_MINI));
+    MINI.set(src, c);
+    return c;
+  }
+
+  // alguém do saguão que anda por uma lista de pontos (px do chão), com a mala de rodinhas atrás
+  const V = { gente: [], fila: [], guiche: [null, null], espera: [], embarcando: false, tEmb: 0, tNovo: 0, nVis: 0, atrasado: null, limpeza: null, mae: null, passantes: [] };
+  function pessoa(sc, look, x, y, dir, corMala) {
+    const a = new DL.Actor(look, x, y, dir);
+    sc.drawables.push(a);
+    const p = { a, rota: [], v: 22, fim: null, mala: null, ux: 1, uy: 0, some: false };
+    if (corMala) { p.mala = itemMala(a, corMala, 9, 1); sc.drawables.push(p.mala); }
+    V.gente.push(p);
+    return p;
+  }
+  function vai(p, pts, v, fim) { p.rota = pts.map((q) => ({ x: q[0], y: q[1] })); if (v) p.v = v; p.fim = fim || null; }
+  // troca só o último ponto do caminho (quem está chegando na fila e a fila andou)
+  function destino(p, q) { if (p.rota.length) { p.rota[p.rota.length - 1] = { x: q[0], y: q[1] }; } else vai(p, [q], p.v, p.fim); }
+  function tira(sc, p) {
+    const i = V.gente.indexOf(p); if (i >= 0) V.gente.splice(i, 1);
+    for (const d of [p.a, p.mala]) { const k = d ? sc.drawables.indexOf(d) : -1; if (k >= 0) sc.drawables.splice(k, 1); }
+  }
+  function passo(p, dt) {
+    const a = p.a;
+    if (p.rota.length) {
+      const q = p.rota[0], dx = q.x - a.x, dy = q.y - a.y, d = Math.hypot(dx, dy), s = p.v * dt;
+      if (d > 0.01) { p.ux = dx / d; p.uy = dy / d; a.dir = DL.dirOf(dx, dy); }
+      if (d <= s) {
+        a.x = q.x; a.y = q.y; a.dist += d; p.rota.shift();
+        if (!p.rota.length) { a.moving = false; const f = p.fim; p.fim = null; if (f) f(p); }
+      } else { a.x += p.ux * s; a.y += p.uy * s; a.dist += s; a.moving = true; }
+    } else a.moving = false;
+    a.tick(dt);
+    // correndo: o corpo sobe e desce
+    a.z = p.corre && a.moving ? Math.abs(Math.sin(a.dist * 0.42)) * 1.5 : 0;
+    // a mala vai atrás, puxada (parada, fica do lado)
+    if (p.mala) {
+      if (a.moving) { p.mala.ox = -p.ux * 9 + p.uy * 2; p.mala.oy = -p.uy * 9 + 2; }
+      p.mala.pulo = p.corre && a.moving ? Math.abs(Math.sin(a.dist * 0.6)) * 4 : 0;
+      const x = a.x + p.mala.ox, y = a.y + p.mala.oy;
+      p.mala.isoRect = [x - 3, y - 2, x + 3, y + 2];
+    }
+    // atravessando uma porta da vidraça: some (ou aparece) aos poucos do lado de fora
+    a.alpha = clamp((FORA_Y - a.y) / (FORA_Y - VY + 2), 0, 1);
+  }
+  const visual = () => VISUAIS[V.nVis++ % VISUAIS.length];
+  const corMala = () => CORES_MALA[(V.nVis * 3) % CORES_MALA.length];
+  const naFila = (i) => FILA_POS[Math.min(i, FILA_POS.length - 1)];
+  // o caminho da entrada até o fim da fila (pelo corredor entre os blocos de cadeiras, sem atravessar nada)
+  const DA_ENTRADA = [[PORTA_EM.entrada, DENTRO_Y], [PORTA_EM.entrada, 258], [184, 258], [184, 124], [400, 124], [400, 90]];
+  // do guichê até o Portão 1 (dá a volta na fita, pelo lado mais perto)
+  const caminhoPortao = (gx, alvo) => { const lado = gx < 250 ? 168 : 316; return [[gx, 84], [lado, 84], [lado, 124], [384, 124], [384, 200], alvo]; };
+
+  function chegaGente(sc) {
+    // entra pela porta da entrada (a porta abre sozinha) e vai para o fim da fila
+    const p = pessoa(sc, visual(), PORTA_EM.entrada, FORA_Y, 'up', corMala());
+    const i = V.fila.length;
+    V.fila.push(p);
+    vai(p, DA_ENTRADA.concat([naFila(i)]), 24, (q) => { q.a.dir = 'left'; });
+  }
+  function andaFila() {
+    V.fila.forEach((q, i) => destino(q, naFila(i)));
+  }
+  function vaiAoGuiche(k) {
+    const p = V.fila.shift();
+    if (!p) return;
+    andaFila();
+    V.guiche[k] = { p, t: 9 + Math.random() * 6, pronto: false };
+    const g = GUICHES[k];
+    vai(p, [[p.a.x, 86], [g.x, 86], [g.x, g.y]], 22, (q) => { q.a.dir = 'up'; q.mala.ox = 9; q.mala.oy = 1; V.guiche[k].pronto = true; });
+  }
+  function terminaGuiche(k) {
+    const gq = V.guiche[k], livre = ESPERA.findIndex((e, i) => !V.espera.some((q) => q.vaga === i));
+    if (livre < 0) { gq.t = 3; return; } // o portão está cheio: espera mais um pouco no guichê
+    const p = gq.p;
+    V.guiche[k] = null;
+    p.vaga = livre;
+    V.espera.push(p);
+    vai(p, caminhoPortao(GUICHES[k].x, ESPERA[livre]), 22, (q) => { q.a.dir = 'down'; });
+  }
+  // o embarque (depois do aviso): um por vez, quem espera passa pela porta do Portão 1 e some
+  function embarcaUm(sc) {
+    const p = V.espera.find((q) => !q.rota.length && !q.embarca);
+    if (!p) return;
+    p.embarca = true;
+    vai(p, [[PORTA_EM.portao, DENTRO_Y], [PORTA_EM.portao, FORA_Y]], 22, (q) => { V.espera.splice(V.espera.indexOf(q), 1); tira(sc, q); });
+  }
+  function correAtrasado(sc) {
+    // entra correndo com a mala pulando e vai direto ao portão (e embarca, se o embarque já começou)
+    const p = pessoa(sc, ATRASADO, PORTA_EM.entrada, FORA_Y, 'up', '#e86a5a');
+    p.corre = true;
+    V.atrasado = p;
+    const fim = V.embarcando ? [[PORTA_EM.portao, DENTRO_Y], [PORTA_EM.portao, FORA_Y]] : [[396, 252]];
+    vai(p, [[PORTA_EM.entrada, DENTRO_Y], [PORTA_EM.entrada, 250], [372, 250]].concat(fim), 66, (q) => {
+      if (q.a.y >= FORA_Y - 1) tira(sc, q);
+      else { q.corre = false; q.a.dir = 'down'; q.vaga = -1; V.espera.unshift(q); } // espera no portão, ofegante, e é o primeiro a embarcar
+    });
+  }
+
+  function vidaInicia(game) {
+    const sc = game.scene;
+    Object.assign(V, { gente: [], fila: [], guiche: [null, null], espera: [], embarcando: false, tEmb: 0, tNovo: 4, nVis: 0, atrasado: null, tAtrasado: 45, limpeza: null, mae: null, passantes: [] });
+    // atendentes e quem está sentado (parados)
+    for (const x of [200, 248, 296]) sc.drawables.push(new DL.Actor(ATENDENTE, x, 44, 'down'));
+    for (const p of SENTADOS) { const a = new DL.Actor(p.look, p.x, p.y, 'down'); const f = DL.charFrame(p.look, 'down', 'sitR', false); a.frame = () => f; sc.drawables.push(a); }
+    // quem passa de um lado para o outro
+    for (const q of PASSANTES) {
+      const a = new DL.Actor(q.look, q.x * T, q.y * T, 'down');
+      a.moving = true; sc.drawables.push(a);
+      const m = itemMala(a, q.mala, 0, 0); sc.drawables.push(m);
+      V.passantes.push({ a, q, v: q.v, m });
+    }
+    // a fila: dois nos guichês (com a mala do lado), três esperando
+    GUICHES.forEach((g, k) => { const p = pessoa(sc, visual(), g.x, g.y, 'up', corMala()); V.guiche[k] = { p, t: 4 + k * 5, pronto: true }; });
+    for (let i = 0; i < 3; i++) { const p = pessoa(sc, visual(), FILA_POS[i][0], FILA_POS[i][1], 'left', corMala()); V.fila.push(p); }
+    // um já esperando no portão
+    { const p = pessoa(sc, visual(), ESPERA[0][0], ESPERA[0][1], 'down', corMala()); p.vaga = 0; V.espera.push(p); }
+    // a limpeza: empurra o carrinho devagar no corredor entre as fileiras de cadeiras
+    {
+      const p = pessoa(sc, LIMPEZA, 60, 210, 'right', null);
+      const car = fazCarrinho();
+      p.carro = { kind: 'ap-carro', tx: 0, ty: 0, tw: 1, th: 1, isoH: 30, host: semSombra, x: 0, y: 0, isoRect: [0, 0, 1, 1],
+        drawIso: (g, sc2, e) => { K.isoT(g, sc2); g.drawImage(car.c, car.X0 + IX(e.x, e.y), car.Y0 + IY(e.x, e.y, 0)); } };
+      sc.drawables.push(p.carro);
+      p.ida = 1; p.pausa = 0;
+      V.limpeza = p;
+    }
+    // a mãe e a criança com o balão rosa
+    {
+      const m = pessoa(sc, MAE, 4 * T, 252, 'right', null);
+      const c = pessoa(sc, CRIANCA, 3 * T, 257, 'right', null);
+      const base = c.a.frame.bind(c.a);
+      c.a.frame = () => mini(base());
+      c.a.noShadow = true;
+      const balao = fazBalao();
+      c.balao = { kind: 'ap-balao', tx: 0, ty: 0, tw: 1, th: 1, isoH: 48, host: semSombra, isoRect: [0, 0, 1, 1], drawIso: (g, sc2) => {
+        const a = c.a, t = st.t, lado = a.dir === 'left' ? -1 : 1;
+        const hx = IX(a.x, a.y) + 3 * lado, hy = IY(a.x, a.y, 11);                        // a mão
+        const bx = Math.round(hx + Math.sin(t * 1.3) * 2 - lado * 3), by = Math.round(IY(a.x, a.y, 40) + Math.sin(t * 2.1) * 1.5);
+        K.isoT(g, sc2);
+        for (let k = 0; k <= 12; k++) { const u = k / 12; g.fillStyle = 'rgba(240,240,240,0.8)'; g.fillRect(Math.round(lerp(hx, bx + 6, u) + Math.sin(u * 3 + t * 3) * 0.8), Math.round(lerp(hy, by + 14, u)), 1, 1); }
+        g.drawImage(balao, bx, by);
+      } };
+      sc.drawables.push(c.balao);
+      m.ida = 1; V.mae = m; V.crianca = c;
+    }
+  }
+
+  function vidaPasso(game, dt) {
+    const sc = game.scene;
+    // os passantes (vão e voltam)
+    for (const q of V.passantes) {
+      const a = q.a, p = q.q, eixo = p.eixo;
+      a[eixo] += q.v * dt;
+      if (a[eixo] > p.b * T) q.v = -Math.abs(q.v); else if (a[eixo] < p.a * T) q.v = Math.abs(q.v);
+      a.dir = eixo === 'y' ? (q.v > 0 ? 'down' : 'up') : q.v > 0 ? 'right' : 'left';
+      a.moving = true; a.dist += Math.abs(q.v) * dt; a.tick(dt);
+      const s = Math.sign(q.v);
+      q.m.ox = eixo === 'x' ? -9 * s : 3; q.m.oy = eixo === 'y' ? -9 * s : 2;
+      const x = a.x + q.m.ox, y = a.y + q.m.oy; q.m.isoRect = [x - 3, y - 2, x + 3, y + 2];
+    }
+    // os guichês: quem termina vai ao portão; o próximo da fila vem
+    V.guiche.forEach((gq, k) => {
+      if (!gq) { if (V.fila.length && !V.fila[0].rota.length) vaiAoGuiche(k); return; }
+      if (!gq.pronto) return;
+      gq.t -= dt;
+      if (gq.t <= 0) terminaGuiche(k);
+    });
+    // chega mais gente pela entrada quando a fila fica curta
+    V.tNovo -= dt;
+    if (V.tNovo <= 0 && V.fila.length < 3 && V.gente.length < 16) { chegaGente(sc); V.tNovo = 7 + Math.random() * 5; }
+    // o embarque, depois do aviso
+    if (V.embarcando) { V.tEmb -= dt; if (V.tEmb <= 0) { embarcaUm(sc); V.tEmb = 2.4; } }
+    // o atrasado
+    if (!V.atrasado && st.t >= V.tAtrasado) correAtrasado(sc);
+    // a limpeza: devagar, para um pouco em cada ponta e volta
+    const L = V.limpeza;
+    if (L) {
+      if (L.pausa > 0) { L.pausa -= dt; L.a.moving = false; L.a.tick(dt); }
+      else if (!L.rota.length) vai(L, [[L.ida > 0 ? 292 : 52, 210]], 8, (q) => { q.ida = -q.ida; q.pausa = 2.5; q.a.dir = 'down'; });
+      const lado = L.ida > 0 ? 1 : -1;
+      L.carro.x = L.a.x + 13 * lado; L.carro.y = L.a.y + 1;
+      L.carro.isoRect = [L.carro.x - 9, L.carro.y - 5, L.carro.x + 9, L.carro.y + 5];
+    }
+    // a mãe vai e volta; a criança segue atrás (um pouco mais devagar quando está perto)
+    const M = V.mae, C = V.crianca;
+    if (M) {
+      if (!M.rota.length) vai(M, [[M.ida > 0 ? 18 * T : 4 * T, 252]], 14, (q) => { q.ida = -q.ida; });
+      const lado = M.ida > 0 ? 1 : -1, ax = M.a.x - 13 * lado, ay = M.a.y + 5, d = Math.hypot(ax - C.a.x, ay - C.a.y);
+      if (d > 1.5) vai(C, [[ax, ay]], Math.min(22, 8 + d * 1.2)); else C.rota.length = 0;
+      if (!C.a.moving) C.a.dir = M.a.dir;
+      C.balao.isoRect = [C.a.x - 2, C.a.y - 2, C.a.x + 2, C.a.y + 2];
+    }
+    for (const p of V.gente.slice()) passo(p, dt);
+    // as portas abrem quando alguém passa por elas
+    const perto = (x) => V.gente.some((p) => Math.abs(p.a.x - x) < 18 && p.a.y > VY - 26 && p.a.y < FORA_Y + 4);
+    const w = game.world.byId;
+    w.ENTRADA.open = clamp(w.ENTRADA.open + (perto(PORTA_EM.entrada) ? 3 : -2) * dt, 0, 1);
+    if (st.fase === 'jogo') w.PORTAO.open = clamp(w.PORTAO.open + (perto(PORTA_EM.portao) ? 3 : -2) * dt, 0, 1);
   }
 
   /* ------------------------------------------------------------------ */
@@ -852,11 +1092,9 @@
       lixo0: fazLixeira(9, 14), lixo1: fazLixeira(18, 11), totem: fazTotem(6, 7),
       maq0: fazMaquina(1, 6, '#c8262e'), maq1: fazMaquina(1, 7, '#2a5a9a'),
       portaoBalcao: fazPortaoBalcao(),
-      aviao: fazAviao(), sombra: fazSombraAviao(), trator: fazTrator(), gerador: fazGerador(),
     };
     CADEIRAS.forEach(([tx, ty, n], i) => (PR['cad' + i] = fazCadeiras(tx, ty, n)));
     PLANTAS.forEach(([tx, ty], i) => (PR['planta' + i] = fazPlanta(tx, ty, i * 7 + 3)));
-    CONES.forEach(([x, y], i) => (PR['cone' + i] = fazCone(x, y)));
     return PR;
   }
 
@@ -911,27 +1149,39 @@
     for (const cv of el.querySelectorAll('.tk__logo')) { const g = cv.getContext('2d'); logo(g, 8, 8, 7); }
     pintaMapa(el.querySelector('.tk__mapa canvas'));
     const pontos = el.querySelector('.tk__pontos'), lista = el.querySelector('.tk__lista');
+    const refs = [];
     for (const u of UNIDADES) {
+      let d = null;
       if (u.lon != null) {
-        const [x, y] = projeta(u.lon, u.lat), d = document.createElement('i');
-        d.className = 'tk__ponto' + (u.ativa ? ' is-on' : '');
+        const [x, y] = projeta(u.lon, u.lat);
+        d = document.createElement('i');
         d.style.left = (x / MAPA.w) * 100 + '%'; d.style.top = (y / MAPA.h) * 100 + '%';
         d.innerHTML = '<span>' + u.cidade + '</span>';
         pontos.appendChild(d);
       }
       const li = document.createElement('li');
-      li.className = 'tk__item' + (u.ativa ? ' is-on is-sel' : ' is-off');
-      li.innerHTML = '<span class="tk__dot"></span><span class="tk__nome"><b>' + u.cidade + '</b><small>' + u.nome + (u.uf !== '--' ? ' · ' + u.uf : '') + '</small></span><span class="tk__status">' + (u.ativa ? 'Embarque agora' : 'Em breve') + '</span>';
+      li.innerHTML = '<span class="tk__dot"></span><span class="tk__nome"><b>' + u.cidade + '</b><small>' + u.nome + (u.uf !== '--' ? ' · ' + u.uf : '') + '</small></span><span class="tk__status"></span>';
       lista.appendChild(li);
+      refs.push({ u, d, li, status: li.querySelector('.tk__status') });
     }
-    TK = { el, msg: el.querySelector('#tkMsg'), btn: el.querySelector('#tkComprar'), cartao: el.querySelector('.tk__cartao'), fechar: el.querySelector('#tkFechar'), aberto: false };
+    TK = { el, refs, msg: el.querySelector('#tkMsg'), btn: el.querySelector('#tkComprar'), cartao: el.querySelector('.tk__cartao'), fechar: el.querySelector('#tkFechar'), aberto: false };
     return TK;
+  }
+  // acende no mapa e na lista as unidades liberadas (DL.Progresso); só Canaã dos Carajás tem voo agora
+  function acendeUnidades() {
+    const lib = DL.Progresso ? DL.Progresso.liberadas() : ['canaa'];
+    for (const r of TK.refs) {
+      const on = lib.includes(r.u.id), voo = !!r.u.ativa;
+      if (r.d) r.d.className = 'tk__ponto' + (on ? ' is-on' : '');
+      r.li.className = 'tk__item' + (on ? ' is-on' : ' is-off') + (voo ? ' is-sel' : '');
+      r.status.textContent = voo ? 'Embarque agora' : on ? 'Liberada' : 'Em breve';
+    }
   }
 
   /* ------------------------------------------------------------------ */
-  /* Estado, missão e a cena do embarque                                 */
+  /* Estado, missão e o check-in                                         */
   /* ------------------------------------------------------------------ */
-  const st = { t: 0, fase: 'jogo', passagem: false, checkin: false, gente: [], tc: 0 };
+  const st = { t: 0, fase: 'jogo', passagem: false, checkin: false, tc: 0 };
   let missaoAntes = null;
   const PASSOS = [
     ['Fazer o check-in da Trivento Educação (E)', () => st.checkin],
@@ -943,11 +1193,12 @@
   }
   function abrePainel(game) {
     const p = painel();
+    acendeUnidades();
     st.checkin = true; missao();
     p.aberto = true; game.locked = true;
     p.el.classList.add('is-open');
     p.cartao.hidden = !st.passagem;
-    p.msg.innerHTML = st.passagem ? 'Passagem comprada. Boa viagem!' : 'Só <b class="tk__rosa">Canaã dos Carajás</b> está disponível agora. As outras unidades chegam nas próximas versões.';
+    p.msg.innerHTML = st.passagem ? 'Passagem comprada. Boa viagem!' : 'Só <b class="tk__rosa">Canaã dos Carajás</b> tem voo agora. As outras unidades chegam nas próximas versões.';
     p.btn.innerHTML = st.passagem ? 'Ir para o embarque <kbd>Enter</kbd>' : 'Comprar passagem <kbd>Enter</kbd>';
     p.btn.onclick = () => (st.passagem ? fechaPainel(game) : compra(game));
     p.fechar.onclick = () => fechaPainel(game);
@@ -955,21 +1206,82 @@
   function compra(game) {
     const p = painel();
     st.passagem = true; missao();
+    if (DL.Progresso) DL.Progresso.libera('canaa');
     p.cartao.hidden = false;
     p.msg.innerHTML = '<span class="ok">Passagem comprada!</span> Embarque no Portão 1.';
     p.btn.innerHTML = 'Ir para o embarque <kbd>Enter</kbd>';
     p.btn.onclick = () => fechaPainel(game);
+    // o painel de partidas: Canaã dos Carajás vira de CHECK-IN para EMBARQUE (verde)
+    if (PAINEL.status) { PAINEL.status.cor = COR.verde; escreve(PAINEL.status, 'EMBARQUE', 0.2); PAINEL.suja = true; }
   }
   function fechaPainel(game) {
     const p = painel();
     p.aberto = false; game.locked = false;
     p.el.classList.remove('is-open');
-    if (st.passagem && !st.avisou) { st.avisou = true; game.toast('Passagem para Canaã dos Carajás comprada. Vá até o Portão 1.', 'ok'); }
+    if (st.passagem && st.avisoEm == null) st.avisoEm = st.t + 0.8; // o aviso de embarque, logo depois
   }
 
-  // a cena (segundos desde o E no portão)
-  const CENA = { abre: [0.4, 0.9], ate: [0.5, 1.9], entra: [1.9, 2.8], corte: 3.2, fecha: [3.0, 3.3], recolhe: [4.4, 5.6], liga: 3.6, anda: [5.4, 9.0], fim: 9.0 };
-  const NA_PORTA = { x: 400, y: VY - 6 }, DENTRO = { x: 400, y: VY + 14 };
+  /* ------------------------------------------------------------------ */
+  /* O aviso de embarque: "dim-dom" (Web Audio), a voz (speechSynthesis) */
+  /* e o texto na tela. Sem som se o botão de som do jogo estiver mudo.   */
+  /* ------------------------------------------------------------------ */
+  const AVISO = 'Atenção, passageiros do voo ' + NUMERO_VOO + ' da Trivento Educação, com destino a Canaã dos Carajás: embarque imediato no Portão 1.';
+  const somLigado = () => { try { return localStorage.getItem('venti-som') !== '0'; } catch (e) { return true; } };
+  let actx = null;
+  function dimDom() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try { actx = actx || new AC(); } catch (e) { return; }
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    const t0 = actx.currentTime + 0.05;
+    [[659.3, 0], [523.3, 0.55]].forEach(([f, d]) => { // mi e dó, com um harmônico suave (som de aeroporto)
+      for (const [m, a] of [[1, 0.16], [2, 0.04], [3, 0.015]]) {
+        const o = actx.createOscillator(), g = actx.createGain(), s = t0 + d;
+        o.type = 'sine'; o.frequency.value = f * m;
+        g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(a, s + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, s + 1.6);
+        o.connect(g); g.connect(actx.destination); o.start(s); o.stop(s + 1.7);
+      }
+    });
+  }
+  function fala(texto) {
+    const S = window.speechSynthesis;
+    if (!S || !window.SpeechSynthesisUtterance) return;
+    try {
+      S.cancel();
+      const u = new SpeechSynthesisUtterance(texto);
+      u.lang = 'pt-BR'; u.rate = 0.98; u.pitch = 1.05;
+      const voz = (S.getVoices() || []).find((v) => /^pt[-_]BR/i.test(v.lang)) || (S.getVoices() || []).find((v) => /^pt/i.test(v.lang));
+      if (voz) u.voice = voz;
+      S.speak(u);
+    } catch (e) { /* sem voz: fica o texto */ }
+  }
+  function avisoNaTela(on) {
+    let el = $('apAviso');
+    if (!el && on) {
+      el = document.createElement('div');
+      el.id = 'apAviso'; el.className = 'ap-aviso'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+      el.innerHTML = '<span class="ap-aviso__icone" aria-hidden="true"></span><p></p>';
+      document.body.appendChild(el);
+    }
+    if (!el) return;
+    if (on) { el.querySelector('p').textContent = AVISO; el.classList.remove('is-on'); void el.offsetWidth; el.classList.add('is-on'); }
+    else el.classList.remove('is-on');
+  }
+  function tocaAviso() {
+    avisoNaTela(true);
+    st.avisoAte = st.t + 10;
+    if (somLigado()) { dimDom(); st.falaEm = st.t + 1.3; }
+    // o embarque começa: quem espera no portão vai entrando; e o atrasado aparece correndo logo depois
+    V.embarcando = true; V.tEmb = 3;
+    V.tAtrasado = Math.min(V.tAtrasado, st.t + 6);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* A cena do Portão 1: de perto (zoom 2×), ele passa pela porta de     */
+  /* vidro e some; a tela escurece e vai para a pista (pista.js)          */
+  /* ------------------------------------------------------------------ */
+  const CENA = { abre: [0.35, 0.8], ate: [0.3, 1.6], entra: [1.6, 2.6], fecha: [2.8, 3.2], fim: 3.6 };
+  const NA_PORTA = { x: PORTA_EM.portao, y: VY - 6 }, LA_FORA = { x: PORTA_EM.portao, y: VY + 16 };
   function anda(pl, x, y, dir) {
     const dx = x - pl.x, dy = y - pl.y, d = Math.hypot(dx, dy);
     pl.x = x; pl.y = y; pl.vx = pl.vy = 0;
@@ -981,58 +1293,43 @@
   function mira(sc, X, Y) { sc.cam.x = Y + X / 2; sc.cam.y = Y - X / 2; }
   function embarca(game) {
     st.fase = 'embarque'; st.tc = 0;
-    st.de = { x: game.player.x, y: game.player.y };
     const pl = game.player;
+    st.de = { x: pl.x, y: pl.y };
     st.cam0 = { X: pl.x - pl.y, Y: (pl.x + pl.y) / 2 - 12 };
     game.locked = true;
     missao();
     document.body.classList.add('in-cutscene');
     $('cutscene').hidden = false;
     $('cutSkip').onclick = () => pula(game);
+    avisoNaTela(false);
     const el = $('cutCaption');
     el.classList.remove('is-on');
     el.innerHTML = '<b>Portão 1 · Voo ' + NUMERO_VOO + '</b><span>Trivento Educação · destino Canaã dos Carajás</span>';
     void el.offsetWidth;
     el.classList.add('is-on');
   }
-  // o preto da cena: o corte entre os dois planos e o fim
-  const pretoCena = () => Math.max(smooth(CENA.fim - 0.6, CENA.fim, st.tc), 1 - Math.abs(st.tc - CENA.corte) / 0.16);
-  // a ligação com o voo (voo.js): só isto. Sem o voo, vai direto ao filme do lago.
+  // o preto da cena (o fim)
+  const pretoCena = () => smooth(CENA.fim - 0.6, CENA.fim, st.tc);
+  // a ligação com a pista (pista.js): só isto. Sem a pista, vai direto ao voo (ou ao filme do lago).
   function pula(game) {
     if (st.fase !== 'embarque') return;
     st.pretoSai = pretoCena(); // segura o preto da cena até a troca de mapa (senão pisca um quadro claro)
     st.fase = 'saindo';
-    game.goTo(DL.MAPS.voo ? 'voo' : 'lago');
+    game.goTo(DL.MAPS.pista ? 'pista' : DL.MAPS.voo ? 'voo' : 'lago');
   }
   function cena(game, dt) {
     st.tc += dt;
-    const t = st.tc, E = CENA, pl = game.player, sc = game.scene, w = game.world;
-    const porta = w.byId.PORTAO, ponte = w.byId.PONTE, av = w.byId.AVIAO, sombra = w.byId['SOMBRA-AVIAO'];
-    porta.open = smooth(E.abre[0], E.abre[1], t) * (1 - smooth(E.fecha[0], E.fecha[1], t));
-    if (t < E.ate[1]) anda(pl, lerp(st.de.x, NA_PORTA.x, easeIO(span(t, E.ate[0], E.ate[1]))), lerp(st.de.y, NA_PORTA.y, easeIO(span(t, E.ate[0], E.ate[1]))));
-    else if (t < E.entra[1]) anda(pl, NA_PORTA.x, lerp(NA_PORTA.y, DENTRO.y, span(t, E.entra[0], E.entra[1])), 'down');
-    else { pl.moving = false; }
-    pl.alpha = 1 - smooth(E.entra[0] + 0.3, E.entra[1], t);
+    const t = st.tc, E = CENA, pl = game.player, sc = game.scene;
+    game.world.byId.PORTAO.open = smooth(E.abre[0], E.abre[1], t) * (1 - smooth(E.fecha[0], E.fecha[1], t));
+    if (t < E.ate[1]) { const k = easeIO(span(t, E.ate[0], E.ate[1])); anda(pl, lerp(st.de.x, NA_PORTA.x, k), lerp(st.de.y, NA_PORTA.y, k)); }
+    else if (t < E.entra[1]) anda(pl, NA_PORTA.x, lerp(NA_PORTA.y, LA_FORA.y, span(t, E.entra[0], E.entra[1])), 'down');
+    else pl.moving = false;
+    pl.alpha = 1 - smooth(E.entra[0] + 0.35, E.entra[1], t);
     if (t > E.entra[1]) pl.hidden = true;
-    av.ligado = t > E.liga;
-    // a ponte recolhe e o avião sai andando para a frente (+x)
-    ponte.yEnd = lerp(PONTE.yLiga, PONTE.yLiga - 34, easeIO(span(t, E.recolhe[0], E.recolhe[1])));
-    ponte.isoRect = [PONTE.x0, PONTE.y0 + 1, PONTE.x1, ponte.yEnd];
-    const k = span(t, E.anda[0], E.anda[1]), dx = 260 * k * k;
-    av.dx = sombra.dx = dx;
-    av.isoRect = [AV.xt + dx, AV.yc - AV.hw, AV.xn + dx, AV.yc + AV.hw];
-    // a câmera, em dois planos (com um corte no preto entre eles, como na chegada à rua):
-    //   1 de perto, no portão: ele passa pela porta de vidro e entra na ponte
-    //   2 de longe, o avião: a ponte recolhe, as luzes acendem e ele sai andando
-    const base = sc.autoS || 1;
-    if (t < E.corte) {
-      sc.S = base * 2;
-      mira(sc, lerp(st.cam0.X, 400 - 286, easeIO(span(t, 0, 1.2))), lerp(st.cam0.Y, (400 + 286) / 2 - 20, easeIO(span(t, 0, 1.2))));
-    } else {
-      sc.S = base;
-      const u = easeIO(span(t, E.corte, E.fim));
-      mira(sc, 250 + dx * 0.7 - AV.yc + lerp(40, 0, u), (250 + dx * 0.7 + AV.yc) / 2 - 52);
-    }
+    // a câmera, de perto (2×), vai até a porta
+    sc.S = (sc.autoS || 1) * 2;
+    const k = easeIO(span(t, 0, 1.2));
+    mira(sc, lerp(st.cam0.X, NA_PORTA.x - NA_PORTA.y, k), lerp(st.cam0.Y, (NA_PORTA.x + NA_PORTA.y) / 2 - 20, k));
     if (t >= E.fim) pula(game);
   }
 
@@ -1052,33 +1349,20 @@
     enter(game) {
       const sc = game.scene, w = game.world;
       prepara();
-      Object.assign(st, { t: 0, fase: 'jogo', passagem: false, checkin: false, avisou: false, gente: [], tc: 0, camFix: false, pretoSai: 0 });
+      Object.assign(st, { t: 0, fase: 'jogo', passagem: false, checkin: false, tc: 0, pretoSai: 0, avisoEm: null, avisoAte: null, falaEm: null });
       pintaChao(sc.floor);
       sc.camFree = false;
       sc.background = (g) => {
-        // o fundo atrás das paredes: o céu da tarde
+        // fora do saguão: o céu da tarde
         const cw = sc.canvas.width, ch = sc.canvas.height, gr = g.createLinearGradient(0, 0, 0, ch);
         gr.addColorStop(0, '#3a1e48'); gr.addColorStop(0.5, '#a8323e'); gr.addColorStop(1, '#f07a2a');
         g.fillStyle = gr; g.fillRect(0, 0, cw, ch);
       };
-      const balcao = w.byId.BALCAO;
-      balcao.ix = 248; balcao.iy = 70;
-      const portao = w.byId.PORTAO;
-      portao.ix = 400; portao.iy = VY - 8;
-      w.byId.PONTE.yEnd = PONTE.yLiga;
-      w.byId.AVIAO.dx = 0; w.byId.AVIAO.ligado = false; w.byId['SOMBRA-AVIAO'].dx = 0;
-      // gente
-      const pessoa = (look, x, y, dir) => { const a = new DL.Actor(look, x, y, dir); sc.drawables.push(a); return a; };
-      [200, 248, 296].forEach((x) => pessoa(ATENDENTE, x, 44, 'down'));
-      for (const p of PARADOS) { const a = pessoa(p.look, p.x, p.y, p.dir); sc.drawables.push(itemMala(a, p.mala, 9, 1)); }
-      for (const p of SENTADOS) { const a = pessoa(p.look, p.x, p.y, 'down'); const f = DL.charFrame(p.look, 'down', 'sitR', false); a.frame = () => f; }
-      for (const p of GENTE) {
-        const a = pessoa(p.look, p.x * T, p.y * T, 'down');
-        a.moving = true;
-        const m = itemMala(a, p.mala, 0, 0);
-        sc.drawables.push(m);
-        st.gente.push({ a, p, v: p.v, m });
-      }
+      w.byId.BALCAO.ix = 248; w.byId.BALCAO.iy = 70;
+      w.byId.PORTAO.ix = PORTA_EM.portao; w.byId.PORTAO.iy = VY - 8;
+      w.byId.PORTAO.open = 0; w.byId.ENTRADA.open = 0;
+      montaPainel();
+      vidaInicia(game);
       // a missão
       const box = $('mission'), tx = box.querySelector('p');
       if (missaoAntes == null) missaoAntes = tx.textContent;
@@ -1092,17 +1376,11 @@
 
     update(game, dt) {
       st.t += dt;
-      for (const q of st.gente) {
-        const a = q.a, p = q.p, eixo = p.eixo;
-        a[eixo] += q.v * dt;
-        if (a[eixo] > p.b * T) q.v = -Math.abs(q.v); else if (a[eixo] < p.a * T) q.v = Math.abs(q.v);
-        a.dir = eixo === 'y' ? (q.v > 0 ? 'down' : 'up') : q.v > 0 ? 'right' : 'left';
-        a.moving = true; a.dist += Math.abs(q.v) * dt; a.tick(dt);
-        // a mala vai atrás, puxada
-        const s = Math.sign(q.v);
-        q.m.ox = eixo === 'x' ? -9 * s : 3; q.m.oy = eixo === 'y' ? -9 * s : 2;
-      }
-      for (const d of game.scene.drawables) if (d.kind === 'ap-mala') { const x = d.dono.x + d.ox, y = d.dono.y + d.oy; d.isoRect = [x - 3, y - 2, x + 3, y + 2]; }
+      viraPainel(dt);
+      vidaPasso(game, dt);
+      if (st.avisoEm != null && st.t >= st.avisoEm) { st.avisoEm = Infinity; tocaAviso(); }
+      if (st.falaEm != null && st.t >= st.falaEm) { st.falaEm = null; fala(AVISO); }
+      if (st.avisoAte != null && st.t >= st.avisoAte) { st.avisoAte = null; avisoNaTela(false); }
       if (st.fase === 'embarque') cena(game, dt);
     },
 
@@ -1146,7 +1424,7 @@
       const v = g.createRadialGradient(cw * 0.6, ch * 0.55, Math.min(cw, ch) * 0.3, cw / 2, ch / 2, Math.hypot(cw, ch) * 0.6);
       v.addColorStop(0, 'rgba(255,190,110,0.03)'); v.addColorStop(1, 'rgba(40,10,30,0.32)');
       g.fillStyle = v; g.fillRect(0, 0, cw, ch);
-      // entra do preto
+      // entra do preto; sai no preto
       const preto = 1 - smooth(0, 0.8, st.t);
       const sai = st.fase === 'embarque' ? pretoCena() : st.fase === 'saindo' ? st.pretoSai || 0 : 0;
       const a = Math.max(preto, sai);
@@ -1158,11 +1436,23 @@
       document.body.classList.remove('in-cutscene');
       $('cutscene').hidden = true;
       $('cutCaption').classList.remove('is-on');
+      avisoNaTela(false);
+      if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) { /* tudo bem */ }
       if (TK) { TK.aberto = false; TK.el.classList.remove('is-open'); }
       if (missaoAntes != null) { $('mission').querySelector('p').textContent = missaoAntes; $('missionSteps').innerHTML = ''; }
       game.scene.background = null;
       game.scene.S = game.scene.autoS || game.scene.S;
+      V.gente = []; V.passantes = [];
     },
   });
-  DL.Aeroporto = { st, AV, ROWS };
+
+  // para a pista (pista.js) reaproveitar o avião e as peças de pátio: cada fazX() pinta um sprite uma vez
+  // ({ c, X0, Y0 } no lugar em que ele era desenhado aqui); poe() o cola deslocado (dx, dy, dz) em px do mundo
+  function poe(g, sc, s, dx, dy, dz, alpha) {
+    K.isoT(g, sc);
+    if (alpha != null) g.globalAlpha = alpha;
+    g.drawImage(s.c, Math.round(s.X0 + (dx || 0) - (dy || 0)), Math.round(s.Y0 + ((dx || 0) + (dy || 0)) / 2 - (dz || 0)));
+    g.globalAlpha = 1;
+  }
+  DL.Aeroporto = { st, ROWS, AV, ROSA, ROSA_ESC, ROSA_CLARO, NUMERO_VOO, isoSpr, plana, logo, luz, poe, fazAviao, fazSombraAviao, fazTrator, fazCone, fazGerador };
 })();
