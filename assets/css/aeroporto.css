@@ -1,0 +1,49 @@
+/* Venti Experience — o check-in da Trivento Educação (aeroporto.js). Mesmo painel escuro do jogo, com o rosa do logo. */
+:root { --rosa: #fe0178; --rosa-claro: #ff7ab8; }
+.tk__box { width: min(820px, 100%); border-color: #3a2030; }
+.tk .panel__head { border-bottom-color: #2b1c26; }
+.tk__marca { display: inline-flex; align-items: center; gap: 8px; color: #fff; font-weight: 400; }
+.tk__logo { width: 16px; height: 16px; image-rendering: pixelated; }
+.tk__corpo { display: grid; grid-template-columns: 300px 1fr; gap: 0; }
+.tk__mapa { position: relative; margin: 14px; border: 1px solid var(--line); background: #0b0d11; }
+.tk__mapa canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.tk__pontos { position: absolute; inset: 0; }
+.tk__ponto { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; background: #4a515c; box-shadow: 0 0 0 2px #0b0d11; }
+.tk__ponto span { position: absolute; left: 12px; top: -5px; white-space: nowrap; font: 11px var(--font); font-style: normal; color: #5d6573; }
+.tk__ponto.is-on { background: var(--rosa); animation: tk-pisca 1.2s steps(2, start) infinite; }
+.tk__ponto.is-on::after { content: ""; position: absolute; inset: -6px; border: 2px solid var(--rosa); opacity: 0.6; animation: tk-onda 1.6s ease-out infinite; }
+.tk__ponto.is-on span { color: #fff; }
+@keyframes tk-pisca { 50% { background: var(--rosa-claro); } }
+@keyframes tk-onda { from { transform: scale(0.4); opacity: 0.9; } to { transform: scale(1.8); opacity: 0; } }
+.tk__lado { padding: 14px 14px 14px 0; display: flex; flex-direction: column; gap: 10px; }
+.tk__titulo { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--warn); }
+.tk__lista { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.tk__item { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; color: #5d6573; }
+.tk__item b { display: block; font-weight: 400; font-size: 14px; }
+.tk__item small { font-size: 11px; }
+.tk__dot { width: 10px; height: 10px; background: #3a414c; }
+.tk__status { font-size: 11px; padding: 2px 6px; border: 1px solid #3a414c; border-radius: 3px; }
+.tk__item.is-on { color: var(--text); border-color: var(--rosa); background: rgba(254, 1, 120, 0.08); box-shadow: 0 0 18px rgba(254, 1, 120, 0.18); }
+.tk__item.is-on b { color: #fff; }
+.tk__item.is-on small { color: var(--dim); }
+.tk__item.is-on .tk__dot { background: var(--rosa); }
+.tk__item.is-on .tk__status { border-color: var(--rosa); color: var(--rosa-claro); }
+.tk__rosa { color: var(--rosa-claro); font-weight: 400; }
+.tk__btn { border-color: var(--rosa); background: #3a0a22; color: #ffd0e5; }
+.tk__btn:hover { background: #4d0d2d; }
+/* o cartão de embarque */
+.tk__cartao { margin: 0 14px 14px; border-radius: 8px; overflow: hidden; border: 1px solid #3a2030; animation: tk-cartao 0.5s ease-out; }
+.tk__cartao[hidden] { display: none; }
+@keyframes tk-cartao { from { opacity: 0; transform: translateY(10px); } }
+.tk__cartaoTopo { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--rosa); color: #fff; }
+.tk__cartaoTopo b { font-weight: 400; letter-spacing: 0.08em; }
+.tk__cartaoTopo span { margin-left: auto; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.85; }
+.tk__cartaoTopo .tk__logo { box-shadow: 0 0 0 1px #fff; border-radius: 50%; }
+.tk__cartaoCorpo { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 12px; padding: 12px; background: #f4f1ea; color: #1b2230; }
+.tk__cartaoCorpo small { display: block; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: #7d8590; }
+.tk__cartaoCorpo b { font-weight: 400; font-size: 14px; }
+@media (max-width: 720px) {
+  .tk__corpo { grid-template-columns: 1fr; }
+  .tk__lado { padding: 0 14px 14px; }
+  .tk__cartaoCorpo { grid-template-columns: 1fr 1fr; }
+}

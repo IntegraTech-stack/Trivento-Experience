@@ -1,15 +1,16 @@
 /* Venti Experience — o MENU INICIAL: "Bem-vindo(a) ao Data Experience".
 
-   O jogo abre aqui. Por trás, o mapa do lago é montado escondido (o botão mostra "Carregando…" até
-   terminar). Ao apertar Jogar, o título some e as NUVENS do menu se abrem para os lados e para cima:
-   são as mesmas nuvens da abertura do filme do lago, que começa a rodar naquele instante.
+   O jogo abre aqui. Por trás, o mapa do começo (o aeroporto) é montado escondido (o botão mostra
+   "Carregando…" até terminar). Ao apertar Jogar, o título some e as NUVENS do menu se abrem para os
+   lados e para cima, mostrando o aeroporto. O céu e as nuvens do menu voltam no voo (voo.js: DL.CeuMenu).
+   (Se o mapa por trás for o lago, ele fica parado no começo do filme até o Jogar: DL.menuEspera.)
 
    Como roda leve:
      - uma tela pequena (uns 360 px de altura), ampliada com pixels nítidos (image-rendering: pixelated)
      - o céu, o título e os 10 modelos de nuvem são pintados UMA vez; cada quadro é só drawImage
      - nada é criado por quadro (as nuvens ficam numa lista fixa)
 
-   Sem menu: ?menu=0 (vai direto ao filme) ou ?mapa=lago / abertura / datalab. */
+   Sem menu: ?menu=0 (vai direto ao aeroporto) ou ?mapa=aeroporto / voo / lago / abertura / datalab. */
 (function () {
   'use strict';
   const DL = window.DL;
@@ -367,12 +368,20 @@
     }
   }
 
+  // o mapa montado por trás do menu já pode aparecer? (o aeroporto assim que carrega; o lago quando
+  // termina o preparo dele)
+  function atrasPronto() {
+    const m = DL.game && DL.game.map;
+    if (!m) return false;
+    if (m.id === 'lago') return !!(DL.Lago && DL.Lago.state && DL.Lago.state.ready);
+    return true;
+  }
   function quadro(now) {
     if (estado === 'fechado') return;
     const dt = clamp((now - ant) / 1000 || 0, 0, 0.05);
     ant = now;
     t += dt;
-    if (estado === 'carrega' && DL.Lago && DL.Lago.state && DL.Lago.state.ready) { estado = 'pronto'; botao(); }
+    if (estado === 'carrega' && atrasPronto()) { estado = 'pronto'; botao(); }
     const abre = estado === 'abre';
     let ceuA = 1;
     if (abre) {
@@ -407,7 +416,7 @@
     btn.blur();
     DL.menuEspera = false;
     const Lg = DL.Lago;
-    if (Lg && Lg.state) Lg.state.espera = false; // o filme do lago começa agora
+    if (Lg && Lg.state) Lg.state.espera = false; // (se o lago estiver por trás) o filme começa agora
     if (Lg && Lg.som && Lg.som.clique) Lg.som.clique(); // o clique também liga o som (regra do navegador)
   }
   function fecha() {
@@ -429,11 +438,14 @@
     }
   }
 
+  // (aeroporto / voo.js) o mesmo céu e as mesmas nuvens, para o avião voar dentro delas
+  DL.CeuMenu = { fazCeu, fazClarao, fazNuvem, PALETAS, MODELOS, rng, BAYER };
+
   DL.Menu = {
     abrir() {
       if (root) return;
       estado = 'carrega';
-      DL.menuEspera = true; // o lago (lago.js) monta tudo e segura o filme no começo
+      DL.menuEspera = true; // se o lago (lago.js) for o mapa por trás, ele segura o filme no começo até o Jogar
       root = document.createElement('div');
       root.id = 'menu';
       root.className = 'menu';
