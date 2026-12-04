@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Venti Experience</title>
+  <link rel="stylesheet" href="assets/css/game.css?v=baloes-2">
+  <link rel="stylesheet" href="assets/css/menu.css">
+  <link rel="stylesheet" href="assets/css/violao.css">
+  <link rel="stylesheet" href="assets/css/microscope.css">
+  <link rel="stylesheet" href="assets/css/atividade.css">
+  <link rel="stylesheet" href="assets/css/notebook.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Sala do DataLab em pixel art isométrica"></canvas>
+
+  <!-- missão (canto de cima) -->
+  <section id="mission" class="mission">
+    <h1>Missão</h1>
+    <p>Coloque um servidor e um switch no rack, ligue o cabo e deixe o servidor online</p>
+    <ol id="missionSteps"></ol>
+    <div id="carry" class="carry"></div>
+  </section>
+
+  <div class="keys"><kbd>WASD</kbd> / setas andar · <kbd>E</kbd> interagir · <kbd>F</kbd> comer · <kbd>M</kbd> monitor · Roda / <kbd>+</kbd> / <kbd>−</kbd> zoom</div>
+  <!-- QR Code para abrir o jogo no celular (asset local; some nas cenas, no menu, nas trocas de mapa e com painel aberto) -->
+  <aside id="gameQr" class="game-qr" aria-label="Acesse o jogo em venti-experience.vercel.app">
+    <img src="assets/img/qr-venti-experience.svg" width="132" height="132" alt="QR Code para https://venti-experience.vercel.app/" decoding="async">
+    <span>Acesse o jogo</span>
+  </aside>
+  <div id="heldHud" class="held" hidden></div>
+  <nav id="touchControls" class="touch-controls" aria-label="Controles do jogo">
+    <div id="mobileJoystick" class="touch-controls__joystick" role="group" aria-label="Joystick virtual: arraste em qualquer direção para mover">
+      <span class="touch-controls__joystick-knob" aria-hidden="true"></span>
+    </div>
+    <div class="touch-controls__actions">
+      <button class="touch-controls__action" type="button" data-action="use">Interagir</button>
+      <button class="touch-controls__action" type="button" data-action="eat">Comer</button>
+      <div class="touch-controls__zoom" aria-label="Zoom">
+        <button class="touch-controls__action" type="button" data-action="zoom-out" aria-label="Afastar">−</button>
+        <button class="touch-controls__action" type="button" data-action="zoom-in" aria-label="Aproximar">+</button>
+      </div>
+    </div>
+  </nav>
+  <button id="mobileClosePanel" class="mobile-close-panel" type="button" aria-label="Fechar janela de interação" hidden>Fechar <span aria-hidden="true">×</span></button>
+
+  <div id="hint" class="hint"></div>
+  <div id="toast" class="toast"></div>
+
+  <div id="missionDone" class="done">
+    <div class="done__box">
+      <strong>Missão concluída</strong>
+      <span>O servidor SRV-01 está online.</span>
+    </div>
+  </div>
+
+  <!-- painel do rack (abre com E perto do rack) -->
+  <div id="rackPanel" class="panel" role="dialog" aria-label="Rack">
+    <div class="panel__box">
+      <header class="panel__head">
+        <b>Rack · cabeamento</b>
+        <button id="rackClose" class="btn btn--ghost" type="button">Fechar <kbd>Esc</kbd></button>
+      </header>
+      <svg id="rackSvg" class="panel__svg"></svg>
+      <footer class="panel__foot">
+        <div id="rackMsg" class="panel__msg"></div>
+        <button id="rackPower" class="btn" type="button">Ligar servidor</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- terminal do servidor (abre pelo painel do rack, depois de ligar o cabo) -->
+  <div id="terminal" class="panel" role="dialog" aria-label="Terminal do servidor">
+    <div class="panel__box term">
+      <header class="panel__head">
+        <b>SRV-01 · terminal</b>
+        <button id="termClose" class="btn btn--ghost" type="button">Fechar <kbd>Esc</kbd></button>
+      </header>
+      <div class="term__body">
+        <div class="term__screen">
+          <div id="termOut" class="term__out"></div>
+          <label class="term__line"><span id="termPrompt" class="p">admin@srv-01:~$</span><input id="termIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Comando"></label>
+        </div>
+        <aside class="term__guide">
+          <b>Configure o servidor</b>
+          <ol id="termSteps"></ol>
+          <small><kbd>↑</kbd> repete o comando anterior</small>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- cena de abertura: legenda do lugar e botão Pular -->
+  <div id="cutscene" class="cutscene" hidden>
+    <div id="cutCaption" class="cutscene__caption"></div>
+    <button id="cutSkip" class="btn btn--ghost cutscene__skip" type="button">Pular <kbd>Esc</kbd></button>
+  </div>
+
+  <!-- monitoramento (tecla M) -->
+  <div id="monitor" class="panel" role="dialog" aria-label="Monitoramento">
+    <div class="panel__box mon">
+      <header class="panel__head mon__bar">
+        <span class="mon__logo"><i></i><b>Monitor</b> · DataLab</span>
+        <span class="mon__range">últimos 2 min</span>
+        <button id="monClose" class="btn btn--ghost" type="button">Fechar <kbd>M</kbd></button>
+      </header>
+      <div id="monBody" class="mon__body"></div>
+    </div>
+  </div>
+
+  <!-- quadro de giz interativo (corredor da faculdade) -->
+  <div id="quadroPanel" class="panel" role="dialog" aria-label="Quadro de giz">
+    <div class="panel__box quadro">
+      <header class="panel__head">
+        <b>Quadro de giz · corredor</b>
+        <button id="quadroClose" class="btn btn--ghost" type="button">Fechar <kbd>Esc</kbd></button>
+      </header>
+      <div class="quadro__board">
+        <canvas id="quadroCanvas" width="520" height="220" aria-label="Quadro de giz. Toque e arraste para desenhar."></canvas>
+        <small class="quadro__hint" aria-hidden="true">Toque e arraste no quadro para desenhar</small>
+      </div>
+      <footer class="panel__foot quadro__bar">
+        <div class="quadro__colors" id="quadroColors"></div>
+        <div class="quadro__sign">
+          <input id="quadroName" type="text" maxlength="18" placeholder="Assinar seu nome..." autocomplete="off" spellcheck="false">
+          <button id="quadroStamp" class="btn" type="button">Assinar</button>
+        </div>
+        <button id="quadroClear" class="btn btn--ghost" type="button">Apagar</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- notebook da faculdade: área de trabalho estilo Windows (assets/js/ui/notebook.js + assets/css/notebook.css) -->
+  <div id="notebookPanel" class="panel os-panel" role="dialog" aria-modal="true" aria-label="Notebook do laboratório">
+    <div class="panel__box os">
+      <div class="os__bezel">
+        <div class="os__cam" aria-hidden="true"></div>
+        <div class="os__screen" tabindex="-1">
+          <div class="os__desk">
+            <div class="os__icons" role="list" aria-label="Área de trabalho"></div>
+            <div class="os__wins"></div>
+          </div>
+          <footer class="os-bar">
+            <div class="os-bar__center">
+              <button type="button" class="os-bar__btn os-bar__start" aria-label="Iniciar" aria-expanded="false" title="Iniciar"></button>
+              <button type="button" class="os-bar__search" aria-label="Pesquisar"></button>
+              <div class="os-bar__tasks" role="toolbar" aria-label="Aplicativos"></div>
+            </div>
+            <div class="os-bar__tray">
+              <span class="os-bar__sys"></span>
+              <span class="os-bar__clock"><span id="nbClock">20:15</span><small class="os-bar__date"></small></span>
+              <button id="nbClose" type="button" class="os-bar__btn os-bar__power" title="Fechar o notebook (Esc)" aria-label="Fechar o notebook"></button>
+              <button type="button" class="os-bar__peek" title="Mostrar a área de trabalho" aria-label="Mostrar a área de trabalho"></button>
+            </div>
+          </footer>
+        </div>
+      </div>
+      <div class="os__base" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <div id="coordComputerPanel" class="panel" role="dialog" aria-modal="true" aria-labelledby="coordComputerTitle">
+    <section class="panel__box coord-computer">
+      <header class="panel__head">
+        <div>
+          <strong id="coordComputerTitle">NAV Aluno</strong>
+          <span class="coord-computer__subtitle">Clique no campo para digitar; se não funcionar, abra o portal em nova aba.</span>
+        </div>
+        <button id="coordComputerClose" class="btn btn--ghost" type="button">Fechar</button>
+      </header>
+      <div class="coord-computer__browserbar">
+        <span class="coord-computer__secure">HTTPS seguro</span>
+        <span class="coord-computer__url">aluno.triventoeducacao.com.br/login</span>
+        <a class="btn btn--ghost" href="https://aluno.triventoeducacao.com.br/login"
+          target="_blank" rel="noopener noreferrer">Abrir portal em nova aba</a>
+      </div>
+      <div class="coord-computer__screen">
+        <iframe id="coordComputerFrame" src="about:blank" title="Portal NAV Aluno"
+          referrerpolicy="no-referrer" loading="lazy"></iframe>
+      </div>
+    </section>
+  </div>
+
+  <div id="microscopePanel" class="panel" role="dialog" aria-modal="true" aria-labelledby="microscopeTitle">
+    <div class="panel__box microscope">
+      <header class="panel__head">
+        <b id="microscopeTitle">Microscópio</b>
+        <button id="microscopeClose" class="btn btn--ghost" type="button">Fechar <kbd>Esc</kbd></button>
+      </header>
+      <div class="microscope__body">
+        <canvas id="microscopeCanvas" width="640" height="480" aria-label="Campo microscópico animado"></canvas>
+        <section class="microscope__info">
+          <canvas id="microscopeDeviceCanvas" class="microscope__device" width="240" height="160" role="img"></canvas>
+          <strong>Observação da lâmina</strong>
+          <p id="microscopeDescription"></p>
+          <span class="microscope__legend"><i></i> formas ilustrativas em movimento</span>
+          <small>Ilustração educativa original; não representa um diagnóstico.</small>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="anatomyPanel" class="panel" role="dialog" aria-modal="true" aria-labelledby="anatomyTitle">
+    <section class="panel__box anatomy">
+      <header class="panel__head">
+        <div>
+          <strong id="anatomyTitle">Modelo anatômico didático</strong>
+          <p id="anatomyDescription"></p>
+        </div>
+        <button id="anatomyClose" class="btn btn--ghost" type="button">Fechar <kbd>Esc</kbd></button>
+      </header>
+      <div class="anatomy__body">
+        <canvas id="anatomyCanvas" width="640" height="400" role="img" aria-label="Ilustração anatômica do modelo selecionado"></canvas>
+        <section class="anatomy__legend" aria-label="Identificação de partes anatômicas">
+          <h3 id="anatomyLegendTitle">Partes identificadas</h3>
+          <ol id="anatomyList"></ol>
+          <small>Ilustração educativa original; modelos e informações para estudo, não diagnóstico.</small>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <div id="engEquipmentPanel" class="panel" role="dialog" aria-modal="true" aria-labelledby="engEquipmentTitle" aria-describedby="engEquipmentInfo">
+    <section class="panel__box eng-equipment">
+      <header class="panel__head">
+        <b id="engEquipmentTitle">Equipamento de engenharia</b>
+        <button id="engEquipmentClose" class="btn btn--ghost" type="button">Fechar <kbd>Esc</kbd></button>
+      </header>
+      <div class="eng-equipment__body">
+        <canvas id="engEquipmentPreview" class="eng-equipment__preview" width="240" height="160" role="img"></canvas>
+        <div class="eng-equipment__copy">
+          <p id="engEquipmentInfo"></p>
+          <p id="engEquipmentFeedback" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+      <footer class="panel__foot">
+        <button id="engEquipmentAction" class="btn" type="button"></button>
+      </footer>
+    </section>
+  </div>
+
+  <div id="atividadePanel" class="panel" role="dialog" aria-modal="true" aria-labelledby="atividadeTitle" aria-describedby="atividadeQuestion">
+    <section class="panel__box atividade">
+      <header class="panel__head atividade__head">
+        <div>
+          <span id="atividadeMateria" class="atividade__materia"></span>
+          <h2 id="atividadeTitle"></h2>
+        </div>
+        <button id="atividadeClose" class="btn btn--ghost" type="button">Fechar <kbd>Esc</kbd></button>
+      </header>
+      <div class="atividade__body">
+        <span class="atividade__nivel">Desafio · nível universitário</span>
+        <div class="atividade__prompt">
+          <p id="atividadeQuestion" class="atividade__question"></p>
+          <div class="atividade__auto">
+            <small>Se precisar de ajuda:</small>
+            <button id="atividadeSolve" class="btn" type="button">Calcular automaticamente</button>
+          </div>
+        </div>
+        <div class="atividade__rascunho">
+          <label for="atividadeRascunho">Faça seus cálculos aqui</label>
+          <textarea id="atividadeRascunho" rows="3" placeholder="Anote os passos da sua resolução..."></textarea>
+        </div>
+        <div class="atividade__conferencia">
+          <label for="atividadeRespostaManual">Sua resposta final</label>
+          <div class="atividade__conferenciaLinha">
+            <input id="atividadeRespostaManual" type="text" autocomplete="off" placeholder="">
+            <button id="atividadeConferir" class="btn btn--ghost" type="button">Conferir resposta</button>
+          </div>
+          <p id="atividadeFeedback" class="atividade__feedback" role="status" aria-live="polite" hidden></p>
+        </div>
+        <section id="atividadeResultado" class="atividade__resultado" aria-live="polite" hidden>
+          <h3>Cálculo automático · resolução passo a passo</h3>
+          <ol id="atividadePassos"></ol>
+          <p class="atividade__resposta"><strong>Resposta</strong><span id="atividadeResposta"></span></p>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <!-- barraca de lanche na porta da faculdade -->
+  <div id="lanchePanel" class="panel" role="dialog" aria-label="Barraca de lanches">
+    <div class="panel__box lanche">
+      <header class="panel__head">
+        <b>Barraca da Tia · Lanches</b>
+        <button id="lancheClose" class="btn btn--ghost" type="button">Fechar <kbd>Esc</kbd></button>
+      </header>
+      <div class="lanche__body">
+        <p class="lanche__sub">“Pastel feito na hora, coxinha e caldo de cana geladinho!”</p>
+        <div class="lanche__grid" id="lancheGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- A ordem importa (igual ao DataLab): motor → jogo → interface → mapas → início -->
+  <script src="assets/js/engine/sprites.js"></script>
+  <script src="assets/js/engine/moveis.js"></script>
+  <script src="assets/js/engine/scene.js?v=npc-navigation-1"></script>
+  <script src="assets/js/engine/npc-navigation.js?v=npc-contact-stable-3"></script>
+  <script src="assets/js/engine/iso.js?v=camera-mobile-1"></script>
+  <script src="assets/js/engine/baloes.js?v=baloes-2"></script>
+  <script src="assets/js/engine/camera-mobile.js?v=camera-mobile-3"></script>
+  <script src="assets/js/engine/world.js"></script>
+  <script src="assets/js/game.js?v=baloes-1"></script>
+  <script src="assets/js/ui/rack-panel.js"></script>
+  <script src="assets/js/ui/terminal.js"></script>
+  <script src="assets/js/ui/monitor.js"></script>
+  <script src="assets/js/ui/violao.js"></script>
+  <script src="assets/js/ui/notebook.js"></script>
+  <script src="assets/js/maps/datalab-arte.js"></script>
+  <script src="assets/js/maps/datalab-sala.js"></script>
+  <script src="assets/js/maps/datalab.js"></script>
+  <script src="assets/js/maps/arte.js"></script>
+  <script src="assets/js/maps/abertura-pecas.js"></script>
+  <script src="assets/js/maps/abertura.js"></script>
+  <!-- parte 0: o Lago da Prefeitura (o cenário antes; lago.js por último) -->
+  <script src="assets/js/maps/lago-paleta.js"></script>
+  <script src="assets/js/maps/lago-forma.js"></script>
+  <script src="assets/js/maps/lago-mapa.js"></script>
+  <script src="assets/js/maps/lago-cenario.js"></script>
+  <script src="assets/js/maps/lago-cidade.js"></script>
+  <script src="assets/js/maps/lago-ceu.js"></script>
+  <script src="assets/js/maps/lago-vida.js"></script>
+  <script src="assets/js/maps/lago-som.js"></script>
+  <script src="assets/js/maps/lago-preparo.js"></script>
+  <script src="assets/js/maps/lago.js"></script>
+  <!-- parte 2: a faculdade por dentro (do Pierre); antes da rua, que liga a porta de vidro dela -->
+  <script src="assets/js/maps/faculdade-alunos.js?v=baloes-1"></script>
+  <script src="assets/js/maps/datalab-gente.js?v=baloes-1"></script>
+  <script src="assets/js/maps/datalab-som.js"></script>
+  <script src="assets/js/maps/faculdade.js?v=camera-mobile-1"></script>
+  <script src="assets/js/maps/faculdade-salas.js"></script>
+  <!-- a rua da Faculdade Serra Dourada e do DataLab (depois da viagem) -->
+  <script src="assets/js/maps/rua.js?v=baloes-1"></script>
+  <script src="assets/js/maps/datalab-saida.js?v=dominio-2"></script>
+  <script src="assets/js/maps/faculdade-natal.js"></script>
+  <!-- o menu inicial (depois do lago: as nuvens dele abrem o filme) -->
+  <script src="assets/js/ui/menu.js"></script>
+  <script>
+    // o jogo começa no Lago da Prefeitura; para testar um mapa direto: index.html?mapa=abertura (ou rua, faculdade, datalab)
+    // sem ?mapa o jogo abre no menu inicial, com o lago sendo montado por trás; ?menu=0 pula o menu
+    const url = new URLSearchParams(location.search), pedido = url.get('mapa');
+    const comecar = () => DL.game.loadMap(DL.MAPS[pedido] ? pedido : 'lago');
+    // o menu aparece primeiro; o lago começa a ser montado logo depois (senão a página ficaria em branco)
+    if (!DL.MAPS[pedido] && url.get('menu') !== '0') { DL.Menu.abrir(); requestAnimationFrame(() => setTimeout(comecar, 30)); }
+    else comecar();
+  </script>
+</body>
+</html>
