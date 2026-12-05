@@ -12,14 +12,18 @@
   const navViewport = { width: 390, height: 844 };
   let navFrameObserver = null;
   let navFrameResizeHandler = null;
-  const keys = { friends: 'venti-phone-friends-v1', chat: 'venti-phone-chat-v1', reports: 'venti-phone-reports-v1' };
+  const keys = { friends: 'venti-phone-friends-v1', reports: 'venti-phone-reports-v1' };
+  let stopApp = null; // desliga o que o app aberto deixou ligado (ex.: o chat ao vivo)
   const apps = {
     tarefas: ['Tarefas', 'Atividades dos cursos', tasks],
     amigos: ['Amigos', 'Protótipo local', friends],
-    chat: ['Chat', 'Protótipo local', chat],
+    chat: ['Chat global', 'Todos os jogadores', chat],
     suporte: ['Suporte', 'Protótipo local', support],
     nav: ['NAV', 'Portal do aluno', nav],
   };
+  function stopCurrentApp() {
+    if (stopApp) { const stop = stopApp; stopApp = null; try { stop(); } catch (error) { console.error('[celular] Erro ao fechar app.', error); } }
+  }
   function stopNavFrameResize() {
     if (navFrameObserver) {
       navFrameObserver.disconnect();
@@ -55,6 +59,7 @@
   function renderApp(id) {
     const app = apps[id];
     if (!app) return;
+    stopCurrentApp();
     stopNavFrameResize();
     home.hidden = true;
     view.hidden = false;
@@ -82,6 +87,7 @@
     if (focusTarget) focusTarget.focus();
   }
   function renderHome() {
+    stopCurrentApp();
     stopNavFrameResize();
     screen.classList.remove('is-nav');
     const navExit = screen.querySelector('.phone__nav-exit');
@@ -200,43 +206,86 @@
     });
   }
   function chat() {
-    view.appendChild(notice('Protótipo local: mensagens só aparecem neste navegador; o chat global ainda não está conectado.'));
-    const valid = (item) => item && typeof item.text === 'string' && typeof item.at === 'string' && Number.isFinite(Date.parse(item.at));
-    const state = readList(keys.chat, 'mensagens', valid);
-    message(state.error);
     const log = el('div', 'phone__messages');
-    log.setAttribute('role', 'log'); log.setAttribute('aria-label', 'Mensagens locais');
-    const drawMessage = (item) => {
-      const row = el('article', 'phone__message');
-      const time = el('time', '', new Date(item.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
-      time.dateTime = item.at;
-      row.append(time, el('p', '', item.text)); log.appendChild(row);
-    };
-    if (state.data.length) state.data.slice(-30).forEach(drawMessage);
-    else log.appendChild(el('p', 'phone__empty-list', 'Nenhuma mensagem local ainda.'));
+    log.setAttribute('role', 'log'); log.setAttribute('aria-label', 'Mensagens do chat global'); log.setAttribute('aria-live', 'polite');
+    const status = el('p', 'phone__empty-list', 'Conectando ao chat...');
+    log.appendChild(status);
     const form = el('form', 'phone__form phone__chat-form');
     const input = el('input', 'phone__input');
     input.maxLength = 300; input.required = true; input.autocomplete = 'off';
-    input.placeholder = 'Escreva uma mensagem'; input.setAttribute('aria-label', 'Mensagem');
+    input.placeholder = 'Mensagem para todos'; input.setAttribute('aria-label', 'Mensagem para o chat global');
     const send = el('button', 'phone__small-button', 'Enviar');
-    send.type = 'submit'; send.disabled = !!state.error;
+    send.type = 'submit'; send.disabled = true; input.disabled = true;
     form.append(input, send);
-    form.addEventListener('submit', (event) => {
+    view.append(notice('Chat aberto a todos os jogadores. Seja gentil: mensagens ofensivas são bloqueadas e podem ser apagadas.'), log, form);
+
+    let ativo = true, desligar = null;
+    const ids = new Set();
+    stopApp = () => { ativo = false; if (desligar) desligar(); };
+    const nearBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    function draw(item, forceScroll) {
+      if (ids.has(item.id)) return;
+      const stick = forceScroll || nearBottom();
+      ids.add(item.id);
+      if (status.isConnected) status.remove();
+      const row = el('article', 'phone__message' + (item.minha ? ' is-mine' : ''));
+      row.dataset.id = String(item.id);
+      const head = el('div', 'phone__message-head');
+      const time = el('time', '', new Date(item.criadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+      time.dateTime = item.criadoEm;
+      head.append(el('strong', '', item.minha ? 'Você' : item.apelido), time);
+      row.append(head, el('p', '', item.texto)); log.appendChild(row);
+      while (log.querySelectorAll('.phone__message').length > 200) log.querySelector('.phone__message').remove();
+      if (stick) log.scrollTop = log.scrollHeight;
+    }
+    function erase(id) {
+      const row = log.querySelector('.phone__message[data-id="' + id + '"]');
+      if (row) row.remove();
+    }
+    function canWrite() {
+      const perfil = DL.Perfil && DL.Perfil.atual();
+      if (perfil) { input.disabled = false; send.disabled = false; return; }
+      const join = el('button', 'phone__small-button', 'Fazer cadastro para conversar');
+      join.type = 'button';
+      join.addEventListener('click', () => {
+        close.click();
+        window.setTimeout(() => { if (DL.Perfil) DL.Perfil.abrirCadastro('Faça seu cadastro para conversar no chat global.'); }, 340);
+      });
+      form.replaceWith(join);
+    }
+
+    if (!DL.Chat) { status.textContent = 'O chat global não está disponível.'; return; }
+    DL.Chat.disponivel().then(async (online) => {
+      if (!ativo) return;
+      if (!online) { status.textContent = 'Sem conexão com o servidor: o chat global precisa de internet.'; return; }
+      // assina antes de buscar o histórico para não perder mensagens que chegam no meio (ids repetidos são ignorados)
+      const stop = await DL.Chat.assinar({ nova: (item) => draw(item), apagada: erase });
+      if (!ativo) { stop(); return; }
+      desligar = stop;
+      const list = await DL.Chat.recentes();
+      if (!ativo) return;
+      list.forEach((item) => draw(item, true));
+      if (!ids.size) status.textContent = 'Nenhuma mensagem ainda. Diga oi!';
+      canWrite();
+      if (!input.disabled) input.focus();
+    }).catch((error) => {
+      console.error('[celular] Erro no chat global.', error);
+      if (ativo) status.textContent = 'Não foi possível carregar o chat agora.';
+    });
+
+    form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const text = input.value.trim();
-      if (!text) return;
-      const current = readList(keys.chat, 'mensagens', valid);
-      if (current.error) { message(current.error); return; }
-      const item = { text, at: new Date().toISOString() };
-      const error = saveList(keys.chat, 'mensagens', current.data.concat(item).slice(-300));
-      if (error) { message(error); return; }
-      const empty = log.querySelector('.phone__empty-list');
-      if (empty) empty.remove();
-      drawMessage(item); log.scrollTop = log.scrollHeight;
-      input.value = '';
-      message('Mensagem salva neste navegador; não foi enviada a outros jogadores.');
+      if (!text || send.disabled) return;
+      send.disabled = true;
+      try {
+        const result = await DL.Chat.enviar(text);
+        if (!ativo) return;
+        if (!result.ok) { message(result.erro); return; }
+        input.value = ''; message('');
+        draw(result.msg, true);
+      } finally { if (ativo) { send.disabled = false; input.focus(); } }
     });
-    view.append(log, form);
   }
   function support() {
     view.appendChild(notice('Protótipo local: relatos ficam salvos neste navegador e ainda não são enviados à equipe.'));

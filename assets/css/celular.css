@@ -209,8 +209,12 @@ textarea.phone__input { resize: vertical; }
 .phone__task-copy small { color: #72d6aa; font: 7px var(--font); }
 .phone__task-copy strong { color: #dbe8e8; font: 8px/1.35 var(--font); }
 .phone__messages { display: flex; flex: 1; flex-direction: column; gap: 6px; min-height: 70px; overflow: auto; }
-.phone__message { align-self: flex-end; max-width: 90%; padding: 6px 8px; border: 1px solid rgba(86, 242, 177, 0.22); border-radius: 8px 8px 2px 8px; background: rgba(23, 76, 62, 0.58); }
-.phone__message time { color: #8eb6a7; font: 7px var(--font); }
+.phone__message { align-self: flex-start; max-width: 90%; padding: 6px 8px; border: 1px solid rgba(132, 168, 179, 0.2); border-radius: 8px 8px 8px 2px; background: rgba(16, 37, 47, 0.82); }
+.phone__message.is-mine { align-self: flex-end; border-color: rgba(86, 242, 177, 0.22); border-radius: 8px 8px 2px 8px; background: rgba(23, 76, 62, 0.58); }
+.phone__message-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.phone__message-head strong { color: #8fd8ff; font: 700 7.5px var(--font); overflow-wrap: anywhere; }
+.phone__message.is-mine .phone__message-head strong { color: #84d9b4; }
+.phone__message time { flex: none; color: #8eb6a7; font: 7px var(--font); }
 .phone__message p { margin: 3px 0 0; color: #e1efeb; font: 8px/1.4 var(--font); overflow-wrap: anywhere; }
 .phone__support-form .phone__small-button { align-self: flex-end; }
 .phone__report-list { display: grid; gap: 5px; }

@@ -65,6 +65,16 @@ Regra de pontos: os minigames de um curso somam no máximo 300 no ranking geral 
 
 Testes: `node tests/desafios.test.cjs`, `node tests/perfil.test.cjs`, `node tests/agro-drone.test.cjs`, `node tests/minigames-ranking.test.cjs`.
 
+## Chat global (app do celular)
+
+Migration: `supabase/migrations/20261206000000_chat_global.sql`. Front: `assets/js/chat.js` (`DL.Chat`) e o app "Chat global" em `assets/js/ui/celular-apps.js`.
+
+- **Tabela `chat_mensagens`**: leitura por qualquer jogador com sessão; gravação só pela função `enviar_chat`, e só para quem tem perfil (o apelido vem do perfil no servidor). Quem não tem cadastro lê e vê o botão de cadastro.
+- **Limites no servidor**: 1 a 300 caracteres, 1 mensagem a cada 2 s, 15 por minuto, sem repetir a mesma mensagem em 30 s.
+- **Palavras proibidas**: tabela fechada `chat_palavras_bloqueadas` (minúsculas, sem acento). A equipe adiciona ou remove palavras pelo painel (Table Editor); vale na hora, sem deploy. O texto é normalizado (acentos, `0→o`, `3→e`, letras repetidas) antes da comparação.
+- **Moderação**: apagar a linha em `chat_mensagens` pelo painel some com a mensagem na tela de todos (Realtime).
+- **Ao vivo**: a tabela está na publicação `supabase_realtime`. Mensagens com mais de 30 dias são apagadas a cada envio.
+
 ## Desenvolvimento local
 
 `npx supabase@2 start` (precisa de Docker). Copie `.env.example` para `.env.local` (URL `http://127.0.0.1:54321` + a publishable key do `supabase status`) e rode `npx vercel dev`. Com `python -m http.server 5500` o `/api` não existe e o jogo roda offline.
