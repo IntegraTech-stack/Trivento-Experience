@@ -3,8 +3,9 @@
    leitura, o aviso "apertar cintos" que acende com um "ding", as poltronas e as janelas ovais. Pelas janelas
    passam o céu e as nuvens do menu (ui/menu.js: DL.CeuMenu). O jogador está sentado na janela (DL.charFrame,
    pose sentada) e a comissária de uniforme rosa, no corredor, faz a demonstração de segurança, com as falas
-   em legenda embaixo. No fim ela chama o jogador para conhecer o comandante: os dois andam pelo corredor
-   e a tela escurece e vai para o cockpit (cockpit.js).
+   em legenda embaixo. No fim ela chama o jogador para conhecer o comandante, e começa a CUTSCENE (planos 1 a 4:
+   o close dela convidando, o jogador levantando, o corredor com os passageiros, a porta da cabine de comando);
+   a luz da porta aberta enche a tela e o cockpit (cockpit.js) continua com os planos 5 a 8.
 
    Como o voo e a viagem (abertura.js): uma tela pequena (80 px de altura, o boneco no tamanho dele, ~20 px
    por metro) ampliada com pixels nítidos; o interior é pintado UMA vez (com as janelas vazadas) e cada
@@ -28,6 +29,7 @@
   const FIL_JOGADOR = 2;                     // o jogador está na fileira 2 (a janela logo à frente do rosto)
   const xFil = (i) => X0 + i * PASSO;
   const xJan = (i) => xFil(i) + 15;          // a janela de cada fileira (na frente do rosto de quem senta)
+  const XP = xFil(17);                       // a parede da frente da cabine (a copa e a cortina; a porta do comando atrás)
 
   // linha do tempo (segundos)
   const FALAS = [
@@ -35,10 +37,11 @@
     { t: [5.6, 10.6], txt: () => 'Em caso de despressurização, máscaras de oxigênio cairão automaticamente.', pose: 'talk', mostra: 'mascara' },
     { t: [10.8, 16.4], txt: () => 'Em caso de queda do Wi-Fi a bordo: mantenha a calma, desligue o roteador e ligue de novo.', pose: 'talk', mostra: 'roteador' },
     { t: [16.6, 19.2], txt: () => 'Tenham um ótimo voo!', pose: 'wave' },
-    { t: [19.6, 23.6], txt: () => 'O comandante quer conhecer você! Vem comigo até a cabine de comando.', pose: 'wave' },
+    { t: [19.7, 23.9], txt: () => 'O comandante quer conhecer você! Vem comigo até a cabine de comando.', pose: 'wave' },
   ];
   // anda: o jogador levanta (levanta) e os dois seguem pelo corredor até a cabine de comando (para a direita)
-  const TL = { cinto: 0.9, legenda: [0.3, 4.2], levanta: [22.6, 23.0], anda: 22.8, fim: 26.6 };
+  // c1..c4: o começo de cada plano da cutscene (1 o close, 2 levantando, 3 o corredor, 4 a porta); fim: vai para o cockpit
+  const TL = { cinto: 0.9, legenda: [0.3, 4.2], c1: 19.4, c2: 24.2, levanta: [24.9, 25.5], c3: 27.0, anda: 27.3, c4: 35.0, fim: 39.6 };
   const PASSO_S = 30; // px por segundo andando no corredor
 
   /* ------------------------------------------------------------------ */
@@ -139,18 +142,21 @@
   function monta(cw, ch) {
     const W = Math.ceil((HV * cw) / ch);
     if (V.cv && V.W === W) return;
-    V.W = W; V.cv = DL.mk(W, HV); V.g = V.cv.getContext('2d'); V.g.imageSmoothingEnabled = false;
-    V.interior = fazInterior(W); V.poltronas = fazPoltronas(W); V.bracos = fazBracos(W);
+    // a cabine é mais comprida que a tela (o corredor da cutscene vai até a parede da frente, XP); a tela (tela) é a câmera
+    const WI = Math.max(W, XP + 60);
+    V.W = W; V.WI = WI; V.cv = DL.mk(WI, HV); V.g = V.cv.getContext('2d'); V.g.imageSmoothingEnabled = false;
+    V.tela = DL.mk(W, HV); V.tg = V.tela.getContext('2d'); V.tg.imageSmoothingEnabled = false;
+    V.interior = fazInterior(WI); V.poltronas = fazPoltronas(WI); V.bracos = fazBracos(WI); V.frente = fazFrente();
     V.avisoOn = fazAviso(true); V.avisoOff = fazAviso(false);
     const CM = DL.CeuMenu;
-    V.ceu = CM ? CM.fazCeu(W, HV) : null;
+    V.ceu = CM ? CM.fazCeu(WI, HV) : null;
     // as nuvens do menu, menores (estamos vendo de perto, por uma janela pequena); três camadas com paralaxe
     V.nuv = [];
     if (CM) {
       const r = rng(77), K = 0.26;
       CM.MODELOS.forEach(([w, h, l], i) => {
         const sprs = CM.fazNuvem(i * 37 + 11, Math.round(w * K), Math.round(h * K), CM.PALETAS[l]);
-        for (let k = 0; k < 2; k++) V.nuv.push({ img: sprs[k % sprs.length], l, x: r() * (W + 120), y: HV * (0.3 + r() * 0.5) - h * K * 0.5, v: [0, 16, 30, 52][l] });
+        for (let k = 0; k < 3; k++) V.nuv.push({ img: sprs[k % sprs.length], l, x: r() * (WI + 120), y: HV * (0.3 + r() * 0.5) - h * K * 0.5, v: [0, 16, 30, 52][l] });
       });
     }
   }
@@ -181,15 +187,35 @@
   // desenha o boneco com os pés (âncora do motor) em x, y
   function poeBoneco(g, img, x, y) { const C = DL.CHAR; g.drawImage(img, Math.round(x - C.AX * ESC), Math.round(y - C.AY * ESC)); }
 
-  function quadro(sc) {
-    const cw = sc.canvas.width, ch = sc.canvas.height;
-    monta(cw, ch);
-    const g = V.g, W = V.W, t = S.t;
+  /* ------------------------------------------------------------------ */
+  /* Os PLANOS da cutscene (depois da demonstração): 1 o close da comissária convidando, 2 o jogador     */
+  /* levantando, 3 o corredor de lado (os passageiros reagem, a luz das janelas passa), 4 a porta da      */
+  /* cabine de comando (a mão dela no painel, vermelho → verde, a porta desliza). Os planos 5 a 8 são no  */
+  /* cockpit (cockpit.js, a fase 'cena').                                                                 */
+  /* ------------------------------------------------------------------ */
+  const plano = (t) => (t < TL.c1 ? 0 : t < TL.c2 ? 1 : t < TL.c3 ? 2 : t < TL.c4 ? 3 : 4);
+  // quem mais está no avião (além dos da demonstração), da fileira 10 em diante, e o que cada um faz no corredor
+  const MAIS = [
+    { fil: 10, faz: 'le', look: { skin: '#c68b62', hair: '#3a2416', hairStyle: 'long', shirt: '#e05a5a', pants: '#2a2f38', shoes: '#16181d' } },
+    { fil: 11, faz: 'dorme', look: { skin: '#f0c9a4', hair: '#d8b070', hairStyle: 'short', shirt: '#5aa0d8', pants: '#3b4250', shoes: '#eceff3' } },
+    { fil: 12, faz: 'janela', look: { skin: '#7a4a32', hair: '#0f0b0a', hairStyle: 'buzz', shirt: '#9ad86a', pants: '#232a36', shoes: '#16181d' } },
+    { fil: 14, faz: 'olha', look: { skin: '#e8b48a', hair: '#8a3a20', hairStyle: 'bun', shirt: '#f2c14e', pants: '#2a3140', shoes: '#16181d' } },
+    { fil: 15, faz: 'tablet', look: { skin: '#b07850', hair: '#1a1210', hairStyle: 'afro', shirt: '#c4b5fd', pants: '#1f2430', shoes: '#eceff3' } },
+  ];
+  // no corredor, os da demonstração também fazem alguma coisa: um lê, um dorme, um olha pela janela, um vira para ver
+  const FAZ = { 1: 'olha', 5: 'le', 6: 'dorme', 8: 'janela' };
+  const SENTA = 66; // os pés de quem está sentado
+  // a comissária e o jogador andando (x dos pés); para na parede da frente
+  const xComissaria = (t) => xFil(3) + 6 + Math.max(0, t - TL.anda) * PASSO_S;
+  const xJogador = (t) => xFil(FIL_JOGADOR) + 4 + Math.max(0, t - TL.anda) * PASSO_S;
+
+  function cabine(t) {
+    const g = V.g, W = V.W, WI = V.WI, p = plano(t);
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     // 1 lá fora: o céu e as nuvens passando para trás (o avião anda para a direita)
-    if (V.ceu) g.drawImage(V.ceu, 0, Math.round(Math.sin(t * 0.4) * 2)); else { g.fillStyle = '#f07a2a'; g.fillRect(0, 0, W, HV); }
+    if (V.ceu) g.drawImage(V.ceu, 0, Math.round(Math.sin(t * 0.4) * 2)); else { g.fillStyle = '#f07a2a'; g.fillRect(0, 0, WI, HV); }
     for (const n of V.nuv) {
-      const vao = W + n.img.width + 40, x = Math.round(((((n.x - t * n.v) % vao) + vao) % vao) - n.img.width - 20);
+      const vao = WI + n.img.width + 40, x = Math.round(((((n.x - t * n.v) % vao) + vao) % vao) - n.img.width - 20);
       g.drawImage(n.img, x, Math.round(n.y + Math.sin(t * 0.7 + n.x) * 0.8));
     }
     // 2 a cabine (as janelas são buracos), as poltronas
@@ -210,23 +236,28 @@
     g.drawImage(V.poltronas, 0, balanca);
     // 3 quem está sentado: o jogador na janela e os outros passageiros (piscando de vez em quando)
     const pisca = (k) => ((t + k * 1.7) % 4.3) < 0.13;
-    const SENTA = 66; // os pés de quem está sentado
-    const levantou = t >= TL.levanta[0];
+    const levantou = t >= TL.levanta[0], corredor = p >= 3;
+    const cx = xComissaria(t);
     if (!levantou) poeBoneco(g, boneco(DL.LOOKS.player, 'right', 'sitR', pisca(0)), xFil(FIL_JOGADOR) + 4, SENTA + balanca);
-    PASSAGEIROS.forEach((p, i) => { if (xFil(p.fil) < W + 10) poeBoneco(g, boneco(p.look, 'right', 'sitR', pisca(i + 1)), xFil(p.fil) + 4, SENTA + balanca); });
+    PASSAGEIROS.forEach((q, i) => { if (xFil(q.fil) < WI + 10) sentado(g, q.look, q.fil, corredor ? FAZ[q.fil] : null, t, i + 1, cx, balanca); });
+    MAIS.forEach((q, i) => sentado(g, q.look, q.fil, q.faz, t, i + 7, cx, balanca));
     g.drawImage(V.bracos, 0, balanca);
+    // os objetos na frente do peito (livro, tablet) por cima dos braços da poltrona
+    if (corredor) for (const q of PASSAGEIROS.concat(MAIS)) { const faz = q.faz || FAZ[q.fil]; if (faz === 'le' || faz === 'tablet') objeto(g, faz, xFil(q.fil) + 4, SENTA + balanca, t + q.fil); }
     // 4 a comissária, no corredor (mais perto de nós), virada para a cabine, com o que ela mostra
     // (no corredor, na altura da fileira 3, que está vazia: ela não tapa ninguém)
-    const andou = Math.max(0, t - TL.anda) * PASSO_S, passo = (t * 6) % 2 < 1 ? 'A' : 'B';
-    const f = S.fala >= 0 ? FALAS[S.fala] : null, cx = xFil(3) + 6 + andou;
+    const andando = t >= TL.anda, passo = (t * 6) % 2 < 1 ? 'A' : 'B';
+    const f = S.fala >= 0 ? FALAS[S.fala] : null;
     const pose = f ? (f.pose === 'wave' ? ((t * 2.2) % 1 < 0.5 ? 'wave' : 'waveB') : (t * 5) % 1 < 0.5 ? 'talk' : 'idle') : 'idle';
-    if (andou > 0) poeBoneco(g, boneco(LOOK_COMISSARIA, 'right', passo, false), cx, Y.corredor);
+    if (p === 1) { /* no close, ela está na frente da câmera (close()) */ }
+    else if (andando) poeBoneco(g, boneco(LOOK_COMISSARIA, 'right', passo, false), cx, Y.corredor);
+    else if (levantou) poeBoneco(g, boneco(LOOK_COMISSARIA, 'left', (t * 2.2) % 1 < 0.5 ? 'wave' : 'waveB', false), cx, Y.corredor); // "vem!"
     else poeBoneco(g, boneco(LOOK_COMISSARIA, 'down', pose, ((t + 0.8) % 3.9) < 0.12), cx, Y.corredor);
     // o jogador de pé: sai da poltrona para o corredor e vai atrás dela
     if (levantou) {
       const k = smooth(TL.levanta[0], TL.levanta[1], t);
-      const jx = xFil(FIL_JOGADOR) + 4 + andou, jy = Math.round(SENTA + (Y.corredor - SENTA) * k);
-      poeBoneco(g, boneco(DL.LOOKS.player, 'right', andou > 0 ? passo : 'idle', false), jx, jy + (k < 1 ? balanca : 0));
+      const jx = xJogador(t), jy = Math.round(SENTA + (Y.corredor - SENTA) * k);
+      poeBoneco(g, boneco(DL.LOOKS.player, 'right', andando ? passo : 'idle', false), jx, jy + (k < 1 ? balanca : 0));
     }
     if (f && f.mostra) {
       // as mãos levantadas segurando a peça, na frente do peito
@@ -245,19 +276,185 @@
         }
       }
     }
-    // 5 a luz da tarde entrando pelas janelas, os cantos mais escuros e o preto (entrada, fim, Pular)
-    const vg = g.createRadialGradient(W / 2, HV / 2, HV * 0.3, W / 2, HV / 2, W * 0.7);
+    // 5 no corredor: a luz do sol entrando pelas janelas passa por cima de todo mundo (o avião anda, a luz vai para trás)
+    if (corredor) {
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < WI / PASSO + 1; i++) {
+        const x = xJan(i), a = 0.085 * Math.pow(Math.max(0, Math.sin(x * 0.045 + t * 1.7)), 2);
+        if (a < 0.01) continue;
+        g.fillStyle = 'rgba(255,190,110,' + a.toFixed(3) + ')';
+        g.beginPath(); g.moveTo(x - 4, Y.jan0 + 2); g.lineTo(x + 4, Y.jan0 + 2); g.lineTo(x - 7, Y.piso + 4); g.lineTo(x - 19, Y.piso + 4); g.closePath(); g.fill();
+      }
+      g.globalCompositeOperation = 'source-over';
+    }
+    // 6 a parede da frente (a copa e a cortina): quem chega nela some atrás da cortina
+    g.drawImage(V.frente, XP, 0);
+  }
+  // um passageiro sentado, fazendo alguma coisa (faz): lê, dorme, olha pela janela, mexe no tablet ou vira para ver quem passa
+  function sentado(g, look, fil, faz, t, k, cx, balanca) {
+    const x = xFil(fil) + 4, y = SENTA + balanca, pisca = ((t + k * 1.7) % 4.3) < 0.13;
+    if (faz === 'dorme') {
+      const cai = Math.round(Math.sin(t * 1.3 + k) * 0.5 + 0.5);
+      poeBoneco(g, boneco(look, 'right', 'sitR', true), x, y + cai);
+      for (let j = 0; j < 2; j++) {
+        const u = (t * 0.45 + j * 0.5 + k * 0.13) % 1, zx = Math.round(x + 5 + u * 4), zy = Math.round(y - 30 - u * 8);
+        g.globalAlpha = Math.sin(u * Math.PI);
+        R(g, zx, zy, 4, 1, '#5d6b8a'); R(g, zx + 2, zy + 1, 1, 1, '#5d6b8a'); R(g, zx + 1, zy + 2, 1, 1, '#5d6b8a'); R(g, zx, zy + 3, 4, 1, '#5d6b8a');
+        g.globalAlpha = 1;
+      }
+    } else if (faz === 'janela') {
+      // chegado para a janela, o rosto quase no vidro (e o bafo no vidro)
+      poeBoneco(g, boneco(look, 'right', 'sitR', pisca), x + 2, y);
+      g.globalAlpha = 0.35 + 0.25 * Math.sin(t * 1.1 + k); R(g, xJan(fil) - 3, Y.jan0 + 8, 3, 2, '#ffffff'); g.globalAlpha = 1;
+    } else if (faz === 'olha') {
+      // vira para ver a comissária e o jogador passando (quando eles chegam perto)
+      const perto = Math.abs(cx - 10 - x) < 26;
+      poeBoneco(g, boneco(look, perto ? 'left' : 'right', 'sitR', pisca && !perto), x, y);
+    } else poeBoneco(g, boneco(look, 'right', 'sitR', faz === 'le' || faz === 'tablet' ? false : pisca), x, y);
+  }
+  // o livro aberto (as páginas viram de vez em quando) e o tablet (a luz azul no rosto)
+  function objeto(g, faz, x, y, t) {
+    const by = y - 13;
+    if (faz === 'le') {
+      R(g, x + 4, by, 7, 4, '#c81e5a'); R(g, x + 5, by - 1, 5, 4, '#fbf6ea'); R(g, x + 7, by - 1, 1, 4, '#d6cfc3');
+      R(g, x + 5, by, 2, 1, '#b9b2a6'); R(g, x + 8, by, 2, 1, '#b9b2a6'); R(g, x + 5, by + 1, 2, 1, '#b9b2a6');
+      if ((t * 0.6) % 4 < 0.25) R(g, x + 8, by - 2, 2, 3, '#ffffff'); // a página virando
+    } else {
+      R(g, x + 5, by, 5, 4, '#16181d'); R(g, x + 6, by + 1, 3, 2, (t * 2) % 3 < 1.5 ? '#7fd8ff' : '#a0f0c8');
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.25; R(g, x + 1, y - 26, 5, 5, '#5ab8ff'); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    }
+  }
+  // a parede da frente da cabine (pintada uma vez): a copa com a cortina presa de lado, a luz e a placa
+  function fazFrente() {
+    const w = 60, c = DL.mk(w, HV), g = c.getContext('2d');
+    R(g, 0, 0, w, Y.piso, '#ddd6ca');
+    R(g, 0, Y.teto, w, 1, '#ffffff'); R(g, 0, 18, w, 1, '#fff1cf');
+    for (let x = 6; x < w; x += 12) R(g, x, Y.teto + 2, 1, Y.piso - Y.teto - 4, '#cbc4b7');
+    // a placa e a luz quente que vem da frente
+    R(g, 10, Y.teto + 3, 22, 6, '#2a2e35'); A.text(g, 'CABINE', 12, Y.teto + 4, 1, '#ffd27a');
+    R(g, 10, Y.psu + 2, 30, 26, '#e9e2d5'); R(g, 10, Y.psu + 2, 30, 1, '#ffffff'); R(g, 12, Y.psu + 6, 9, 7, '#c9c2b5'); R(g, 24, Y.psu + 6, 9, 7, '#c9c2b5'); // os armários da copa
+    R(g, 13, Y.psu + 9, 2, 1, '#8a8478'); R(g, 25, Y.psu + 9, 2, 1, '#8a8478');
+    R(g, 0, Y.piso, w, HV - Y.piso, '#3a4058'); R(g, 0, Y.piso, w, 1, '#2a2f42');
+    // a cortina (azul-escura, com as dobras), presa na borda: quem passa some atrás dela
+    for (let y = Y.teto; y < Y.piso + 8; y++) { const onda = Math.round(Math.sin(y * 0.5) * 0.6); R(g, 0, y, 7 + onda, 1, '#2a3550'); R(g, 2 + onda, y, 1, 1, '#3a4868'); R(g, 5, y, 1, 1, '#1d2538'); }
+    R(g, 0, Y.teto - 1, 10, 1, '#8a8478');
+    return c;
+  }
+
+  /* ---------- o plano 1: o close da comissária (o boneco dela ampliado; o fundo é a cabine desfocada) ---------- */
+  function close(tg, W, t) {
+    const u = t - TL.c1, f = FALAS[4], n = Math.max(0, (t - f.t[0]) * 17), txt = f.txt();
+    const fala = t >= f.t[0] && n < txt.length + 2 && DL.Tony.boca(txt, n) > 0;
+    // o mesmo boneco do corredor, só com o pixel maior (3×; 2× numa tela estreita): fala, pisca e no fim acena "vem!"
+    const s = W < 100 ? 2 : 3, pisca = ((t + 0.4) % 3.3) < 0.12;
+    const pose = u > 2.6 ? ((t * 2.2) % 1 < 0.5 ? 'wave' : 'waveB') : fala && (t * 7) % 1 < 0.6 ? 'talk' : 'idle';
+    const img = boneco(LOOK_COMISSARIA, 'down', pose, pisca && pose !== 'talk');
+    const liso = tg.imageSmoothingEnabled; tg.imageSmoothingEnabled = false;
+    tg.drawImage(img, Math.round(W * (W < 100 ? 0.5 : 0.42) - DL.CHAR.AX * s + Math.min(3, u * 0.8)), s === 3 ? 6 : 16, img.width * s, img.height * s);
+    tg.imageSmoothingEnabled = liso;
+  }
+  /* ---------- o plano 4: a porta da cabine de comando (desenhada em 1×, a câmera aproxima 2× como nos outros planos) ---------- */
+  // a porta tem a altura certa para o tamanho dos bonecos; o painel da trava fica à esquerda dela e a comissária,
+  // de lado, estica o braço até ele ('reach'); o jogador espera atrás dela
+  const PORTA = { w: 26, h: 42 };
+  function porta(g, W, t) {
+    const u = t - TL.c4, chao = Y.corredor, mx = Math.round(W / 2) + (W < 100 ? 26 : 10), // (tela estreita: a porta vai para a direita e os dois cabem)
+       x0 = mx - (PORTA.w >> 1), x1 = x0 + PORTA.w, y1 = chao - 3, y0 = y1 - PORTA.h;
+    const abre = smooth(2.2, 3.4, u), led = u >= 1.6;
+    // a parede (a copa), o teto e o chão
+    R(g, 0, 0, W, HV, '#e2dbcf');
+    for (let x = mx % 12; x < W; x += 12) R(g, x, 12, 1, y1 - 12, '#d2cabd');
+    R(g, 0, 0, W, 12, '#cfc8bb'); R(g, 0, 11, W, 1, '#fff1cf'); R(g, 0, 4, W, 1, '#bdb6a9');
+    R(g, 0, y1, W, HV - y1, '#3a4058'); R(g, 0, y1, W, 1, '#2a2f42');
+    for (let x = 2; x < W; x += 6) R(g, x, y1 + 1, 1, 1, '#e8f0ff');
+    // a luz quente de cima da porta
+    const cone = g.createRadialGradient(mx, 12, 2, mx, 12, 40);
+    cone.addColorStop(0, 'rgba(255,236,190,0.5)'); cone.addColorStop(1, 'rgba(255,236,190,0)');
+    g.fillStyle = cone; g.fillRect(mx - 44, 12, 88, y1 - 12); R(g, mx - 2, 11, 4, 1, '#fff6d8');
+    // a cabine de comando atrás da porta: o sol no para-brisa, o painel, as cadeiras e o Tony de costas
+    if (abre > 0) {
+      const gr = g.createLinearGradient(0, y0, 0, y1);
+      gr.addColorStop(0, '#ffe7b0'); gr.addColorStop(0.55, '#ffb070'); gr.addColorStop(1, '#c0504a');
+      g.fillStyle = gr; g.fillRect(x0, y0, PORTA.w, PORTA.h);
+      R(g, x0, y0, PORTA.w, 4, '#1d1e24'); R(g, mx, y0, 1, 13, '#1d1e24');
+      g.globalAlpha = 0.35; R(g, mx - 9, y0 + 6, 6, 6, '#fffbe8'); g.globalAlpha = 1; R(g, mx - 8, y0 + 7, 3, 3, '#ffffff');
+      R(g, x0, y0 + 18, PORTA.w, PORTA.h - 18, '#22242c'); R(g, x0, y0 + 18, PORTA.w, 1, '#fe0178');
+      R(g, x0 + 3, y0 + 20, 3, 2, '#5dff8a'); R(g, x0 + 8, y0 + 20, 4, 2, '#7fd8ff'); R(g, x1 - 8, y0 + 20, 3, 2, '#ffd27a');
+      R(g, x0 + 2, y0 + 25, 7, PORTA.h - 25, '#15161b'); R(g, x1 - 9, y0 + 25, 7, PORTA.h - 25, '#15161b');
+      R(g, x1 - 8, y0 + 20, 5, 5, '#6b3e22'); R(g, x1 - 8, y0 + 25, 5, 2, '#f07a2a'); R(g, x1 - 9, y0 + 22, 1, 2, '#fe0178');
+    }
+    // a folha da porta (blindada): desliza para a direita, para dentro da parede
+    const dx = Math.round(abre * (PORTA.w - 2));
+    g.save(); g.beginPath(); g.rect(x0, y0, PORTA.w, PORTA.h); g.clip();
+    const fx = x0 + dx;
+    R(g, fx, y0, PORTA.w, PORTA.h, '#5d6573'); R(g, fx, y0, 1, PORTA.h, '#6f7787'); R(g, fx + PORTA.w - 1, y0, 1, PORTA.h, '#4a505b');
+    R(g, fx + 3, y0 + 3, PORTA.w - 6, 16, '#545c69'); R(g, fx + 3, y0 + 22, PORTA.w - 6, 16, '#545c69');
+    R(g, fx + 11, y0 + 6, 3, 2, '#1d1e24'); R(g, fx + 12, y0 + 6, 1, 1, '#8ab0d0');
+    R(g, fx + 10, y0 + 11, 6, 6, '#fe0178'); R(g, fx + 11, y0 + 13, 4, 1, '#ffffff'); R(g, fx + 11, y0 + 15, 3, 1, '#ffffff');
+    R(g, fx + 3, y0 + 23, 2, 5, '#2a2e35');
+    g.restore();
+    R(g, x0 - 2, y0 - 2, PORTA.w + 4, 2, '#8a8478'); R(g, x0 - 2, y0, 2, PORTA.h, '#8a8478'); R(g, x1, y0, 2, PORTA.h, '#8a8478');
+    for (let x = x0; x < x1; x += 4) { R(g, x, y1 + 1, 2, 1, '#f2c14e'); R(g, x + 2, y1 + 1, 2, 1, '#1d1e24'); }
+    const pw = (A.textW ? A.textW('COMANDO', 1) : 28) + 4; R(g, mx - (pw >> 1), y0 - 10, pw, 7, '#2a2e35'); A.text(g, 'COMANDO', mx - (pw >> 1) + 2, y0 - 9, 1, '#ffd27a');
+    // o painel da trava, à esquerda da porta
+    const kx = x0 - 8, ky = y1 - 16; // (na altura da mão dela)
+    R(g, kx, ky, 6, 9, '#16181d'); R(g, kx + 1, ky + 1, 4, 7, '#2a2e35'); R(g, kx + 1, ky + 1, 4, 1, led ? '#5dff8a' : '#ff3048');
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) R(g, kx + 1 + i * 2, ky + 3 + j * 2, 1, 1, '#8a909c');
+    if (led) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.4; R(g, kx, ky, 6, 3, '#5dff8a'); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+    // a luz derramando no chão quando a porta abre
+    if (abre > 0) {
+      g.globalCompositeOperation = 'lighter';
+      g.fillStyle = 'rgba(255,200,130,' + (0.35 * abre).toFixed(3) + ')';
+      g.beginPath(); g.moveTo(x0, y1); g.lineTo(x1, y1); g.lineTo(x1 + 16, HV); g.lineTo(x0 - 16, HV); g.closePath(); g.fill();
+      g.globalCompositeOperation = 'source-over';
+    }
+    // os bonecos: a comissária de lado, esticando o braço até o painel (as três teclas), e o jogador atrás dela
+    const aperta = u > 0.6 && u < 1.8, pisca = ((t + 0.8) % 3.9) < 0.12;
+    poeBoneco(g, boneco(DL.LOOKS.player, 'right', 'idle', ((t + 1.9) % 4.1) < 0.12), kx - (W < 100 ? 21 : 26), chao); // (numa tela estreita ele fica mais perto, para caber)
+    poeBoneco(g, boneco(LOOK_COMISSARIA, abre > 0.5 ? 'down' : 'right', aperta ? 'reach' : abre > 0.5 ? 'wave' : 'idle', pisca), kx - 6 + (aperta && (u * 4) % 1 < 0.45 ? 1 : 0), chao);
+  }
+
+  function quadro(sc) {
+    const cw = sc.canvas.width, ch = sc.canvas.height;
+    monta(cw, ch);
+    const W = V.W, t = S.t, p = plano(t), tg = V.tg;
+    tg.setTransform(1, 0, 0, 1, 0, 0); tg.globalAlpha = 1; tg.globalCompositeOperation = 'source-over'; tg.filter = 'none';
+    if (p === 4) {
+      // a porta é desenhada em 1× numa tela própria e a câmera aproxima, com o mesmo tamanho de pixel dos outros planos
+      if (!V.pcv || V.pcv.width !== W) { V.pcv = DL.mk(W, HV); V.pg = V.pcv.getContext('2d'); V.pg.imageSmoothingEnabled = false; }
+      porta(V.pg, W, t);
+      const u = t - TL.c4, z = (W < 100 ? 1 : 1.3) + u * 0.02, cx = Math.round(W / 2) - (W < 100 ? 22 : 6), cy = Y.corredor - 27, sw = W / z, sh = HV / z;
+      tg.drawImage(V.pcv, clamp(cx - sw / 2, 0, W - sw), clamp(cy - sh / 2, 0, HV - sh), sw, sh, 0, 0, W, HV);
+    } else {
+      cabine(t);
+      // a câmera: em que ponto da cabine ela olha (x, y) e o zoom (z)
+      let x = W / 2, y = HV / 2, z = 1;
+      const zz = W < 100 ? 1.4 : 2; // (o zoom dos planos; menor numa tela estreita)
+      if (p === 1) { x = xFil(3) + 6 - (t - TL.c1) * 2; y = 52; z = zz; }
+      else if (p === 2) { const u = t - TL.c2; x = xFil(FIL_JOGADOR) + 12; y = 56 - u * 0.8; z = zz + u * 0.05; }
+      else if (p === 3) { x = Math.min((xComissaria(t) + xJogador(t)) / 2 + 4, XP - W / 6); y = 57; z = zz; }
+      const sw = W / z, sh = HV / z;
+      const sx = clamp(x - sw / 2, 0, V.WI - sw), sy = clamp(y - sh / 2, 0, HV - sh);
+      if (p === 1) { tg.filter = 'blur(1.5px)'; }
+      tg.drawImage(V.cv, sx, sy, sw, sh, 0, 0, W, HV);
+      tg.filter = 'none';
+      if (p === 1) { tg.fillStyle = 'rgba(60,24,50,0.28)'; tg.fillRect(0, 0, W, HV); close(tg, W, t); }
+    }
+    // a luz da tarde, os cantos mais escuros e o preto (entrada, Pular); no fim, a luz da cabine de comando enche a tela
+    const vg = tg.createRadialGradient(W / 2, HV / 2, HV * 0.3, W / 2, HV / 2, W * 0.7);
     vg.addColorStop(0, 'rgba(255,200,130,0)'); vg.addColorStop(1, 'rgba(30,10,30,0.35)');
-    g.fillStyle = vg; g.fillRect(0, 0, W, HV);
-    let preto = Math.max(1 - smooth(0, 0.7, t), smooth(TL.fim - 0.7, TL.fim, t));
+    tg.fillStyle = vg; tg.fillRect(0, 0, W, HV);
+    const branco = smooth(TL.fim - 1.1, TL.fim - 0.1, t);
+    if (branco > 0.003) { tg.fillStyle = 'rgba(255,246,228,' + branco.toFixed(3) + ')'; tg.fillRect(0, 0, W, HV); }
+    let preto = 1 - smooth(0, 0.7, t);
     if (S.skipAt != null) preto = Math.max(preto, smooth(S.skipAt, S.skipAt + 0.4, t));
-    if (S.done) preto = 1;
-    if (preto > 0.003) { g.fillStyle = 'rgba(0,0,0,' + Math.min(1, preto).toFixed(3) + ')'; g.fillRect(0, 0, W, HV); }
+    if (S.done && S.skipAt != null) preto = 1;
+    if (preto > 0.003) { tg.fillStyle = 'rgba(0,0,0,' + Math.min(1, preto).toFixed(3) + ')'; tg.fillRect(0, 0, W, HV); }
     // para a tela de verdade, ampliado com pixels nítidos
     const o = sc.ctx;
     o.setTransform(1, 0, 0, 1, 0, 0);
     o.imageSmoothingEnabled = false;
-    o.drawImage(V.cv, 0, 0, W, HV, 0, 0, Math.round((W * ch) / HV), ch);
+    o.drawImage(V.tela, 0, 0, W, HV, 0, 0, Math.round((W * ch) / HV), ch);
   }
 
   /* ------------------------------------------------------------------ */
@@ -283,6 +480,27 @@
       gn.gain.setValueAtTime(0, t0); gn.gain.linearRampToValueAtTime(a, t0 + 0.01); gn.gain.exponentialRampToValueAtTime(0.0005, t0 + 1.4);
       o.connect(gn); gn.connect(c.destination); o.start(t0); o.stop(t0 + 1.5);
     }
+  }
+  // o bip das teclas da trava, o bip duplo da porta destravando e a porta deslizando
+  function bip(f, d, a) {
+    const c = audio(); if (!c) return;
+    const t0 = c.currentTime + 0.01, o = c.createOscillator(), gn = c.createGain();
+    o.type = 'square'; o.frequency.value = f;
+    gn.gain.setValueAtTime(a || 0.04, t0); gn.gain.setValueAtTime(a || 0.04, t0 + d - 0.01); gn.gain.linearRampToValueAtTime(0, t0 + d);
+    o.connect(gn); gn.connect(c.destination); o.start(t0); o.stop(t0 + d + 0.02);
+  }
+  function portaSom() {
+    const c = audio(); if (!c) return;
+    const t0 = c.currentTime + 0.02, n = c.sampleRate, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), gn = c.createGain();
+    s.buffer = b; f.type = 'bandpass'; f.Q.value = 1.3; f.frequency.setValueAtTime(500, t0); f.frequency.linearRampToValueAtTime(1300, t0 + 1.0);
+    gn.gain.setValueAtTime(0, t0); gn.gain.linearRampToValueAtTime(0.07, t0 + 0.12); gn.gain.linearRampToValueAtTime(0.05, t0 + 0.9); gn.gain.linearRampToValueAtTime(0, t0 + 1.15);
+    s.connect(f); f.connect(gn); gn.connect(c.destination); s.start(t0); s.stop(t0 + 1.2);
+    const o = c.createOscillator(), og = c.createGain(); // o baque no fim
+    o.type = 'sine'; o.frequency.setValueAtTime(110, t0 + 1.1); o.frequency.exponentialRampToValueAtTime(50, t0 + 1.3);
+    og.gain.setValueAtTime(0, t0 + 1.1); og.gain.linearRampToValueAtTime(0.18, t0 + 1.12); og.gain.exponentialRampToValueAtTime(0.0005, t0 + 1.4);
+    o.connect(og); og.connect(c.destination); o.start(t0 + 1.1); o.stop(t0 + 1.45);
   }
   function roncoLiga() {
     const c = audio(); if (!c || ronco) return;
@@ -373,7 +591,12 @@
   function fim(game) {
     if (S.done) return;
     S.done = true;
-    game.goTo(DL.MAPS.cockpit ? 'cockpit' : DL.MAPS.voo ? 'voo' : 'lago');
+    // assistiu até o fim: o cockpit continua a cutscene (planos 5 a 8); com Pular, vai direto para a exploração sentada
+    const cena = S.skipAt == null && DL.MAPS.cockpit && DL.Cockpit;
+    if (DL.Cockpit) DL.Cockpit.entrada = cena ? 'cena' : null;
+    // (a cutscene segue sem o escuro da troca de mapa: a cabine termina no branco da porta e o cockpit começa nele)
+    if (cena && game.loadMap) game.loadMap('cockpit');
+    else game.goTo(DL.MAPS.cockpit ? 'cockpit' : DL.MAPS.voo ? 'voo' : 'lago');
   }
 
   DL.registerMap({
@@ -383,7 +606,8 @@
     items: [],
     spawn: [1, 1],
     enter(game) {
-      Object.assign(S, { t: 0, done: false, skipAt: null, fala: -1, ding: false, topo: 0 });
+      if (DL.Tony && DL.Tony.prepara) DL.Tony.prepara(); // (o Tony em alta já vai sendo desenhado, aos poucos)
+      Object.assign(S, { t: 0, done: false, skipAt: null, fala: -1, ding: false, topo: 0, bips: 0, porta: false });
       const t0 = parseFloat(new URLSearchParams(location.search).get('t'));
       if (t0 > 0) S.t = Math.min(t0, TL.fim - 0.5);
       game.locked = true;
@@ -403,6 +627,11 @@
       if (S.topo === 1 && t > TL.legenda[1]) { S.topo = 2; legendaTopo(false); }
       const i = FALAS.findIndex((f) => t >= f.t[0] && t < f.t[1]);
       if (i !== S.fala) { S.fala = i; legendaFala(i >= 0 ? FALAS[i].txt() : null); }
+      // a porta: três teclas, o bip duplo (destravou) e a porta deslizando
+      const u = t - TL.c4;
+      if (u > 0.85 && S.bips < 3 && u > 0.85 + S.bips * 0.25) { S.bips++; bip(1900, 0.06); }
+      if (u > 1.6 && S.bips === 3) { S.bips = 4; bip(1400, 0.08, 0.05); setTimeout(() => bip(2100, 0.12, 0.05), 110); }
+      if (u > 2.15 && !S.porta) { S.porta = true; portaSom(); }
       const end = S.skipAt != null ? S.skipAt + 0.45 : TL.fim;
       if (t >= end) fim(game);
     },
@@ -421,5 +650,5 @@
     },
   });
   // (HV ... pintaPerto: a mesma cabine para a chegada, chegada.js)
-  DL.Cabine = { S, TL, FALAS, HV, PASSO, xFil, xJan, Y, PASSAGEIROS, pintaPerto };
+  DL.Cabine = { S, TL, FALAS, HV, PASSO, xFil, xJan, Y, PASSAGEIROS, LOOK_COMISSARIA, pintaPerto };
 })();
