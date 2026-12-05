@@ -2764,6 +2764,9 @@
     ];
     const mesas = [[4, 2], [11, 2], [4, 6], [11, 6]];
     const atividadeIds = ['integral', 'algebra', 'probabilidade', 'oscilador'];
+    // (minigames de engenharia, assets/js/minigames/) da esquerda para a direita na tela: Civil na mesa 3,
+    // Elétrica na mesa 1 e Mecânica na mesa 2. A atividade de cada mesa continua lá, no meio do tampo.
+    const minigameDaMesa = { 2: 'ponte', 0: 'cidade', 1: 'engrenagens' };
     mesas.forEach(([x, y], i) => {
       const id = 'AULA-MESA-' + (i + 1);
       out.push({ id, kind: 'table', tx: x, ty: y, tw: 2, th: 2, solid: true,
@@ -2778,6 +2781,15 @@
         { id: id + '-ATIVIDADE' },
         ver('Fazer atividade · ' + atividade.materia, 'Desafio de nível universitário · ' + atividade.materia + '.'),
         ponto((x + 1) * T + 8, (y + 1) * T + 8),
+      ));
+      // o minigame: a plaquinha do curso e o objeto na parte de trás do tampo. O E fica no canto livre atrás
+      // da mesa (entre as duas cadeiras de trás, onde costuma ter aluno sentado: ali o minigame fica mais perto)
+      const minigame = minigameDaMesa[i];
+      if (minigame) out.push(Object.assign(
+        sobre(id, 'minigame-eng', x, y, { variant: minigame, mx: (x + 1) * T, my: (y + 1) * T, isoH: 40, useDist: 18,
+          drawIso: (g, sc, e) => (DL.MiniEng ? DL.MiniEng.desenharMesa(g, sc, e) : null) }),
+        { id: id + '-MINIGAME' },
+        ponto(x * T - 8, y * T - 8),
       ));
     });
     out.push({ id: 'MESA-PROFESSOR', kind: 'table', variant: 'office', tx: 14, ty: 4, tw: 2, th: 1,
@@ -2934,6 +2946,7 @@
         fecharEquipamentoEngenharia(game);
         fecharAtividade(game);
         fecharComputadorCoordenacao(game);
+        if (DL.MiniEng) DL.MiniEng.fechar();
         const np = document.getElementById('notebookPanel');
         if (np) np.classList.remove('is-open');
         if (game) game.locked = false;
@@ -2992,6 +3005,7 @@
         if (e.id === 'PORTA') return o.rotuloSaida || 'Voltar ao corredor';
         if (e.id && (e.id.indexOf('COORD-NOTEBOOK-') === 0 || e.id.indexOf('COORD-DESKTOP-') === 0)) return 'Acessar NAV Aluno';
         if (e.kind === 'cafeteira-coord') return 'Tomar um cafezinho';
+        if (e.kind === 'minigame-eng') return DL.MiniEng ? DL.MiniEng.dica(e.variant) : null;
         if (e.kind === 'equipamento-engenharia') {
           const config = INTERACOES_ENGENHARIA[e.variant];
           if (!config) throw new Error('Interação não definida para o equipamento de engenharia: ' + e.variant);
@@ -3010,6 +3024,7 @@
           game.player.anim = { kind: 'drink', t: 1.5, fxT: 0 };
           return game.toast('Você tomou um cafezinho. Bom trabalho!', 'ok');
         }
+        if (e.kind === 'minigame-eng' && DL.MiniEng) { if (DL.sfx) DL.sfx.blip(); return DL.MiniEng.abrir(game, e.variant); }
         if (e.kind === 'microscopio') return abrirMicroscopio(game, e);
         if (e.anatomiaId || e.kind === 'modelo-veterinario') return abrirModeloAnatomico(game, e);
         if (e.kind === 'equipamento-engenharia') return abrirEquipamentoEngenharia(game, e);

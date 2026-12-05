@@ -1,0 +1,60 @@
+/* Venti Experience — os minigames de engenharia (assets/js/minigames/). Mesmo painel escuro do jogo;
+   a cor do curso vem em --mg-cor (Civil laranja, Elétrica amarelo, Mecânica azul). */
+.mg { z-index: 12; }
+.mg__box { --mg-cor: #f29a2e; width: min(780px, 100%); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto; border-color: #3a414c; border-color: color-mix(in srgb, var(--mg-cor) 45%, #262b33); border-top: 3px solid var(--mg-cor); }
+.mg__topo { display: grid; gap: 1px; }
+.mg__curso { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--mg-cor); }
+.mg__titulo { font-weight: 400; font-size: 16px; color: #fff; }
+.mg__fases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 10px 14px 0; }
+.mg__fase { display: grid; gap: 2px; justify-items: center; padding: 6px 4px; border: 1px solid #3a414c; border-radius: 6px; background: #12151b; color: var(--dim); font: 12px var(--font); cursor: pointer; }
+.mg__fase.is-sel { border-color: var(--mg-cor); color: #fff; background: #1a1e26; background: color-mix(in srgb, var(--mg-cor) 14%, #12151b); }
+.mg__fase:disabled { opacity: 0.45; cursor: not-allowed; }
+.mg__fase em { font-style: normal; font-size: 10px; }
+.mg__mini { display: flex; gap: 2px; min-height: 10px; align-items: center; }
+.mg__estrela { display: inline-block; width: 10px; height: 10px; background: #3a414c; clip-path: polygon(50% 0, 62% 35%, 100% 38%, 70% 60%, 80% 100%, 50% 78%, 20% 100%, 30% 60%, 0 38%, 38% 35%); }
+.mg__estrela.is-on { background: #ffd23a; }
+.mg__palco { padding: 10px 14px 0; }
+.mg__tela { display: block; width: 100%; height: auto; aspect-ratio: 240 / 150; image-rendering: pixelated; image-rendering: crisp-edges; background: #08090c; border: 1px solid #262b33; border-radius: 6px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.mg__barra { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 0; }
+.mg__barra:empty { display: none; }
+.mg__peca { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid #3a414c; border-radius: 6px; background: #12151b; color: var(--text); font: 12px var(--font); cursor: pointer; }
+.mg__peca.is-sel { border-color: var(--mg-cor); background: #1a1e26; background: color-mix(in srgb, var(--mg-cor) 18%, #12151b); }
+.mg__peca:disabled { opacity: 0.45; cursor: not-allowed; }
+.mg__peca b { color: var(--mg-cor); font-weight: 400; }
+.mg__info { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 14px 0; font-size: 12px; color: var(--dim); }
+.mg__material { color: var(--text); }
+.mg__resultado { margin: 10px 14px 0; padding: 10px 12px; border: 1px solid var(--mg-cor); border: 1px solid color-mix(in srgb, var(--mg-cor) 50%, #262b33); border-radius: 6px; background: #11141a; background: color-mix(in srgb, var(--mg-cor) 8%, #0b0d11); }
+.mg__resultado[hidden] { display: none; }
+.mg__estrelas { display: flex; align-items: center; gap: 4px; }
+.mg__estrelas .mg__estrela { width: 18px; height: 18px; }
+.mg__estrelas span { margin-left: 8px; font-size: 12px; color: var(--text); }
+.mg__conceito { margin: 8px 0 0; font-size: 13px; line-height: 1.45; color: #fff; }
+.mg__conceito::before { content: "Conceito: "; color: var(--mg-cor); }
+.mg .panel__foot { margin-top: 10px; flex-wrap: wrap; position: sticky; bottom: 0; z-index: 1; background: #0b0d11; } /* (os botões ficam sempre à vista, mesmo com as dicas abertas) */
+.mg__msg { flex: 1 1 220px; min-height: 18px; }
+.mg__botoes { display: flex; gap: 8px; margin-left: auto; }
+.mg__testar { border-color: var(--mg-cor); background: #1a1e26; background: color-mix(in srgb, var(--mg-cor) 20%, #0b0d11); color: #fff; }
+/* as dicas */
+.mg__dica { margin: 10px 14px 0; padding: 8px 12px 8px 12px; border-left: 3px solid #ffd23a; border-radius: 4px; background: #15140e; }
+.mg__dica[hidden] { display: none; }
+.mg__dica b { font-weight: 400; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: #ffd23a; }
+.mg__dica ol { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; line-height: 1.4; color: #f4f1ea; }
+.mg__dicabtn[hidden] { display: none; }
+.mg__dicabtn.is-pulsa { border-color: #ffd23a; color: #ffd23a; animation: mg-pulsa 1s ease-in-out infinite; }
+@keyframes mg-pulsa { 50% { box-shadow: 0 0 0 4px rgba(255, 210, 58, 0.25); } }
+.mg__pede { display: block; margin-top: 2px; color: #ffd23a; }
+.mg__proxima[hidden] { display: none; }
+@media (max-width: 720px) {
+  .mg.panel { padding: 6px; }
+  .mg__box { max-height: calc(100dvh - 12px); }
+  .mg .panel__head { padding: 8px 10px; }
+  .mg__fases, .mg__palco, .mg__barra, .mg__info { padding-left: 10px; padding-right: 10px; }
+  .mg__fase { font-size: 11px; padding: 5px 2px; }
+  .mg__botoes { width: 100%; }
+  .mg__botoes .btn { flex: 1; padding: 10px 8px; }
+  .mg__resultado, .mg__dica { margin: 8px 10px 0; }
+  .mg__botoes { flex-wrap: wrap; }
+  .mg__botoes .mg__dicabtn { flex-basis: 100%; }
+}
+/* com um minigame aberto, os controles de toque do jogo (joystick, Comer, zoom) somem: o toque é do minigame */
+body:has(.mg.is-open) .touch-controls, body:has(.mg.is-open) .keys, body:has(.mg.is-open) .hint { display: none; }

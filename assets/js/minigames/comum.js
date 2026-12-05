@@ -1,0 +1,452 @@
+/* Venti Experience — MINIGAMES DE ENGENHARIA: a parte comum aos três (ponte.js, cidade.js, engrenagens.js).
+   Ficam nas mesas redondas da Sala 7 (maps/faculdade-salas.js, itens7): Civil, Elétrica e Mecânica.
+
+   Daqui sai, igual para os três:
+     o painel     abre por cima do jogo (game.locked), fecha com Esc ou Fechar; funciona com toque, mouse e teclado
+     a tela       um canvas pequeno (240 × 150) ampliado com pixels nítidos, no estilo do jogo
+     as fases     Fácil, Médio e Difícil; a próxima abre quando a anterior é vencida
+     as estrelas  1 a 3, pelo material gasto (fase.estrelas = [até quanto dá 3, até quanto dá 2])
+     o progresso  fases vencidas e estrelas no localStorage ('venti-minigames')
+     a mesa       a plaquinha com o nome do curso e o objeto em cima da mesa (maquete, lâmpada, engrenagem)
+
+   Cada minigame se registra com DL.MiniEng.registrar({ id, curso, curto, cor, acao, titulo, conceito, ajuda,
+   fases, criar(api) }); criar devolve { iniciar(fase), atualizar(dt), desenhar(g), toque(tipo, x, y),
+   testar(), parar(), material() } e, quando o teste acaba, chama api.fim(ok, uso, mensagem).
+
+   Atalho para testar: index.html?minigame=ponte (ou cidade, ou engrenagens). */
+(function () {
+  'use strict';
+  const DL = window.DL, R = DL.R, A = DL.Arte;
+  const $ = (id) => document.getElementById(id);
+  const LW = 240, LH = 150;
+  const NOMES_FASE = ['Fácil', 'Médio', 'Difícil'];
+
+  /* ------------------------------------------------------------------ */
+  /* O progresso (fases vencidas e estrelas)                              */
+  /* TODO(Supabase): gravar e ler da tabela de progresso do jogador no    */
+  /* Supabase (ex.: minigame_progresso { jogador_id, minigame, fase,      */
+  /* estrelas, vencida_em }); quem usa Progresso não precisa mudar.        */
+  /* ------------------------------------------------------------------ */
+  const KEY = 'venti-minigames';
+  let CACHE = null; // (lido uma vez: a lâmpada da mesa pergunta a cada quadro)
+  function leTudo() {
+    if (CACHE) return CACHE;
+    try { const v = JSON.parse(localStorage.getItem(KEY) || '{}'); CACHE = v && typeof v === 'object' ? v : {}; } catch (e) { CACHE = {}; }
+    return CACHE;
+  }
+  function grava(v) { CACHE = v; try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* sem localStorage: vale só nesta visita */ } }
+  const Progresso = {
+    estrelas(id, fase) { const p = leTudo()[id]; return (p && p[fase]) || 0; },
+    vencidas(id) { const p = leTudo()[id] || {}; return Object.keys(p).filter((k) => p[k] > 0).length; },
+    vence(id, fase, est) {
+      const t = leTudo(); t[id] = t[id] || {};
+      if ((t[id][fase] || 0) < est) t[id][fase] = est;
+      grava(t);
+    },
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Som (Web Audio, curto); respeita o botão de som do jogo             */
+  /* ------------------------------------------------------------------ */
+  let ac = null;
+  function audio() {
+    try { if (localStorage.getItem('venti-som') === '0') return null; } catch (e) { /* tudo bem */ }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { ac = ac || new AC(); } catch (e) { return null; }
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    return ac;
+  }
+  function tom(f, d, tipo, vol, atraso) {
+    const c = audio(); if (!c) return;
+    const t0 = c.currentTime + (atraso || 0), o = c.createOscillator(), g = c.createGain();
+    o.type = tipo || 'square'; o.frequency.value = f;
+    g.gain.setValueAtTime(vol || 0.04, t0); g.gain.exponentialRampToValueAtTime(0.0005, t0 + d);
+    o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + d + 0.02);
+  }
+  function ruido(d, vol, corte) {
+    const c = audio(); if (!c) return;
+    const n = Math.floor(c.sampleRate * d), b = c.createBuffer(1, n, c.sampleRate), x = b.getChannelData(0);
+    for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = b; f.type = 'lowpass'; f.frequency.value = corte || 1200; g.gain.value = vol || 0.08;
+    s.connect(f); f.connect(g); g.connect(c.destination); s.start();
+  }
+  const SOM = {
+    clique: () => tom(660, 0.06, 'square', 0.03),
+    tira: () => tom(330, 0.07, 'square', 0.03),
+    erro: () => tom(160, 0.18, 'square', 0.035),
+    vitoria: () => { tom(523, 0.12, 'square', 0.04); tom(659, 0.12, 'square', 0.04, 0.12); tom(784, 0.24, 'square', 0.04, 0.24); },
+    derrota: () => { tom(330, 0.16, 'square', 0.035); tom(247, 0.3, 'square', 0.035, 0.16); },
+    quebra: () => ruido(0.18, 0.08, 2200),
+    splash: () => ruido(0.6, 0.1, 900),
+    faisca: () => ruido(0.12, 0.06, 4000),
+    zap: () => tom(880, 0.05, 'sawtooth', 0.02),
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Ajudas de desenho para os minigames (pixel art no canvas pequeno)   */
+  /* ------------------------------------------------------------------ */
+  const txt = (g, s, x, y, cor, k) => A.text(g, String(s).toUpperCase(), Math.round(x), Math.round(y), k || 1, cor);
+  const txtW = (s, k) => A.textW(String(s).toUpperCase(), k || 1);
+  // linha de pixels (Bresenham), grossura w
+  function linha(g, x0, y0, x1, y1, cor, w) {
+    x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, k = w || 1, o = Math.floor((k - 1) / 2);
+    let e = dx + dy;
+    g.fillStyle = cor;
+    for (;;) {
+      g.fillRect(x0 - o, y0 - o, k, k);
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * e;
+      if (e2 >= dy) { e += dy; x0 += sx; }
+      if (e2 <= dx) { e += dx; y0 += sy; }
+    }
+  }
+  function disco(g, cx, cy, r, cor) { A.disc(g, Math.round(cx), Math.round(cy), Math.round(r), cor); }
+  const DES = { txt, txtW, linha, disco, R };
+
+  /* ------------------------------------------------------------------ */
+  /* O painel                                                            */
+  /* ------------------------------------------------------------------ */
+  const JOGOS = {};
+  let P = null, A0 = null; // P: o painel (DOM); A0: o minigame aberto { def, jogo, fase, estado, game }
+  function painel() {
+    if (P) return P;
+    const el = document.createElement('div');
+    el.id = 'mgPanel';
+    el.className = 'panel mg';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'mgTitulo');
+    el.innerHTML =
+      '<div class="panel__box mg__box">' +
+      '<header class="panel__head"><div class="mg__topo"><span class="mg__curso"></span><b id="mgTitulo" class="mg__titulo"></b></div>' +
+      '<button id="mgFechar" data-a="fechar" class="btn btn--ghost" type="button">Fechar <kbd>Esc</kbd></button></header>' +
+      '<nav class="mg__fases" aria-label="Fases"></nav>' +
+      '<div class="mg__palco"><canvas class="mg__tela" width="' + LW + '" height="' + LH + '"></canvas></div>' +
+      '<div class="mg__barra"></div>' +
+      '<div class="mg__info"><span class="mg__material"></span><span class="mg__ajuda"></span></div>' +
+      '<div class="mg__resultado" hidden><div class="mg__estrelas" aria-live="polite"></div><p class="mg__conceito"></p></div>' +
+      '<div class="mg__dica" hidden aria-live="polite"><b>Dicas</b><ol></ol></div>' +
+      '<footer class="panel__foot"><div class="panel__msg mg__msg" aria-live="polite"></div>' +
+      '<div class="mg__botoes"><button class="btn btn--ghost mg__dicabtn" type="button">Dica</button>' +
+      '<button class="btn btn--ghost mg__recomecar" type="button">Recomeçar</button>' +
+      '<button class="btn mg__proxima" type="button" hidden>Próxima fase</button>' +
+      '<button class="btn mg__testar" type="button">Testar</button></div></footer>' +
+      '</div>';
+    document.body.appendChild(el);
+    const q = (s) => el.querySelector(s);
+    P = { el, box: q('.mg__box'), curso: q('.mg__curso'), titulo: q('.mg__titulo'), fases: q('.mg__fases'), tela: q('.mg__tela'),
+      barra: q('.mg__barra'), material: q('.mg__material'), ajuda: q('.mg__ajuda'), resultado: q('.mg__resultado'),
+      estrelas: q('.mg__estrelas'), conceito: q('.mg__conceito'), msg: q('.mg__msg'), testar: q('.mg__testar'),
+      recomecar: q('.mg__recomecar'), proxima: q('.mg__proxima'), fechar: q('#mgFechar'),
+      dica: q('.mg__dica'), dicaLista: q('.mg__dica ol'), dicaBtn: q('.mg__dicabtn') };
+    P.g = P.tela.getContext('2d');
+    P.g.imageSmoothingEnabled = false;
+    P.fechar.onclick = () => fechar();
+    P.testar.onclick = () => botaoTestar();
+    P.recomecar.onclick = () => { if (A0) { SOM.clique(); comecaFase(A0.fase); } };
+    P.proxima.onclick = () => { if (A0 && A0.fase < 2) { SOM.clique(); comecaFase(A0.fase + 1); } };
+    P.dicaBtn.onclick = () => mostraDica();
+    el.addEventListener('click', (ev) => { if (ev.target === el) fechar(); });
+    // toque, mouse e caneta: tudo pelos pointer events, em coordenadas da tela pequena
+    const pos = (ev) => { const r = P.tela.getBoundingClientRect(); return [((ev.clientX - r.left) * LW) / r.width, ((ev.clientY - r.top) * LH) / r.height]; };
+    let segurando = false;
+    P.tela.addEventListener('pointerdown', (ev) => {
+      if (A0 && A0.estado === 'fim') botaoTestar(); // depois do resultado, tocar na tela volta a montar
+      if (!A0 || A0.estado !== 'edita') return;
+      ev.preventDefault();
+      segurando = true;
+      try { P.tela.setPointerCapture(ev.pointerId); } catch (e) { /* tudo bem */ }
+      const [x, y] = pos(ev); A0.jogo.toque('down', x, y); atualizaInfo();
+    });
+    P.tela.addEventListener('pointermove', (ev) => {
+      if (!A0 || A0.estado !== 'edita') return;
+      const [x, y] = pos(ev); A0.jogo.toque(segurando ? 'move' : 'hover', x, y);
+    });
+    const solta = (ev) => {
+      if (!segurando) return;
+      segurando = false;
+      if (!A0 || A0.estado !== 'edita') return;
+      const [x, y] = pos(ev); A0.jogo.toque('up', x, y); atualizaInfo();
+    };
+    P.tela.addEventListener('pointerup', solta);
+    P.tela.addEventListener('pointercancel', solta);
+    P.tela.addEventListener('pointerleave', (ev) => { if (!segurando && A0 && A0.estado === 'edita') A0.jogo.toque('hover', -99, -99); void ev; });
+    return P;
+  }
+  // enquanto o painel está aberto, o teclado é dele (o jogo atrás está travado)
+  // (só o keydown: o soltar das teclas segue para o jogo, senão uma tecla de andar segurada ao abrir
+  //  ficaria "presa" e o boneco sairia andando sozinho depois de fechar)
+  function tecla(ev) {
+    if (!A0) return;
+    ev.stopImmediatePropagation();
+    if (ev.code === 'Escape') { ev.preventDefault(); fechar(); }
+  }
+  function estrelasHtml(n) { let s = ''; for (let i = 0; i < 3; i++) s += '<i class="mg__estrela' + (i < n ? ' is-on' : '') + '" aria-hidden="true"></i>'; return s; }
+  function desenhaFases() {
+    const { def } = A0;
+    P.fases.innerHTML = '';
+    def.fases.forEach((f, i) => {
+      const b = document.createElement('button');
+      const est = Progresso.estrelas(def.id, i), livre = i === 0 || Progresso.estrelas(def.id, i - 1) > 0;
+      b.type = 'button';
+      b.className = 'mg__fase' + (i === A0.fase ? ' is-sel' : '') + (est ? ' is-ok' : '');
+      b.disabled = !livre;
+      b.setAttribute('aria-label', 'Fase ' + (i + 1) + ', ' + NOMES_FASE[i] + (est ? ', ' + est + ' estrelas' : livre ? '' : ', bloqueada'));
+      b.innerHTML = '<span>' + (i + 1) + ' · ' + NOMES_FASE[i] + '</span><span class="mg__mini">' + (livre ? estrelasHtml(est) : '<em>bloqueada</em>') + '</span>';
+      b.onclick = () => { if (livre && i !== A0.fase) { SOM.clique(); comecaFase(i); } };
+      P.fases.appendChild(b);
+    });
+  }
+  function atualizaInfo() { if (A0) P.material.textContent = A0.jogo.material(); }
+  function msg(html, tom) { P.msg.innerHTML = tom ? '<span class="' + tom + '">' + html + '</span>' : html; }
+  function comecaFase(i) {
+    A0.fase = i;
+    A0.estado = 'edita';
+    P.resultado.hidden = true;
+    P.proxima.hidden = true;
+    P.testar.textContent = 'Testar';
+    P.barra.innerHTML = '';
+    A0.jogo.iniciar(i, A0.def.fases[i]);
+    A0.dicas = 0;
+    P.dica.hidden = true;
+    P.dicaLista.innerHTML = '';
+    atualizaBotaoDica();
+    P.ajuda.textContent = A0.def.fases[i].ajuda || A0.def.ajuda;
+    msg(A0.def.fases[i].objetivo || '');
+    desenhaFases();
+    atualizaInfo();
+  }
+  // reabre um minigame que já estava montado (MEMORIA): a mesma fase, as mesmas peças e as dicas já vistas
+  function retomaFase() {
+    const f = A0.def.fases[A0.fase], lista = f.dicas || [];
+    A0.estado = 'edita';
+    P.resultado.hidden = true;
+    P.proxima.hidden = true;
+    P.testar.textContent = 'Testar';
+    P.ajuda.textContent = f.ajuda || A0.def.ajuda;
+    msg(f.objetivo || '');
+    P.dicaLista.innerHTML = '';
+    lista.slice(0, A0.dicas).forEach((t) => { const li = document.createElement('li'); li.textContent = t; P.dicaLista.appendChild(li); });
+    P.dica.hidden = !A0.dicas;
+    atualizaBotaoDica();
+    if (A0.jogo.dica) A0.jogo.dica(A0.dicas, lista.length);
+    P.barra.innerHTML = '';
+    if (A0.jogo.retomar) A0.jogo.retomar(); // (o minigame redesenha os botões dele, como a paleta das engrenagens)
+    desenhaFases();
+    atualizaInfo();
+  }
+  function botaoTestar() {
+    if (!A0) return;
+    if (A0.estado === 'edita') {
+      const erro = A0.jogo.testar();
+      if (erro) { SOM.erro(); msg(erro, 'bad'); return; }
+      A0.estado = 'testa';
+      P.testar.textContent = 'Parar';
+      msg('Testando…');
+      SOM.clique();
+    } else {
+      // parar o teste (ou depois do resultado): volta a montar com o que já estava
+      A0.jogo.parar();
+      A0.estado = 'edita';
+      P.testar.textContent = 'Testar';
+      P.resultado.hidden = true;
+      P.proxima.hidden = true;
+      msg(A0.def.fases[A0.fase].objetivo || '');
+      atualizaInfo();
+    }
+  }
+  // o minigame avisa o fim do teste: venceu (com quanto material) ou não (e por quê)
+  function fim(ok, uso, texto) {
+    if (!A0 || A0.estado !== 'testa') return;
+    A0.estado = 'fim';
+    const f = A0.def.fases[A0.fase];
+    P.testar.textContent = ok ? 'Montar de novo' : 'Corrigir';
+    if (ok) {
+      const est = uso <= f.estrelas[0] ? 3 : uso <= f.estrelas[1] ? 2 : 1;
+      Progresso.vence(A0.def.id, A0.fase, est);
+      P.estrelas.innerHTML = estrelasHtml(est) + '<span>' + (est === 3 ? 'Perfeito: pouco material!' : est === 2 ? 'Muito bom! Dá para gastar menos.' : 'Funcionou! Tente gastar menos material.') + '</span>';
+      P.conceito.textContent = A0.def.conceito;
+      P.resultado.hidden = false;
+      P.proxima.hidden = A0.fase >= 2;
+      msg(texto || 'Fase vencida!', 'ok');
+      SOM.vitoria();
+      desenhaFases();
+    } else {
+      const resta = A0.dicas < (f.dicas || []).length;
+      msg((texto || 'Não deu certo. Ajuste e teste de novo.') + (resta ? ' <span class="mg__pede">Precisa de ajuda? Toque em Dica.</span>' : ''), 'bad');
+      P.dicaBtn.classList.toggle('is-pulsa', resta);
+      SOM.derrota();
+    }
+  }
+  /* As dicas: cada fase tem algumas (fase.dicas), mostradas uma de cada vez; a última costuma vir com um
+     desenho na tela (o minigame recebe jogo.dica(n, total) e desenha a solução tracejada) */
+  function mostraDica() {
+    if (!A0) return;
+    const lista = A0.def.fases[A0.fase].dicas || [];
+    if (A0.dicas >= lista.length) return;
+    A0.dicas++;
+    const li = document.createElement('li');
+    li.textContent = lista[A0.dicas - 1];
+    P.dicaLista.appendChild(li);
+    P.dica.hidden = false;
+    if (A0.jogo.dica) A0.jogo.dica(A0.dicas, lista.length);
+    P.dicaBtn.classList.remove('is-pulsa');
+    atualizaBotaoDica();
+    SOM.clique();
+  }
+  function atualizaBotaoDica() {
+    const total = (A0.def.fases[A0.fase].dicas || []).length;
+    P.dicaBtn.hidden = !total;
+    P.dicaBtn.disabled = A0.dicas >= total;
+    P.dicaBtn.classList.remove('is-pulsa');
+    P.dicaBtn.textContent = A0.dicas >= total ? 'Sem mais dicas' : 'Dica ' + (A0.dicas + 1) + '/' + total;
+    if (A0.jogo.dica && !A0.dicas) A0.jogo.dica(0, total);
+  }
+  let raf = 0, ant = 0;
+  function quadro(now) {
+    if (!A0) return;
+    const dt = Math.min(0.05, (now - ant) / 1000 || 0);
+    ant = now;
+    if (A0.estado === 'testa' || A0.jogo.sempre) A0.jogo.atualizar(dt);
+    const g = P.g;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    A0.jogo.desenhar(g, A0.estado);
+    raf = requestAnimationFrame(quadro);
+  }
+  // o que já estava montado em cada minigame (enquanto a página está aberta): fechar sem querer não apaga
+  const MEMORIA = {};
+  function abrir(game, id) {
+    const def = JOGOS[id];
+    if (!def) throw new Error('Minigame não encontrado: ' + id);
+    painel();
+    if (A0) fechar();
+    const api = { LW, LH, DES, SOM, fim, msg, atualizaInfo, barra: P.barra, get estado() { return A0 && A0.estado; } };
+    const mem = MEMORIA[id];
+    A0 = mem ? { def, jogo: mem.jogo, fase: mem.fase, estado: 'edita', game, dicas: mem.dicas } : { def, jogo: def.criar(api), fase: 0, estado: 'edita', game };
+    P.box.style.setProperty('--mg-cor', def.cor);
+    P.curso.textContent = def.curso;
+    P.titulo.textContent = def.titulo;
+    if (game) game.locked = true;
+    P.el.classList.add('is-open');
+    if (mem) retomaFase();
+    else {
+      // começa na primeira fase ainda não vencida (que já esteja liberada)
+      let f = 0;
+      while (f < 2 && Progresso.estrelas(id, f) > 0) f++;
+      comecaFase(f);
+    }
+    window.addEventListener('keydown', tecla, true);
+    ant = performance.now();
+    raf = requestAnimationFrame(quadro);
+    setTimeout(() => { if (P && P.el.classList.contains('is-open')) P.testar.focus({ preventScroll: true }); }, 0);
+  }
+  function fechar() {
+    if (!A0) return;
+    const game = A0.game;
+    if (A0.estado !== 'edita') A0.jogo.parar(); // (fechou no meio do teste: volta a montar com o que estava)
+    if (A0.jogo.fechar) A0.jogo.fechar();
+    MEMORIA[A0.def.id] = { jogo: A0.jogo, fase: A0.fase, dicas: A0.dicas || 0 };
+    A0 = null;
+    cancelAnimationFrame(raf);
+    window.removeEventListener('keydown', tecla, true);
+    P.el.classList.remove('is-open');
+    if (game) game.locked = false;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* A mesa (Sala 7): a plaquinha com o curso e o objeto em cima          */
+  /* ------------------------------------------------------------------ */
+  const PLACAS = {};
+  function placa(def) {
+    if (PLACAS[def.id]) return PLACAS[def.id];
+    const w = txtW(def.curto) + 6, c = DL.mk(w, 9), g = c.getContext('2d');
+    R(g, 0, 0, w, 9, def.cor); R(g, 0, 8, w, 1, DL.shade(def.cor, -0.3)); R(g, 0, 0, w, 1, DL.shade(def.cor, 0.3));
+    txt(g, def.curto, 3, 2, def.corTexto || '#ffffff');
+    return (PLACAS[def.id] = c);
+  }
+  const IX = (x, y) => x - y, IY = (x, y, z) => (x + y) / 2 - (z || 0);
+  // e.mx, e.my: o centro do tampo da mesa (px do chão); o tampo fica na altura 15
+  function desenharMesa(g, sc, e) {
+    const def = JOGOS[e.variant];
+    if (!def) return null;
+    const K = DL.isoKit, Z = 15, cx = e.mx, cy = e.my;
+    K.isoT(g, sc);
+    // o objeto, na parte de trás do tampo (a folha da atividade continua no meio)
+    if (def.id === 'ponte') {
+      // a maquete da ponte: base de madeira, dois pilares e a treliça laranja dos dois lados
+      const x0 = cx - 13, x1 = cx + 1, y0 = cy - 7, y1 = cy - 3;
+      K.box(g, x0, y0, x1, y1, Z, Z + 1, { s: '#b98a55', e: '#9a6f40', t: '#d9ad75' });
+      K.box(g, x0, y0, x0 + 2, y1, Z + 1, Z + 4, { s: '#8a919c', e: '#6b717b', t: '#aab1bb' });
+      K.box(g, x1 - 2, y0, x1, y1, Z + 1, Z + 4, { s: '#8a919c', e: '#6b717b', t: '#aab1bb' });
+      K.box(g, x0, y0 + 0.5, x1, y1 - 0.5, Z + 4, Z + 4.6, { s: '#4a505b', e: '#3a3f47', t: '#5d6573' });
+      for (const y of [y0 + 0.5, y1 - 0.5]) {
+        K.line(g, [x0, y, Z + 4.6], [x1, y, Z + 4.6], def.cor, 0.8);
+        K.line(g, [x0 + 2, y, Z + 8], [x1 - 2, y, Z + 8], def.cor, 0.8);
+        for (let k = 0; k < 4; k++) { const a = x0 + (k * (x1 - x0)) / 4, b = x0 + ((k + 1) * (x1 - x0)) / 4; K.line(g, [a, y, Z + 4.6], [(a + b) / 2, y, Z + 8], def.cor, 0.7); K.line(g, [(a + b) / 2, y, Z + 8], [b, y, Z + 4.6], def.cor, 0.7); }
+      }
+    } else if (def.id === 'cidade') {
+      // a lâmpada: acende quando alguma fase da Elétrica já foi vencida
+      const x = cx - 6, y = cy - 5, acesa = Progresso.vencidas('cidade') > 0;
+      K.box(g, x - 3, y - 3, x + 3, y + 3, Z, Z + 2, { s: '#3a3f47', e: '#2a2e35', t: '#5d6573' });
+      K.box(g, x - 1.5, y - 1.5, x + 1.5, y + 1.5, Z + 2, Z + 5, { s: '#b9c0c9', e: '#9aa3b0', t: '#d8dde3' });
+      const X = IX(x, y), Y = IY(x, y, Z + 9);
+      if (acesa) {
+        g.save(); g.globalCompositeOperation = 'lighter';
+        const gr = g.createRadialGradient(X, Y, 0, X, Y, 14);
+        gr.addColorStop(0, 'rgba(255,225,120,0.75)'); gr.addColorStop(1, 'rgba(255,200,80,0)');
+        g.fillStyle = gr; g.fillRect(X - 14, Y - 14, 28, 28); g.restore();
+      }
+      disco(g, X, Y, 4, acesa ? '#ffe27a' : '#cfd6dc');
+      disco(g, X - 1, Y - 1, 1, '#ffffff');
+      R(g, Math.round(X) - 1, Math.round(Y) + 1, 3, 1, acesa ? '#ffb02e' : '#9aa3b0');
+    } else {
+      // a engrenagem em pé num suporte, girando devagar
+      const x = cx - 6, y = cy - 5;
+      K.box(g, x - 4, y - 2, x + 4, y + 2, Z, Z + 1.5, { s: '#3a3f47', e: '#2a2e35', t: '#5d6573' });
+      K.box(g, x - 0.7, y - 0.7, x + 0.7, y + 0.7, Z + 1.5, Z + 7, { s: '#8a919c', e: '#6b717b', t: '#aab1bb' });
+      engrenagemTela(g, IX(x, y), IY(x, y, Z + 9), 6, 8, (sc.t || 0) * 0.8, '#aab1bb', '#6b717b', def.cor);
+    }
+    // a plaquinha com o nome do curso, em pé sobre dois palitos, atrás do objeto
+    const pl = placa(def), px0 = cx - pl.width / 2, py = cy - 10, zb = Z + 13;
+    K.line(g, [px0 + 2, py, Z], [px0 + 2, py, zb], '#5d6573', 0.8);
+    K.line(g, [px0 + pl.width - 2, py, Z], [px0 + pl.width - 2, py, zb], '#5d6573', 0.8);
+    K.setMap(g, sc, [px0, py + 0.05, zb + 9], [1, 0, 0], [0, 0, -1]);
+    g.drawImage(pl, 0, 0);
+    K.isoT(g, sc);
+    return null;
+  }
+  // uma engrenagem vista de frente (na tela): raio r, n dentes, ângulo a
+  function engrenagemTela(g, cx, cy, r, n, a, cor, corEsc, cubo) {
+    g.save();
+    g.translate(cx, cy); g.rotate(a);
+    g.fillStyle = cor;
+    g.beginPath();
+    for (let i = 0; i < n * 2; i++) {
+      const ang = (i / (n * 2)) * Math.PI * 2, rr = i % 2 ? r : r + 1.6;
+      const a0 = ang - Math.PI / (n * 2) * 0.55, a1 = ang + Math.PI / (n * 2) * 0.55;
+      if (i === 0) g.moveTo(Math.cos(a0) * rr, Math.sin(a0) * rr); else g.lineTo(Math.cos(a0) * rr, Math.sin(a0) * rr);
+      g.lineTo(Math.cos(a1) * rr, Math.sin(a1) * rr);
+    }
+    g.closePath(); g.fill();
+    g.fillStyle = corEsc; g.beginPath(); g.arc(0, 0, r * 0.55, 0, Math.PI * 2); g.fill();
+    g.fillStyle = cubo || cor; g.beginPath(); g.arc(0, 0, r * 0.3, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+
+  DL.MiniEng = {
+    LW, LH, Progresso, SOM, DES,
+    registrar(def) { JOGOS[def.id] = def; },
+    jogo: (id) => JOGOS[id],
+    abrir,
+    fechar,
+    aberto: () => !!A0,
+    // a dica do E na mesa
+    dica: (id) => (JOGOS[id] ? JOGOS[id].curso + ' · ' + JOGOS[id].acao : null),
+    desenharMesa,
+    engrenagemTela,
+    get atual() { return A0; }, // (para os testes)
+  };
+})();
