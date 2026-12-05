@@ -40,6 +40,20 @@ Regra prática:
 
 O `config.toml` foi gerado pela CLI 2.x (a 3.x usa `config.jsonc`). Use `npx supabase@2` até migrar.
 
+## Desafios, ranking, cadastro aluno/visitante e bolsa (Trivento, P0 itens 4 e 5)
+
+Migration: `supabase/migrations/20261205000000_desafios_ranking.sql`. Front: `assets/js/desafios.js` (`DL.Desafios`, `DL.Ranking`, `DL.Backend`) e `assets/js/perfil.js` (`DL.Perfil`).
+
+- **Quem é o jogador**: o mesmo usuário do Auth que o `DL.Supa` abre (anônimo ou a conta da tela de login). `perfis.id = auth.users.id`, então a Edge Function `excluir-jogador` apaga tudo em cascata.
+- **Cadastro aluno/visitante** (na tela de login, `ui/login.js`, que abre na primeira chegada à faculdade sem cadastro; "Agora não" deixa explorar sem pontuar): aluno usa "Criar conta" (nome, apelido, RA, e-mail, senha) ou "Entrar"; visitante usa "Entrar como visitante", sem senha (nome, apelido, e-mail, WhatsApp, curso de interesse; fica numa sessão anônima). Os dois aceitam os termos. Conta antiga sem cadastro completa apelido e RA depois de entrar. Grava pela função `criar_perfil`; as regras de validação ficam em `DL.Perfil.validar` (`assets/js/perfil.js`).
+- **Tabelas**: `cursos`, `desafios` (catálogo), `desafios_gabarito` (fechada), `perfis` (só apelido/tipo, leitura pública), `perfis_contato` (fechada: nome, RA, e-mail, WhatsApp), `tentativas` (pontos), `minigame_partidas` (fechada), `minigame_recordes`, `bolsa_faixas` (fechada).
+- **Funções (security definer)**: `criar_perfil`, `responder_desafio` (confere a resposta no servidor, limite de 20/min e 5 erros), `iniciar_minigame` e `registrar_minigame` (confere duração e pontuação máxima; grava o recorde do minigame e o do ranking geral).
+- **Views públicas** (só apelido): `ranking_geral`, `ranking_curso`, `ranking_minigames`.
+- **Bolsa** (surpresa: nada no front): só visitantes; faixas em `bolsa_faixas` (600/1200/2000 pts → 10/20/30%). A equipe vê contato + pontos + bolsa na view `bolsas_jogadores` (painel do Supabase ou service role).
+- **Offline**: sem `DL.Supa`, tudo segue no `localStorage` (ranking do aparelho).
+
+Testes: `node tests/desafios.test.cjs`, `node tests/perfil.test.cjs`, `node tests/agro-drone.test.cjs`.
+
 ## Desenvolvimento local
 
 `npx supabase@2 start` (precisa de Docker). Em `supabase-config.js` use `url: 'http://127.0.0.1:54321'` e a publishable key do `supabase status`. Para servir o site: `python -m http.server 5500`.

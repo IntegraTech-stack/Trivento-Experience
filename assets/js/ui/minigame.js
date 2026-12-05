@@ -182,7 +182,7 @@
       rk.textContent = '🏆 Novo recorde! +' + res.ganho + ' pontos no ranking (R para ver).';
       if (game) game.toast('+' + res.ganho + ' pts · ' + DL.nomeCurso(def.curso), 'ok');
     } else if (res.motivo === 'sem-recorde') rk.textContent = 'Seu recorde continua ' + res.recorde + ' pontos. Tente de novo!';
-    else if (res.motivo === 'sem-perfil') rk.textContent = 'Faça seu cadastro na entrada da faculdade para essa pontuação valer no ranking.';
+    else if (res.motivo === 'sem-perfil') rk.textContent = 'Sem cadastro, a pontuação não entra no ranking. Abra o ranking (tecla R) e toque em “Cadastrar agora”.';
     else rk.textContent = 'Sem conexão com o servidor: a pontuação não foi registrada.';
     hudRecorde();
   }

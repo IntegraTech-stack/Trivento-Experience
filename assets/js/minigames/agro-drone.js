@@ -543,7 +543,7 @@
       const rj = res.recordeJogo;
       salvo.textContent = res.melhorouJogo ? 'Novo recorde no ranking do minigame: mesmos pontos, em menos tempo!'
         : rj ? `Seu recorde continua ${rj.pontos} pontos${rj.tempo != null ? ' em ' + fmtS(rj.tempo) : ''}. Tente de novo!` : 'Pontuação registrada.';
-    } else if (res.motivo === 'sem-perfil') salvo.textContent = 'Faça seu cadastro na entrada da faculdade para entrar no ranking.';
+    } else if (res.motivo === 'sem-perfil') salvo.textContent = 'Sem cadastro, a pontuação não entra no ranking. Abra o ranking (tecla R) e toque em “Cadastrar agora”.';
     else salvo.textContent = 'Sem conexão com o servidor: a pontuação não foi registrada.';
     salvo.dataset.tipo = res.motivo;
     mostrarRanking();

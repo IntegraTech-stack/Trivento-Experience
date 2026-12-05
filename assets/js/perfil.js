@@ -1,22 +1,25 @@
-/* Trivento Experience — PERFIL do jogador e a escolha ALUNO ou VISITANTE na chegada à faculdade (P0 item 5).
+/* Trivento Experience — PERFIL do jogador: ALUNO ou VISITANTE (P0 item 5).
 
-     DL.Perfil.atual()          → { id, tipo: 'aluno'|'visitante', apelido, nome, ra?, email?, whatsapp?, curso?,
-                                    aceiteTermos, maioridade, criadoEm } ou null
-     DL.Perfil.abrirCadastro(motivo)  → abre a janela (motivo: texto curto mostrado no topo, opcional)
-     DL.Perfil.sair()           → esquece o perfil deste aparelho (para outra pessoa jogar na demo)
+   A tela é a de login do jogo (ui/login.js), que abre sozinha na primeira vez que o jogador chega à
+   faculdade sem cadastro (dá para fechar com "Agora não": explora, mas os desafios só pontuam com cadastro):
+     Aluno     → "Criar conta" (nome, apelido, RA, e-mail, senha) ou "Entrar" numa conta que já existe.
+     Visitante → "Entrar como visitante": sem senha; nome, apelido, e-mail, WhatsApp e curso de interesse,
+                 para a equipe da faculdade entrar em contato.
+     Os dois aceitam os termos de uso / política de privacidade e confirmam a idade (obrigatório).
+     No ranking e no chat só aparece o APELIDO. Nada sobre bolsa aparece no jogo: a bolsa é surpresa e é
+     calculada no banco (supabase/migrations/).
 
-   Regras (plano, seção 6):
-     Aluno     → nome, apelido e RA (só o formato é conferido no piloto).
-     Visitante → nome, apelido, e-mail, WhatsApp (formatos validados) e curso de interesse, para a equipe entrar em contato.
-     Aceite dos termos / política de privacidade é obrigatório. No ranking e no chat só aparece o APELIDO.
-     Nada sobre bolsa aparece aqui: a bolsa é surpresa e é calculada no banco (supabase/schema.sql).
+   Este arquivo guarda o perfil e as regras; a tela chama:
+     DL.Perfil.atual()                → { id, tipo, apelido, nome, ra?, email?, whatsapp?, curso?, aceiteTermos, maioridade } ou null
+     DL.Perfil.validar(tipo, campos, { semNome }) → null se ok, ou { msg, campo } com o primeiro problema
+     DL.Perfil.dados(tipo, campos)    → os campos já limpos (e-mail minúsculo, WhatsApp só com dígitos, aceite com data)
+     DL.Perfil.salvar(dados)          → Promise<perfil>  (grava no banco pela função criar_perfil, ou só local offline)
+     DL.Perfil.daConta(usuario)       → Promise<perfil|null>  o perfil já salvo dessa conta (banco ou cache)
+     DL.Perfil.abrirCadastro(motivo)  → abre a tela de login por cima do jogo (pode fechar com "Agora não")
+     DL.Perfil.sair()                 → outra pessoa vai jogar: esquece o perfil e sai da conta
 
-   A janela abre sozinha na primeira vez que o jogador entra no mapa 'faculdade' sem perfil.
-   Quem fechar com "Agora não" explora normalmente, mas os desafios só pontuam depois do cadastro.
-
-   Onde fica: com config.js preenchido, salvar() cria um usuário anônimo no Supabase Auth e grava `perfis`
-   (apelido, tipo) e `perfis_contato` (nome, RA, e-mail, WhatsApp — sem leitura pelo navegador). Sem config,
-   fica só no localStorage deste aparelho (demo). */
+   Conta: o perfil é preso ao usuário do Supabase Auth que o DL.Supa abre (perfil.id = auth.uid). Se o jogador
+   entrar com outra conta, o perfil da anterior deixa de valer e o desta é buscado no banco. */
 (function () {
   'use strict';
   const DL = window.DL;
@@ -28,192 +31,141 @@
   // WhatsApp: DDD válido (11 a 99) + celular com 9 dígitos começando em 9 (ou fixo com 8). Aceita +55 na frente.
   const normalizarWhats = (s) => soDigitos(s).replace(/^55(?=\d{10,11}$)/, '');
   const WHATS_OK = (s) => /^[1-9][1-9](9\d{8}|[2-5]\d{7})$/.test(normalizarWhats(s));
+  const txt = (v) => String(v == null ? '' : v).trim();
 
   function novoId() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return 'p-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   }
-  function ler() { try { const p = JSON.parse(localStorage.getItem(KEY)); return p && p.id ? p : null; } catch (e) { return null; } }
+  function lerCache() { try { const p = JSON.parse(localStorage.getItem(KEY)); return p && p.id ? p : null; } catch (e) { return null; } }
+  function gravarCache(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { /* sem localStorage: vale só nesta visita */ } }
 
-  /* ---------------- janela ---------------- */
-  const HTML = `
-  <div id="cadastroPanel" class="panel cadastro-panel" role="dialog" aria-modal="true" aria-labelledby="cadastroTitulo">
-    <section class="panel__box cadastro">
-      <header class="panel__head">
-        <div>
-          <span class="cadastro__marca">Trivento Experience · Faculdade Serra Dourada</span>
-          <h2 id="cadastroTitulo">Bem-vindo(a) à faculdade!</h2>
-        </div>
-        <button id="cadastroFechar" class="btn btn--ghost" type="button">Agora não</button>
-      </header>
-      <div class="cadastro__body">
-        <p id="cadastroMotivo" class="cadastro__motivo" hidden></p>
-        <div id="cadastroEscolha" class="cadastro__escolha">
-          <p class="cadastro__intro">Antes de explorar, conte para a gente quem você é. Os desafios dos cursos somam pontos no ranking.</p>
-          <div class="cadastro__cards">
-            <button type="button" class="cadastro__card" data-tipo="aluno">
-              <b>Sou aluno(a)</b>
-              <span>Já estudo na Serra Dourada. Entro com nome e RA e participo do ranking.</span>
-            </button>
-            <button type="button" class="cadastro__card cadastro__card--destaque" data-tipo="visitante">
-              <b>Sou visitante</b>
-              <span>Quero conhecer a faculdade e os cursos. Informo meu e-mail e WhatsApp e participo do ranking.</span>
-            </button>
-          </div>
-        </div>
-        <form id="cadastroForm" class="cadastro__form" novalidate hidden>
-          <button type="button" id="cadastroVoltar" class="cadastro__voltar">← trocar (aluno / visitante)</button>
-          <div class="cadastro__grid">
-            <label>Nome completo<input name="nome" autocomplete="name" maxlength="80" required></label>
-            <label>Apelido no jogo <small>(aparece no ranking e no chat)</small><input name="apelido" maxlength="18" required></label>
-            <label data-so="aluno">RA <small>(só números)</small><input name="ra" inputmode="numeric" maxlength="12"></label>
-            <label data-so="visitante">E-mail<input name="email" type="email" autocomplete="email" maxlength="120"></label>
-            <label data-so="visitante">WhatsApp<input name="whatsapp" type="tel" autocomplete="tel" inputmode="tel" placeholder="(94) 9 9999-9999" maxlength="20"></label>
-            <label data-so="visitante">Curso de interesse<select name="curso"></select></label>
-          </div>
-          <label class="cadastro__check"><input type="checkbox" name="aceite">
-            <span>Li e aceito os <a href="termos.html#termos" target="_blank" rel="noopener">termos de uso</a> e a
-            <a href="termos.html#privacidade" target="_blank" rel="noopener">política de privacidade</a>. Autorizo a Faculdade Serra Dourada
-            a guardar meus dados e minha pontuação no jogo e a entrar em contato comigo sobre cursos e benefícios.
-            E-mail e WhatsApp não aparecem para outros jogadores.</span></label>
-          <label class="cadastro__check"><input type="checkbox" name="maioridade">
-            <span>Tenho 18 anos ou mais, ou tenho autorização do meu responsável para participar.</span></label>
-          <p id="cadastroErro" class="cadastro__erro" role="alert" hidden></p>
-          <div class="cadastro__acoes">
-            <button id="cadastroEnviar" class="btn" type="submit">Entrar na faculdade</button>
-          </div>
-        </form>
-      </div>
-    </section>
-  </div>`;
+  // conta da sessão atual (DL.Supa). null = ainda não sabemos ou modo offline: vale o perfil do cache.
+  let usuario = null;
+  function ler() {
+    const p = lerCache();
+    if (!p) return null;
+    if (usuario && p.id !== usuario.id) return null;   // perfil de outra conta (alguém entrou com outro login)
+    return p;
+  }
+  const nomeDaConta = (u) => (u && u.user_metadata && u.user_metadata.nome) || '';
 
-  let painel = null, tipo = null, game = null;
-
-  function montar() {
-    if (painel) return painel;
-    document.body.insertAdjacentHTML('beforeend', HTML);
-    painel = document.getElementById('cadastroPanel');
-    const form = document.getElementById('cadastroForm');
-    const sel = form.elements.curso;
-    sel.innerHTML = '<option value="">Escolha um curso…</option>' +
-      DL.Cursos.map((c) => `<option value="${c.id}">${c.nome}</option>`).join('');
-    painel.querySelectorAll('.cadastro__card').forEach((b) => b.addEventListener('click', (ev) => {
-      if (ev.target.closest('a')) return; // o link do regulamento abre sem escolher
-      escolher(b.dataset.tipo);
-    }));
-    document.getElementById('cadastroVoltar').onclick = () => escolher(null);
-    document.getElementById('cadastroFechar').onclick = () => fechar();
-    form.addEventListener('submit', (ev) => { ev.preventDefault(); enviar(form); });
-    return painel;
+  // perfil já salvo desta conta: o do cache, ou o do banco (outro aparelho)
+  async function daConta(u) {
+    if (!u) return ler();
+    const cache = lerCache();
+    if (cache && cache.id === u.id) return cache;
+    const doBanco = DL.Backend ? await DL.Backend.perfilDoBanco(u.id).catch(() => null) : null;
+    if (!doBanco) return null;
+    const p = { id: doBanco.id, tipo: doBanco.tipo, apelido: doBanco.apelido, nome: nomeDaConta(u), criadoEm: new Date().toISOString() };
+    gravarCache(p);
+    return p;
   }
 
-  function escolher(t) {
-    tipo = t;
-    document.getElementById('cadastroEscolha').hidden = !!t;
-    const form = document.getElementById('cadastroForm');
-    form.hidden = !t;
-    document.getElementById('cadastroErro').hidden = true;
-    form.querySelectorAll('[data-so]').forEach((el) => { el.hidden = el.dataset.so !== t; });
-    document.getElementById('cadastroTitulo').textContent =
-      t === 'aluno' ? 'Cadastro de aluno(a)' : t === 'visitante' ? 'Cadastro de visitante' : 'Bem-vindo(a) à faculdade!';
-    if (t) form.elements.nome.focus();
+  // a conta mudou (entrou, criou conta ou saiu): traz o perfil dela e os pontos
+  async function trocouConta(u) {
+    const antes = usuario && usuario.id;
+    usuario = u || null;
+    if (!usuario || antes === usuario.id) return;
+    await daConta(usuario);
+    if (ler() && DL.Desafios) DL.Desafios.sincronizarPerfil();
   }
 
-  function erro(msg, campo) {
-    const p = document.getElementById('cadastroErro');
-    p.textContent = msg; p.hidden = false;
-    if (campo) campo.focus();
-    return false;
-  }
-
-  function enviar(form) {
-    const f = form.elements, v = (n) => f[n].value.trim();
-    if (v('nome').length < 3) return erro('Informe seu nome completo.', f.nome);
-    if (v('apelido').length < 2) return erro('Escolha um apelido com pelo menos 2 letras.', f.apelido);
-    if (DL.Chat && DL.Chat.palavraBloqueada && DL.Chat.palavraBloqueada(v('apelido'))) return erro('Escolha outro apelido.', f.apelido);
-    const dados = { tipo, nome: v('nome'), apelido: v('apelido') };
+  /* ---------------- regras do cadastro ---------------- */
+  // campos: { nome, apelido, ra, email, whatsapp, curso, aceite (bool), maioridade (bool) }
+  function validar(tipo, c, opcoes) {
+    const o = opcoes || {};
+    const e = (msg, campo) => ({ msg, campo });
+    if (!o.semNome && txt(c.nome).length < 3) return e('Informe seu nome completo.', 'nome');
+    if (txt(c.apelido).length < 2) return e('Escolha um apelido com pelo menos 2 letras.', 'apelido');
+    if (txt(c.apelido).length > 18) return e('O apelido pode ter no máximo 18 letras.', 'apelido');
+    if (DL.Chat && DL.Chat.palavraBloqueada && DL.Chat.palavraBloqueada(txt(c.apelido))) return e('Escolha outro apelido.', 'apelido');
     if (tipo === 'aluno') {
-      if (!RA_OK.test(soDigitos(v('ra'))) || soDigitos(v('ra')) !== v('ra')) return erro('O RA deve ter de 6 a 12 números.', f.ra);
-      dados.ra = v('ra');
-    } else {
-      if (!v('email')) return erro('Informe seu e-mail para a equipe da faculdade falar com você.', f.email);
-      if (!EMAIL_OK.test(v('email'))) return erro('E-mail inválido. Confira o formato, por exemplo nome@email.com.', f.email);
-      if (!v('whatsapp')) return erro('Informe seu WhatsApp para a equipe da faculdade falar com você.', f.whatsapp);
-      if (!WHATS_OK(v('whatsapp'))) return erro('WhatsApp inválido. Use DDD + número, por exemplo (94) 9 9999-9999.', f.whatsapp);
-      if (!v('curso')) return erro('Escolha o curso de interesse.', f.curso);
-      Object.assign(dados, { email: v('email').toLowerCase(), whatsapp: normalizarWhats(v('whatsapp')), curso: v('curso') });
-    }
-    if (!f.aceite.checked) return erro('Para participar, aceite os termos de uso e a política de privacidade.', f.aceite);
-    if (!f.maioridade.checked) return erro('Confirme a idade ou a autorização do responsável.', f.maioridade);
-    Object.assign(dados, { aceiteTermos: new Date().toISOString(), maioridade: true });
-    const botao = document.getElementById('cadastroEnviar');
-    botao.disabled = true; botao.textContent = 'Salvando…';
-    DL.Perfil.salvar(dados).then(() => {
-      fechar();
-      if (game) game.toast('Olá, ' + dados.apelido + '! Resolva os desafios das salas para subir no ranking (tecla R).', 'ok');
-    }).catch((e) => {
-      console.warn('[Trivento] cadastro falhou', e);
-      erro('Não foi possível salvar seu cadastro agora. Confira a internet e tente de novo.');
-    }).finally(() => { botao.disabled = false; botao.textContent = 'Entrar na faculdade'; });
+      if (!RA_OK.test(txt(c.ra))) return e('O RA deve ter de 6 a 12 números.', 'ra');
+    } else if (tipo === 'visitante') {
+      if (!txt(c.email)) return e('Informe seu e-mail para a equipe da faculdade falar com você.', 'email');
+      if (!EMAIL_OK.test(txt(c.email))) return e('E-mail inválido. Confira o formato, por exemplo nome@email.com.', 'email');
+      if (!txt(c.whatsapp)) return e('Informe seu WhatsApp para a equipe da faculdade falar com você.', 'whatsapp');
+      if (!WHATS_OK(c.whatsapp)) return e('WhatsApp inválido. Use DDD + número, por exemplo (94) 9 9999-9999.', 'whatsapp');
+      if (!txt(c.curso) || !DL.Cursos.some((cu) => cu.id === txt(c.curso))) return e('Escolha o curso de interesse.', 'curso');
+    } else return e('Escolha aluno ou visitante.', null);
+    if (!c.aceite) return e('Para participar, aceite os termos de uso e a política de privacidade.', 'aceite');
+    if (!c.maioridade) return e('Confirme a idade ou a autorização do responsável.', 'maioridade');
+    return null;
   }
-
-  function abrir(motivo) {
-    montar();
-    const m = document.getElementById('cadastroMotivo');
-    m.textContent = motivo || ''; m.hidden = !motivo;
-    escolher(null);
-    painel.classList.add('is-open');
-    if (game) { game.locked = true; game.keys && game.keys.clear(); }
-    painel.querySelector('.cadastro__card').focus();
+  function dados(tipo, c) {
+    const d = { tipo, nome: txt(c.nome), apelido: txt(c.apelido), aceiteTermos: new Date().toISOString(), maioridade: true };
+    if (tipo === 'aluno') { d.ra = txt(c.ra); if (txt(c.email)) d.email = txt(c.email).toLowerCase(); }
+    else Object.assign(d, { email: txt(c.email).toLowerCase(), whatsapp: normalizarWhats(c.whatsapp), curso: txt(c.curso) });
+    return d;
   }
-  function fechar() {
-    if (!painel) return;
-    painel.classList.remove('is-open');
-    if (game) game.locked = false;
-  }
-  const aberto = () => !!(painel && painel.classList.contains('is-open'));
 
   DL.Perfil = {
     atual: ler,
-    abrirCadastro: abrir,
-    aberto,
-    // modo supabase: cria o usuário anônimo e grava perfil + contato no banco antes de liberar o jogo
-    async salvar(dados) {
-      const uid = DL.Backend ? await DL.Backend.criarPerfil(dados) : null;
-      const p = Object.assign({ id: uid || novoId(), criadoEm: new Date().toISOString() }, dados);
-      try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { /* sem localStorage: vale só nesta visita */ }
+    validar, dados, daConta,
+    // grava perfil + contato na conta da sessão (anônima ou com e-mail); offline, só neste aparelho
+    async salvar(d) {
+      const uid = DL.Backend ? await DL.Backend.criarPerfil(d) : null;
+      const p = Object.assign({ id: uid || (usuario && usuario.id) || novoId(), criadoEm: new Date().toISOString() }, d);
+      if (uid && (!usuario || usuario.id !== uid)) usuario = { id: uid };
+      gravarCache(p);
       if (DL.Desafios) await DL.Desafios.sincronizarPerfil();
       return p;
     },
-    // esquece o perfil deste aparelho (outra pessoa vai jogar)
+    // dentro do jogo (atividade, ranking): abre a tela de login por cima, com a opção de fechar
+    abrirCadastro(motivo) {
+      if (!DL.Login) return;
+      const g = DL.game;
+      if (g) { g.locked = true; if (g.keys) g.keys.clear(); }
+      DL.Login.abrir(() => {
+        if (g) g.locked = false;
+        const p = ler();
+        if (p && g && g.toast) g.toast('Olá, ' + p.apelido + '! Resolva os desafios das salas para subir no ranking (tecla R).', 'ok');
+      }, { motivo, fechavel: true, aoFechar: () => { if (g) g.locked = false; } });
+    },
+    aberto: () => !!(DL.Login && DL.Login.aberto),
+    // outra pessoa vai jogar neste aparelho: esquece o perfil e sai da conta (volta a uma sessão anônima nova)
     async sair() {
       try { localStorage.removeItem(KEY); } catch (e) { /* ok */ }
-      if (DL.Backend && DL.Backend.modo === 'supabase') {
-        try { const sb = await DL.Backend.pronto(); await sb.auth.signOut(); } catch (e) { /* ok */ }
-      }
+      const sb = DL.Backend ? await DL.Backend.pronto() : null;
+      if (!sb) return;
+      try {
+        await sb.auth.signOut();
+        const r = await sb.auth.signInAnonymously();
+        await trocouConta(r.data && r.data.user);
+      } catch (e) { console.warn('[Trivento] trocar jogador', e); }
     },
+    // para a tela de login: a conta mudou agora (entrou / criou conta / virou visitante)
+    trocouConta,
   };
 
-  // o teclado fica com a janela enquanto ela está aberta (o jogo não anda nem interage ao digitar)
-  window.addEventListener('keydown', (ev) => {
-    if (!aberto()) return;
-    if (ev.key === 'Escape') { fechar(); ev.preventDefault(); }
-    ev.stopImmediatePropagation();
-  }, true);
+  // descobre a conta da sessão e acompanha as trocas (tela de login, trocar jogador)
+  if (DL.Backend) {
+    DL.Backend.usuario().then((u) => trocouConta(u)).catch(() => {});
+    DL.Backend.pronto().then((sb) => {
+      if (!sb) return;
+      // fora do callback: o supabase-js pede para não chamar o cliente dentro de onAuthStateChange
+      sb.auth.onAuthStateChange((_ev, sessao) => setTimeout(() => trocouConta(sessao && sessao.user), 0));
+    }).catch(() => {});
+  }
+  if (ler() && DL.Desafios) DL.Desafios.sincronizarPerfil(); // traz os pontos do banco
 
-  // abre na chegada à faculdade (a primeira vez, sem perfil)
+  // abre a tela de login na chegada à faculdade (a primeira vez nesta visita, sem cadastro)
   function ligar() {
-    game = DL.game;
+    const game = DL.game;
     if (!game || game._perfilLigado) return;
     game._perfilLigado = true;
-    if (ler() && DL.Desafios) DL.Desafios.sincronizarPerfil(); // modo supabase: traz os pontos do banco
     const load = game.loadMap.bind(game);
     let jaPerguntou = false;
     game.loadMap = function (id, spawn) {
       const r = load(id, spawn);
       if (id === 'faculdade' && !ler() && !jaPerguntou) {
         jaPerguntou = true;
-        setTimeout(() => { if (!ler() && game.map === DL.MAPS.faculdade) abrir(); }, 600);
+        setTimeout(() => {
+          if (!ler() && DL.MAPS && game.map === DL.MAPS.faculdade && !(DL.Login && DL.Login.aberto)) {
+            DL.Perfil.abrirCadastro('Bem-vindo(a) à faculdade! Faça seu cadastro para os desafios dos cursos valerem pontos no ranking.');
+          }
+        }, 600);
       }
       return r;
     };

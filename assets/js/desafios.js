@@ -18,7 +18,7 @@
      DL.Desafios.recordeJogo(id)             → recorde no ranking DO MINIGAME { pontos (brutos), tempo } ou null
      DL.Ranking.listar({ curso })            → Promise<[{ id, apelido, tipo, pontos, em }]>  (só apelido: LGPD)
      DL.Ranking.listarMinigame(id)           → Promise<[{ id, apelido, tipo, pontos, tempo, em }]>  (ranking do minigame)
-     DL.Backend                              → modo 'supabase' ou 'local' (ver config.js)
+     DL.Backend                              → modo 'supabase' ou 'local' (usa o DL.Supa de api/supabase.js)
 
    Regras (plano 6.2): cada desafio vale pontos UMA vez; depois de MAX_TENTATIVAS erros ou de ver a
    resolução, não pontua mais. Desempate do ranking: quem atingiu a pontuação primeiro.
@@ -27,11 +27,13 @@
    0 a `pontos` (bruto × pontos ÷ brutoMax); pode jogar de novo para melhorar e só a diferença soma.
 
    Bolsa: NÃO existe nada de bolsa no navegador (é surpresa). A faixa de cada jogador é calculada no
-   banco, a partir dos pontos (supabase/schema.sql → bolsa_faixas e a view bolsas_jogadores).
+   banco, a partir dos pontos (supabase/migrations/20261205000000_desafios_ranking.sql → bolsa_faixas e
+   a view bolsas_jogadores).
 
-   Modo SUPABASE (config.js preenchido): o servidor confere a resposta (rpc responder_desafio) e grava os
-   pontos junto do perfil; o navegador guarda só uma cópia do estado para desenhar a tela.
-   Modo LOCAL (config.js vazio): tudo no localStorage; o ranking junta os perfis deste aparelho. Só para demo. */
+   Modo SUPABASE (DL.Supa com sessão: supabase-config.js preenchido e servidor no ar): o jogador é o usuário
+   do Supabase Auth que o DL.Supa abre (anônimo ou conta da tela de login). O servidor confere a resposta
+   (rpc responder_desafio) e grava os pontos junto do perfil; o navegador guarda só uma cópia para desenhar a tela.
+   Modo LOCAL (sem config ou sem rede): tudo no localStorage; o ranking junta os perfis deste aparelho. */
 (function () {
   'use strict';
   const DL = window.DL;
@@ -50,7 +52,7 @@
   const nomeCurso = (id) => (DL.Cursos.find((c) => c.id === id) || { nome: id }).nome;
   DL.nomeCurso = nomeCurso;
 
-  // atividadeId (ATIVIDADES_AULA) → curso e pontos. Mantenha igual à tabela `desafios` do schema.sql.
+  // atividadeId (ATIVIDADES_AULA) → curso e pontos. Mantenha igual à tabela `desafios` da migration (supabase/migrations/).
   const CATALOGO = {
     // minigames: pontos = quanto vale no ranking geral · brutoMax = pontuação máxima da partida · duracao = mínimo (s)
     agro_drone: { curso: 'agronomia', pontos: 300, tipo: 'minigame', duracao: 15, brutoMax: 800 },
@@ -120,34 +122,37 @@
   }
 
   /* ---------------- backend ---------------- */
-  const cfg = window.TRIVENTO_CONFIG || {};
+  // O cliente e a sessão são os do DL.Supa (assets/js/api/supabase.js). Sem DL.Supa, ou quando ele
+  // resolve null (sem config / sem rede), tudo fica no localStorage.
   const Backend = DL.Backend = {
-    modo: cfg.supabaseUrl && cfg.supabaseAnonKey ? 'supabase' : 'local',
-    sb: null,
-    _pronto: null,
-    // carrega a biblioteca do Supabase (só no modo supabase) e recupera a sessão anônima
-    pronto() {
-      if (this.modo !== 'supabase') return Promise.resolve(null);
-      if (this._pronto) return this._pronto;
-      this._pronto = new Promise((ok, falha) => {
-        if (window.supabase) return ok();
-        const s = document.createElement('script');
-        s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-        s.onload = ok; s.onerror = () => falha(new Error('Não foi possível carregar o Supabase.'));
-        document.head.appendChild(s);
-      }).then(() => {
-        this.sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
-        return this.sb;
-      });
-      this._pronto.catch(() => { this._pronto = null; });
-      return this._pronto;
+    modo: DL.Supa ? 'supabase' : 'local',   // confirmado quando DL.Supa.pronto responde
+    // → cliente supabase-js com sessão, ou null (modo local)
+    async pronto() {
+      let s = null;
+      try { s = DL.Supa ? await DL.Supa.pronto : null; } catch (e) { s = null; }
+      this.modo = s && s.client ? 'supabase' : 'local';
+      return s && s.client ? s.client : null;
     },
-    // cria o usuário anônimo e grava perfil + contato. Devolve o id (auth.uid).
-    async criarPerfil(dados) {
-      if (this.modo !== 'supabase') return null;
+    // usuário da sessão ATUAL (muda quando o jogador entra com e-mail na tela de login)
+    async usuario() {
       const sb = await this.pronto();
+      if (!sb) return null;
+      const { data } = await sb.auth.getSession();
+      return (data && data.session && data.session.user) || null;
+    },
+    // perfil público (apelido e tipo) de quem já se cadastrou: recupera o cadastro em outro aparelho
+    async perfilDoBanco(uid) {
+      const sb = uid ? await this.pronto() : null;
+      if (!sb) return null;
+      const { data, error } = await sb.from('perfis').select('id, tipo, apelido').eq('id', uid).maybeSingle();
+      return error ? null : data;
+    },
+    // grava perfil + contato do usuário da sessão (anônimo ou conta). Devolve o id (auth.uid).
+    async criarPerfil(dados) {
+      const sb = await this.pronto();
+      if (!sb) return null;
       let { data: { session } } = await sb.auth.getSession();
-      if (!session) {
+      if (!session) {   // a sessão sumiu (saiu da conta): volta a ser anônimo, como o DL.Supa faz ao abrir
         const r = await sb.auth.signInAnonymously();
         if (r.error) throw r.error;
         session = r.data.session;
@@ -163,8 +168,8 @@
     },
     // traz do banco o que o jogador já fez (outro aparelho, cache apagado...)
     async sincronizar(pid) {
-      if (this.modo !== 'supabase' || !pid) return;
-      const sb = await this.pronto();
+      const sb = pid ? await this.pronto() : null;
+      if (!sb) return;
       const { data, error } = await sb.from('tentativas').select('desafio_id, acerto, pontos, revelado, criado_em').eq('perfil_id', pid);
       if (error || !data) return;
       const d = vazio();
@@ -203,23 +208,23 @@
       return data;   // { motivo, ganho, recorde, melhorou }
     },
     async rankingMinigame(jogo) {
-      if (this.modo !== 'supabase') {
+      const sb = await this.pronto();
+      if (!sb) {
         const linhas = lerJSON(KEY_MG_RANK, {})[jogo] || {};
         return Object.keys(linhas).map((pid) => Object.assign({ id: pid }, linhas[pid]));
       }
-      const sb = await this.pronto();
       const { data, error } = await sb.from('ranking_minigames').select('id, apelido, tipo, pontos, tempo, em').eq('jogo_id', jogo).limit(100);
       if (error) throw error;
       return (data || []).map((l) => Object.assign(l, { tempo: l.tempo == null ? null : +l.tempo, em: l.em ? Date.parse(l.em) : 0 }));
     },
     async ranking(curso) {
-      if (this.modo !== 'supabase') {
+      const sb = await this.pronto();
+      if (!sb) {
         return lerJSON(KEY_RANK, []).map((l) => ({
           id: l.id, apelido: l.apelido, tipo: l.tipo, em: l.em || 0,
           pontos: curso ? ((l.porCurso && l.porCurso[curso]) || 0) : l.pontos,
         }));
       }
-      const sb = await this.pronto();
       const q = curso
         ? sb.from('ranking_curso').select('id, apelido, tipo, pontos, em').eq('curso', curso).limit(100)
         : sb.from('ranking_geral').select('id, apelido, tipo, pontos, em').limit(100);
@@ -260,7 +265,7 @@
       if (st !== 'aberto') return { motivo: st, pontos: 0, curso: info.curso };
 
       let r;
-      if (Backend.modo === 'supabase') {
+      if (await Backend.pronto()) {
         try { r = await Backend.rpc(id, texto, false); }
         catch (e) { console.warn('[Trivento] responder_desafio falhou', e); return { motivo: 'falha', pontos: 0, curso: info.curso }; }
       } else {
@@ -282,7 +287,7 @@
       const d = lerEstado(p.id);
       d.revelados[id] = true;
       gravarEstado(p.id, d);
-      if (Backend.modo === 'supabase') {
+      if (await Backend.pronto()) {
         try { await Backend.rpc(id, '', true); } catch (e) { console.warn('[Trivento] revelar falhou', e); }
       }
     },
@@ -291,8 +296,8 @@
       const c = p && lerEstado(p.id).concluidos[id];
       return c ? c.pontos : 0;
     },
-    iniciarMinigame(id) {
-      if (Backend.modo !== 'supabase' || !perfilAtual() || !CATALOGO[id]) return Promise.resolve(null);
+    async iniciarMinigame(id) {
+      if (!perfilAtual() || !CATALOGO[id] || !(await Backend.pronto())) return null;
       return Backend.iniciarMinigame(id).catch((e) => { console.warn('[Trivento] iniciar_minigame falhou', e); return null; });
     },
     recordeJogo(id) {
@@ -312,7 +317,7 @@
       const novo = { pontos: bruto, tempo, em: Date.now() };
       const velho = this.recordeJogo(id);
       let r;
-      if (Backend.modo === 'supabase') {
+      if (await Backend.pronto()) {
         const pid = await partida;
         if (!pid) return { motivo: 'falha', ganho: 0, recorde: antes };
         try { r = await Backend.registrarMinigame(pid, bruto, tempo); }
@@ -356,10 +361,10 @@
       return { total, concluidos, totalDesafios: Object.keys(CATALOGO).length, porCurso };
     },
     // perfil novo: entra no ranking local com 0 pontos / no modo supabase, puxa o que já existe no banco
-    sincronizarPerfil() {
+    async sincronizarPerfil() {
       const p = perfilAtual();
-      if (!p) return Promise.resolve();
-      if (Backend.modo === 'local') { gravarEstado(p.id, lerEstado(p.id)); return Promise.resolve(); }
+      if (!p) return;
+      if (!(await Backend.pronto())) { gravarEstado(p.id, lerEstado(p.id)); return; }
       return Backend.sincronizar(p.id).catch((e) => console.warn('[Trivento] sincronizar falhou', e));
     },
   };

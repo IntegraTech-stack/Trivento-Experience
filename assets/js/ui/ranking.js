@@ -4,7 +4,7 @@
      DL.RankingUI.fechar()
 
    Mostra: ranking geral ou por curso e o progresso do jogador por curso. Só o APELIDO aparece (LGPD).
-   Nada sobre bolsa aparece aqui: a bolsa é surpresa e é calculada no banco (supabase/schema.sql). */
+   Nada sobre bolsa aparece aqui: a bolsa é surpresa e é calculada no banco (supabase/migrations/). */
 (function () {
   'use strict';
   const DL = window.DL;
@@ -75,7 +75,7 @@
       return `<div class="ranking__curso${p.feitos === p.total ? ' is-ok' : ''}" title="${esc(c.sala)}">
         <b>${esc(c.nome)}</b><span>${p.feitos}/${p.total} · ${p.pontos} pts</span>
         <i style="--p:${p.total ? p.feitos / p.total : 0}"></i></div>`;
-    }).join('') : '<p class="ranking__nota">Faça seu cadastro na entrada da faculdade para pontuar. <button id="rankingCadastrar" class="btn" type="button">Cadastrar agora</button></p>';
+    }).join('') : '<p class="ranking__nota">Faça seu cadastro (aluno ou visitante) para pontuar. <button id="rankingCadastrar" class="btn" type="button">Cadastrar agora</button></p>';
     const trocar = document.getElementById('rankingTrocar');
     trocar.hidden = !eu;
     trocar.onclick = async () => {

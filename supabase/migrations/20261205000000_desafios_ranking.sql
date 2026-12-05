@@ -1,16 +1,13 @@
--- Trivento Experience · banco no Supabase (itens 4 e 5 do P0: desafios, ranking, aluno/visitante e bolsa).
--- Como aplicar: Supabase → SQL Editor → colar este arquivo inteiro → Run.
--- Depois: Authentication → Sign In / Providers → ligar "Allow anonymous sign-ins".
--- E no jogo: preencher assets/js/config.js com a URL e a anon key do projeto.
+-- Trivento Experience — desafios dos cursos, pontos, ranking, cadastro aluno/visitante e bolsa (P0 itens 4 e 5).
+-- Aplicar como as outras migrations: npx supabase@2 db push  (ver docs/supabase.md).
 --
--- Ideias principais:
---  * Cada jogador é um usuário ANÔNIMO do Supabase Auth (o login completo com senha é P1).
---  * Contato (nome, RA, e-mail, WhatsApp) fica em perfis_contato, que o navegador não consegue ler.
---  * O navegador não grava pontos: chama responder_desafio, que confere a resposta no servidor (plano 7.2).
+-- Ideias principais
+--  * O jogador é o usuário do Supabase Auth que o DL.Supa já abre (sessão anônima ou conta com e-mail, tela de login).
+--    perfis.id = auth.users.id; apagar a conta (Edge Function excluir-jogador) apaga tudo em cascata.
+--  * Contato (nome, RA, e-mail, WhatsApp) fica em perfis_contato, que o navegador não lê.
+--  * O navegador não grava pontos: chama responder_desafio / registrar_minigame (security definer), que conferem no servidor.
 --  * A BOLSA é surpresa: a regra fica só aqui (bolsa_faixas) e o resultado só na view bolsas_jogadores,
 --    que só a equipe vê (painel do Supabase / service role). Nada disso vai para o jogo.
-
-create extension if not exists pgcrypto;
 
 -- ================================================================ cursos e desafios
 create table public.cursos (
@@ -149,18 +146,22 @@ alter table public.bolsa_faixas      enable row level security;   -- sem policy:
 alter table public.minigame_partidas enable row level security;   -- sem policy: só pelas funções
 alter table public.minigame_recordes enable row level security;   -- grava só por registrar_minigame
 
-create policy cursos_leitura    on public.cursos     for select using (true);
-create policy desafios_leitura  on public.desafios   for select using (true);
-create policy perfis_leitura    on public.perfis     for select using (true);   -- só apelido/tipo/avatar
-create policy perfis_editar     on public.perfis     for update using (id = auth.uid()) with check (id = auth.uid());
-create policy tentativas_minhas on public.tentativas for select using (perfil_id = auth.uid());
-create policy recordes_meus     on public.minigame_recordes for select using (perfil_id = auth.uid());
+create policy "cursos: leitura pública"    on public.cursos     for select to anon, authenticated using (true);
+create policy "desafios: leitura pública"  on public.desafios   for select to anon, authenticated using (true);
+create policy "perfis: leitura pública"    on public.perfis     for select to anon, authenticated using (true);   -- só apelido/tipo/avatar
+create policy "perfis: jogador edita o próprio" on public.perfis for update to authenticated
+  using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
+create policy "tentativas: jogador lê as próprias" on public.tentativas for select to authenticated using ((select auth.uid()) = perfil_id);
+create policy "recordes: jogador lê os próprios"   on public.minigame_recordes for select to authenticated using ((select auth.uid()) = perfil_id);
 
--- o Supabase dá acesso padrão às tabelas novas para anon/authenticated: fecha o que é da equipe
-revoke all on public.perfis_contato, public.desafios_gabarito, public.bolsa_faixas, public.bolsas_jogadores, public.minigame_partidas from anon, authenticated;
-revoke insert, update, delete on public.minigame_recordes from anon, authenticated;
-revoke insert, update, delete on public.tentativas from anon, authenticated;
-grant select on public.ranking_geral, public.ranking_curso to anon, authenticated;
+-- tudo fechado por padrão; abre só o necessário. Gravação de perfil, pontos e recordes: só pelas funções abaixo.
+revoke all on public.cursos, public.desafios, public.desafios_gabarito, public.perfis, public.perfis_contato,
+  public.tentativas, public.minigame_partidas, public.minigame_recordes, public.bolsa_faixas from anon, authenticated;
+revoke all on public.ranking_geral, public.ranking_curso, public.ranking_minigames, public.bolsas_jogadores from anon, authenticated;
+grant select on public.cursos, public.desafios, public.perfis to anon, authenticated;
+grant update (apelido, sexo_avatar, pele_avatar) on public.perfis to authenticated;
+grant select on public.tentativas, public.minigame_recordes to authenticated;
+grant select on public.ranking_geral, public.ranking_curso, public.ranking_minigames to anon, authenticated;
 
 -- ================================================================ cadastro (perfil + contato numa transação)
 create or replace function public.criar_perfil(

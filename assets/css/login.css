@@ -394,7 +394,87 @@
   color: #b98aa6;
 }
 
+/* ------------------------------------------------------------------ */
+/* Cadastro aluno/visitante (Trivento): perfil.js + login.js           */
+/* ------------------------------------------------------------------ */
+.login__dica {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--login-ouro-medio);
+  background: rgba(29, 11, 32, 0.6);
+  color: var(--login-texto);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.login__dica b { color: var(--login-ouro); }
+
+.login select {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 2px solid var(--login-vinho);
+  border-radius: 0;
+  background: #1d0b20;
+  color: var(--login-claro);
+  font-family: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.login select:focus {
+  outline: none;
+  border-color: var(--login-ouro);
+  box-shadow: 0 0 0 2px var(--login-escuro), 0 0 0 4px rgba(253, 226, 138, 0.35);
+}
+.login select[aria-invalid="true"] { border-color: var(--login-ouro-forte); }
+
+.login__check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 9px;
+  align-items: start;
+  color: var(--login-texto);
+  font-size: 11.5px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.login .login__check input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  padding: 0;
+  accent-color: var(--login-ouro-medio);
+  cursor: pointer;
+}
+.login .login__check input[aria-invalid="true"] { outline: 2px solid var(--login-ouro-forte); outline-offset: 1px; }
+.login__check a { color: var(--login-ouro); }
+
+.login__voltar {
+  justify-self: start;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: #e7bfd4;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.login__voltar:hover { color: var(--login-ouro); }
+
+.login__continuar {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  margin: 0 0 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed rgba(168, 50, 62, 0.65);
+}
+.login__continuar .login__enviar { width: 100%; }
+.login__continuar span { color: var(--login-escuro); }
+
 /* foco visível para quem navega pelo teclado */
+.login__voltar:focus-visible,
+.login__check input:focus-visible,
 .login__aba:focus-visible,
 .login__olho:focus-visible,
 .login__enviar:focus-visible,

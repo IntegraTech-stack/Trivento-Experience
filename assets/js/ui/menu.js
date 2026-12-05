@@ -413,18 +413,7 @@
     btn.blur();
     const Lg = DL.Lago;
     if (Lg && Lg.som && Lg.som.clique) Lg.som.clique(); // o clique também liga o som (regra do navegador)
-    if (DL.Login) {
-      estado = 'login';
-      DL.Login.abrir(() => {
-        if (estado !== 'login') return;
-        estado = 'abre';
-        tt = 0;
-        destinos();
-        DL.menuEspera = false;
-        if (Lg && Lg.state) Lg.state.espera = false; // (se o lago estiver por trás) o filme começa agora
-      });
-      return;
-    }
+    // o login (conta / cadastro aluno ou visitante) não abre aqui: abre na chegada à faculdade (perfil.js)
     estado = 'abre';
     tt = 0;
     destinos();

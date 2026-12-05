@@ -3,7 +3,7 @@ const path = require('path'), fs = require('fs');
 const repo = process.argv[2] || path.resolve(__dirname, '..');
 const store = {};
 global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
-global.window = { DL: {}, TRIVENTO_CONFIG: { supabaseUrl: '', supabaseAnonKey: '' } };
+global.window = { DL: {} };   // sem DL.Supa: modo local
 const DL = window.DL;
 let perfil = null;
 DL.Perfil = { atual: () => perfil };
@@ -13,8 +13,8 @@ let fails = 0, passes = 0;
 const ok = (c, m) => { if (c) passes++; else { fails++; console.log('  FALHOU:', m); } };
 
 (async () => {
-  console.log('0. sem config, modo local');
-  ok(DL.Backend.modo === 'local', 'modo local');
+  console.log('0. sem DL.Supa, modo local');
+  ok(DL.Backend.modo === 'local' && (await DL.Backend.pronto()) === null, 'modo local');
 
   console.log('1. os 8 cursos do plano têm desafio');
   const cursos = new Set(D.ids().map((id) => D.info(id).curso));
@@ -95,6 +95,37 @@ const ok = (c, m) => { if (c) passes++; else { fails++; console.log('  FALHOU:',
   const achado = fonte.split('\n').find((l) => /até 30%|bolsa/i.test(l));
   ok(!achado, 'texto de bolsa no jogo: ' + achado);
   ok(!JSON.stringify(geral).includes('@'), 'ranking não expõe e-mail');
+
+  console.log('7. com o DL.Supa do login do jogo');
+  {
+    // DL.Supa offline (sem config ou sem rede): resolve null → segue local
+    const w = { DL: { Supa: { pronto: Promise.resolve(null) }, Perfil: { atual: () => ({ id: 'x', apelido: 'X', tipo: 'visitante' }) } } };
+    global.window = w;
+    new Function(fs.readFileSync(path.join(repo, 'assets/js/desafios.js'), 'utf8'))();
+    ok(w.DL.Backend.modo === 'supabase', 'antes de responder, assume que vai ter servidor');
+    const r = await w.DL.Desafios.responder('agro_adubo', '300', true);
+    ok(r.motivo === 'ok' && w.DL.Backend.modo === 'local', 'DL.Supa offline: pontua no modo local');
+  }
+  {
+    // DL.Supa online: as respostas vão para a função do servidor, com a sessão do login
+    const chamadas = [];
+    const client = {
+      rpc: (nome, args) => { chamadas.push({ nome, args }); return Promise.resolve({ data: { motivo: 'ok', pontos: 100 }, error: null }); },
+      auth: { getSession: () => Promise.resolve({ data: { session: { user: { id: 'u-conta', email: 'ana@x.com', is_anonymous: false } } } }) },
+      from: (t) => ({ select: () => ({ eq: (c, v) => ({
+        maybeSingle: () => Promise.resolve({ data: t === 'perfis' && v === 'u-conta' ? { id: 'u-conta', tipo: 'visitante', apelido: 'Ana' } : null, error: null }),
+      }) }) }),
+    };
+    const w = { DL: { Supa: { pronto: Promise.resolve({ client, user: { id: 'u-conta' } }) }, Perfil: { atual: () => ({ id: 'u-conta', apelido: 'Ana', tipo: 'visitante' }) } } };
+    global.window = w;
+    new Function(fs.readFileSync(path.join(repo, 'assets/js/desafios.js'), 'utf8'))();
+    const r = await w.DL.Desafios.responder('agro_irrigacao', '30000', false);
+    ok(r.motivo === 'ok' && chamadas.length === 1 && chamadas[0].nome === 'responder_desafio', 'online: quem confere é o servidor (mesmo com certo = false no navegador)');
+    ok((await w.DL.Backend.usuario()).id === 'u-conta', 'usuário vem da sessão do DL.Supa');
+    ok((await w.DL.Backend.perfilDoBanco('u-conta')).apelido === 'Ana', 'recupera o perfil público da conta');
+    const fonte = fs.readFileSync(path.join(repo, 'assets/js/desafios.js'), 'utf8');
+    ok(!/cdn\.jsdelivr|createElement\('script'\)/.test(fonte), 'não carrega biblioteca de CDN (a CSP do index.html bloqueia)');
+  }
 
   console.log(`\n${passes} ok, ${fails} falhas`);
   process.exit(fails ? 1 : 0);
