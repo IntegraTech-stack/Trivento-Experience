@@ -17,6 +17,8 @@
   const SPEED = 74;
   const FADE = 0.28;   // segundos de cada metade da transição entre mapas
   const USE_DIST = 20; // até quantos px dos pés o jogador alcança um objeto
+  const JOYSTICK_DEADZONE = 0.15;
+  let touchTarget = { x: 0, y: 0 };
   let touchMove = { x: 0, y: 0 };
   const phoneOpen = () => document.body.classList.contains('phone-open');
 
@@ -258,10 +260,12 @@
     updateHeldHud() {
       const el = $('heldHud');
       if (!el) return;
-      if (!this.held) { el.hidden = true; el.textContent = ''; return; }
+      const eatBtn = document.querySelector('#touchControls [data-action="eat"]');
+      if (!this.held) { el.hidden = true; el.textContent = ''; if (eatBtn) eatBtn.hidden = true; return; }
       el.hidden = false;
       const verbo = (this.held.id === 'caldo' || this.held.id === 'suco') ? 'Beber' : 'Comer';
       el.innerHTML = 'Na mão: <b>' + this.held.nome + '</b> · <kbd>F</kbd> ' + verbo;
+      if (eatBtn) { eatBtn.hidden = false; eatBtn.textContent = verbo; }
     },
     giveSnack(id, nome) {
       this.held = { id, nome, bites: 3 };
@@ -280,7 +284,11 @@
       return DL.CamMobile ? DL.CamMobile.lead(this.scene, lead) : lead || [0, 0];
     },
     // olhar em volta arrastando a tela (celular): deslocamento em px CSS, volta sozinho ao soltar
-    look: { x: 0, y: 0, drag: false, hold: 0 },
+    openMonitor() {
+      if (this.locked || !this.map || !this.map.key) return;
+      this.map.key(this, { code: 'KeyM', repeat: false, preventDefault() {} });
+    },
+    look: { x: 0, y: 0, vx: 0, vy: 0, drag: false, hold: 0 },
 
     loadMap(id, spawn) {
       const def = DL.MAPS[id];
@@ -288,7 +296,10 @@
       if (this.scene) this.scene.stop();
       if (this.map && this.map.leave) this.map.leave(this); // o mapa que sai arruma a tela dele
       this.locked = false;
-      this.look.x = this.look.y = this.look.hold = 0;
+      this.look.x = this.look.y = this.look.vx = this.look.vy = this.look.hold = 0;
+      const monBtn = document.querySelector('#touchControls [data-action="monitor"]');
+      if (monBtn) monBtn.hidden = !(DL.MAPS && def === DL.MAPS.datalab);
+      this.updateHeldHud();
       this.map = def;
       this.world = DL.buildMap(def);
       fx.clear();
@@ -421,6 +432,10 @@
       const p = this.player, sc = this.scene;
       // (zoom) um filme começou ou acabou, ou o menu abriu/fechou: refaz a escala (sem zoom no filme)
       if (DL.zoomAtivo && sc._zoomAtivo !== undefined && sc._zoomAtivo !== DL.zoomAtivo()) sc.resize();
+      const jl = 1 - Math.exp(-dt * 18);
+      touchMove.x += (touchTarget.x - touchMove.x) * jl;
+      touchMove.y += (touchTarget.y - touchMove.y) * jl;
+      if (!touchTarget.x && !touchTarget.y && Math.hypot(touchMove.x, touchMove.y) < 0.01) { touchMove.x = 0; touchMove.y = 0; }
       let ix = 0, iy = 0;
       if (phoneOpen()) p.vx = p.vy = 0;
       if (!this.locked && !phoneOpen()) {
@@ -524,7 +539,17 @@
         cv.x += (p.vx - cv.x) * kv; cv.y += (p.vy - cv.y) * kv;
         // arrastar a tela olha em volta; ao soltar (ou ao andar) a câmera volta sozinha para o jogador
         const lk = this.look;
-        if (!lk.drag) { const kd = 1 - Math.exp(-dt * (len > 0.1 ? 4 : lk.hold > 0 ? 0 : 1.6)); lk.hold = Math.max(0, lk.hold - dt); lk.x -= lk.x * kd; lk.y -= lk.y * kd; }
+        if (!lk.drag) {
+          if (Math.hypot(lk.vx, lk.vy) > 1) {
+            const mx = innerWidth * 0.3, my = innerHeight * 0.3;
+            lk.x = Math.max(-mx, Math.min(mx, lk.x + lk.vx * dt));
+            lk.y = Math.max(-my, Math.min(my, lk.y + lk.vy * dt));
+            const damp = Math.exp(-dt * 8);
+            lk.vx *= damp; lk.vy *= damp;
+          } else { lk.vx = lk.vy = 0; }
+          const kd = 1 - Math.exp(-dt * (len > 0.1 ? 4 : lk.hold > 0 ? 0 : 1.6));
+          lk.hold = Math.max(0, lk.hold - dt); lk.x -= lk.x * kd; lk.y -= lk.y * kd;
+        }
         const off = sc.screenDelta(-lk.x, -lk.y), kc = 1 - Math.exp(-dt * 4.2);
         sc.cam.x += (p.x - 7 + lead[0] + cv.x * 0.14 + off.x - sc.cam.x) * kc;
         sc.cam.y += (p.y - 12 + 4.9 + lead[1] + cv.y * 0.14 + off.y - sc.cam.y) * kc;
@@ -550,6 +575,12 @@
         const hint = $('hint');
         hint.innerHTML = label ? '<kbd>E</kbd> ' + label : '';
         hint.classList.toggle('is-on', !!label);
+        const useBtn = document.querySelector('#touchControls [data-action="use"]');
+        if (useBtn) {
+          useBtn.disabled = !label;
+          useBtn.classList.toggle('is-active', !!label);
+          useBtn.textContent = label || 'Interagir';
+        }
       }
     },
 
@@ -598,43 +629,68 @@
   window.addEventListener('blur', () => game.keys.clear());
   document.addEventListener('visibilitychange', () => { if (document.hidden) game.keys.clear(); });
 
+  const missionEl = $('mission'), missionToggle = $('missionToggle');
+  if (missionEl && missionToggle) {
+    missionToggle.addEventListener('click', () => {
+      const collapsed = missionEl.classList.toggle('is-collapsed');
+      missionToggle.setAttribute('aria-expanded', String(!collapsed));
+      missionToggle.setAttribute('aria-label', collapsed ? 'Expandir missão' : 'Recolher missão');
+      missionToggle.textContent = collapsed ? '▸' : '▾';
+      if (game.scene) game.scene._padT = 0;
+    });
+  }
+
   const touchControls = $('touchControls');
+  let joystickPointer = null;
+  let moveJoystick = () => {};
+  let releaseJoystick = () => {};
   if (touchControls) {
     const joystick = $('mobileJoystick');
     const knob = joystick && joystick.querySelector('.touch-controls__joystick-knob');
-    let joystickPointer = null;
-    const moveJoystick = (ev) => {
-      if (!joystick || ev.pointerId !== joystickPointer) return;
-      const rect = joystick.getBoundingClientRect();
-      const radius = Math.max(1, Math.min(rect.width, rect.height) * 0.36);
-      const dx = ev.clientX - (rect.left + rect.width / 2);
-      const dy = ev.clientY - (rect.top + rect.height / 2);
-      const distance = Math.hypot(dx, dy);
-      const scale = distance > radius ? radius / distance : 1;
-      const x = dx * scale, y = dy * scale;
-      const magnitude = Math.min(1, distance / radius);
-      const deadZone = 0.14;
-      const strength = magnitude <= deadZone ? 0 : (magnitude - deadZone) / (1 - deadZone);
-      touchMove = distance > 0 ? { x: (x / radius) * strength, y: (y / radius) * strength } : { x: 0, y: 0 };
-      if (knob) knob.style.transform = 'translate(calc(-50% + ' + x + 'px), calc(-50% + ' + y + 'px))';
+    let joystickOrigin = null, joystickRadius = 44;
+    moveJoystick = (ev) => {
+      if (!joystickOrigin || ev.pointerId !== joystickPointer) return;
+      const dx = ev.clientX - joystickOrigin.x;
+      const dy = ev.clientY - joystickOrigin.y;
+      const v = DL.CamMobile && DL.CamMobile.joystickVetor
+        ? DL.CamMobile.joystickVetor(dx, dy, joystickRadius, JOYSTICK_DEADZONE)
+        : (() => {
+          const dist = Math.hypot(dx, dy), r = Math.max(1, joystickRadius);
+          const sc = dist > r ? r / dist : 1, kx = dx * sc, ky = dy * sc;
+          const mag = Math.min(1, dist / r);
+          if (mag <= JOYSTICK_DEADZONE || !dist) return { x: 0, y: 0, kx, ky };
+          const st = (mag - JOYSTICK_DEADZONE) / (1 - JOYSTICK_DEADZONE);
+          return { x: (dx / dist) * st, y: (dy / dist) * st, kx, ky };
+        })();
+      touchTarget = { x: v.x, y: v.y };
+      if (knob) knob.style.transform = 'translate(calc(-50% + ' + v.kx + 'px), calc(-50% + ' + v.ky + 'px))';
     };
-    const releaseJoystick = (pointerId) => {
+    releaseJoystick = (pointerId) => {
       if (pointerId !== joystickPointer) return;
       joystickPointer = null;
-      touchMove = { x: 0, y: 0 };
+      joystickOrigin = null;
+      touchTarget = { x: 0, y: 0 };
       if (knob) knob.style.transform = 'translate(-50%, -50%)';
-      if (joystick && joystick.hasPointerCapture(pointerId)) joystick.releasePointerCapture(pointerId);
+      if (joystick) {
+        joystick.classList.remove('is-active');
+        if (joystick.hasPointerCapture && joystick.hasPointerCapture(pointerId)) joystick.releasePointerCapture(pointerId);
+      }
     };
     const clearInputs = () => {
       if (joystickPointer !== null) releaseJoystick(joystickPointer);
+      touchMove = { x: 0, y: 0 };
       game.keys.clear();
     };
     if (joystick) {
       joystick.addEventListener('pointerdown', (ev) => {
         ev.preventDefault();
-        if (ev.button !== 0 || game.locked || joystickPointer !== null) return;
+        if ((ev.pointerType === 'mouse' && ev.button !== 0) || game.locked || joystickPointer !== null) return;
+        const rect = joystick.getBoundingClientRect();
         joystickPointer = ev.pointerId;
-        joystick.setPointerCapture(ev.pointerId);
+        joystickRadius = Math.max(24, Math.min(rect.width, rect.height) * 0.36);
+        joystickOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        joystick.classList.add('is-active');
+        try { joystick.setPointerCapture(ev.pointerId); } catch (_) {}
         moveJoystick(ev);
       });
       joystick.addEventListener('pointermove', moveJoystick);
@@ -646,6 +702,7 @@
       button.addEventListener('click', () => {
         if (button.dataset.action === 'use') game.use();
         else if (button.dataset.action === 'eat') game.eatSnack();
+        else if (button.dataset.action === 'monitor') game.openMonitor();
         else if (button.dataset.action === 'zoom-in' && podeZoom()) DL.zoomPasso(game.scene, 1);
         else if (button.dataset.action === 'zoom-out' && podeZoom()) DL.zoomPasso(game.scene, -1);
       });
@@ -653,61 +710,89 @@
     window.addEventListener('blur', clearInputs);
     window.addEventListener('pagehide', clearInputs);
     document.addEventListener('visibilitychange', () => { if (document.hidden) clearInputs(); });
+
+    // helper para iniciar joystick flutuante na metade esquerda da tela
+    game._startFloatingJoystick = (ev) => {
+      if (joystickPointer !== null || game.locked) return false;
+      const rect = joystick ? joystick.getBoundingClientRect() : null;
+      joystickPointer = ev.pointerId;
+      joystickRadius = rect && rect.width ? Math.max(24, Math.min(rect.width, rect.height) * 0.36) : 44;
+      joystickOrigin = { x: ev.clientX, y: ev.clientY };
+      if (joystick) joystick.classList.add('is-active');
+      moveJoystick(ev);
+      return true;
+    };
   }
 
-  /* ---------- câmera por toque (celular/tablet): na própria tela do jogo ----------
-     1 dedo arrastando: olha em volta (até ~30% da tela), volta sozinho ao soltar ou ao andar
-     2 dedos (pinça): zoom em passos inteiros (os mesmos do + e −); toque duplo: volta ao zoom e à vista normais
-     (o joystick e os botões são outros elementos: não disputam o toque com a tela) */
+  /* ---------- câmera por toque (celular/tablet): metade direita arrasta, 2 dedos pinça ---------- */
   const tela = $('game');
   if (tela) {
     const dedos = new Map();
-    let pinca = null, toqueT = 0, toqueXY = null;
+    let pinca = null, toqueT = 0, toqueXY = null, lastDrag = null;
     const podeOlhar = () => game.scene && game.scene._camMobile && !game.locked && !game.fade;
-    const soltaOlhar = () => { game.look.drag = false; game.look.hold = 0.9; };
+    const soltaOlhar = () => { game.look.drag = false; game.look.hold = 0.9; lastDrag = null; };
     tela.addEventListener('pointerdown', (ev) => {
       if (ev.pointerType !== 'touch' || !podeOlhar()) return;
       ev.preventDefault();
+      // metade esquerda sem dedos na câmera: ativa joystick flutuante (multi-touch independente da câmera)
+      if (dedos.size === 0 && joystickPointer === null && ev.clientX < window.innerWidth * 0.5 && game._startFloatingJoystick) {
+        if (game._startFloatingJoystick(ev)) {
+          try { tela.setPointerCapture(ev.pointerId); } catch (_) {}
+          return;
+        }
+      }
+      // se joystick já está ativo e ainda não há câmera, ignora toque acidental na esquerda
+      if (dedos.size === 0 && ev.clientX < window.innerWidth * 0.5) return;
       dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       try { tela.setPointerCapture(ev.pointerId); } catch (_) {}
       if (dedos.size === 1) {
         const agora = performance.now();
         if (agora - toqueT < 300 && toqueXY && Math.hypot(ev.clientX - toqueXY.x, ev.clientY - toqueXY.y) < 40) {
           if (podeZoom()) DL.zoomPasso(game.scene, 0);
-          game.look.x = game.look.y = 0; toqueT = 0;
+          game.look.x = game.look.y = game.look.vx = game.look.vy = 0; toqueT = 0;
         } else { toqueT = agora; toqueXY = { x: ev.clientX, y: ev.clientY }; }
+        game.look.vx = game.look.vy = 0;
         game.look.drag = { x0: ev.clientX - game.look.x, y0: ev.clientY - game.look.y };
+        lastDrag = { x: ev.clientX, y: ev.clientY, t: agora };
       } else if (dedos.size === 2) {
         const [a, b] = [...dedos.values()];
         pinca = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
-        game.look.drag = false;
+        game.look.drag = false; lastDrag = null;
       }
     }, { passive: false });
     tela.addEventListener('pointermove', (ev) => {
+      if (ev.pointerId === joystickPointer) { moveJoystick(ev); return; }
       if (!dedos.has(ev.pointerId)) return;
       dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       if (pinca && dedos.size >= 2) {
         const [a, b] = [...dedos.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, r = d / pinca.d;
-        // um passo a cada ~22% de abertura/fechamento dos dedos
-        if ((r > 1.22 || r < 1 / 1.22) && podeZoom()) { DL.zoomPasso(game.scene, r > 1 ? 1 : -1); pinca.d = d; }
+        if ((r > 1.2 || r < 1 / 1.2) && podeZoom()) { DL.zoomPasso(game.scene, r > 1 ? 1 : -1); pinca.d = d; }
       } else if (game.look.drag) {
         const mx = innerWidth * 0.3, my = innerHeight * 0.3;
-        game.look.x = Math.max(-mx, Math.min(mx, ev.clientX - game.look.drag.x0));
-        game.look.y = Math.max(-my, Math.min(my, ev.clientY - game.look.drag.y0));
+        const nx = Math.max(-mx, Math.min(mx, ev.clientX - game.look.drag.x0));
+        const ny = Math.max(-my, Math.min(my, ev.clientY - game.look.drag.y0));
+        const agora = performance.now();
+        if (lastDrag && agora > lastDrag.t) {
+          const dtMs = Math.max(8, agora - lastDrag.t);
+          game.look.vx = ((nx - game.look.x) / dtMs) * 1000;
+          game.look.vy = ((ny - game.look.y) / dtMs) * 1000;
+        }
+        game.look.x = nx; game.look.y = ny;
+        lastDrag = { x: ev.clientX, y: ev.clientY, t: agora };
       }
     });
     const fim = (ev) => {
+      if (ev.pointerId === joystickPointer) { releaseJoystick(ev.pointerId); return; }
       if (!dedos.delete(ev.pointerId)) return;
       if (dedos.size < 2) pinca = null;
       if (dedos.size === 0) soltaOlhar();
-      else if (dedos.size === 1 && !pinca) { const [a] = [...dedos.values()]; game.look.drag = { x0: a.x - game.look.x, y0: a.y - game.look.y }; }
+      else if (dedos.size === 1 && !pinca) { const [a] = [...dedos.values()]; game.look.drag = { x0: a.x - game.look.x, y0: a.y - game.look.y }; lastDrag = null; }
     };
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) tela.addEventListener(t, fim);
     const limpa = () => { dedos.clear(); pinca = null; if (game.look.drag) soltaOlhar(); };
     window.addEventListener('blur', limpa);
     document.addEventListener('visibilitychange', () => { if (document.hidden) limpa(); });
   }
-
   const mobileClosePanel = $('mobileClosePanel');
   if (mobileClosePanel) {
     const updateMobileClosePanel = () => {

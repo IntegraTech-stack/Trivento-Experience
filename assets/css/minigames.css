@@ -47,7 +47,7 @@
 @media (max-width: 720px) {
   .mg.panel { padding: 6px; }
   .mg__box { max-height: calc(100dvh - 12px); }
-  .mg .panel__head { padding: 8px 10px; }
+  .mg .panel__head { padding: 8px max(112px, calc(104px + env(safe-area-inset-right))) 8px 10px; }
   .mg__fases, .mg__palco, .mg__barra, .mg__info { padding-left: 10px; padding-right: 10px; }
   .mg__fase { font-size: 11px; padding: 5px 2px; }
   .mg__botoes { width: 100%; }

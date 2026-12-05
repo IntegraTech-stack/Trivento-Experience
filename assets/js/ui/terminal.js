@@ -100,6 +100,14 @@
         case 'exit': case 'logout': close(); break;
         case 'whoami': print(TM.root ? 'root' : 'admin'); break;
         case 'hostname': print(HOST); break;
+        case 'ls': print(['network-setup.txt  README.md  eth0.conf']); break;
+        case 'systemctl': {
+          const sub = args[0] || '', unit = args[1] || '';
+          if (sub === 'start' && !unit) { print('systemctl start: informe o serviço (ex.: systemctl start networking)'); break; }
+          if (sub === 'start') { print('<span class="ok">●</span> ' + esc(unit) + '.service iniciado'); break; }
+          print(['uso: systemctl start <serviço>', '<span class="m">(nesta aula, use sudo ip link set eth0 up para ligar a rede)</span>']);
+          break;
+        }
         case 'ip': {
           const sub = args[0] || '';
           if (sub === '' || /^a(ddr?)?$/.test(sub) || sub === 'address') ipAddr();
@@ -150,6 +158,63 @@
     el.close.addEventListener('click', () => close());
     el.out.addEventListener('click', () => el.input.focus());
 
+    /* ---------- chips rápidos mobile + visualViewport ---------- */
+    const screen = el.input.closest('.term__screen');
+    if (screen && !screen.querySelector('.term__chips')) {
+      const chips = document.createElement('div');
+      chips.className = 'term__chips';
+      chips.setAttribute('aria-label', 'Comandos rápidos');
+      const ITEMS = [
+        { label: 'ip addr', cmd: 'ip addr', exec: true },
+        { label: 'sudo ip link set eth0 up', cmd: 'sudo ip link set eth0 up', exec: true },
+        { label: 'ping ' + GW, cmd: 'ping ' + GW, exec: true },
+        { label: 'ls', cmd: 'ls', exec: true },
+        { label: 'systemctl start', cmd: 'systemctl start ', exec: false },
+        { label: '↑', arrow: true },
+      ];
+      for (const it of ITEMS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'term__chip' + (it.arrow ? ' term__chip--arrow' : '');
+        btn.textContent = it.label;
+        btn.addEventListener('pointerdown', (ev) => ev.preventDefault());
+        btn.addEventListener('click', () => {
+          if (it.arrow) {
+            if (!TM.history.length) return;
+            TM.hi = Math.max(0, TM.hi - 1);
+            el.input.value = TM.history[TM.hi] || '';
+            el.input.focus();
+            return;
+          }
+          if (it.exec && !TM.busy) {
+            TM.history.push(it.cmd); TM.hi = TM.history.length;
+            el.input.value = '';
+            run(it.cmd);
+          } else {
+            el.input.value = it.cmd;
+            el.input.focus();
+          }
+        });
+        chips.appendChild(btn);
+      }
+      screen.appendChild(chips);
+    }
+    const syncViewport = () => {
+      if (!TM.open || !window.visualViewport) return;
+      const vv = window.visualViewport;
+      el.root.style.top = vv.offsetTop + 'px';
+      el.root.style.height = vv.height + 'px';
+      el.root.style.bottom = 'auto';
+      el.out.scrollTop = el.out.scrollHeight;
+      if (document.activeElement === el.input && el.input.scrollIntoView) {
+        el.input.scrollIntoView({ block: 'nearest' });
+      }
+    };
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncViewport);
+      window.visualViewport.addEventListener('scroll', syncViewport);
+    }
+
     function open() {
       TM.open = true;
       el.root.classList.add('is-open');
@@ -160,12 +225,14 @@
       }
       el.prompt.textContent = PROMPT;
       renderSteps();
-      setTimeout(() => el.input.focus(), 0);
+      syncViewport();
+      setTimeout(() => { el.input.focus(); syncViewport(); }, 0);
     }
     function close() {
       if (!TM.open) return;
       TM.open = false;
       el.root.classList.remove('is-open');
+      el.root.style.top = ''; el.root.style.height = ''; el.root.style.bottom = '';
       el.input.blur();
       cb.lock(false);
     }

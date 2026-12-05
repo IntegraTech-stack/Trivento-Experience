@@ -1,0 +1,99 @@
+/* Venti Experience — telas de fora do jogo: carregamento (#ventiPreload) e instalação do app (#ventiInstall).
+   Mesma temática do menu: céu de pôr do sol em pixel art, nuvens douradas/rosadas, contorno vinho #2a0f2e,
+   botão dourado. O céu, as nuvens e o bonequinho são desenhados por assets/js/ui/venti-ceu.js.
+   --px = 1 "pixel" do desenho em pixels da página. */
+.venti-overlay[hidden], .venti-overlay [hidden] { display: none !important; }
+.venti-overlay {
+  --px: 3px; --contorno: #2a0f2e; --creme: #fff3c0; --ouro: #fdd46a; --vinho: #682a52; --roxo: #3a1e48;
+  position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; box-sizing: border-box; overflow: auto;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: #1e1630; color: var(--creme); font: 15px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  overscroll-behavior: contain; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+#ventiPreload { z-index: 100001; transition: opacity 0.6s ease; }
+#ventiPreload.is-saindo { opacity: 0; pointer-events: none; }
+.venti-ceu { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; z-index: 0; }
+
+/* ---------- carregamento ---------- */
+.venti-load { position: relative; z-index: 1; display: grid; justify-items: center; gap: calc(var(--px) * 5); width: min(100%, 460px); margin-top: -6vh; }
+.venti-titulo { margin: 0; display: grid; justify-items: center; line-height: 0.95; text-transform: uppercase; animation: venti-flutua 4.5s ease-in-out infinite; }
+.venti-titulo span {
+  font-weight: 900; letter-spacing: 0.06em; color: var(--ouro);
+  background: linear-gradient(#fff3c0 0 30%, #fdd46a 30% 62%, #f9a83a 62%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  /* contorno vinho em pixel + a "altura" do letreiro */
+  filter: drop-shadow(var(--px) 0 0 var(--contorno)) drop-shadow(calc(var(--px) * -1) 0 0 var(--contorno)) drop-shadow(0 calc(var(--px) * -1) 0 var(--contorno)) drop-shadow(0 calc(var(--px) * 2) 0 #a8323e) drop-shadow(0 var(--px) 0 var(--contorno));
+}
+.venti-titulo__a { font-size: clamp(44px, 13vw, 76px); }
+.venti-titulo__b { font-size: clamp(16px, 4.6vw, 26px); letter-spacing: 0.32em !important; margin-top: calc(var(--px) * 2); }
+
+.venti-barra {
+  --p: 0%; position: relative; width: 100%; height: calc(var(--px) * 7); background: var(--roxo); overflow: hidden;
+  box-shadow: 0 0 0 var(--px) var(--contorno), inset 0 var(--px) 0 #1e1630, 0 calc(var(--px) * 2) 0 var(--px) var(--contorno);
+}
+.venti-barra__fill {
+  position: absolute; inset: 0 auto 0 0; width: var(--p); overflow: hidden; transition: width 0.25s steps(6, end);
+  background: linear-gradient(#fff3c0 0 calc(var(--px) * 2), #fdd46a calc(var(--px) * 2) 60%, #f48f30 60%);
+  box-shadow: inset calc(var(--px) * -1) 0 0 #d8602a;
+}
+/* o brilho que corre por dentro da barra */
+.venti-barra__fill::after { content: ""; position: absolute; top: var(--px); bottom: calc(var(--px) * 3); width: calc(var(--px) * 4); background: #fff; opacity: 0.6; animation: venti-brilho 1.6s steps(12) infinite; }
+.venti-load__status { margin: 0; font-weight: 700; letter-spacing: 0.04em; text-shadow: var(--px) var(--px) 0 var(--contorno), calc(var(--px) * -1) 0 0 var(--contorno), 0 calc(var(--px) * -1) 0 var(--contorno); }
+
+/* ---------- instalação ---------- */
+.venti-install { position: relative; z-index: 1; display: grid; justify-items: center; gap: calc(var(--px) * 3); width: min(100%, 440px); margin: auto; }
+.venti-install__palco { position: relative; display: grid; justify-items: center; }
+.venti-mascote { width: calc(56px * 3.4); height: calc(52px * 3.4); image-rendering: pixelated; image-rendering: crisp-edges; animation: venti-flutua 3.6s ease-in-out infinite; }
+.venti-balao {
+  position: relative; margin: 0 0 calc(var(--px) * 2); padding: calc(var(--px) * 2) calc(var(--px) * 4); background: var(--creme); color: var(--contorno); font-weight: 800; font-size: 14px;
+  box-shadow: 0 0 0 var(--px) var(--contorno), 0 calc(var(--px) * 2) 0 var(--px) #a8323e; animation: venti-balao 6s ease-in-out infinite;
+}
+.venti-balao::after { content: ""; position: absolute; left: 50%; bottom: calc(var(--px) * -3); width: calc(var(--px) * 3); height: calc(var(--px) * 3); margin-left: calc(var(--px) * -1.5); background: var(--creme); box-shadow: var(--px) var(--px) 0 var(--contorno); }
+
+.venti-painel {
+  box-sizing: border-box; width: 100%; padding: calc(var(--px) * 6);
+  background: linear-gradient(#682a52 0 var(--px), #3a1e48 var(--px));
+  box-shadow: 0 0 0 var(--px) var(--contorno), inset 0 0 0 var(--px) #74305c, 0 calc(var(--px) * 3) 0 var(--px) var(--contorno), calc(var(--px) * 3) calc(var(--px) * 6) 0 rgba(30, 22, 48, 0.45);
+}
+.venti-painel h2 { margin: 0 0 8px; font-size: clamp(19px, 5vw, 24px); line-height: 1.2; color: var(--ouro); text-shadow: 0 var(--px) 0 var(--contorno); }
+.venti-painel p { margin: 0 0 12px; color: #f8d8a8; }
+.venti-passos { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
+.venti-passos li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; }
+.venti-passos b { color: var(--ouro); }
+.venti-passos strong { color: #fff; }
+.venti-icone { display: grid; place-items: center; width: 38px; height: 38px; background: var(--creme); color: #fe0178; box-shadow: 0 0 0 var(--px) var(--contorno), 0 var(--px) 0 var(--px) #a8323e; }
+.venti-icone svg { width: 24px; height: 24px; }
+
+/* o botão dourado do menu ("Jogar") */
+.venti-btn {
+  --p: var(--px); position: relative; display: block; width: 100%; min-height: 48px; margin: 0; padding: 12px 16px; border: 0; border-radius: 0; cursor: pointer;
+  font: 800 15px/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--contorno); letter-spacing: 0.02em; touch-action: manipulation;
+  background: linear-gradient(#fde28a 0 calc(var(--p) * 3), #f9a83a calc(var(--p) * 3) 60%, #f48f30 60%);
+  box-shadow: inset 0 var(--p) 0 #fff3c0, inset 0 calc(var(--p) * -1) 0 #d8602a, 0 0 0 var(--p) var(--contorno), 0 calc(var(--p) * 3) 0 #a8323e, 0 calc(var(--p) * 3) 0 var(--p) var(--contorno);
+  transition: transform 0.07s, filter 0.15s;
+}
+.venti-btn + .venti-btn { margin-top: 16px; }
+.venti-btn:hover:not(:disabled), .venti-btn:focus-visible { filter: brightness(1.12) drop-shadow(0 0 6px rgba(255, 228, 140, 0.8)); outline: none; }
+.venti-btn:active:not(:disabled) { transform: translateY(var(--p)) scale(0.98); }
+.venti-btn:disabled { opacity: 0.6; cursor: wait; }
+.venti-btn--fantasma { color: var(--creme); background: transparent; box-shadow: 0 0 0 var(--p) #a8546e; font-weight: 700; }
+.venti-btn--fantasma:focus-visible { box-shadow: 0 0 0 var(--p) var(--creme); }
+
+@keyframes venti-flutua { 0%, 100% { transform: translateY(calc(var(--px) * -2)); } 50% { transform: translateY(calc(var(--px) * 2)); } }
+@keyframes venti-brilho { from { left: -10%; } to { left: 105%; } }
+@keyframes venti-balao { 0%, 40% { transform: rotate(-2deg); } 45%, 100% { transform: rotate(2deg); } }
+
+/* paisagem baixa (celular deitado): bonequinho à esquerda, painel à direita */
+@media (max-height: 520px) and (orientation: landscape) {
+  .venti-overlay { --px: 2px; }
+  .venti-install { grid-template-columns: auto 1fr; align-items: center; width: min(100%, 720px); gap: 20px; }
+  .venti-mascote { width: calc(56px * 2.2); height: calc(52px * 2.2); }
+  .venti-painel { padding: 14px 18px; }
+  .venti-painel p { margin-bottom: 8px; }
+  .venti-passos { gap: 6px; margin-bottom: 10px; }
+  .venti-btn + .venti-btn { margin-top: 12px; }
+  .venti-load { margin-top: 0; }
+}
+@media (max-width: 360px) { .venti-overlay { --px: 2px; } .venti-painel { padding: 14px; } }
+@media (prefers-reduced-motion: reduce) {
+  .venti-titulo, .venti-mascote, .venti-balao, .venti-barra__fill::after { animation: none; }
+}

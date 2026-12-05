@@ -103,35 +103,87 @@
       const m = el.svg.getScreenCTM();
       return m ? pt.matrixTransform(m.inverse()) : { x: 0, y: 0 };
     }
-    el.svg.addEventListener('click', (ev) => {
+    el.svg.style.touchAction = 'none';
+    function allPorts() {
+      const list = [];
+      if (st.installed.switch) SW_PORTS.forEach((p) => list.push(p));
+      if (st.installed.server) list.push('eth0');
+      return list;
+    }
+    function nearestPort(pt, maxDist, exclude) {
+      let best = null, bd = maxDist;
+      for (const p of allPorts()) {
+        if (p === exclude) continue;
+        const q = portPos(p), d = Math.hypot(pt.x - q.x, pt.y - q.y);
+        if (d <= bd) { bd = d; best = p; }
+      }
+      return best;
+    }
+    const snapRadius = (ev) => (ev.pointerType === 'touch' || ev.pointerType === 'pen') ? 32 : 20;
+    const isPlugged = (port) => !!st.cable && (port === 'eth0' || st.cable.port === port);
+    let dragId = null, dragStartPort = null, dragMoved = false;
+    el.svg.addEventListener('pointerdown', (ev) => {
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      const pt = svgPoint(ev);
       const pe = ev.target.closest && ev.target.closest('[data-port]');
+      const port = pe ? pe.dataset.port : nearestPort(pt, snapRadius(ev));
       if (!st.installed.server || !st.installed.switch) {
-        if (pe) say(false, 'Instale o servidor e o switch antes de ligar o cabo.');
+        if (port) say(false, 'Instale o servidor e o switch antes de ligar o cabo.');
         render();
         return;
       }
-      if (!pe) { P.from = null; render(); return; }
-      const port = pe.dataset.port;
-      const plugged = !!st.cable && (port === 'eth0' || st.cable.port === port);
-      if (P.from === port) P.from = null; // clicou de novo na mesma porta: cancela
-      else if (P.from) {
+      if (!port) { P.from = null; render(); return; }
+      if (P.from && P.from !== port) {
         const a = P.from;
         P.from = null;
-        if (plugged) say(false, '✗ Essa porta já tem cabo. Clique nela primeiro para tirar o cabo.');
+        if (isPlugged(port)) say(false, '✗ Essa porta já tem cabo. Clique nela primeiro para tirar o cabo.');
         else connect(a, port);
-      } else if (plugged) {
-        st.cable = null;
+        render();
+        return;
+      }
+      if (isPlugged(port)) {
+        st.cable = null; P.from = null;
         say(false, 'Cabo removido.');
         cb.changed();
-      } else { P.from = port; P.mouse = svgPoint(ev); P.msg = null; }
+        render();
+        return;
+      }
+      if (P.from === port) { P.from = null; render(); return; }
+      P.from = port; P.mouse = portPos(port); P.msg = null;
+      dragId = ev.pointerId; dragStartPort = port; dragMoved = false;
+      try { el.svg.setPointerCapture(ev.pointerId); } catch (_) {}
       render();
     });
     el.svg.addEventListener('pointermove', (ev) => {
       if (!P.from) return;
-      P.mouse = svgPoint(ev);
+      const pt = svgPoint(ev);
+      if (dragId === ev.pointerId) {
+        const orig = portPos(dragStartPort);
+        if (Math.hypot(pt.x - orig.x, pt.y - orig.y) > 10) dragMoved = true;
+      }
+      const snap = nearestPort(pt, snapRadius(ev), P.from);
+      P.mouse = snap ? portPos(snap) : pt;
       const tmp = el.svg.querySelector('.is-drag');
       if (tmp) tmp.setAttribute('d', route(portPos(P.from), P.mouse));
     });
+    const endDrag = (ev) => {
+      if (dragId !== ev.pointerId) return;
+      dragId = null;
+      if (el.svg.hasPointerCapture && el.svg.hasPointerCapture(ev.pointerId)) el.svg.releasePointerCapture(ev.pointerId);
+      if (!P.from || !dragMoved) return;
+      const pt = svgPoint(ev);
+      const target = nearestPort(pt, snapRadius(ev), P.from);
+      if (target) {
+        const a = P.from; P.from = null;
+        if (isPlugged(target)) say(false, '✗ Essa porta já tem cabo. Toque nela primeiro para tirar o cabo.');
+        else connect(a, target);
+      } else {
+        P.from = null;
+      }
+      render();
+    };
+    el.svg.addEventListener('pointerup', endDrag);
+    el.svg.addEventListener('pointercancel', endDrag);
     el.power.addEventListener('click', () => { if (st.cable) { close(); cb.openTerminal(); } });
     el.close.addEventListener('click', () => close());
     el.root.addEventListener('pointerdown', (ev) => { if (ev.target === el.root) close(); });

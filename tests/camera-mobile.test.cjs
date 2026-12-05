@@ -56,5 +56,13 @@ ok(CM.ativo({ camFree: true }) === false, 'câmera de cinema (camFree): não mex
 global.__filme = true; ok(CM.ativo({ camFree: false }) === false, 'in-cutscene/menu: não mexe');
 global.__toque = false; global.__filme = false; ok(CM.ativo({ camFree: false }) === false, 'desktop (mouse): não mexe');
 
+console.log('5. joystick virtual: deadzone 0.15, normalização [-1, 1] e clamp');
+const j0 = CM.joystickVetor(5, 0, 50, 0.15);
+ok(j0.x === 0 && j0.y === 0 && j0.mag === 0, 'dentro da deadzone 0.15: vetor zerado');
+const j1 = CM.joystickVetor(100, 0, 50, 0.15);
+ok(Math.abs(j1.x - 1) < 1e-9 && j1.y === 0 && j1.kx === 50, 'além do raio: clamp no máximo 1');
+const j2 = CM.joystickVetor(30, -40, 50, 0.15);
+ok(Math.abs(Math.hypot(j2.x, j2.y) - 1) < 1e-9, 'diagonal no raio: magnitude unitária');
+
 console.log(`\n${passes} ok, ${fails} falhas`);
 process.exit(fails ? 1 : 0);

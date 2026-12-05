@@ -141,22 +141,45 @@
     start(step) {
       if (this.running) return;
       this.running = true;
-      let last = performance.now();
+      const token = this._runToken = {};
+      let last = null;
+      const ready = () => !window.VentiPreload || window.VentiPreload.complete;
+      const schedule = () => {
+        if (this.running && this._runToken === token && !document.hidden && ready() && this.raf == null) {
+          this.raf = requestAnimationFrame(loop);
+        }
+      };
       const loop = (now) => {
-        if (!this.running) return;
-        // (Venti) o 1º quadro pode chegar com um horário anterior ao do start(): nunca deixa dt negativo
-        const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+        if (this._runToken !== token) return;
+        this.raf = null;
+        if (!this.running || document.hidden || !ready()) return;
+        const dt = last === null ? 0 : Math.min(0.05, Math.max(0, (now - last) / 1000));
         last = now;
         if (step) step(dt);
+        // A step may replace/stop the scene during a map transition.
+        if (!this.running) return;
         this.update(dt);
         this.render();
-        this.raf = requestAnimationFrame(loop);
+        schedule();
       };
-      this.raf = requestAnimationFrame(loop);
+      this._onVisibility = () => {
+        last = null;
+        if (document.hidden) {
+          cancelAnimationFrame(this.raf);
+          this.raf = null;
+        } else schedule();
+      };
+      document.addEventListener('visibilitychange', this._onVisibility);
+      if (!ready()) window.VentiPreload.ready.then(schedule);
+      schedule();
     }
     stop() {
       this.running = false;
+      this._runToken = null;
       cancelAnimationFrame(this.raf);
+      this.raf = null;
+      if (this._onVisibility) document.removeEventListener('visibilitychange', this._onVisibility);
+      this._onVisibility = null;
     }
   }
 

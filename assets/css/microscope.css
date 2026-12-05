@@ -38,3 +38,7 @@
   .anatomy__body { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; }
   .anatomy__legend ol { max-height: 28vh; }
 }
+
+@media (max-height: 480px) and (pointer: coarse), (max-height: 480px) and (any-pointer: coarse) {
+  #microscopeCanvas, #anatomyCanvas { max-height: 56dvh; width: auto; max-width: 100%; margin: 0 auto; }
+}
