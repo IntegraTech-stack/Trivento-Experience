@@ -3,19 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <!-- segurança: só scripts deste site; rede só para o Supabase -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:54321 ws://127.0.0.1:54321; frame-src 'self' https://aluno.triventoeducacao.com.br; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Venti Experience</title>
   <link rel="stylesheet" href="assets/css/game.css?v=baloes-2">
   <link rel="stylesheet" href="assets/css/menu.css">
-  <link rel="stylesheet" href="assets/css/login.css">
   <link rel="stylesheet" href="assets/css/violao.css">
   <link rel="stylesheet" href="assets/css/microscope.css">
   <link rel="stylesheet" href="assets/css/atividade.css">
   <link rel="stylesheet" href="assets/css/notebook.css">
   <link rel="stylesheet" href="assets/css/aeroporto.css">
   <link rel="stylesheet" href="assets/css/cockpit.css">
+  <link rel="stylesheet" href="assets/css/celular.css?v=nav-fullscreen-4">
 </head>
 <body>
   <canvas id="game" aria-label="Sala do DataLab em pixel art isométrica"></canvas>
@@ -46,9 +43,59 @@
         <button class="touch-controls__action" type="button" data-action="zoom-out" aria-label="Afastar">−</button>
         <button class="touch-controls__action" type="button" data-action="zoom-in" aria-label="Aproximar">+</button>
       </div>
+      <button id="phoneToggle" class="touch-controls__action phone-toggle" type="button"
+        aria-controls="phoneOverlay" aria-expanded="false">Celular</button>
     </div>
   </nav>
   <button id="mobileClosePanel" class="mobile-close-panel" type="button" aria-label="Fechar janela de interação" hidden>Fechar <span aria-hidden="true">×</span></button>
+
+  <div id="phoneOverlay" class="phone-overlay" role="dialog" aria-labelledby="phoneTitle" hidden>
+    <section class="phone">
+      <div class="phone__screen">
+        <div class="phone__notch" aria-hidden="true"><i></i></div>
+        <div class="phone__status" aria-label="Status do celular">
+          <time id="phoneClock">10:20</time>
+          <span class="phone__status-icons" aria-hidden="true">
+            <i class="phone__signal"></i><span>4G</span><i class="phone__battery"><b></b></i><small>100%</small>
+          </span>
+        </div>
+        <header id="phoneHeader" class="phone__header">
+          <button id="phoneBack" class="phone__back" type="button" aria-label="Voltar ao menu" hidden>‹</button>
+          <div class="phone__heading">
+            <h1 id="phoneTitle">Menu</h1>
+            <p id="phoneSubtitle">Venti Experience</p>
+          </div>
+          <button id="phoneClose" class="phone__close" type="button" aria-label="Fechar celular">×</button>
+        </header>
+        <main id="phoneContent" class="phone__content">
+          <div id="phoneHome" class="phone__home-screen">
+            <div class="phone__apps" role="list" aria-label="Aplicativos">
+              <button class="phone__app" type="button" data-phone-app="tarefas" role="listitem">
+                <span class="phone__app-icon phone__app-icon--tasks" aria-hidden="true">✓</span><span>Tarefas</span>
+              </button>
+              <button class="phone__app" type="button" data-phone-app="amigos" role="listitem">
+                <span class="phone__app-icon phone__app-icon--friends" aria-hidden="true">+</span><span>Amigos</span>
+              </button>
+              <button class="phone__app" type="button" data-phone-app="chat" role="listitem">
+                <span class="phone__app-icon phone__app-icon--chat" aria-hidden="true">...</span><span>Chat</span>
+              </button>
+              <button class="phone__app" type="button" data-phone-app="suporte" role="listitem">
+                <span class="phone__app-icon phone__app-icon--support" aria-hidden="true">!</span><span>Suporte</span>
+              </button>
+              <button class="phone__app" type="button" data-phone-app="nav" role="listitem">
+                <span class="phone__app-icon phone__app-icon--nav" aria-hidden="true">
+                  <img src="assets/img/nav-logo.png?v=1" alt="">
+                </span><span>NAV</span>
+              </button>
+            </div>
+            <p class="phone__local-note">Aplicativos iniciais · recursos online em desenvolvimento</p>
+          </div>
+          <section id="phoneAppView" class="phone__app-view" aria-live="polite" hidden></section>
+        </main>
+        <div class="phone__gesture" aria-hidden="true"><span></span></div>
+      </div>
+    </section>
+  </div>
 
   <div id="hint" class="hint"></div>
   <div id="toast" class="toast"></div>
@@ -310,11 +357,8 @@
   <script src="assets/js/engine/nuvens.js"></script>
   <script src="assets/js/engine/world.js"></script>
   <script src="assets/js/game.js?v=baloes-1"></script>
-  <!-- Supabase: biblioteca (versão fixa, assets/vendor/VERSOES.md), config pública e cliente (sessão anônima) -->
-  <script src="assets/vendor/supabase.js"></script>
-  <script src="assets/js/supabase-config.js"></script>
-  <script src="assets/js/api/supabase.js"></script>
-  <!-- o progresso do jogador (unidades liberadas): cache no localStorage, sincronizado com o Supabase -->
+  <script src="assets/js/ui/celular.js"></script>
+  <!-- o progresso do jogador (unidades liberadas); hoje no localStorage, depois no Supabase -->
   <script src="assets/js/progresso.js"></script>
   <script src="assets/js/ui/rack-panel.js"></script>
   <script src="assets/js/ui/terminal.js"></script>
@@ -344,6 +388,7 @@
   <script src="assets/js/maps/datalab-som.js"></script>
   <script src="assets/js/maps/faculdade.js?v=camera-mobile-1"></script>
   <script src="assets/js/maps/faculdade-salas.js"></script>
+  <script src="assets/js/ui/celular-apps.js?v=nav-fullscreen-3"></script>
   <!-- a rua da Faculdade Serra Dourada e do DataLab (depois da viagem) -->
   <script src="assets/js/maps/rua.js?v=baloes-1"></script>
   <script src="assets/js/maps/datalab-saida.js?v=dominio-2"></script>
@@ -360,9 +405,17 @@
   <!-- a chegada: da janela do avião para dentro das nuvens, que se abrem no lago -->
   <script src="assets/js/maps/chegada.js"></script>
   <script src="assets/js/maps/voo.js"></script>
-  <!-- o menu inicial e a tela de login (depois do voo: usa o céu e as nuvens do menu) -->
-  <script src="assets/js/ui/login.js"></script>
+  <!-- o menu inicial (depois do voo: ele usa o céu e as nuvens do menu) -->
   <script src="assets/js/ui/menu.js"></script>
-  <script src="assets/js/main.js"></script>
+  <script>
+    // o jogo começa no aeroporto: menu → aeroporto → pista → cabine → cockpit → chegada → filme do lago → ...
+    // para testar um mapa direto: index.html?mapa=aeroporto (ou pista, cabine, cockpit, chegada, voo, lago, abertura, rua, faculdade, datalab)
+    // sem ?mapa o jogo abre no menu inicial, com o aeroporto sendo montado por trás; ?menu=0 pula o menu
+    const url = new URLSearchParams(location.search), pedido = url.get('mapa');
+    const comecar = () => DL.game.loadMap(DL.MAPS[pedido] ? pedido : 'aeroporto');
+    // o menu aparece primeiro; o aeroporto é montado logo depois (senão a página ficaria em branco)
+    if (!DL.MAPS[pedido] && url.get('menu') !== '0') { DL.Menu.abrir(); requestAnimationFrame(() => setTimeout(comecar, 30)); }
+    else comecar();
+  </script>
 </body>
 </html>

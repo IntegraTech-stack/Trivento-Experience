@@ -18,6 +18,7 @@
   const FADE = 0.28;   // segundos de cada metade da transição entre mapas
   const USE_DIST = 20; // até quantos px dos pés o jogador alcança um objeto
   let touchMove = { x: 0, y: 0 };
+  const phoneOpen = () => document.body.classList.contains('phone-open');
 
   /* ------------------------------------------------------------------ */
   /* Som procedural (Web Audio, sem arquivos externos)                   */
@@ -421,7 +422,8 @@
       // (zoom) um filme começou ou acabou, ou o menu abriu/fechou: refaz a escala (sem zoom no filme)
       if (DL.zoomAtivo && sc._zoomAtivo !== undefined && sc._zoomAtivo !== DL.zoomAtivo()) sc.resize();
       let ix = 0, iy = 0;
-      if (!this.locked) {
+      if (phoneOpen()) p.vx = p.vy = 0;
+      if (!this.locked && !phoneOpen()) {
         if (this.keys.has('left')) ix -= 1;
         if (this.keys.has('right')) ix += 1;
         if (this.keys.has('up')) iy -= 1;
@@ -577,6 +579,7 @@
   }, { passive: false });
 
   window.addEventListener('keydown', (ev) => {
+    if (phoneOpen()) return;
     // um painel aberto (rack, terminal) fica com o teclado; ele mesmo decide o que bloquear
     if (game.map && game.map.key && game.map.key(game, ev)) return;
     const tag = ev.target && ev.target.tagName;
