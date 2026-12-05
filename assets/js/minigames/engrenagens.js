@@ -19,8 +19,10 @@
   const RAIO = { P: 10, M: 15, G: 20 }, NOME = { P: 'Pequena', M: 'Média', G: 'Grande' };
   const TOL = 1.5, W0 = -2.4, ROLO = 6, ESTEIRA_FIM = 226; // folga do encaixe (px), giro do motor (rad/s, anti-horário)
   // pinos: [x, y]; o 1º é o eixo do motor e o 2º o eixo da esteira
+  // ONDE AJUSTAR: faixa = velocidade aceita; estoque = engrenagens disponíveis; estrelas = [até quantas
+  // engrenagens dá 3, até quantas dá 2]; tempo = { ouro, limite } em segundos (bônus de XP)
   const FASES = [
-    { faixa: [8, 12], sentido: 0, estoque: { P: 2, M: 2, G: 2 }, estrelas: [4, 5],
+    { faixa: [8, 12], sentido: 0, estoque: { P: 2, M: 2, G: 2 }, estrelas: [4, 5], tempo: { ouro: 25, limite: 150 },
       objetivo: 'A esteira leva caixas pesadas: ela precisa girar devagar (faixa verde do velocímetro).',
       solucao: ['P', 'M', 'G', 'M'],
       dicas: [
@@ -29,7 +31,7 @@
         'Veja os tamanhos tracejados em cada pino (P pequena, M média, G grande).',
       ],
       pinos: [[36, 100], [121.8, 62.3], [65.5, 94.8], [95.9, 77.3]] },
-    { faixa: [17, 23], sentido: 1, estoque: { P: 2, M: 3, G: 2 }, estrelas: [4, 5],
+    { faixa: [17, 23], sentido: 1, estoque: { P: 2, M: 3, G: 2 }, estrelas: [4, 5], tempo: { ouro: 45, limite: 240 },
       objetivo: 'Agora a esteira tem que andar para a direita (até o caixote) e na faixa verde.',
       solucao: ['G', 'M', 'M', 'M', null, null, null],
       dicas: [
@@ -38,7 +40,7 @@
         'Veja os tamanhos tracejados em cada pino (P pequena, M média, G grande).',
       ],
       pinos: [[36, 100], [112, 64], [70.7, 95.4], [100.5, 91.7], [57.2, 78.8], [87, 82.7], [116.4, 88.6]] },
-    { faixa: [26, 32], sentido: 1, estoque: { P: 2, M: 1, G: 1 }, estrelas: [4, 4],
+    { faixa: [26, 32], sentido: 1, estoque: { P: 2, M: 1, G: 1 }, estrelas: [4, 4], tempo: { ouro: 60, limite: 300 },
       objetivo: 'Mais pinos e só 4 engrenagens: ache um caminho rápido até a esteira.',
       solucao: ['G', 'P', 'M', 'P', null, null, null, null],
       dicas: [

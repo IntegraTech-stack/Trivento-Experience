@@ -1,27 +1,38 @@
 /* Venti Experience — ENGENHARIA CIVIL · "Ponte" (mesa 1 da Sala 7). Parte comum em comum.js.
-   Um vão entre dois barrancos, com o rio embaixo. O jogador liga pontos de apoio com vigas (arrasta de um
-   ponto a outro); cada viga custa dinheiro e a fase tem orçamento. As vigas na altura da estrada formam o
-   tabuleiro, por onde o carro passa.
-   "Testar": a ponte vira uma treliça de molas bem duras (cada viga estica um pouco e aguenta uma força
-   máxima); o carro atravessa e o peso dele vai para as vigas embaixo. Viga sobrecarregada fica vermelha e
-   quebra; se a ponte cair, o carro cai na água com um splash.
-   Fases: vão curto → vão maior → vão maior com caminhão (mais pesado). */
+   Um vão entre dois barrancos, com o rio embaixo. O jogador escolhe o material na barrinha (madeira, aço ou
+   estrada) e liga pontos de apoio com vigas (arrasta de um ponto a outro). Cada viga custa conforme o
+   material e a fase tem um orçamento. A estrada (asfalto) só vai na linha do chão e é por onde o carro passa.
+   "Testar": a ponte vira uma treliça de molas bem duras (cada viga estica um pouco e aguenta a força máxima
+   do seu material); o carro atravessa e o peso dele vai para as vigas embaixo. Viga sobrecarregada vai
+   ficando vermelha e quebra; se a ponte cair, o carro cai na água com um splash.
+   Fases: vão curto → vão maior → vão maior com caminhão (mais pesado: obriga a misturar aço e madeira).
+
+   ONDE AJUSTAR: os materiais (preço e força) em MATERIAIS; o orçamento, as estrelas (pelo dinheiro que
+   sobra) e os tempos de cada fase em FASES. */
 (function () {
   'use strict';
   const DL = window.DL, M = DL.MiniEng;
   if (!M) return;
   const { LW, LH } = M, { txt, txtW, linha, disco, R } = M.DES;
 
-  const ROAD = 86, AGUA = 128, GRADE = 10, MAXV = 32, PRECO = 5; // px; R$ por px de viga
-  const G = 240, E = 150000, AMORT = 14, FMAX = 1000;              // gravidade, rigidez, amortecimento, força máxima
+  const ROAD = 86, AGUA = 128, GRADE = 10, MAXV = 32;              // px
+  const G = 240, E = 150000, AMORT = 14;                          // gravidade, rigidez, amortecimento
+  // os materiais: preço por viga (R$) e a força máxima que a viga aguenta antes de quebrar
+  const MATERIAIS = {
+    madeira: { nome: 'Madeira', preco: 100, fmax: 800, cor: '#9a6634', claro: '#c08850' },
+    aco: { nome: 'Aço', preco: 300, fmax: 2400, cor: '#6f86a6', claro: '#a3b6d0' },
+    estrada: { nome: 'Estrada', preco: 200, fmax: 1000, cor: '#363b45', claro: '#5d6573' },
+  };
+  const ORDEM_MAT = ['madeira', 'aco', 'estrada'];
   const M_NO = 0.08, M_PX = 0.002;                                // a massa de cada ponto e de cada px de viga
-  const SUB = 16;                                                 // passos de simulação por quadro
+  const H_PASSO = 1 / 960, MAX_PASSOS = 96;                      // passo fixo da simulação (o resultado não depende dos quadros por segundo)
   const VEICULOS = {
     carro: { m: 2.4, v: 26, w: 14, nome: 'carro' },
     caminhao: { m: 5, v: 20, w: 22, nome: 'caminhão' },
   };
-  // pontes que funcionam (para a última dica): tabuleiro de 20 em 20 e uma treliça de altura h
-  // (pratt: montantes em pé e diagonais; warren: zigue-zague; apoios: escoras até os apoios de baixo)
+  // pontes que funcionam (para a última dica): tabuleiro de estrada de 20 em 20 e uma treliça de altura h
+  // (pratt: montantes em pé e diagonais; warren: zigue-zague; apoios: escoras até os apoios de baixo).
+  // Cada viga: [x1, y1, x2, y2, material]; sem material = estrada na linha do chão, madeira no resto.
   function pratt(x0, x1, h) {
     const t = ROAD - h, o = [];
     for (let x = x0; x < x1; x += 20) o.push([x, ROAD, x + 20, ROAD]);
@@ -37,65 +48,100 @@
     if (apoios) o.push([x0, ROAD + 20, x0 + 20, ROAD], [x1, ROAD + 20, x1 - 20, ROAD]);
     return o;
   }
-  // orçamento e estrelas medidos com pontes de teste (só o tabuleiro quebra; treliças passam; o caminhão
-  // pede uma treliça mais funda presa também nos apoios de baixo)
+  const matPadrao = (v) => v[4] || (v[1] === ROAD && v[3] === ROAD ? 'estrada' : 'madeira');
+  // a mesma ponte com aço só nas vigas escolhidas (as que mais sofrem)
+  const comAco = (lista, eAco) => lista.map((v) => v.slice(0, 4).concat([v[4] || (eAco(v) ? 'aco' : matPadrao(v))]));
+
+  /* AS FASES — onde ajustar o orçamento, as estrelas e os tempos:
+       orcamento   o limite em R$ (passou dele, o Testar fica desligado)
+       sobra       [quanto precisa sobrar do orçamento para 3 estrelas, para 2 estrelas] (R$)
+       tempo       { ouro, limite } em segundos: bônus de XP cheio até "ouro", caindo até zero em "limite"
+     (valores medidos com pontes de teste: só estrada quebra; madeira dá conta do carro; o caminhão quebra
+      a ponte só de madeira, a só de aço não cabe no orçamento e a mistura certa passa) */
   const FASES = [
-    { xL: 90, xR: 150, veiculo: 'carro', orcamento: 1300, estrelas: [700, 1000], objetivo: 'Vão curto: monte uma ponte para o carro atravessar.',
+    { xL: 90, xR: 150, veiculo: 'carro', orcamento: 1400, sobra: [300, 150], tempo: { ouro: 45, limite: 240 },
+      objetivo: 'Vão curto: monte uma ponte para o carro atravessar.',
       solucao: pratt(90, 150, 20),
       dicas: [
-        'Só a estrada (as vigas cinzas, na altura do asfalto) entorta e quebra no meio: ela precisa de apoio.',
-        'Monte triângulos: ligue a estrada a pontos mais altos (ou aos apoios de baixo, nos barrancos). Triângulo não se deforma.',
-        'Veja o desenho tracejado: uma treliça que aguenta o carro. Copie e depois tente gastar menos.',
+        'Só a estrada entorta e quebra no meio: ela precisa de apoio por cima ou por baixo.',
+        'A madeira é barata e aguenta o carro: monte triângulos de madeira ligando a estrada a pontos mais altos (ou aos apoios de baixo, nos barrancos).',
+        'Veja o desenho tracejado: estrada embaixo e uma treliça de madeira. Copie e depois tente gastar menos.',
       ] },
-    { xL: 70, xR: 170, veiculo: 'carro', orcamento: 2600, estrelas: [2000, 2300], objetivo: 'Vão maior: o carro precisa chegar do outro lado.',
+    { xL: 70, xR: 170, veiculo: 'carro', orcamento: 2600, sobra: [400, 150], tempo: { ouro: 75, limite: 360 },
+      objetivo: 'Vão maior: o carro precisa chegar do outro lado.',
       solucao: pratt(70, 170, 30),
       dicas: [
-        'Vão maior, forças maiores. Durante o teste, a viga fica amarela e depois vermelha quando chega perto do limite.',
-        'Uma treliça mais alta (pontos 20 ou 30 acima da estrada) divide melhor o peso entre as vigas.',
-        'Veja o desenho tracejado: uma treliça de 30 de altura que aguenta. Dá para economizar depois.',
+        'Vão maior, forças maiores. No teste, a viga fica amarela e depois vermelha quando chega perto do limite do material.',
+        'Uma treliça mais alta (pontos 20 ou 30 acima da estrada) divide melhor o peso. Se uma madeira quebrar, troque só ela por aço: escolha Aço e toque na viga.',
+        'Veja o desenho tracejado: uma treliça de madeira de 30 de altura que aguenta o carro.',
       ] },
-    { xL: 70, xR: 170, veiculo: 'caminhao', orcamento: 3400, estrelas: [2850, 3150], objetivo: 'Agora passa um caminhão, bem mais pesado. Reforce a ponte (use também os apoios de baixo).',
-      solucao: warren(70, 170, 30, true),
+    { xL: 70, xR: 170, veiculo: 'caminhao', orcamento: 4400, sobra: [500, 200], tempo: { ouro: 120, limite: 480 },
+      objetivo: 'Agora passa um caminhão, bem mais pesado: misture aço e madeira sem estourar o orçamento.',
+      solucao: null, // (preenchida logo abaixo, depois de ver quais vigas mais sofrem)
       dicas: [
-        'O caminhão pesa o dobro do carro. As vigas que mais sofrem são as das pontas, perto dos barrancos.',
-        'Use os apoios de baixo dos barrancos: uma viga inclinada até a estrada faz mais um triângulo em cada ponta.',
-        'Veja o desenho tracejado: zigue-zague de 30 de altura, com escoras nos apoios de baixo.',
+        'O caminhão é pesado demais para uma ponte só de madeira, e uma ponte só de aço não cabe no orçamento.',
+        'Monte tudo de madeira e teste: veja quais vigas ficam vermelhas e quebram. Troque só essas por aço (escolha Aço e toque na viga).',
+        'Veja o desenho tracejado: treliça de 30 de altura com escoras nos apoios de baixo; aço (azul) só onde a força é maior.',
       ] },
   ];
+  // fase difícil: treliça de 30 com escoras; aço só nas 7 vigas que passam da força da madeira com o caminhão
+  // (medido: banzo de cima, as diagonais do meio e as escoras). R$ 3.800: 3 estrelas.
+  const ACO_F3 = ['90,56,110,56', '110,56,130,56', '130,56,150,56', '90,56,110,86', '150,56,130,86', '70,106,90,86', '170,106,150,86'];
+  FASES[2].solucao = comAco(pratt(70, 170, 30).concat([[70, ROAD + 20, 90, ROAD], [170, ROAD + 20, 150, ROAD]]), (v) => ACO_F3.indexOf(v.slice(0, 4).join(',')) >= 0);
+  for (const f of FASES) f.estrelas = [f.orcamento - f.sobra[0], f.orcamento - f.sobra[1]]; // (o comum conta as estrelas pelo gasto)
 
   M.registrar({
     id: 'ponte', curso: 'Engenharia Civil', curto: 'CIVIL', cor: '#f29a2e', acao: 'Construir a ponte', titulo: 'Ponte',
-    conceito: 'Triângulos não se deformam: é por isso que pontes usam treliças.',
-    ajuda: 'Arraste de um ponto a outro para pôr uma viga. Toque numa viga para tirá-la.',
+    conceito: 'Aço aguenta mais, mas custa mais: o engenheiro usa cada material onde ele é necessário, em triângulos (treliças), que não se deformam.',
+    ajuda: 'Escolha o material e arraste de um ponto a outro. Toque numa viga para trocar pelo material escolhido (ou para tirar, se já for dele).',
     fases: FASES,
     criar,
   });
 
   function criar(api) {
-    let F = null, nos = [], vigas = [], sim = null, arrasto = null, mira = null, tocouViga = null, mostraSolucao = false;
-    const custoViga = (a, b) => Math.round(Math.hypot(b.x - a.x, b.y - a.y)) * PRECO;
-    const custo = () => vigas.reduce((s, v) => s + custoViga(nos[v.a], nos[v.b]), 0);
+    let F = null, nos = [], vigas = [], sim = null, arrasto = null, mira = null, tocouViga = null, mostraSolucao = false, mat = 'madeira';
+    const custo = () => vigas.reduce((s, v) => s + MATERIAIS[v.mat].preco, 0);
     const dentro = (x, y) => x >= F.xL && x <= F.xR && y >= ROAD - 40 && y <= ROAD + 20;
     const encaixa = (x, y) => [clamp(Math.round(x / GRADE) * GRADE, F.xL, F.xR), clamp(ROAD + Math.round((y - ROAD) / GRADE) * GRADE, ROAD - 40, ROAD + 20)];
     const noEm = (x, y, r) => { let best = -1, bd = r || 7; nos.forEach((n, i) => { const d = Math.hypot(n.x - x, n.y - y); if (d < bd) { bd = d; best = i; } }); return best; };
     const achaNo = (x, y) => nos.findIndex((n) => n.x === x && n.y === y);
-    const estrada = (a, b) => nos[a].y === ROAD && nos[b].y === ROAD;
+    const noChao = (a, b) => nos[a].y === ROAD && nos[b].y === ROAD;
 
     function iniciar(i, f) {
       F = f; sim = null; arrasto = null; mira = null;
       nos = [{ x: F.xL, y: ROAD, fixo: true }, { x: F.xL, y: ROAD + 20, fixo: true }, { x: F.xR, y: ROAD, fixo: true }, { x: F.xR, y: ROAD + 20, fixo: true }];
       vigas = [];
+      mat = 'madeira';
+      paleta();
+    }
+    // a barrinha dos materiais (embaixo da tela)
+    function paleta() {
+      const b = api.barra;
+      b.innerHTML = '';
+      for (const k of ORDEM_MAT) {
+        const m = MATERIAIS[k], el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'mg__peca' + (mat === k ? ' is-sel' : '');
+        el.setAttribute('aria-pressed', String(mat === k));
+        el.innerHTML = '<i class="mg__amostra" style="background:' + m.cor + ';border-color:' + m.claro + '"></i>' + m.nome + ' <b>R$ ' + m.preco + '</b>';
+        el.onclick = () => { mat = k; api.SOM.clique(); paleta(); api.msg(k === 'estrada' ? 'Estrada: só na linha do chão, ligando um barranco ao outro. É por onde o carro passa.' : k === 'aco' ? 'Aço: aguenta muito, mas custa caro. Use onde a ponte mais sofre.' : 'Madeira: barata, mas aguenta pouco.'); };
+        b.appendChild(el);
+      }
     }
     function material() {
-      return 'Gasto: R$ ' + fmt(custo()) + ' de R$ ' + fmt(F.orcamento) + ' · ' + vigas.length + (vigas.length === 1 ? ' viga' : ' vigas');
+      const n = (k) => vigas.filter((v) => v.mat === k).length;
+      return vigas.length + (vigas.length === 1 ? ' viga' : ' vigas') + (vigas.length ? ': ' + ORDEM_MAT.filter((k) => n(k)).map((k) => n(k) + ' ' + MATERIAIS[k].nome.toLowerCase()).join(', ') : '');
     }
+    // o orçamento no topo do painel (o comum desenha a barra)
+    function medidor() { const g = custo(); return { rotulo: 'Orçamento', valor: 'R$ ' + fmt(g) + ' / R$ ' + fmt(F.orcamento), frac: g / F.orcamento, estourou: g > F.orcamento }; }
+    function podeTestar() { return custo() > F.orcamento ? 'Orçamento estourado: tire ou troque alguma viga para poder testar.' : null; }
     function poeViga(a, b) {
       if (a === b) return 'mesmo';
       if (vigas.some((v) => (v.a === a && v.b === b) || (v.a === b && v.b === a))) return 'repetida';
       const L = Math.hypot(nos[b].x - nos[a].x, nos[b].y - nos[a].y);
       if (L > MAXV + 0.01) return 'longa';
-      if (custo() + custoViga(nos[a], nos[b]) > F.orcamento) return 'caro';
-      vigas.push({ a, b });
+      if (mat === 'estrada' && !noChao(a, b)) return 'estrada';
+      vigas.push({ a, b, mat });
       return null;
     }
     function tiraViga(k) {
@@ -132,33 +178,43 @@
           if (erro) {
             if (novo) nos.pop();
             api.SOM.erro();
-            api.msg(erro === 'longa' ? 'Viga comprida demais: no máximo ' + MAXV + ' px. Use um ponto no meio.' : erro === 'caro' ? 'Passa do orçamento! Tire alguma viga.' : 'Essa viga já existe.', 'bad');
-          } else { api.SOM.clique(); api.msg(F.objetivo); }
+            api.msg({ longa: 'Viga comprida demais: no máximo ' + MAXV + ' px. Use um ponto no meio.', estrada: 'A estrada só vai na linha do chão (na altura do asfalto), de um barranco ao outro.', repetida: 'Essa viga já existe.', mesmo: '' }[erro], 'bad');
+          } else { api.SOM.clique(); avisaOrcamento(); }
         } else if (tocouViga >= 0) {
           const k = vigaEm(x, y);
-          if (k === tocouViga) { tiraViga(k); api.SOM.tira(); }
+          if (k === tocouViga) {
+            const v = vigas[k];
+            // outro material escolhido: troca; o mesmo: tira
+            if (v.mat !== mat && !(mat === 'estrada' && !noChao(v.a, v.b))) { v.mat = mat; api.SOM.clique(); avisaOrcamento('Viga trocada por ' + MATERIAIS[mat].nome.toLowerCase() + '.'); }
+            else { tiraViga(k); api.SOM.tira(); avisaOrcamento(); }
+          }
         }
         tocouViga = null;
       }
+    }
+    function avisaOrcamento(texto) {
+      if (custo() > F.orcamento) api.msg('Passou do orçamento em R$ ' + fmt(custo() - F.orcamento) + '. Tire ou troque alguma viga.', 'bad');
+      else api.msg(texto || F.objetivo);
     }
 
     /* --- a simulação --- */
     function testar() {
       if (!vigas.length) return 'Ponha pelo menos uma viga antes de testar.';
+      const bloq = podeTestar(); if (bloq) return bloq;
       const ns = nos.map((n) => ({ x: n.x, y: n.y, vx: 0, vy: 0, fixo: n.fixo, m: M_NO }));
       const vs = vigas.map((v) => {
         const a = ns[v.a], b = ns[v.b], L0 = Math.hypot(b.x - a.x, b.y - a.y), m = L0 * M_PX;
         a.m += m / 2; b.m += m / 2;
-        return { a: v.a, b: v.b, L0, estrada: estrada(v.a, v.b), quebrada: false, s: 0 };
+        return { a: v.a, b: v.b, L0, mat: v.mat, fmax: MATERIAIS[v.mat].fmax, estrada: v.mat === 'estrada', quebrada: false, s: 0, pico: 0 };
       });
       const V = VEICULOS[F.veiculo];
       sim = { ns, vs, t: 0, V, car: { x: 6, y: ROAD, vy: 0, caiu: false, ang: 0, sobre: null }, gotas: [], estilhacos: [], fimT: null, ok: null, tem: caminhoEstrada() };
       return null;
     }
-    // existe tabuleiro ligando um barranco ao outro na altura da estrada?
+    // existe estrada ligando um barranco ao outro?
     function caminhoEstrada() {
       const ini = achaNo(F.xL, ROAD), fim = achaNo(F.xR, ROAD), visto = new Set([ini]), fila = [ini];
-      while (fila.length) { const i = fila.shift(); if (i === fim) return true; for (const v of vigas) { if (!estrada(v.a, v.b)) continue; const j = v.a === i ? v.b : v.b === i ? v.a : -1; if (j >= 0 && !visto.has(j)) { visto.add(j); fila.push(j); } } }
+      while (fila.length) { const i = fila.shift(); if (i === fim) return true; for (const v of vigas) { if (v.mat !== 'estrada') continue; const j = v.a === i ? v.b : v.b === i ? v.a : -1; if (j >= 0 && !visto.has(j)) { visto.add(j); fila.push(j); } } }
       return false;
     }
     function passo(h) {
@@ -169,7 +225,8 @@
         if (v.quebrada) continue;
         const a = ns[v.a], b = ns[v.b], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1e-6, ux = dx / d, uy = dy / d;
         const f = (E * (d - v.L0)) / v.L0, rv = (b.vx - a.vx) * ux + (b.vy - a.vy) * uy, ft = f + AMORT * rv;
-        v.s = Math.abs(f) / FMAX;
+        v.s = Math.abs(f) / v.fmax;
+        if (Math.abs(f) > v.pico) v.pico = Math.abs(f);
         if (v.s > 1) { quebra(v, a, b); continue; }
         a.fx += ft * ux; a.fy += ft * uy; b.fx -= ft * ux; b.fy -= ft * uy;
       }
@@ -206,7 +263,7 @@
     function quebra(v, a, b) {
       v.quebrada = true;
       api.SOM.quebra();
-      for (let i = 0; i < 5; i++) sim.estilhacos.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, vx: (Math.random() - 0.5) * 50, vy: -Math.random() * 40, t: 0.8 });
+      for (let i = 0; i < 5; i++) sim.estilhacos.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, vx: (Math.random() - 0.5) * 50, vy: -Math.random() * 40, t: 0.8, cor: MATERIAIS[v.mat].claro });
     }
     function splash(x) {
       sim.fimT = sim.t + 1.3;
@@ -215,14 +272,18 @@
     }
     function atualizar(dt) {
       if (!sim || sim.ok != null) { if (sim) particulas(dt); return; }
-      const h = dt / SUB;
-      for (let i = 0; i < SUB; i++) { passo(h); sim.t += h; }
+      // passo fixo: o mesmo resultado num computador rápido e num celular lento (a ponte no limite não pode
+      // passar num e quebrar no outro, nem a solução da dica falhar)
+      sim.acc = Math.min((sim.acc || 0) + dt, MAX_PASSOS * H_PASSO);
+      while (sim.acc >= H_PASSO) { passo(H_PASSO); sim.t += H_PASSO; sim.acc -= H_PASSO; }
       particulas(dt);
-      const car = sim.car;
-      if (!car.caiu && car.x >= F.xR + 18) { sim.ok = true; api.fim(true, custo(), 'O ' + sim.V.nome + ' atravessou! Ponte de R$ ' + fmt(custo()) + '.'); }
+      const car = sim.car, sobra = F.orcamento - custo();
+      if (!car.caiu && car.x >= F.xR + 18) { sim.ok = true; api.fim(true, custo(), 'O ' + sim.V.nome + ' atravessou! Sobrou R$ ' + fmt(sobra) + ' do orçamento.'); }
       else if (sim.fimT != null && sim.t >= sim.fimT) {
         sim.ok = false;
-        api.fim(false, custo(), !sim.tem ? 'Faltou o tabuleiro: ligue os pontos da estrada de um barranco ao outro.' : 'A ponte não aguentou e o ' + sim.V.nome + ' caiu no rio. Vigas vermelhas quebraram: use triângulos (treliça).');
+        const quebrou = sim.vs.filter((v) => v.quebrada), soMadeira = quebrou.length && quebrou.every((v) => v.mat === 'madeira');
+        api.fim(false, custo(), !sim.tem ? 'Faltou a estrada: ligue os pontos da linha do chão de um barranco ao outro, com o material Estrada.'
+          : 'A ponte não aguentou e o ' + sim.V.nome + ' caiu no rio. ' + (soMadeira ? 'Quebraram vigas de madeira: reforce com aço onde ficou vermelho, ou faça mais triângulos.' : 'As vigas vermelhas quebraram: use triângulos (treliça) e aço onde a força é maior.'));
       } else if (sim.t > 25) { sim.ok = false; api.fim(false, custo(), 'O ' + sim.V.nome + ' não conseguiu atravessar.'); }
     }
     function particulas(dt) {
@@ -234,28 +295,32 @@
 
     /* --- o desenho --- */
     let tempo = 0;
+    function desenhaViga(g, a, b, m, s, quebrada) {
+      if (quebrada) return;
+      const M2 = MATERIAIS[m];
+      if (m === 'estrada') { linha(g, a.x, a.y, b.x, b.y, corForca(s, M2.cor), 3); linha(g, a.x, a.y - 1, b.x, b.y - 1, corForca(s, M2.claro), 1); }
+      else if (m === 'aco') { linha(g, a.x, a.y, b.x, b.y, corForca(s, M2.cor), 2); linha(g, a.x, a.y, b.x, b.y, corForca(s, M2.claro), 1); }
+      else linha(g, a.x, a.y, b.x, b.y, corForca(s, M2.cor), 2);
+    }
     function desenhar(g) {
       tempo += 1 / 60;
       cenario(g);
       // os pontos da grade onde dá para pôr vigas (só montando)
       if (!sim) for (let x = F.xL; x <= F.xR; x += GRADE) for (let y = ROAD - 40; y <= ROAD + 20; y += GRADE) R(g, x, y, 1, 1, 'rgba(255,255,255,0.28)');
-      // a última dica: a solução tracejada por baixo (só montando)
-      if (!sim && mostraSolucao) for (const [x1, y1, x2, y2] of F.solucao) tracejado(g, x1, y1, x2, y2, 'rgba(255,236,150,0.75)');
-      // as vigas
-      const ns = sim ? sim.ns : nos, vs = sim ? sim.vs : vigas.map((v) => ({ a: v.a, b: v.b, estrada: estrada(v.a, v.b), s: 0 }));
-      for (const v of vs) {
-        if (v.quebrada) continue;
-        const a = ns[v.a], b = ns[v.b];
-        if (v.estrada) { linha(g, a.x, a.y, b.x, b.y, sim ? corForca(v.s, '#4a505b') : '#4a505b', 3); linha(g, a.x, a.y - 1, b.x, b.y - 1, sim ? corForca(v.s, '#6b717b') : '#6b717b', 1); }
-        else linha(g, a.x, a.y, b.x, b.y, sim ? corForca(v.s, '#c98a3c') : '#c98a3c', 2);
-      }
-      // a viga sendo puxada
+      // a última dica: a solução tracejada por baixo, na cor de cada material (só montando)
+      if (!sim && mostraSolucao) for (const v of F.solucao) tracejado(g, v[0], v[1], v[2], v[3], { madeira: 'rgba(255,214,150,0.85)', aco: 'rgba(170,200,255,0.95)', estrada: 'rgba(255,255,255,0.7)' }[matPadrao(v)]);
+      // as vigas, na cor do material (no teste, vão ficando vermelhas com o esforço)
+      const ns = sim ? sim.ns : nos;
+      if (sim) for (const v of sim.vs) desenhaViga(g, ns[v.a], ns[v.b], v.mat, v.s, v.quebrada);
+      else for (const v of vigas) desenhaViga(g, ns[v.a], ns[v.b], v.mat, 0, false);
+      // a viga sendo puxada (com o preço do material)
       if (arrasto) {
-        const de = nos[arrasto.de], L = Math.hypot(arrasto.x - de.x, arrasto.y - de.y), cara = custo() + Math.round(L) * PRECO > F.orcamento;
-        const ok = L <= MAXV + 0.01 && !cara;
-        linha(g, de.x, de.y, arrasto.x, arrasto.y, ok ? '#ffe08a' : '#ff5a5a', 1);
-        R(g, arrasto.x - 1, arrasto.y - 1, 3, 3, ok ? '#ffe08a' : '#ff5a5a');
-        if (L > 0.5) { const s = 'R$' + Math.round(L) * PRECO; txt(g, s, Math.min(LW - txtW(s) - 2, arrasto.x + 4), arrasto.y - 8, ok ? '#ffffff' : '#ff8a8a'); }
+        const de = nos[arrasto.de], L = Math.hypot(arrasto.x - de.x, arrasto.y - de.y), preco = MATERIAIS[mat].preco;
+        const naLinha = de.y === ROAD && arrasto.y === ROAD, ok = L <= MAXV + 0.01 && (mat !== 'estrada' || naLinha), cara = custo() + preco > F.orcamento;
+        const cor = !ok ? '#ff5a5a' : cara ? '#ffb02e' : '#ffe08a';
+        linha(g, de.x, de.y, arrasto.x, arrasto.y, cor, 1);
+        R(g, arrasto.x - 1, arrasto.y - 1, 3, 3, cor);
+        if (L > 0.5) { const t = 'R$' + preco; txt(g, t, Math.min(LW - txtW(t) - 2, arrasto.x + 4), arrasto.y - 8, ok && !cara ? '#ffffff' : '#ff8a8a'); }
       } else if (mira && !sim) R(g, mira[0] - 1, mira[1] - 1, 3, 3, 'rgba(255,224,138,0.5)');
       // os pontos (os apoios fixos maiores, com parafuso)
       ns.forEach((n) => {
@@ -264,7 +329,7 @@
       });
       veiculo(g);
       if (sim) {
-        for (const p of sim.estilhacos) R(g, p.x, p.y, 1, 1, '#ff5a5a');
+        for (const p of sim.estilhacos) R(g, p.x, p.y, 1, 1, p.cor || '#ff5a5a');
         for (const p of sim.gotas) R(g, p.x, p.y, 1, 2, p.t > 0.6 ? '#ffffff' : '#a0d8f0');
       }
     }
@@ -292,7 +357,7 @@
       if (esq) { R(g, x0 + 2, ROAD - 12, 1, 10, '#8a919c'); R(g, x0, ROAD - 14, 6, 3, '#2a6a3a'); } // uma placa verde
     }
     function veiculo(g) {
-      const V = VEICULOS[F.veiculo], car = sim ? sim.car : { x: 6, y: ROAD, ang: 0 };
+      const car = sim ? sim.car : { x: 6, y: ROAD, ang: 0 };
       if (car.y > LH + 10) return;
       g.save();
       g.translate(Math.round(car.x), Math.round(car.y));
@@ -309,10 +374,10 @@
       g.restore();
     }
     function dica(n, total) { mostraSolucao = n >= total && total > 0; }
-    return { iniciar, atualizar, desenhar, toque, testar, parar, material, dica, sempre: true,
-      // (para os testes) monta uma ponte de uma lista de vigas [x1, y1, x2, y2]
-      _monta(lista) { iniciar(0, F); for (const [x1, y1, x2, y2] of lista) { let a = achaNo(x1, y1); if (a < 0) { nos.push({ x: x1, y: y1 }); a = nos.length - 1; } let b = achaNo(x2, y2); if (b < 0) { nos.push({ x: x2, y: y2 }); b = nos.length - 1; } vigas.push({ a, b }); } return custo(); },
-      _sim: () => sim };
+    return { iniciar, atualizar, desenhar, toque, testar, parar, material, medidor, podeTestar, dica, retomar: paleta, sempre: true,
+      // (para os testes) monta uma ponte de uma lista de vigas [x1, y1, x2, y2, material?]
+      _monta(lista) { iniciar(0, F); for (const v of lista) { const [x1, y1, x2, y2] = v; let a = achaNo(x1, y1); if (a < 0) { nos.push({ x: x1, y: y1 }); a = nos.length - 1; } let b = achaNo(x2, y2); if (b < 0) { nos.push({ x: x2, y: y2 }); b = nos.length - 1; } vigas.push({ a, b, mat: matPadrao(v) }); } return custo(); },
+      _sim: () => sim, _mat: () => MATERIAIS };
   }
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

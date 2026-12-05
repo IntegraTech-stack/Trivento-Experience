@@ -8,7 +8,7 @@ const ok = (c, m) => { if (c) passes++; else { fails++; console.log('  FALHOU:',
 function ambiente(local, supa) {
   const store = {}; if (local) store['venti-minigames'] = JSON.stringify(local);
   global.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
-  global.document = { getElementById: () => null };
+  global.document = { getElementById: () => null, body: null, addEventListener() {} };
   // (o comum.js só precisa destes pedaços do jogo para carregar)
   global.window = { DL: { R() {}, mk() {}, shade: (c) => c, Arte: { text() {}, textW: () => 0, disc() {} } } };
   if (supa) window.DL.Supa = supa;

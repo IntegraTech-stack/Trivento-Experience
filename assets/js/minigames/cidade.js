@@ -18,8 +18,10 @@
 
   const CHAO = 114, VAO = 60, CAP_BT = 6, CAP_AT = 30, PASSO_T = 0.38; // vão máximo (m), cargas máximas, s por fio
   // u usina · p poste · t transformador · c casa (g: gasta, grande: casa maior)
+  // ONDE AJUSTAR: limite = metros de fio; estrelas = [até quantos metros dá 3, até quantos dá 2];
+  // tempo = { ouro, limite } em segundos (bônus de XP cheio até "ouro", caindo até zero em "limite")
   const FASES = [
-    { limite: 260, estrelas: [190, 230], objetivo: 'Leve energia da usina até as 3 casas.',
+    { limite: 260, estrelas: [190, 230], tempo: { ouro: 30, limite: 180 }, objetivo: 'Leve energia da usina até as 3 casas.',
       solucao: [[0, 1], [1, 4], [4, 5], [5, 6]],
       dicas: [
         'Comece na usina (à esquerda) e vá de poste em poste: cada fio vence no máximo ' + VAO + ' m.',
@@ -27,7 +29,7 @@
         'Veja o desenho tracejado: um caminho que acende as 3 casas.',
       ],
       nos: [['u', 36, 70], ['p', 78, 70], ['p', 120, 70], ['p', 162, 70], ['c', 100, 100, 2], ['c', 150, 100, 2], ['c', 200, 100, 2]] },
-    { limite: 330, estrelas: [295, 315], objetivo: 'A usina manda alta tensão: as casas precisam receber energia pelo transformador (T).',
+    { limite: 330, estrelas: [295, 315], tempo: { ouro: 60, limite: 300 }, objetivo: 'A usina manda alta tensão: as casas precisam receber energia pelo transformador (T).',
       solucao: [[0, 1], [1, 2], [2, 5], [5, 6], [2, 3], [3, 7], [7, 8]],
       dicas: [
         'A energia da usina é forte demais para as casas: o caminho até qualquer casa tem que passar pelo transformador (T).',
@@ -35,7 +37,7 @@
         'Veja o desenho tracejado: usina → poste → T, e do T dois ramos com 2 casas cada.',
       ],
       nos: [['u', 36, 70], ['p', 80, 60], ['t', 124, 64], ['p', 160, 70], ['p', 200, 70], ['c', 110, 104, 2], ['c', 150, 104, 2], ['c', 190, 104, 2], ['c', 226, 104, 2]] },
-    { limite: 330, estrelas: [295, 315], objetivo: 'A oficina gasta 5: ela precisa de um caminho só dela, senão o fio queima.',
+    { limite: 330, estrelas: [295, 315], tempo: { ouro: 75, limite: 360 }, objetivo: 'A oficina gasta 5: ela precisa de um caminho só dela, senão o fio queima.',
       solucao: [[0, 1], [1, 2], [2, 3], [2, 4], [4, 6], [6, 7], [7, 8]],
       dicas: [
         'A oficina (o número laranja) gasta 5. Se ela dividir o fio com outra casa, passa de ' + CAP_BT + ' e queima.',
