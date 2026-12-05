@@ -206,15 +206,46 @@
     else { g.fillRect(hx + 2, cy + 7, 1, 1); g.fillRect(hx + 3, cy + 8, 2, 1); g.fillRect(hx + 5, cy + 7, 1, 1); }
 
     contorno(g);
+    cenario(g, t, calado, x0);
+  }
 
-    // nuvenzinha embaixo dos pés (sem contorno escuro, fica macia)
+  /* O jogador do jogo (DL.charFrame, assets/js/engine/sprites.js) com a roupa da Trivento: as poses
+     'wave'/'waveB' e 'danceA'/'danceB' já existem na folha do personagem. Só fica disponível depois que
+     os scripts do jogo carregaram (a tela de instalação abre depois disso); antes, vale o desenho acima. */
+  const ROUPA_TRIVENTO = { shirt: '#fe0178', badge: '#ffffff', lanyard: '#ff7ab8' };
+  let QUADROS = null;
+  function quadrosJogador() {
+    if (QUADROS) return QUADROS;
+    const DL = window.DL;
+    if (!DL || !DL.charFrame || !DL.LOOKS || !DL.LOOKS.player) return null;
+    const L = Object.assign({}, DL.LOOKS.player, ROUPA_TRIVENTO);
+    QUADROS = {};
+    for (const p of ['idle', 'wave', 'waveB', 'danceA', 'danceB']) {
+      QUADROS[p] = DL.charFrame(L, 'down', p, false);
+      QUADROS[p + '-pisca'] = DL.charFrame(L, 'down', p, true);
+    }
+    return QUADROS;
+  }
+  function desenhaJogador(g, t, calado, Q) {
+    g.clearRect(0, 0, MW, MH);
+    const ciclo = calado ? 0 : t % 6, dancando = ciclo > 2.6;
+    const pose = calado ? 'idle' : dancando ? (Math.floor((ciclo - 2.6) / 0.32) % 2 ? 'danceB' : 'danceA') : (Math.floor(t / 0.22) % 2 ? 'waveB' : 'wave');
+    const pisca = !calado && t % 3.2 > 3.06;
+    const img = Q[pose + (pisca ? '-pisca' : '')];
+    // o sprite tem 22x31 com os pés em y=29 (DL.CHAR.AY): os pés ficam em cima da nuvenzinha
+    const ax = (window.DL.CHAR && window.DL.CHAR.AX) || 11, ay = (window.DL.CHAR && window.DL.CHAR.AY) || 29;
+    g.drawImage(img, CX - ax, CHAO - ay - 1);
+    cenario(g, t, calado, CX);
+  }
+
+  // nuvenzinha embaixo dos pés + notinhas da dança / brilhinho do aceno
+  function cenario(g, t, calado, x0) {
+    const ciclo = calado ? 0 : t % 6, dancando = ciclo > 2.6, par = Math.floor((ciclo - 2.6) / 0.32) % 2 === 0;
     for (const [x, r] of NUVEM_PE) {
       g.fillStyle = '#f9c670'; disco(g, x, CHAO + 4, r + 1);
       g.fillStyle = '#fff3c0'; disco(g, x, CHAO + 3, r);
     }
     g.fillStyle = '#e2763a'; g.fillRect(9, CHAO + 7, 39, 1);
-
-    // notinhas musicais dançando / brilhinho do aceno
     if (dancando) {
       const s = (ciclo - 2.6) % 1.2, y = Math.round(14 - s * 8);
       nota(g, par ? 8 : 44, y, '#fff3c0');
@@ -249,7 +280,7 @@
     canvas.width = MW; canvas.height = MH;
     const g = canvas.getContext('2d', { willReadFrequently: true });
     const parado = calmo();
-    return laco((t) => desenhaMascote(g, t, parado));
+    return laco((t) => { const Q = quadrosJogador(); if (Q) desenhaJogador(g, t, parado, Q); else desenhaMascote(g, t, parado); });
   }
 
   window.VentiCeu = { ceu, mascote };
