@@ -26,6 +26,19 @@
    tempo (desempate: menor tempo, depois quem fez primeiro). No ranking geral vale o recorde convertido para
    0 a `pontos` (bruto × pontos ÷ brutoMax); pode jogar de novo para melhorar e só a diferença soma.
 
+   COMO LIGAR UM MINIGAME NOVO AO RANKING (vale para qualquer um, de qualquer curso):
+     1. Uma linha no CATALOGO abaixo: id: { curso, pontos, tipo: 'minigame', duracao, brutoMax }
+          pontos   = quanto vale no ranking geral · brutoMax = maior pontuação possível da partida
+          duracao  = segundos mínimos entre iniciar e registrar (o servidor recusa resultado mais rápido)
+     2. A mesma linha na tabela `desafios`, numa migration nova em supabase/migrations/.
+     3. No jogo: const partida = DL.Desafios.iniciarMinigame(id) no começo da partida e
+        DL.Desafios.registrarMinigame(id, bruto, partida, tempo) no fim (bruto pode ser cumulativo, ex.: estrelas).
+     Minigames feitos na base DL.Minigame (ui/minigame.js) ou na base de engenharia (DL.MiniEng, minigames/comum.js)
+     já fazem o passo 3 sozinhos. O teste tests/minigames-ranking.test.cjs falha se faltar o passo 1 ou 2.
+   Regra: os minigames de um mesmo curso somam no máximo 300 pontos no ranking geral (soma máxima do ranking hoje:
+   3.300 = contas 2.700 + Agronomia 300 + Engenharias 300). A bolsa é calculada só no banco e usa outra conta
+   (contas + a primeira partida de minigame, congelada); o teste tests/minigames-ranking.test.cjs trava o máximo dela.
+
    Bolsa: NÃO existe nada de bolsa no navegador (é surpresa). A faixa de cada jogador é calculada no
    banco, a partir dos pontos (supabase/migrations/20261205010000_desafios_ranking.sql → bolsa_faixas e
    a view bolsas_jogadores).
@@ -56,6 +69,10 @@
   const CATALOGO = {
     // minigames: pontos = quanto vale no ranking geral · brutoMax = pontuação máxima da partida · duracao = mínimo (s)
     agro_drone: { curso: 'agronomia', pontos: 300, tipo: 'minigame', duracao: 15, brutoMax: 800 },
+    // engenharia (Sala 7, base DL.MiniEng): bruto = total de estrelas nas 3 fases (até 9)
+    eng_ponte: { curso: 'engenharias', pontos: 100, tipo: 'minigame', duracao: 3, brutoMax: 9 },
+    eng_cidade: { curso: 'engenharias', pontos: 100, tipo: 'minigame', duracao: 3, brutoMax: 9 },
+    eng_engrenagens: { curso: 'engenharias', pontos: 100, tipo: 'minigame', duracao: 3, brutoMax: 9 },
     // contas
     integral: { curso: 'engenharias', pontos: 200 },
     algebra: { curso: 'engenharias', pontos: 200 },
@@ -300,6 +317,11 @@
       if (!perfilAtual() || !CATALOGO[id] || !(await Backend.pronto())) return null;
       return Backend.iniciarMinigame(id).catch((e) => { console.warn('[Trivento] iniciar_minigame falhou', e); return null; });
     },
+    // quanto um resultado bruto vale no ranking geral (0 se o minigame não estiver no CATALOGO)
+    paraGeral(id, bruto) {
+      const info = CATALOGO[id];
+      return info && info.tipo === 'minigame' ? paraGeral(info, Math.max(0, Math.min(brutoMax(info), bruto))) : 0;
+    },
     recordeJogo(id) {
       const p = perfilAtual();
       return (p && lerJSON(chaveMg(p.id), {})[id]) || null;
@@ -308,7 +330,10 @@
     async registrarMinigame(id, bruto, partida, tempo) {
       const info = CATALOGO[id];
       const p = perfilAtual();
-      if (!info || info.tipo !== 'minigame') return { motivo: 'falha', ganho: 0, recorde: 0 };
+      if (!info || info.tipo !== 'minigame') {
+        console.warn('[Trivento] minigame "' + id + '" não está no CATALOGO de desafios.js: a pontuação não vai para o ranking');
+        return { motivo: 'falha', ganho: 0, recorde: 0 };
+      }
       if (!p) return { motivo: 'sem-perfil', ganho: 0, recorde: 0 };
       bruto = Math.max(0, Math.min(brutoMax(info), Math.round(bruto) || 0));
       tempo = tempo == null || !Number.isFinite(+tempo) ? null : Math.round(Math.max(0, +tempo) * 10) / 10;

@@ -9,8 +9,12 @@
      o progresso  fases vencidas e estrelas no localStorage ('venti-minigames')
      a mesa       a plaquinha com o nome do curso e o objeto em cima da mesa (maquete, lâmpada, engrenagem)
 
+   o ranking    o total de estrelas das 3 fases vale pontos no ranking do jogo (DL.Desafios, desafios.js):
+                o desafio é 'eng_' + id (ou def.desafio) e precisa estar no CATALOGO e numa migration
+                (o teste tests/minigames-ranking.test.cjs avisa se faltar)
+
    Cada minigame se registra com DL.MiniEng.registrar({ id, curso, curto, cor, acao, titulo, conceito, ajuda,
-   fases, criar(api) }); criar devolve { iniciar(fase), atualizar(dt), desenhar(g), toque(tipo, x, y),
+   fases, criar(api), desafio? }); criar devolve { iniciar(fase), atualizar(dt), desenhar(g), toque(tipo, x, y),
    testar(), parar(), material() } e, quando o teste acaba, chama api.fim(ok, uso, mensagem).
 
    Atalho para testar: index.html?minigame=ponte (ou cidade, ou engrenagens). */
@@ -88,6 +92,42 @@
     sincronizado: null, // Promise<boolean>: true quando o Supabase respondeu
   };
   Progresso.sincronizado = sincroniza();
+
+  /* ------------------------------------------------------------------ */
+  /* Ranking do jogo (Trivento): o total de estrelas (0 a 9) vira pontos  */
+  /* no ranking geral, pelo mesmo caminho dos outros minigames            */
+  /* (DL.Desafios.iniciarMinigame / registrarMinigame). Vale o recorde:   */
+  /* só manda quando o total vale mais do que o já salvo.                 */
+  /* ------------------------------------------------------------------ */
+  const desafioDe = (id) => (JOGOS[id] && JOGOS[id].desafio) || ('eng_' + id);
+  const totalEstrelas = (id) => [0, 1, 2].reduce((s, f) => s + Progresso.estrelas(id, f), 0);
+  const partidas = {}; // desafio → { promessa, em }: uma partida aberta no servidor por jogo, até ser usada
+  function garantePartida(id) {
+    const D = DL.Desafios;
+    if (!D) return null;
+    const d = desafioDe(id), p = partidas[d];
+    if (p && Date.now() - p.em < 14 * 60 * 1000) return p.promessa; // o servidor aceita até 15 min
+    partidas[d] = { promessa: D.iniciarMinigame(d), em: Date.now() };
+    return partidas[d].promessa;
+  }
+  let avisouCadastro = false;
+  function pontuar(id, game) {
+    const D = DL.Desafios;
+    if (!D) return Promise.resolve(null);
+    const d = desafioDe(id), total = totalEstrelas(id);
+    if (!total || D.paraGeral(d, total) <= D.recorde(d)) return Promise.resolve(null);
+    const partida = garantePartida(id);
+    delete partidas[d]; // o servidor fecha a partida ao registrar
+    return Promise.resolve(D.registrarMinigame(d, total, partida)).then((r) => {
+      const curso = D.info(d) ? DL.nomeCurso(D.info(d).curso) : '';
+      if (r && r.motivo === 'recorde' && game && game.toast) game.toast('+' + r.ganho + ' pts · ' + curso, 'ok');
+      else if (r && r.motivo === 'sem-perfil' && !avisouCadastro && game && game.toast) {
+        avisouCadastro = true;
+        game.toast('Faça seu cadastro (ranking, tecla R) para as estrelas valerem pontos.', 'ok');
+      }
+      return r;
+    }).catch((e) => { console.warn('[Minigames] não foi para o ranking:', e && e.message); return null; });
+  }
 
   /* ------------------------------------------------------------------ */
   /* Som (Web Audio, curto); respeita o botão de som do jogo             */
@@ -288,6 +328,7 @@
       const erro = A0.jogo.testar();
       if (erro) { SOM.erro(); msg(erro, 'bad'); return; }
       A0.estado = 'testa';
+      garantePartida(A0.def.id); // (se a fase for vencida, o resultado vai para o ranking)
       P.testar.textContent = 'Parar';
       msg('Testando…');
       SOM.clique();
@@ -311,6 +352,7 @@
     if (ok) {
       const est = uso <= f.estrelas[0] ? 3 : uso <= f.estrelas[1] ? 2 : 1;
       Progresso.vence(A0.def.id, A0.fase, est);
+      pontuar(A0.def.id, A0.game);
       P.estrelas.innerHTML = estrelasHtml(est) + '<span>' + (est === 3 ? 'Perfeito: pouco material!' : est === 2 ? 'Muito bom! Dá para gastar menos.' : 'Funcionou! Tente gastar menos material.') + '</span>';
       P.conceito.textContent = A0.def.conceito;
       P.resultado.hidden = false;
@@ -385,6 +427,7 @@
     window.addEventListener('keydown', tecla, true);
     ant = performance.now();
     raf = requestAnimationFrame(quadro);
+    pontuar(id, game); // estrelas de antes do cadastro (ou que não subiram sem rede) entram no ranking agora
     setTimeout(() => { if (P && P.el.classList.contains('is-open')) P.testar.focus({ preventScroll: true }); }, 0);
   }
   function fechar() {
@@ -483,6 +526,8 @@
   DL.MiniEng = {
     LW, LH, Progresso, SOM, DES,
     registrar(def) { JOGOS[def.id] = def; },
+    // ranking (Trivento)
+    desafioDe, totalEstrelas, pontuar,
     jogo: (id) => JOGOS[id],
     abrir,
     fechar,

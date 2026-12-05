@@ -20,6 +20,7 @@
        }
      }
    A pontuação final vale como RECORDE do jogador naquele minigame (pode jogar de novo para melhorar).
+   Para pontuar, o id precisa estar no CATALOGO de desafios.js e numa migration (ver o passo a passo lá).
 
    Minigame com janela própria (várias fases, formulários...): registre DL.Minigames[id] = { titulo, curso, abrir(game), aberto() }
    e cuide da tela e da pontuação nele mesmo (ex.: minigames/agro-drone.js). */

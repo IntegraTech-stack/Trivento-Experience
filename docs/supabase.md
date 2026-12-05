@@ -50,10 +50,20 @@ Migration: `supabase/migrations/20261205010000_desafios_ranking.sql`. Front: `as
 - **Tabelas**: `cursos`, `desafios` (catálogo), `desafios_gabarito` (fechada), `perfis` (só apelido/tipo, leitura pública), `perfis_contato` (fechada: nome, RA, e-mail, WhatsApp), `tentativas` (pontos), `minigame_partidas` (fechada), `minigame_recordes`, `bolsa_faixas` (fechada).
 - **Funções (security definer)**: `criar_perfil`, `responder_desafio` (confere a resposta no servidor, limite de 20/min e 5 erros), `iniciar_minigame` e `registrar_minigame` (confere duração e pontuação máxima; grava o recorde do minigame e o do ranking geral).
 - **Views públicas** (só apelido): `ranking_geral`, `ranking_curso`, `ranking_minigames`.
-- **Bolsa** (surpresa: nada no front): só visitantes; faixas em `bolsa_faixas` (600/1200/2000 pts → 10/20/30%). A equipe vê contato + pontos + bolsa na view `bolsas_jogadores` (painel do Supabase ou service role).
+- **Bolsa** (surpresa: nada no front): só visitantes; faixas em `bolsa_faixas`: 0 a 1.199 pontos → 10% (todo visitante cadastrado tem a mínima, mesmo com 0), 1.200 → 20%, 2.000 → 30% (migration `20261205040000_bolsa_minima.sql`). O time de marketing decide, pela lista, para quem mandar mensagem. A nota de bolsa é **contas + a primeira partida de minigame que o jogador terminou, congelada** (tabela fechada `bolsa_minigame`, gravada por gatilho em `minigame_partidas`; migration `20261205030000_bolsa_primeiro_minigame.sql`). Os outros minigames, e repetir o primeiro, valem só no ranking do jogo. Máximo da nota de bolsa: 3.000. A equipe vê contato, `pontos_bolsa`, `bolsa_percentual`, qual minigame contou e os pontos do ranking na view `bolsas_jogadores` (painel do Supabase ou service role).
 - **Offline**: sem `DL.Supa`, tudo segue no `localStorage` (ranking do aparelho).
 
-Testes: `node tests/desafios.test.cjs`, `node tests/perfil.test.cjs`, `node tests/agro-drone.test.cjs`.
+### Ligar um minigame ao ranking (todos os minigames, daqui para frente)
+
+1. Uma linha no `CATALOGO` de `assets/js/desafios.js`: `id: { curso, pontos, tipo: 'minigame', duracao, brutoMax }` (`pontos` = quanto vale no ranking geral; `brutoMax` = maior pontuação da partida; `duracao` = segundos mínimos entre iniciar e registrar).
+2. A mesma linha em `public.desafios`, numa **migration nova** (versão diferente de todas as outras).
+3. No jogo: `DL.Desafios.iniciarMinigame(id)` no começo e `DL.Desafios.registrarMinigame(id, bruto, partida, tempo)` no fim. Vale o recorde (só a diferença soma). Quem usa a base `DL.Minigame` (`ui/minigame.js`) ou a base de engenharia `DL.MiniEng` (`minigames/comum.js`, desafio `eng_<id>`, bruto = total de estrelas) já faz isso sozinho.
+
+Regra de pontos: os minigames de um curso somam no máximo 300 no ranking geral (ranking até **3.300**: contas 2.700 + Agronomia 300 + Engenharias 3 × 100). Para a bolsa só conta a primeira partida de minigame (nota máxima de bolsa **3.000**); as faixas são absolutas, revise `bolsa_faixas` se esse máximo mudar.
+
+`node tests/minigames-ranking.test.cjs` falha se um minigame do código não estiver no CATALOGO ou numa migration, se os números divergirem, se duas migrations tiverem a mesma versão ou se a nota máxima de bolsa mudar sem atualizar o teste.
+
+Testes: `node tests/desafios.test.cjs`, `node tests/perfil.test.cjs`, `node tests/agro-drone.test.cjs`, `node tests/minigames-ranking.test.cjs`.
 
 ## Desenvolvimento local
 
