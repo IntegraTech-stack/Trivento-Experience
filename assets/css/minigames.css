@@ -96,3 +96,5 @@ body:has(.mg.is-open) .touch-controls, body:has(.mg.is-open) .keys, body:has(.mg
 .menu-on .mg-xp, .in-cutscene .mg-xp, .map-fade .mg-xp, body:has(.loading:not([hidden])) .mg-xp { display: none; }
 @media (max-width: 640px), (pointer: coarse) { .mg-xp { top: 12px; right: 12px; } body:has(.panel.is-open) .mg-xp { display: none; } }
 @media (max-width: 720px) { .mg__status { padding: 6px 10px 0; } .mg__relogio { font-size: 16px; } }
+/* (guia da última dica da ponte) o material da próxima viga pisca na barrinha */
+.mg__peca.is-sugere { border-color: #ffd23a; animation: mg-pulsa 1s ease-in-out infinite; }

@@ -65,29 +65,36 @@
       dicas: [
         'Só a estrada entorta e quebra no meio: ela precisa de apoio por cima ou por baixo.',
         'A madeira é barata e aguenta o carro: monte triângulos de madeira ligando a estrada a pontos mais altos (ou aos apoios de baixo, nos barrancos).',
-        'Veja o desenho tracejado: estrada embaixo e uma treliça de madeira. Copie e depois tente gastar menos.',
+        'Siga o desenho tracejado, uma viga de cada vez: a que pisca é a próxima, e ela já entra com o material certo. As que você acerta somem do desenho.',
       ] },
-    { xL: 70, xR: 170, veiculo: 'carro', orcamento: 2600, sobra: [400, 150], tempo: { ouro: 75, limite: 360 },
+    { xL: 70, xR: 170, veiculo: 'carro', orcamento: 2800, sobra: [400, 200], tempo: { ouro: 75, limite: 360 },
       objetivo: 'Vão maior: o carro precisa chegar do outro lado.',
-      solucao: pratt(70, 170, 30),
+      solucao: warren(70, 170, 30),
       dicas: [
         'Vão maior, forças maiores. No teste, a viga fica amarela e depois vermelha quando chega perto do limite do material.',
         'Uma treliça mais alta (pontos 20 ou 30 acima da estrada) divide melhor o peso. Se uma madeira quebrar, troque só ela por aço: escolha Aço e toque na viga.',
-        'Veja o desenho tracejado: uma treliça de madeira de 30 de altura que aguenta o carro.',
+        'Siga o desenho tracejado (zigue-zague de madeira de 30 de altura), uma viga de cada vez: a que pisca é a próxima, já com o material certo.',
       ] },
-    { xL: 70, xR: 170, veiculo: 'caminhao', orcamento: 4400, sobra: [500, 200], tempo: { ouro: 120, limite: 480 },
+    { xL: 70, xR: 170, veiculo: 'caminhao', orcamento: 4600, sobra: [400, 200], tempo: { ouro: 120, limite: 480 },
       objetivo: 'Agora passa um caminhão, bem mais pesado: misture aço e madeira sem estourar o orçamento.',
       solucao: null, // (preenchida logo abaixo, depois de ver quais vigas mais sofrem)
       dicas: [
         'O caminhão é pesado demais para uma ponte só de madeira, e uma ponte só de aço não cabe no orçamento.',
         'Monte tudo de madeira e teste: veja quais vigas ficam vermelhas e quebram. Troque só essas por aço (escolha Aço e toque na viga).',
-        'Veja o desenho tracejado: treliça de 30 de altura com escoras nos apoios de baixo; aço (azul) só onde a força é maior.',
+        'Siga o desenho tracejado, uma viga de cada vez: a que pisca é a próxima, já com o material certo (azul = aço, só onde a força é maior).',
       ] },
   ];
-  // fase difícil: treliça de 30 com escoras; aço só nas 7 vigas que passam da força da madeira com o caminhão
-  // (medido: banzo de cima, as diagonais do meio e as escoras). R$ 3.800: 3 estrelas.
-  const ACO_F3 = ['90,56,110,56', '110,56,130,56', '130,56,150,56', '90,56,110,86', '150,56,130,86', '70,106,90,86', '170,106,150,86'];
-  FASES[2].solucao = comAco(pratt(70, 170, 30).concat([[70, ROAD + 20, 90, ROAD], [170, ROAD + 20, 150, ROAD]]), (v) => ACO_F3.indexOf(v.slice(0, 4).join(',')) >= 0);
+  // fase difícil: zigue-zague de 30 com escoras; aço só nas 8 vigas que passam da força da madeira com o
+  // caminhão (medido: as diagonais e o banzo de cima do meio, e as escoras). R$ 4.200: 3 estrelas.
+  const ACO_F3 = ['90,86,100,56', '100,56,110,86', '100,56,120,56', '120,56,140,56', '130,86,140,56', '140,56,150,86', '70,106,90,86', '170,106,150,86'];
+  FASES[2].solucao = comAco(warren(70, 170, 30, true), (v) => ACO_F3.indexOf(v.slice(0, 4).join(',')) >= 0);
+  // (conferência) a solução de cada dica tem que dar para montar de verdade: vigas de até MAXV px, nos pontos
+  // da grade, e estrada só na linha do chão. Uma solução impossível de montar deixaria a última dica inútil.
+  FASES.forEach((f, i) => f.solucao.forEach((v) => {
+    const L = Math.hypot(v[2] - v[0], v[3] - v[1]), m = matPadrao(v);
+    if (L > MAXV + 0.01 || (m === 'estrada' && (v[1] !== ROAD || v[3] !== ROAD)) || [v[0], v[2]].some((x) => x < f.xL || x > f.xR || x % GRADE))
+      console.error('ponte.js: a solução da dica da fase ' + (i + 1) + ' tem uma viga que não dá para montar:', v);
+  }));
   for (const f of FASES) f.estrelas = [f.orcamento - f.sobra[0], f.orcamento - f.sobra[1]]; // (o comum conta as estrelas pelo gasto)
 
   M.registrar({
@@ -122,11 +129,13 @@
         const m = MATERIAIS[k], el = document.createElement('button');
         el.type = 'button';
         el.className = 'mg__peca' + (mat === k ? ' is-sel' : '');
+        el.dataset.mat = k;
         el.setAttribute('aria-pressed', String(mat === k));
         el.innerHTML = '<i class="mg__amostra" style="background:' + m.cor + ';border-color:' + m.claro + '"></i>' + m.nome + ' <b>R$ ' + m.preco + '</b>';
         el.onclick = () => { mat = k; api.SOM.clique(); paleta(); api.msg(k === 'estrada' ? 'Estrada: só na linha do chão, ligando um barranco ao outro. É por onde o carro passa.' : k === 'aco' ? 'Aço: aguenta muito, mas custa caro. Use onde a ponte mais sofre.' : 'Madeira: barata, mas aguenta pouco.'); };
         b.appendChild(el);
       }
+      ultimaSug = undefined; // (o desenho volta a marcar o material sugerido)
     }
     function material() {
       const n = (k) => vigas.filter((v) => v.mat === k).length;
@@ -174,6 +183,9 @@
           if (gx === de.x && gy === de.y) return;
           let para = achaNo(gx, gy), novo = false;
           if (para < 0) { nos.push({ x: gx, y: gy, fixo: false }); para = nos.length - 1; novo = true; }
+          // (com o guia da última dica) uma viga do desenho já entra com o material certo
+          const gd = guia(), doDesenho = gd && gd.falta.find((f) => f.k === chave(de.x, de.y, gx, gy));
+          if (doDesenho && doDesenho.mt !== mat) { mat = doDesenho.mt; paleta(); }
           const erro = poeViga(nos.indexOf(de), para);
           if (erro) {
             if (novo) nos.pop();
@@ -192,7 +204,34 @@
         tocouViga = null;
       }
     }
+    /* A última dica vira um guia: o desenho da solução, e a próxima viga (que começa num ponto que já existe)
+       piscando com o nome do material. Arrastar uma viga do desenho já usa o material certo dela. */
+    const chave = (x1, y1, x2, y2) => (x1 < x2 || (x1 === x2 && y1 <= y2) ? [x1, y1, x2, y2] : [x2, y2, x1, y1]).join(',');
+    function guia() {
+      if (!mostraSolucao || !F.solucao) return null;
+      const feitas = new Map();
+      for (const v of vigas) { const a = nos[v.a], b = nos[v.b]; feitas.set(chave(a.x, a.y, b.x, b.y), v.mat); }
+      const falta = [];
+      for (const v of F.solucao) { const k = chave(v[0], v[1], v[2], v[3]), mt = matPadrao(v); if (feitas.get(k) !== mt) falta.push({ v, mt, k, errada: feitas.has(k) }); }
+      // a próxima: primeiro a estrada (da esquerda para a direita), depois o resto, sempre saindo de um ponto que já existe
+      const existe = (x, y) => achaNo(x, y) >= 0;
+      const pode = falta.filter((f) => f.errada || existe(f.v[0], f.v[1]) || existe(f.v[2], f.v[3]));
+      pode.sort((p, q) => (p.mt === 'estrada' ? 0 : 1) - (q.mt === 'estrada' ? 0 : 1) || Math.min(p.v[0], p.v[2]) - Math.min(q.v[0], q.v[2]) || Math.max(p.v[1], p.v[3]) - Math.max(q.v[1], q.v[3]));
+      let prox = pode[0] || null;
+      if (prox && !prox.errada && !existe(prox.v[0], prox.v[1])) prox = Object.assign({}, prox, { v: [prox.v[2], prox.v[3], prox.v[0], prox.v[1]] }); // começa na ponta que existe
+      return { falta, prox };
+    }
+    function msgGuia() {
+      const g = guia();
+      if (!g) return false;
+      if (custo() > F.orcamento) return false;
+      if (!g.falta.length) api.msg('Pronto: a ponte do desenho está montada. Toque em Testar!', 'ok');
+      else if (g.prox && g.prox.errada) api.msg('Troque a viga que pisca por ' + MATERIAIS[g.prox.mt].nome.toLowerCase() + ': escolha ' + MATERIAIS[g.prox.mt].nome + ' e toque nela. Faltam ' + g.falta.length + '.');
+      else if (g.prox) api.msg('Próxima: ' + MATERIAIS[g.prox.mt].nome.toLowerCase() + ', arrastando do ponto que pisca até o fim da linha que pisca. Faltam ' + g.falta.length + '.');
+      return true;
+    }
     function avisaOrcamento(texto) {
+      if (!texto && msgGuia()) return;
       if (custo() > F.orcamento) api.msg('Passou do orçamento em R$ ' + fmt(custo() - F.orcamento) + '. Tire ou troque alguma viga.', 'bad');
       else api.msg(texto || F.objetivo);
     }
@@ -294,7 +333,7 @@
     function parar() { sim = null; }
 
     /* --- o desenho --- */
-    let tempo = 0;
+    let tempo = 0, ultimaSug;
     function desenhaViga(g, a, b, m, s, quebrada) {
       if (quebrada) return;
       const M2 = MATERIAIS[m];
@@ -308,7 +347,21 @@
       // os pontos da grade onde dá para pôr vigas (só montando)
       if (!sim) for (let x = F.xL; x <= F.xR; x += GRADE) for (let y = ROAD - 40; y <= ROAD + 20; y += GRADE) R(g, x, y, 1, 1, 'rgba(255,255,255,0.28)');
       // a última dica: a solução tracejada por baixo, na cor de cada material (só montando)
-      if (!sim && mostraSolucao) for (const v of F.solucao) tracejado(g, v[0], v[1], v[2], v[3], { madeira: 'rgba(255,214,150,0.85)', aco: 'rgba(170,200,255,0.95)', estrada: 'rgba(255,255,255,0.7)' }[matPadrao(v)]);
+      const gd = !sim ? guia() : null;
+      if (gd) {
+        for (const f of gd.falta) tracejado(g, f.v[0], f.v[1], f.v[2], f.v[3], COR_GUIA[f.mt]);
+        const p = gd.prox, pisca = (tempo * 2.4) % 1 < 0.6;
+        if (p) {
+          const v = p.v, c = COR_GUIA[p.mt];
+          if (pisca) { linha(g, v[0], v[1], v[2], v[3], 'rgba(20,22,30,0.7)', 3); linha(g, v[0], v[1], v[2], v[3], c, 1); }
+          R(g, v[0] - 3, v[1] - 3, 7, 7, pisca ? '#ffe08a' : 'rgba(255,224,138,0.35)'); R(g, v[0] - 2, v[1] - 2, 5, 5, '#1d2026'); R(g, v[0] - 1, v[1] - 1, 3, 3, '#ffe08a');
+          const nm = MATERIAIS[p.mt].nome.toUpperCase(), mx = Math.round((v[0] + v[2]) / 2 - txtW(nm) / 2), my = Math.min(v[1], v[3]) - 10;
+          R(g, mx - 2, my - 3, txtW(nm) + 4, 9, 'rgba(20,22,30,0.8)'); txt(g, nm, mx, my, c);
+        }
+      }
+      // a barrinha: o material da próxima viga do guia pisca
+      const sug = gd && gd.prox ? gd.prox.mt : null;
+      if (sug !== ultimaSug) { ultimaSug = sug; for (const b of api.barra.querySelectorAll('.mg__peca')) b.classList.toggle('is-sugere', !!sug && b.dataset.mat === sug && b.dataset.mat !== mat); }
       // as vigas, na cor do material (no teste, vão ficando vermelhas com o esforço)
       const ns = sim ? sim.ns : nos;
       if (sim) for (const v of sim.vs) desenhaViga(g, ns[v.a], ns[v.b], v.mat, v.s, v.quebrada);
@@ -373,19 +426,24 @@
       }
       g.restore();
     }
-    function dica(n, total) { mostraSolucao = n >= total && total > 0; }
+    function dica(n, total) { mostraSolucao = n >= total && total > 0; if (mostraSolucao) msgGuia(); }
     return { iniciar, atualizar, desenhar, toque, testar, parar, material, medidor, podeTestar, dica, retomar: paleta, sempre: true,
       // (para os testes) monta uma ponte de uma lista de vigas [x1, y1, x2, y2, material?]
       _monta(lista) { iniciar(0, F); for (const v of lista) { const [x1, y1, x2, y2] = v; let a = achaNo(x1, y1); if (a < 0) { nos.push({ x: x1, y: y1 }); a = nos.length - 1; } let b = achaNo(x2, y2); if (b < 0) { nos.push({ x: x2, y: y2 }); b = nos.length - 1; } vigas.push({ a, b, mat: matPadrao(v) }); } return custo(); },
-      _sim: () => sim, _mat: () => MATERIAIS };
+      _sim: () => sim, _mat: () => MATERIAIS, _guia: () => guia() };
   }
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  // linha tracejada de pixels (2 acesos, 2 apagados)
+  // a cor de cada material no guia (bem visível no céu claro e na água)
+  const COR_GUIA = { madeira: '#ffb35a', aco: '#7fc0ff', estrada: '#ffffff' };
+  // linha tracejada de pixels com contorno escuro (3 acesos, 2 apagados)
   function tracejado(g, x0, y0, x1, y1, cor) {
-    const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0)));
+    const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0))), pts = [];
+    for (let i = 0; i <= n; i++) if (i % 5 < 3) pts.push([Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n)]);
+    g.fillStyle = 'rgba(20,22,30,0.55)';
+    for (const [x, y] of pts) g.fillRect(x - 1, y - 1, 3, 3);
     g.fillStyle = cor;
-    for (let i = 0; i <= n; i++) if (i % 4 < 2) g.fillRect(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), 1, 1);
+    for (const [x, y] of pts) g.fillRect(x, y, 1, 1);
   }
   const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   function distSeg(px, py, ax, ay, bx, by) {
