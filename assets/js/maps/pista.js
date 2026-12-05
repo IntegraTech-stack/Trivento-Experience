@@ -291,23 +291,25 @@
   // o avião (o sprite pronto do aeroporto, deslocado) e as luzes dele
   // (no chão é um item como os outros; no ar é desenhado no overlay, por cima de tudo: em isométrico um avião
   // alto cai na tela em cima do que está atrás, e não pode parecer que está atrás do caminhão)
-  const NO_AR = 6;
+  const NO_AR = 6, RECOLHE = 26; // (a partir de RECOLHE px de altura o trem de pouso está recolhido)
   function desenhaAviao(g, sc, e) {
     if (e && S.av.z > NO_AR) return null;
-    const ap = AP(), s = PR.aviao, { dx, dy, z } = S.av, t = S.t;
+    const ap = AP(), { dx, dy, z } = S.av, t = S.t, s = z > RECOLHE && PR.aviaoSobe ? PR.aviaoSobe : PR.aviao; // (no ar o trem recolhe)
     // no ar, o nariz sobe um pouco (gira o desenho em volta do meio do avião)
     const ang = -0.11 * smooth(0, 90, z), cx = IX(246 + dx, ap.AV.yc + dy), cy = IY(246 + dx, ap.AV.yc + dy, z + 45);
     g.save();
     K.isoT(g, sc);
     if (ang) { g.translate(cx, cy); g.rotate(ang); g.translate(-cx, -cy); }
-    g.drawImage(s.c, Math.round(s.X0 + dx - dy), Math.round(s.Y0 + (dx + dy) / 2 - z));
+    const X = Math.round(s.X0 + dx - dy), Y = Math.round(s.Y0 + (dx + dy) / 2 - z);
+    g.drawImage(s.c, X, Y);
+    if (ap.vivo) ap.vivo(g, s, X, Y, t); // as pás dos motores girando
     g.globalCompositeOperation = 'lighter';
     const P = (x, y, zz) => [x + dx, y + dy, zz + z];
     const luz = (p, cor, r, a) => brilho(g, p[0], p[1], p[2], cor, r, a);
     const AV = ap.AV, yc = AV.yc;
-    if ((t % 1.1) < 0.14) { luz(P(250, yc, AV.zt + 2), 'vermelha', 9); luz(P(250, yc, AV.zb - 1), 'vermelha', 7); } // o beacon
-    luz(P(206, yc + 138, 34), 'verde', 5, 0.9); luz(P(206, yc - 138, 34), 'vermelha', 5, 0.9);              // navegação
-    if ((t % 1.4) < 0.07) { luz(P(204, yc + 138, 34), 'branca', 10); luz(P(204, yc - 138, 34), 'branca', 10); } // strobe
+    if ((t % 1.1) < 0.14) { luz(P(250, yc, AV.zt + 2), 'vermelha', 9); luz(P(250, yc, 18), 'vermelha', 7); } // o beacon
+    luz(P(229, yc + 137, 35), 'vermelha', 5, 0.9); luz(P(229, yc - 137, 35), 'verde', 5, 0.9);             // navegação (vermelha na asa esquerda)
+    if ((t % 1.4) < 0.07) { luz(P(206, yc + 137, 35), 'branca', 10); luz(P(206, yc - 137, 35), 'branca', 10); } // strobe
     if (S.plano === 2) luz(P(AV.xn - 4, yc, AV.zb + 6), 'branca', 12, 0.8);                                    // farol de pouso
     g.restore();
     return null;
@@ -361,7 +363,7 @@
     if (PR) return PR;
     const ap = AP();
     PR = { hangar: fazHangar(), torre: fazTorre(), caminhao: fazCaminhao(), placas: fazPlacas(), papi: fazPapi(), sigame: fazSigaMe(),
-      aviao: ap.fazAviao(), sombra: ap.fazSombraAviao(), trator: ap.fazTrator() };
+      aviao: ap.fazAviao(), aviaoSobe: ap.fazAviao({ trem: 0 }), sombra: ap.fazSombraAviao(), trator: ap.fazTrator() };
     CONES.forEach(([x, y], i) => (PR['cone' + i] = ap.fazCone(x, y)));
     return PR;
   }

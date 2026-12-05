@@ -1,5 +1,5 @@
 /* Venti Experience — o VOO (só se assiste, botão "Pular"), entre o aeroporto e o filme do lago.
-   O avião da Trivento Educação (branco, nome rosa, logo na cauda), visto de lado, voa para a direita no
+   O avião da Trivento Educação (o mesmo modelo do aeroporto e da pista: aeroporto-aviao.js), visto de lado, voa para a direita no
    céu de pôr do sol do menu, com as MESMAS nuvens (ui/menu.js: DL.CeuMenu). No fim ele desce e afunda no
    mar de nuvens douradas; a tela escurece e começa o filme do lago (lago.js), que abre justamente com
    nuvens se abrindo sobre Canaã dos Carajás: o "pouso".
@@ -8,77 +8,20 @@
    e as nuvens são pintados UMA vez e cada quadro é só drawImage. */
 (function () {
   'use strict';
-  const DL = window.DL, R = DL.R, A = DL.Arte;
+  const DL = window.DL;
   const $ = (id) => document.getElementById(id);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const lerp = (a, b, k) => a + (b - a) * k;
   const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-  const ROSA = '#fe0178', ROSA_ESC = '#b3004f';
 
   // linha do tempo (segundos)
   const TL = { legenda: 0.6, desce: [5.6, 9.4], cobre: [8.0, 9.2], preto: [9.1, 9.7], fim: 9.75 };
   const HV = 360;
 
   /* ------------------------------------------------------------------ */
-  /* O avião de lado (virado para a direita), pintado uma vez             */
+  /* O avião de lado (virado para a direita): o mesmo modelo do aeroporto e da pista (aeroporto-aviao.js), */
+  /* pintado uma vez num canvas 186 × 72 com o eixo do corpo em y = 40                                     */
   /* ------------------------------------------------------------------ */
-  function fazAviao() {
-    const w = 186, h = 72, c = DL.mk(w, h), g = c.getContext('2d');
-    const BR = '#f6f7fa', MEIO = '#e8ebf0', BARRIGA = '#c9ced8', SOMBRA = '#aab1bd', CONT = '#1e1630';
-    const cy = 40;                       // o eixo do corpo
-    // o corpo: de x 16 a 156, 16 px de altura, nariz arredondado e a cauda subindo
-    const topo = (x) => (x < 44 ? cy - 8 + Math.round((44 - x) * 0.1) : x > 150 ? cy - 8 + Math.round(((x - 150) * (x - 150)) / 10) : cy - 8);
-    const base = (x) => (x < 46 ? cy + 8 - Math.round(((46 - x) / 30) * 9) : x > 148 ? cy + 8 - Math.round(((x - 148) * (x - 148)) / 14) : cy + 8);
-    const mask = new Uint8Array(w * h);
-    for (let x = 14; x <= 166; x++) { const a = topo(x), b = base(x); if (b <= a) continue; for (let y = a; y < b; y++) mask[y * w + x] = 1; }
-    // a deriva (vertical), o estabilizador e a asa do lado de cá
-    const poly = (pts, cor, m) => {
-      g.fillStyle = cor; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fill();
-      if (m) { const d = g.getImageData(0, 0, w, h).data; for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] > 0) mask[i] = 1; }
-    };
-    // contorno: pinta uma vez a máscara toda em escuro, um pixel maior (fica a borda)
-    const fin = [[16, cy - 7], [8, 6], [26, 6], [46, cy - 8]];
-    const estab = [[8, cy - 6], [36, cy - 6], [34, cy - 3], [10, cy - 3]];
-    const asa = [[84, cy + 4], [118, cy + 4], [86, cy + 15], [68, cy + 15]];
-    const motor = [[86, cy + 8], [112, cy + 8], [114, cy + 11], [112, cy + 15], [86, cy + 15], [84, cy + 11]];
-    const tmp = DL.mk(w, h), tg = tmp.getContext('2d');
-    const fill = (pts) => { tg.beginPath(); pts.forEach((p, i) => (i ? tg.lineTo(p[0], p[1]) : tg.moveTo(p[0], p[1]))); tg.closePath(); tg.fill(); };
-    tg.fillStyle = '#000';
-    for (let i = 0; i < w * h; i++) if (mask[i]) tg.fillRect(i % w, Math.floor(i / w), 1, 1);
-    [fin, estab, asa, motor].forEach(fill);
-    const sil = tg.getImageData(0, 0, w, h).data, S = (x, y) => x >= 0 && y >= 0 && x < w && y < h && sil[(y * w + x) * 4 + 3] > 0;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!S(x, y) && (S(x - 1, y) || S(x + 1, y) || S(x, y - 1) || S(x, y + 1))) R(g, x, y, 1, 1, CONT);
-    // a deriva com o logo e a ponta rosa
-    poly(fin, BR);
-    for (let y = 6; y < 10; y++) for (let x = 0; x < w; x++) if (S(x, y) && x < 30) R(g, x, y, 1, 1, ROSA);
-    if (DL.logoTrivento) DL.logoTrivento(g, 22, 22, 7); // (o logo é desenhado em aeroporto.js)
-    poly(estab, MEIO);
-    R(g, 10, cy - 4, 24, 1, SOMBRA);
-    // o corpo, em faixas: topo claro, meio, barriga na sombra (pontilhado na passagem)
-    for (let x = 14; x <= 166; x++) {
-      const a = topo(x), b = base(x);
-      for (let y = a; y < b; y++) {
-        const k = (y - a) / Math.max(1, b - a);
-        let cor = k < 0.18 ? '#ffffff' : k < 0.55 ? BR : k < 0.72 ? MEIO : k < 0.8 ? ((x + y) % 2 ? MEIO : BARRIGA) : BARRIGA;
-        if (k > 0.92) cor = SOMBRA;
-        R(g, x, y, 1, 1, cor);
-      }
-    }
-    // janelas, o nome em rosa, portas, a faixa rosa e o para-brisa
-    for (let x = 52; x < 146; x += 4) { if (x > 134 && x < 142) continue; R(g, x, cy - 6, 2, 2, '#2b3446'); R(g, x, cy - 6, 1, 1, '#56627a'); }
-    A.text(g, 'TRIVENTO EDUCAÇÃO', 54, cy - 1, 1, ROSA);
-    for (const [dx, dw] of [[137, 5], [30, 5]]) { R(g, dx, cy - 7, dw, 1, '#c3c8d1'); R(g, dx, cy - 7, 1, 13, '#c3c8d1'); R(g, dx + dw, cy - 7, 1, 13, '#c3c8d1'); }
-    for (let x = 20; x < 160; x++) { const b = base(x); if (b - topo(x) > 8) R(g, x, Math.min(cy + 6, b - 2), 1, 1, ROSA); }
-    R(g, 152, cy - 5, 6, 2, '#2b3446'); R(g, 158, cy - 4, 2, 2, '#2b3446'); R(g, 152, cy - 5, 2, 1, '#8fa0bd');
-    // a asa e o motor (do lado de cá, na frente do corpo)
-    poly(asa, '#d5dae2');
-    g.fillStyle = '#c3c9d3'; g.fillRect(84, cy + 4, 34, 1);
-    R(g, 70, cy + 14, 16, 1, '#b9c0c9');
-    poly(motor, '#e9ecf1');
-    R(g, 86, cy + 13, 26, 2, '#c9ced8'); R(g, 88, cy + 11, 22, 1, ROSA);
-    R(g, 112, cy + 9, 2, 5, '#23272e'); R(g, 84, cy + 10, 2, 3, '#9aa3b0');
-    return c;
-  }
+  const fazAviao = () => DL.AviaoModelo.lado({ trem: 0 });
 
   /* ------------------------------------------------------------------ */
   /* Céu e nuvens (as do menu)                                           */
@@ -157,8 +100,9 @@
     g.rotate(ang);
     g.drawImage(V.aviao, -V.aviao.width / 2, -40);
     // o beacon vermelho e o strobe branco
-    if (t % 1.1 < 0.12) { g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,70,70,0.9)'; g.fillRect(-4, -11, 3, 2); g.fillStyle = 'rgba(255,70,70,0.35)'; g.fillRect(-6, -13, 7, 6); }
-    if (t % 1.5 < 0.06) { g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,255,255,0.95)'; g.fillRect(-27, 13, 3, 2); }
+    const lz = V.aviao.luzes || { beacon: [-1, -9], strobe: [-15, 12] }, bx = lz.beacon[0], by = lz.beacon[1], sx = lz.strobe[0], sy = lz.strobe[1];
+    if (t % 1.1 < 0.12) { g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,70,70,0.9)'; g.fillRect(bx - 1, by - 1, 3, 2); g.fillStyle = 'rgba(255,70,70,0.35)'; g.fillRect(bx - 3, by - 3, 7, 6); }
+    if (t % 1.5 < 0.06) { g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,255,255,0.95)'; g.fillRect(sx - 1, sy - 1, 3, 2); }
     g.restore();
     g.globalCompositeOperation = 'source-over';
     // o mar de nuvens: o fundo dourado dele sobe com a câmera e cobre o avião no fim

@@ -1,8 +1,9 @@
-/* Venti Experience — o AEROPORTO (o novo começo do jogo), à tarde. Só o saguão: fora dele, o céu da tarde
-   (como a faculdade, que flutua no escuro).
-   O jogador anda pelo saguão (parte jogável), faz o check-in no balcão da Trivento Educação, escolhe o
-   destino num mapa do Brasil (acendem as unidades liberadas em DL.Progresso: no começo só Canaã dos
-   Carajás) e compra a passagem. Toca o aviso de embarque; ele vai ao Portão 1 e aperta E: cena curta de
+/* Venti Experience — o AEROPORTO (o novo começo do jogo), à tarde.
+   Duas salas: a SALA DE LAZER (a entrada, à direita: porta automática com a marquise AEROPORTO, café,
+   lanchonete, mesinhas e sofás; aeroporto-lazer.js) e, pela passagem larga na parede de vidro, a SALA DO
+   CHECK-IN (o saguão de sempre). Fora das salas, o céu da tarde em degradê. O jogador começa na calçada, entra, anda pelas salas (parte jogável), faz o check-in no balcão da Trivento Educação (ou num totem),
+   escolhe o destino no painel de passagens (aeroporto-passagens.js: a rota com todas as unidades; acendem
+   as liberadas em DL.Progresso que têm voo, no começo só Canaã dos Carajás), o assento, e compra a passagem. Toca o aviso de embarque; ele vai ao Portão 1 e aperta E: cena curta de
    perto (barras de cinema, sem controle), ele passa pela porta de vidro, a tela escurece e vai para a pista.
 
    O saguão tem vida: o painel de partidas com letras que viram (split-flap) e relógio andando, a fila que
@@ -13,7 +14,8 @@
    Tudo desenhado por código, sem imagens, no estilo do DataLab. O avião e as peças de pátio (fazAviao,
    fazSombraAviao, fazTrator, fazCone, fazGerador) ficam aqui e saem em DL.Aeroporto para a pista (pista.js).
 
-   Letras do mapa: H saguão · F vidraça · U porta de vidro · Y borda (fora do saguão)
+   Letras do mapa: H chão (saguão, sala de lazer, passagem, porta de entrada e calçada) · F vidraça ·
+   U porta de vidro (Portão 1) · Y borda (fora)
    (letras que nenhum outro mapa usa: DL.FLOORS e DL.SOLID_TILES são de todos os mapas. A borda era
    Z, mas a rua já usa Z; se uma letra daqui já estiver registrada, aparece um aviso no console.)
 
@@ -45,20 +47,30 @@
   /* ------------------------------------------------------------------ */
   /* Layout (tiles de 16 px)                                             */
   /* ------------------------------------------------------------------ */
-  const W = 30, H = 19;                            // só o saguão (e as vidraças da frente e da direita)
-  const SALAO = { x0: 1, y0: 2, x1: 29, y1: 18 };  // o saguão: x 1..28, y 2..17
+  const W = 52, H = 19;                            // as duas salas, a calçada da entrada e as vidraças
+  const SALAO = { x0: 1, y0: 2, x1: 29, y1: 18 };  // a sala do check-in (o saguão de sempre): x 1..28, y 2..17
+  const LAZER = { x0: 30, x1: 48 };                // a sala de lazer: x 30..47 (a parede de vidro entre as salas é a coluna 29)
+  const PASSA = { y0: 7, y1: 12 };                 // a passagem larga entre as salas (linhas 7..11 da coluna 29)
+  const PORTA_L = { y0: 9, y1: 11 };               // a porta automática da entrada, na vidraça da direita (coluna 48)
+  const CALCADA = { x0: 49, x1: 52, y0: 3, y1: 17 }; // a calçada lá fora (dá para andar), embaixo da marquise
   const PORTAO = { x0: 24, x1: 26 };               // o vão do Portão 1 na vidraça de baixo (tiles 24 e 25)
-  const ENTRADA = { x0: 4, x1: 6 };                // a porta de entrada do saguão (tiles 4 e 5), por onde chega gente
-  const VY = SALAO.y1 * T, VX = SALAO.x1 * T;      // a linha da vidraça de baixo (y) e a da direita (x)
+  const VY = SALAO.y1 * T, VX = SALAO.x1 * T;      // a linha da vidraça de baixo (y) e a da parede de vidro entre as salas (x)
+  const VX2 = LAZER.x1 * T;                        // a vidraça da frente da sala de lazer (a da entrada)
   const HP = 76;                                   // a altura das paredes do fundo (o saguão é alto)
   const HV = 34;                                   // a altura da vidraça da frente (cortada, como na faculdade)
-  const PORTA_X = { portao: PORTAO.x0 * T, entrada: ENTRADA.x0 * T }; // onde começa cada porta de vidro (px)
+  const PORTA_X = { portao: PORTAO.x0 * T };       // onde começa a porta de vidro do Portão 1 (px)
+  const LZ = { x0: VX, x1: VX2, y0: SALAO.y0 * T, y1: VY, passa: [PASSA.y0 * T, PASSA.y1 * T], porta: [PORTA_L.y0 * T, PORTA_L.y1 * T] };
   function letra(tx, ty) {
     if (tx < 0 || ty < 0 || tx >= W || ty >= H) return 'Y';
-    if (tx >= SALAO.x0 && tx < SALAO.x1 && ty >= SALAO.y0 && ty < SALAO.y1) return 'H';
-    const porta = (tx >= PORTAO.x0 && tx < PORTAO.x1) || (tx >= ENTRADA.x0 && tx < ENTRADA.x1);
-    if (ty === SALAO.y1 && tx >= SALAO.x0 && tx <= SALAO.x1) return porta ? 'U' : 'F';
-    if (tx === SALAO.x1 && ty >= SALAO.y0 && ty < SALAO.y1) return 'F';
+    if (ty >= SALAO.y0 && ty < SALAO.y1) {
+      if (tx >= SALAO.x0 && tx < SALAO.x1) return 'H';
+      if (tx === SALAO.x1) return ty >= PASSA.y0 && ty < PASSA.y1 ? 'H' : 'F';
+      if (tx >= LAZER.x0 && tx < LAZER.x1) return 'H';
+      if (tx === LAZER.x1) return ty >= PORTA_L.y0 && ty < PORTA_L.y1 ? 'H' : 'F';
+      if (tx >= CALCADA.x0 && tx < CALCADA.x1 && ty >= CALCADA.y0 && ty < CALCADA.y1) return 'H';
+      return 'Y';
+    }
+    if (ty === SALAO.y1 && tx >= SALAO.x0 && tx <= LAZER.x1) return tx >= PORTAO.x0 && tx < PORTAO.x1 ? 'U' : 'F';
     return 'Y';
   }
   const ROWS = [];
@@ -154,9 +166,50 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, c.width, c.height);
-    // o piso vai até a linha das vidraças (por baixo delas), nem um pixel para fora
+    // a sala de lazer: tábuas de madeira clara (mais aconchego), o tapete dos sofás e o capacho da entrada
     g.save();
-    g.beginPath(); g.rect(SALAO.x0 * T, SALAO.y0 * T, VX + 3 - SALAO.x0 * T, VY + 3 - SALAO.y0 * T); g.clip();
+    g.beginPath(); g.rect(VX, SALAO.y0 * T, VX2 + 3 - VX, VY + 3 - SALAO.y0 * T); g.clip();
+    const TAB = ['#c9a27a', '#c29a70', '#cfa982', '#bf966c'];
+    for (let by = SALAO.y0 * T; by < VY + 3; by += 8) {
+      const des = (by / 8) % 2 ? 0 : 24;
+      for (let bx = VX - 48 + des; bx < VX2 + 3; bx += 48) {
+        const cor = TAB[Math.floor(hash(bx * 13 + by * 7) * TAB.length)];
+        R(g, bx, by, 48, 8, cor); R(g, bx, by, 48, 1, DL.shade(cor, -0.1)); R(g, bx, by, 1, 8, DL.shade(cor, -0.14));
+        for (let i = 0; i < 5; i++) R(g, bx + 2 + Math.floor(hash(bx + by * 3 + i) * 44), by + 2 + (i % 5), 3, 1, DL.shade(cor, -0.05));
+      }
+    }
+    // o tapete dos sofás (vinho com borda dourada) e o capacho cinza da porta
+    R(g, 488, 220, 236, 40, '#7a2e40'); R(g, 490, 222, 232, 36, '#8a3a4c');
+    for (let x = 490; x < 722; x += 6) { R(g, x, 222, 3, 1, '#d8a84a'); R(g, x, 257, 3, 1, '#d8a84a'); }
+    R(g, VX2 - 28, LZ.porta[0] - 6, 28, LZ.porta[1] - LZ.porta[0] + 12, '#4a4f58');
+    for (let y = LZ.porta[0] - 4; y < LZ.porta[1] + 6; y += 3) R(g, VX2 - 26, y, 24, 1, '#5d6573');
+    // a soleira de pedra da passagem entre as salas
+    R(g, VX, LZ.passa[0], 16, LZ.passa[1] - LZ.passa[0], '#d3ccbf'); R(g, VX, LZ.passa[0], 16, 1, '#bfb6a8'); R(g, VX, LZ.passa[1] - 1, 16, 1, '#bfb6a8');
+    // as setas no chão apontando para o check-in (em vez de placa pendurada)
+    for (const yc of [LZ.passa[0] + 22, (LZ.passa[0] + LZ.passa[1]) / 2, LZ.passa[1] - 22]) for (let i = 0; i < 5; i++) { R(g, VX + 4 + i, yc - i, 1, 1, '#f2c14e'); R(g, VX + 4 + i, yc + i, 1, 1, '#f2c14e'); R(g, VX + 5 + i, yc - i, 1, 1, '#f2c14e'); R(g, VX + 5 + i, yc + i, 1, 1, '#f2c14e'); }
+    // o sol da tarde pela vidraça de baixo e pela da direita (a da entrada)
+    for (let y = VY - 76; y < VY; y++) for (let x = VX; x < VX2; x++) {
+      const d = VY - y, k = (((x + d * 0.9) % 32) + 32) % 32;
+      if (k < 3) continue;
+      const q = Math.max(0, 1 - d / 76), a = 0.26 * q * q;
+      if (a > 0.01) R(g, x, y, 1, 1, 'rgba(255,198,120,' + a.toFixed(3) + ')');
+    }
+    for (let x = VX2 - 60; x < VX2; x++) for (let y = SALAO.y0 * T; y < VY; y++) {
+      const d = VX2 - x, k = (((y + d * 0.9) % 32) + 32) % 32;
+      if (k < 3) continue;
+      const q = Math.max(0, 1 - d / 60), a = 0.22 * q * q;
+      if (a > 0.01) R(g, x, y, 1, 1, 'rgba(255,198,120,' + a.toFixed(3) + ')');
+    }
+    for (let i = 0; i < 10; i++) R(g, VX, SALAO.y0 * T + i, VX2 - VX, 1, 'rgba(60,40,30,' + (0.18 - i * 0.018).toFixed(3) + ')');
+    g.restore();
+    // a calçada lá fora, embaixo da marquise (placas claras) e o meio-fio
+    R(g, VX2 + 3, SALAO.y0 * T, W * T - VX2 - 3, VY - SALAO.y0 * T + 3, '#d3ccbf');
+    for (let y = SALAO.y0 * T; y < VY + 3; y += 16) R(g, VX2 + 3, y, W * T - VX2 - 3, 1, '#bfb6a8');
+    for (let x = VX2 + 16; x < W * T; x += 16) R(g, x, SALAO.y0 * T, 1, VY - SALAO.y0 * T + 3, '#c8c0b2');
+    R(g, W * T - 3, SALAO.y0 * T, 3, VY - SALAO.y0 * T + 3, '#8a8f98');
+    // o piso do saguão vai até a linha das vidraças (por baixo delas), nem um pixel para fora
+    g.save();
+    g.beginPath(); g.rect(SALAO.x0 * T, SALAO.y0 * T, VX - SALAO.x0 * T, VY + 3 - SALAO.y0 * T); g.clip();
     // pedra polida em placas de 32 px
     for (let by = SALAO.y0 * T; by < (SALAO.y1 + 1) * T; by += 32) for (let bx = SALAO.x0 * T; bx < (SALAO.x1 + 1) * T; bx += 32) {
       const cor = PISO[Math.floor(hash(bx * 31 + by * 17) * PISO.length)];
@@ -174,12 +227,6 @@
       const d = VY - y, src = x + d * 0.9, k = ((src % 32) + 32) % 32;
       if (k < 3) continue;
       const q = Math.max(0, 1 - d / 76), a = 0.3 * q * q;
-      if (a > 0.01) R(g, x, y, 1, 1, 'rgba(255,198,120,' + a.toFixed(3) + ')');
-    }
-    for (let x = VX - 60; x < VX; x++) for (let y = SALAO.y0 * T; y < VY; y++) {
-      const d = VX - x, src = y + d * 0.9, k = ((src % 32) + 32) % 32;
-      if (k < 3) continue;
-      const q = Math.max(0, 1 - d / 60), a = 0.22 * q * q;
       if (a > 0.01) R(g, x, y, 1, 1, 'rgba(255,198,120,' + a.toFixed(3) + ')');
     }
     // a sombra das paredes altas no chão, junto delas
@@ -351,40 +398,28 @@
   const ALU = { s: '#c8ccd2', e: '#9aa3b0', t: '#e9ecef' };
   const PILAR = { s: '#f1eee8', e: '#cbc5b9', t: '#ffffff' };
   function fazVidracaS() {
-    return isoSpr(SALAO.x0 * T, VY - 2, VX + 4, VY + 4, HV + 2, 2, (o, g) => {
+    return isoSpr(SALAO.x0 * T, VY - 2, VX2 + 4, VY + 4, HV + 2, 2, (o, g) => {
       const y0 = VY - 2, y1 = VY + 2;
-      const vao = (x) => x === PORTA_X.portao || x === PORTA_X.entrada; // os vãos das portas (cada porta é outro objeto)
-      for (let x = SALAO.x0 * T; x < VX; x += 32) {
+      const vao = (x) => x === PORTA_X.portao; // o vão do Portão 1 (a porta é outro objeto)
+      for (let x = SALAO.x0 * T; x < VX2; x += 32) {
         if (vao(x)) continue;
         K.poly(g, [[x, y1, 3], [x + 32, y1, 3], [x + 32, y1, HV - 3], [x, y1, HV - 3]], 'rgba(176,208,238,0.16)', false);
         K.line(g, [x + 6, y1, HV - 6], [x + 11, y1, HV - 16], 'rgba(255,255,255,0.38)');
         K.line(g, [x + 9, y1, HV - 6], [x + 12, y1, HV - 12], 'rgba(255,255,255,0.22)');
       }
-      for (let x = SALAO.x0 * T; x <= VX; x += 32) {
-        const pilar = (x - SALAO.x0 * T) % 128 === 0;
+      for (let x = SALAO.x0 * T; x <= VX2; x += 32) {
+        const pilar = (x - SALAO.x0 * T) % 128 === 0 || x === VX;
         K.box(g, x - (pilar ? 2 : 1), y0, x + (pilar ? 2 : 1), y1, 0, HV, pilar ? PILAR : ALU);
       }
-      // a soleira escura, interrompida nas portas
-      const cortes = [SALAO.x0 * T, PORTA_X.entrada, PORTA_X.entrada + 32, PORTA_X.portao, PORTA_X.portao + 32, VX];
+      // a soleira escura, interrompida na porta
+      const cortes = [SALAO.x0 * T, PORTA_X.portao, PORTA_X.portao + 32, VX2];
       for (let i = 0; i < cortes.length; i += 2) K.box(g, cortes[i], y0, cortes[i + 1], y1, 0, 3, { s: '#4a505b', e: '#353a43', t: '#6b717b' });
-      K.box(g, SALAO.x0 * T, y0, VX + 2, y1, HV - 3, HV, { s: '#e9ecef', e: '#b9c0c9', t: '#ffffff' });
+      K.box(g, SALAO.x0 * T, y0, VX2 + 2, y1, HV - 3, HV, { s: '#e9ecef', e: '#b9c0c9', t: '#ffffff' });
     });
   }
-  function fazVidracaL() {
-    return isoSpr(VX - 2, SALAO.y0 * T, VX + 2, VY, HV + 2, 2, (o, g) => {
-      const x0 = VX - 2, x1 = VX + 2;
-      for (let y = SALAO.y0 * T; y < VY; y += 32) {
-        K.poly(g, [[x1, y + 32, 3], [x1, y, 3], [x1, y, HV - 3], [x1, y + 32, HV - 3]], 'rgba(160,196,232,0.14)', false);
-        K.line(g, [x1, y + 26, HV - 6], [x1, y + 21, HV - 16], 'rgba(255,255,255,0.32)');
-      }
-      for (let y = SALAO.y0 * T; y <= VY; y += 32) {
-        const pilar = (y - SALAO.y0 * T) % 128 === 0;
-        K.box(g, x0, y - (pilar ? 2 : 1), x1, y + (pilar ? 2 : 1), 0, HV, pilar ? PILAR : ALU);
-      }
-      K.box(g, x0, SALAO.y0 * T, x1, VY, 0, 3, { s: '#4a505b', e: '#353a43', t: '#6b717b' });
-      K.box(g, x0, SALAO.y0 * T, x1, VY, HV - 3, HV, { s: '#e9ecef', e: '#b9c0c9', t: '#ffffff' });
-    });
-  }
+  // a parede de vidro entre as salas (com a passagem larga) e a vidraça da entrada (com o vão da porta automática)
+  const fazVidracaL = () => DL.AeroLazer.vidroY(VX, SALAO.y0 * T, VY, [LZ.passa]);
+  const fazVidracaL2 = () => DL.AeroLazer.vidroY(VX2, SALAO.y0 * T, VY, [LZ.porta]);
   // uma porta de vidro de correr (e.open de 0 a 1) num vão da vidraça da frente (e.x0); a do Portão 1
   // tem a placa rosa com o "1" em cima, a da entrada uma placa escura
   function desenhaPorta(g, sc, e) {
@@ -565,153 +600,13 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* O avião da Trivento Educação (branco, nome rosa, logo na cauda)       */
+  /* O avião da Trivento Educação (aeroporto-aviao.js)                   */
   /* ------------------------------------------------------------------ */
-  const SOL = (() => { const v = [0.42, 0.62, 0.66], l = Math.hypot(...v); return v.map((x) => x / l); })();
-  // seção de um tubo: 8 pontos [y, z] em volta do eixo (octógono achatado), de baixo-norte, no sentido do relógio visto de -x
-  function secao(yc, hw, zb, zt, k) {
-    const by = 6 * (k || 1), bz = 12 * (k || 1);
-    return [[yc - hw, zb + bz], [yc - hw + by, zb], [yc + hw - by, zb], [yc + hw, zb + bz], [yc + hw, zt - bz], [yc + hw - by, zt], [yc - hw + by, zt], [yc - hw, zt - bz]];
-  }
-  const areaTela = (q) => { let s = 0; for (let k = 0; k < q.length; k++) { const a = q[k], b = q[(k + 1) % q.length]; s += IX(a[0], a[1]) * IY(b[0], b[1], b[2]) - IX(b[0], b[1]) * IY(a[0], a[1], a[2]); } return s; };
-  function normal(q, centro) {
-    const u = [q[1][0] - q[0][0], q[1][1] - q[0][1], q[1][2] - q[0][2]], v = [q[3][0] - q[0][0], q[3][1] - q[0][1], q[3][2] - q[0][2]];
-    let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const m = [(q[0][0] + q[2][0]) / 2 - centro[0], (q[0][1] + q[2][1]) / 2 - centro[1], (q[0][2] + q[2][2]) / 2 - centro[2]];
-    if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0) n = n.map((x) => -x);
-    const l = Math.hypot(...n) || 1;
-    return n.map((x) => x / l);
-  }
-  // pinta um pedaço de tubo entre duas seções (xa < xb); só as faces que olham para a câmera
-  function tubo(g, xa, A, xb, B, cor, centro) {
-    const n = A.length;
-    for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n;
-      const q = [[xa, A[i][0], A[i][1]], [xa, A[j][0], A[j][1]], [xb, B[j][0], B[j][1]], [xb, B[i][0], B[i][1]]];
-      const nn = normal(q, centro);
-      // a face olha para a câmera quando a normal aponta para +x, +y ou para cima (a câmera vê de (1, 1, √2))
-      if (nn[0] + nn[1] + nn[2] * 1.41 <= 0.02) continue;
-      const k = 0.7 + 0.36 * Math.max(0, nn[0] * SOL[0] + nn[1] * SOL[1] + nn[2] * SOL[2]) - (nn[2] < -0.3 ? 0.12 : 0);
-      K.poly(g, q, luz(cor, k));
-    }
-  }
-  function tampa(g, x, S, cor) { K.poly(g, S.map((p) => [x, p[0], p[1]]), cor); }
-  // a lateral do avião (face sul, z 34..56): nome em rosa, portas e a faixa rosa embaixo
-  function fazLateral() {
-    const w = AV.x1 - AV.x0, h = AV.zt - 12 - (AV.zb + 12); // 330 × 22
-    return plana(w, h, (g) => {
-      txt(g, 'TRIVENTO EDUCAÇÃO', 128, 6, 2, ROSA);
-      // portas (contorno cinza fino) e o porão de carga
-      const porta = (x, y, pw, ph) => { R(g, x, y, pw, 1, '#c3c8d1'); R(g, x, y + ph - 1, pw, 1, '#c3c8d1'); R(g, x, y, 1, ph, '#c3c8d1'); R(g, x + pw - 1, y, 1, ph, '#c3c8d1'); };
-      porta(304, 0, 10, 20); porta(16, 0, 10, 20); porta(262, 13, 14, 7);
-      R(g, 0, h - 2, w, 2, ROSA);
-    });
-  }
-  // a faixa das janelas (na quina de cima do lado sul, que fica inclinada)
-  function fazJanelas() {
-    const w = AV.x1 - AV.x0;
-    return plana(w, 12, (g) => {
-      for (let x = 34; x < w - 34; x += 5) { if ((x > 296 && x < 318) || (x > 10 && x < 30)) continue; R(g, x, 6, 2, 3, '#2b3446'); R(g, x, 6, 1, 1, '#56627a'); }
-    });
-  }
-  function fazCauda() {
-    return plana(30, 30, (g) => logo(g, 15, 15, 13));
-  }
-  function fazAviao() {
-    const yc = AV.yc, hw = AV.hw, zb = AV.zb, zt = AV.zt, cz = (zb + zt) / 2;
-    const corpo = secao(yc, hw, zb, zt), lado = fazLateral(), jan = fazJanelas(), cauda = fazCauda();
-    const BR = '#f4f5f8', CINZA = '#d7dbe3';
-    return isoSpr(AV.xt - 26, yc - 150, AV.xn + 6, yc + 150, 140, 4, (o, g) => {
-      const C = (x) => [x, yc, cz];
-      // asa: polígono (topo) com uma espessura de 2 px no bordo de ataque
-      const asa = (lado) => {
-        const s = lado, yr = yc + s * hw, yt = yc + s * (hw + 118);
-        const top = [[300, yr, 25], [238, yr, 25], [206, yt, 33], [232, yt, 33]];
-        K.poly(g, [[300, yr, 23], [300, yr, 25], [232, yt, 33], [232, yt, 31]], '#c3c9d3');
-        K.poly(g, top, s > 0 ? '#e3e7ee' : '#d5dae2');
-        K.line(g, [262, yr + s * 4, 25.1], [222, yt - s * 4, 33.1], 'rgba(150,160,175,0.6)'); // os flaps
-        // winglet rosa
-        K.poly(g, [[206, yt, 33], [226, yt, 33], [218, yt, 47], [210, yt, 47]], s > 0 ? ROSA : ROSA_ESC);
-      };
-      const motor = (lado) => {
-        const ym = yc + lado * 64, S1 = secao(ym, 10, 3, 23, 0.6), S2 = secao(ym, 8, 5, 21, 0.6);
-        tubo(g, 262, S2, 270, S1, '#e2e6ec', [266, ym, 13]);
-        tubo(g, 270, S1, 308, S1, '#e9ecf1', [289, ym, 13]);
-        tampa(g, 308, S1, '#c8ced6');
-        tampa(g, 308.1, secao(ym, 7, 6, 20, 0.45), '#23272e');
-        K.box(g, 306, ym - 1, 309, ym + 1, 12, 14, { s: '#9aa3b0', e: '#7d8590', t: '#c8ccd2' });
-        K.box(g, 272, ym - 1, 300, ym + 1, 22, 26, { s: '#cfd4dc', e: '#b9c0c9', t: '#e9ecef' }); // o pilone
-        K.poly(g, [[270, ym + 10, 12], [290, ym + 10, 12], [290, ym + 10, 14], [270, ym + 10, 14]], lado > 0 ? ROSA : 'rgba(0,0,0,0)');
-      };
-      const estab = (lado) => {
-        const yr = yc + lado * 8, yt = yc + lado * 60;
-        K.poly(g, [[76, yr, 60], [34, yr, 60], [20, yt, 64], [36, yt, 64]], lado > 0 ? '#e3e7ee' : '#d5dae2');
-        K.poly(g, [[76, yr, 58], [76, yr, 60], [36, yt, 64], [36, yt, 62]], '#c3c9d3');
-      };
-      const trem = (x, y, alt) => {
-        K.box(g, x - 1.5, y - 1.5, x + 1.5, y + 1.5, 6, alt, { s: '#6b717b', e: '#4a505b', t: '#8a919c' });
-        K.box(g, x - 6, y - 4, x + 6, y + 4, 0, 8, { s: '#202329', e: '#16181d', t: '#2e3239' });
-        K.box(g, x - 2, y - 4.2, x + 2, y + 4.2, 3, 5, { s: '#9aa3b0', e: '#7d8590', t: '#9aa3b0' });
-      };
-      // de trás para a frente
-      estab(-1);
-      motor(-1);
-      asa(-1);
-      trem(256, yc - 13, zb + 2);
-      // a cauda (sobe), o corpo e o nariz
-      const T3 = secao(yc, 5, zt - 12, zt - 2, 0.25), T2 = secao(yc, 14, zb + 16, zt, 0.75);
-      tubo(g, AV.xt, T3, 56, T2, BR, C(56));
-      tubo(g, 56, T2, AV.x0, corpo, BR, C(AV.x0));
-      tubo(g, AV.x0, corpo, AV.x1, corpo, BR, C(240));
-      const N2 = secao(yc, 17, zb + 3, zt - 4, 0.85), N3 = secao(yc, 11, zb + 9, zt - 14, 0.6), N4 = secao(yc, 3, zb + 18, zt - 26, 0.2);
-      tubo(g, AV.x1, corpo, 432, N2, BR, C(420));
-      tubo(g, 432, N2, 448, N3, BR, C(440));
-      tubo(g, 448, N3, AV.xn, N4, BR, C(452));
-      tampa(g, AV.xn, N4, '#e9ecf1');
-      // a barriga (sombra) e a faixa rosa que segue até o nariz
-      K.line(g, [AV.x0, yc + hw, zb + 12], [AV.x1, yc + hw, zb + 12], ROSA);
-      K.line(g, [AV.x1, yc + hw, zb + 12], [432, yc + 17, zb + 3 + 10.2], ROSA);
-      // a lateral (nome, portas) e as janelas
-      o.parede(lado, [AV.x0, yc + hw + 0.05, zt - 12], [1, 0, 0]);
-      o.parede(jan, [AV.x0, yc + hw - 6 + 0.05, zt], [1, 0, 0], [0, 0.5, -1]);
-      // o para-brisa: duas faixas escuras na quina de cima do nariz
-      K.poly(g, [[418, yc + 10, zt - 3], [432, yc + 9, zt - 7], [434, yc + 12, zt - 11], [420, yc + 15, zt - 7]], '#2b3446');
-      K.poly(g, [[418, yc - 8, zt - 1], [432, yc - 7, zt - 5], [432, yc + 8, zt - 6], [418, yc + 9, zt - 2]], '#36415a');
-      K.line(g, [425, yc + 9.5, zt - 4], [427, yc + 13.5, zt - 9], '#8fa0bd');
-      // a deriva (vertical) com o logo
-      const yd = yc + 1.2;
-      K.poly(g, [[112, yc - 1, zt - 2], [66, yc - 1, 128], [66, yd, 128], [112, yd, zt - 2]], '#d7dbe3');
-      K.poly(g, [[42, yd, zt - 4], [112, yd, zt - 2], [66, yd, 128], [42, yd, 128]], '#f2f3f6');
-      K.poly(g, [[42, yc - 1, 128], [66, yc - 1, 128], [66, yd, 128], [42, yd, 128]], '#ffffff');
-      K.line(g, [52, yd + 0.05, zt - 2], [50, yd + 0.05, 127], '#cfd4dc');
-      o.parede(cauda, [47, yd + 0.1, 112], [1, 0, 0]);
-      K.poly(g, [[42, yd + 0.1, 128], [66, yd + 0.1, 128], [66, yd + 0.1, 124], [42, yd + 0.1, 124]], ROSA);
-      // a frente: trem, motor, asa e estabilizador do lado sul
-      trem(256, yc + 13, zb + 2);
-      trem(432, yc, zb + 4);
-      motor(1);
-      asa(1);
-      estab(1);
-    });
-  }
-  // a sombra do avião no chão (o sol vem do sudeste: a sombra cai para o noroeste), uma imagem só
-  function fazSombraAviao() {
-    const yc = AV.yc, d = 16;
-    return isoSpr(AV.xt - 60, yc - 170, AV.xn + 6, yc + 140, 0, 4, (o, g) => {
-      const S = (x, y, z) => [x - z * 0.45, y - z * 0.45, 0];
-      const p = (pts) => K.poly(g, pts.map((q) => S(q[0], q[1], q[2])), '#000');
-      p([[AV.xt, yc - 4, 60], [AV.xn, yc - 4, 40], [AV.xn, yc + 4, 40], [AV.xt, yc + 4, 60]]);
-      p([[AV.x0, yc - AV.hw, 45], [AV.x1, yc - AV.hw, 45], [AV.x1, yc + AV.hw, 45], [AV.x0, yc + AV.hw, 45]]);
-      p([[AV.x1, yc - 17, 45], [AV.xn, yc - 4, 40], [AV.xn, yc + 4, 40], [AV.x1, yc + 17, 45]]);
-      for (const s of [-1, 1]) {
-        p([[300, yc + s * hwS(), 25], [238, yc + s * hwS(), 25], [206, yc + s * 138, 33], [232, yc + s * 138, 33]]);
-        p([[76, yc + s * 8, 60], [34, yc + s * 8, 60], [20, yc + s * 60, 64], [36, yc + s * 60, 64]]);
-      }
-      p([[112, yc, 66], [66, yc, 128], [42, yc, 128], [42, yc, 64]]);
-      void d;
-    });
-  }
-  const hwS = () => AV.hw;
+  // (o modelo agora mora em aeroporto-aviao.js: DL.AviaoModelo, um só para o saguão, a pista e o voo.
+  //  Com rumo E e o centro em x 246, y AV.yc, ele cai no mesmo lugar do avião antigo: a pista não muda.)
+  // trem: 1 baixado (padrão), 0 recolhido
+  function fazAviao(o) { return DL.AviaoModelo.iso(Object.assign({ rumo: 'E', centro: [246, AV.yc, 0], trem: 1 }, o || {})); }
+  function fazSombraAviao(o) { return DL.AviaoModelo.sombra(Object.assign({ rumo: 'E', centro: [246, AV.yc, 0], trem: 1 }, o || {})); }
 
   /* ------------------------------------------------------------------ */
   /* Equipamentos de pátio                                               */
@@ -765,7 +660,33 @@
   add({ id: 'VIDRO-S', kind: 'ap', tx: 1, ty: 18, tw: 28, th: 1, isoRect: [16, VY - 2, VX, VY + 2], isoH: HV + 6, host: semSombra, drawIso: blit('vidroS') });
   add({ id: 'VIDRO-L', kind: 'ap', tx: 29, ty: 2, tw: 1, th: 16, isoRect: [VX - 2, 32, VX + 2, VY], isoH: HV + 6, host: semSombra, drawIso: blit('vidroL') });
   add({ id: 'PORTAO', kind: 'ap', x0: PORTA_X.portao, tx: PORTAO.x0, ty: 18, tw: 2, th: 1, isoRect: [PORTA_X.portao, VY - 2, PORTA_X.portao + 32, VY + 2], isoH: HV + 10, host: semSombra, open: 0, drawIso: desenhaPorta });
-  add({ id: 'ENTRADA', kind: 'ap', x0: PORTA_X.entrada, tx: ENTRADA.x0, ty: 18, tw: 2, th: 1, isoRect: [PORTA_X.entrada, VY - 2, PORTA_X.entrada + 32, VY + 2], isoH: HV + 10, host: semSombra, open: 0, drawIso: desenhaPorta });
+
+  /* ---- a sala de lazer (aeroporto-lazer.js e o café de aeroporto-lojas.js) ---- */
+  add({ id: 'PAREDE-N2', kind: 'ap', tx: 29, ty: 1, tw: 19, th: 1, isoRect: [VX, 24, VX2, 32], isoH: HP + 10, host: semSombra, drawIso: blit('paredeN2') });
+  add({ id: 'VIDRO-L2', kind: 'ap', tx: 48, ty: 2, tw: 1, th: 16, isoRect: [VX2 - 2, 32, VX2 + 2, VY], isoH: HV + 6, host: semSombra, drawIso: blit('vidroL2') });
+  add({ id: 'ENTRADA', kind: 'ap', xv: VX2, a: LZ.porta[0], b: LZ.porta[1], tx: 48, ty: PORTA_L.y0, tw: 1, th: 2, isoRect: [VX2 - 2, LZ.porta[0], VX2 + 2, LZ.porta[1]], isoH: HV + 10, host: semSombra, open: 0, drawIso: (g, sc, e) => DL.AeroLazer.desenhaPortaLeste(g, sc, e) });
+  // a marquise: os pilares entram na ordem de profundidade; a laje e o letreiro AEROPORTO vão no overlay (por cima de tudo)
+  [LZ.porta[0] - 46, LZ.porta[1] + 46].forEach((y, i) => add({ id: 'MARQUISE-P' + i, kind: 'ap', tx: 51, ty: Math.floor(y / T), solid: true, isoRect: [VX2 + 49, y - 2, VX2 + 53, y + 2], isoH: 70, host: semSombra, drawIso: (g, sc, e) => { const s = PR && PR.marquiseP && PR.marquiseP[i]; if (s) { K.isoT(g, sc); g.drawImage(s.c, s.X0, s.Y0); } } }));
+  add({ id: 'JARD-0', kind: 'ap', tx: 29, ty: 5, tw: 1, th: 2, isoRect: [VX + 2, 80, VX + 14, LZ.passa[0] - 2], isoH: 26, host: semSombra, drawIso: blit('jard0') });
+  add({ id: 'JARD-1', kind: 'ap', tx: 29, ty: 12, tw: 1, th: 6, isoRect: [VX + 2, LZ.passa[1] + 2, VX + 14, VY - 2], isoH: 26, host: semSombra, drawIso: blit('jard1') });
+  // o café e a lanchonete no fundo (o balcão da frente é onde se pede)
+  add({ id: 'CAFE-FUNDO', kind: 'ap', tx: 31, ty: 2, tw: 7, th: 1, solid: true, isoRect: [496, 32, 608, 44], isoH: 44, host: semSombra, drawIso: blit('cafeFundo') });
+  add({ id: 'CAFE', kind: 'ap', tx: 31, ty: 3, tw: 7, th: 2, solid: true, isoRect: [496, 58, 608, 70], isoH: 40, host: semSombra, ix: 552, iy: 88, drawIso: (g, sc, e) => { blit('cafeFrente')(g, sc, e); vapor(g, sc, 534, 41, 38, 1); } });
+  add({ id: 'LANCH-FUNDO', kind: 'ap', tx: 40, ty: 2, tw: 7, th: 1, solid: true, isoRect: [640, 32, 752, 46], isoH: 56, host: semSombra, drawIso: (g, sc, e) => { blit('lanchFundo')(g, sc, e); for (const x of [652, 668]) vapor(g, sc, x, 40, 21, 0.6); } });
+  add({ id: 'LANCH', kind: 'ap', tx: 40, ty: 3, tw: 7, th: 2, solid: true, isoRect: [640, 58, 752, 70], isoH: 40, host: semSombra, ix: 696, iy: 88, drawIso: blit('lanchFrente') });
+  // as mesinhas com as cadeiras (dá para sentar e tomar o café)
+  const MESAS = [[33, 7], [37, 7], [42, 7], [46, 7], [33, 12], [37, 12], [42, 12]];
+  MESAS.forEach(([tx, ty], i) => {
+    add({ id: 'MESA-' + i, kind: 'ap', tx, ty, solid: true, isoH: 18, host: semSombra, drawIso: (g, sc, e) => { blit('mesa' + i)(g, sc, e); xicara(g, sc, i); } });
+    for (const [dx, face] of [[-1, 'L'], [1, 'O']]) add({ id: 'CADEIRA-' + i + face, kind: 'ap-cadeira', face, tuck: 0, tx: tx + dx, ty, solid: true, isoH: 22, host: semSombra, drawIso: blit('cad' + face + i), ix: (tx + dx) * T + 8, iy: ty * T + 14, useDist: 14 });
+  });
+  // os sofás virados para o pátio (dá para ver o avião e a pista), a mesinha entre eles e as plantas
+  const SOFAS = [[500, 232], [584, 232], [668, 232]]; // (longe da vidraça de baixo: os montantes não cruzam o sofá)
+  SOFAS.forEach(([x, y], i) => add({ id: 'SOFA-' + i, kind: 'ap', tx: Math.floor(x / T), ty: 14, tw: 3, th: 2, solid: true, isoRect: [x, y, x + 48, y + 14], isoH: 24, host: semSombra, ix: x + 24, iy: y + 24, useDist: 20, drawIso: blit('sofa' + i) }));
+  add({ id: 'MESINHA', kind: 'ap', tx: 35, ty: 14, th: 2, solid: true, isoRect: [554, 234, 578, 246], isoH: 16, host: semSombra, drawIso: blit('mesinha') });
+  const PLANTAS_L = []; // (sem vasos soltos: os dos cantos encostavam nas vidraças e nos balcões; o verde fica nas jardineiras)
+  PLANTAS_L.forEach(([tx, ty], i) => add({ id: 'PLANTA-L' + i, kind: 'ap', tx, ty, solid: true, isoH: 60, drawIso: blit('plantaL' + i) }));
+  add({ id: 'LIXO-2', kind: 'ap', tx: 39, ty: 5, solid: true, isoH: 20, drawIso: blit('lixo2') });
   add({ id: 'BALCAO', kind: 'ap', tx: 11, ty: 3, tw: 9, th: 1, solid: true, isoRect: [172, 40, 324, 64], isoH: 40, drawIso: (g, sc, e) => { blit('balcao')(g, sc, e); blit('logosBalcao')(g, sc, e); } });
   for (const [tx, ty] of [[10, 2], [10, 3], [20, 2], [20, 3]]) add({ kind: 'ap-bloq', tx, ty, solid: true, host: semSombra, isoRect: [tx * T, ty * T, tx * T + 1, ty * T + 1], drawIso: () => null });
   add({ id: 'FILA', kind: 'ap', tx: 11, ty: 6, tw: 8, th: 1, solid: true, isoRect: [176, 100, 308, 108], isoH: 20, host: semSombra, drawIso: blit('fila') });
@@ -788,6 +709,19 @@
   /*   corre, a limpeza passa devagar, a criança com o balão segue a mãe   */
   /* ------------------------------------------------------------------ */
   const ATENDENTE = { skin: '#e0ac7e', hair: '#2a1c16', hairStyle: 'bun', shirt: ROSA, pants: '#232a36', shoes: '#16181d' };
+  // a sala de lazer: a barista do café, o chapeiro da lanchonete, quem lancha nas mesinhas e quem olha os aviões no sofá
+  const BARISTA = { skin: '#c98e66', hair: '#1a1210', hairStyle: 'bun', shirt: '#6e4628', pants: '#2a2f38', shoes: '#16181d' };
+  const CHAPEIRO = { skin: '#e0ac7e', hair: '#3a2a1c', hairStyle: 'cap', cap: '#c8262e', shirt: '#ffffff', pants: '#2a2f38', shoes: '#16181d' };
+  const NO_CAFE = [
+    { look: { skin: '#6b4430', hair: '#0f0b0a', hairStyle: 'afro', shirt: '#f2c14e', pants: '#2a2f38', shoes: '#eceff3' }, mesa: 0, face: 'L' },
+    { look: { skin: '#f0c49a', hair: '#8a5a2a', hairStyle: 'long', shirt: '#4a7ac8', pants: '#232a36', shoes: '#16181d' }, mesa: 2, face: 'O' },
+    { look: { skin: '#a86f4c', hair: '#1a1210', hairStyle: 'short', shirt: '#e86a5a', pants: '#3b4250', shoes: '#16181d' }, mesa: 2, face: 'L' },
+    { look: { skin: '#e8b48a', hair: '#c98a3c', hairStyle: 'ponytail', shirt: '#7ee0a1', pants: '#2a3140', shoes: '#eceff3' }, mesa: 5, face: 'O' },
+  ];
+  const NO_SOFA = [
+    { look: { skin: '#d9a37a', hair: '#5a3a24', hairStyle: 'curly', shirt: '#c4b5fd', pants: '#232a36', shoes: '#16181d' }, x: 517, y: 242 },
+    { look: { skin: '#8d5a3b', hair: '#0f0b0a', hairStyle: 'buzz', shirt: '#2f6a4a', pants: '#2a3140', shoes: '#eceff3' }, x: 699, y: 242 },
+  ];
   // quem passa de um lado para o outro (sempre o mesmo caminho)
   const PASSANTES = [
     { look: { skin: '#c98e66', hair: '#1a1210', hairStyle: 'ponytail', shirt: '#e86a5a', pants: '#2b2f3a', shoes: '#eceff3' }, eixo: 'x', y: 9.45, a: 3, b: 26, v: 17, x: 8, mala: '#4a7ac8' },
@@ -820,7 +754,6 @@
   const GUICHES = [{ x: 200, y: 78 }, { x: 296, y: 78 }];
   const FILA_POS = [[324, 90], [342, 90], [360, 90], [378, 90]];                         // a fila, à direita da fita
   const ESPERA = [[372, 238], [392, 228], [412, 240], [432, 230], [356, 226], [420, 216]]; // perto do Portão 1
-  const PORTA_EM = { portao: PORTA_X.portao + 16, entrada: PORTA_X.entrada + 16 };        // o meio de cada porta (x)
   const DENTRO_Y = VY - 18, FORA_Y = VY + 16;                                              // um passo para dentro e para fora
 
   // a mala de rodinhas (um sprite em volta da origem; a mala anda junto com o dono)
@@ -883,6 +816,29 @@
     return c;
   }
 
+  // o vapor subindo (do café, da chapa, da xícara na mesa)
+  function vapor(g, sc, x, y, z, forca) {
+    K.isoT(g, sc);
+    const X = IX(x, y), Y = IY(x, y, z), t = st.t;
+    for (let i = 0; i < 6 * forca; i++) {
+      const f = ((t * 0.6 + i / (6 * forca)) % 1), a = (1 - f) * 0.55;
+      g.fillStyle = 'rgba(255,255,255,' + a.toFixed(2) + ')';
+      g.fillRect(Math.round(X + Math.sin(f * 7 + i * 1.7) * (1 + f * 2) + (i % 3) - 1), Math.round(Y - f * 16), 1, 1);
+    }
+    return null;
+  }
+  // a xícara numa mesinha (de quem está sentado com um café), com o vapor
+  let GAME = null;
+  const mesaTemCafe = (i) => (V.cafeMesas || []).includes(i) || (st.cafe && GAME && GAME.player.sitting && GAME.player.sitting.id && GAME.player.sitting.id.indexOf('CADEIRA-' + i) === 0);
+  function xicara(g, sc, i) {
+    if (!mesaTemCafe(i)) return null;
+    const [tx, ty] = MESAS[i], x = tx * T + 8, y = ty * T + 9;
+    K.isoT(g, sc);
+    K.box(g, x - 1.5, y - 1.5, x + 1.5, y + 1.5, 12, 15, { s: '#f4f1ea', e: '#d6d0c5', t: '#6a4428' });
+    K.line(g, [x + 1.5, y + 0.5, 14], [x + 2.5, y + 0.5, 13.5], '#d6d0c5');
+    vapor(g, sc, x, y, 16, 0.7);
+    return null;
+  }
   // alguém do saguão que anda por uma lista de pontos (px do chão), com a mala de rodinhas atrás
   const V = { gente: [], fila: [], guiche: [null, null], espera: [], embarcando: false, tEmb: 0, tNovo: 0, nVis: 0, atrasado: null, limpeza: null, mae: null, passantes: [] };
   function pessoa(sc, look, x, y, dir, corMala) {
@@ -926,14 +882,19 @@
   const visual = () => VISUAIS[V.nVis++ % VISUAIS.length];
   const corMala = () => CORES_MALA[(V.nVis * 3) % CORES_MALA.length];
   const naFila = (i) => FILA_POS[Math.min(i, FILA_POS.length - 1)];
-  // o caminho da entrada até o fim da fila (pelo corredor entre os blocos de cadeiras, sem atravessar nada)
-  const DA_ENTRADA = [[PORTA_EM.entrada, DENTRO_Y], [PORTA_EM.entrada, 258], [184, 258], [184, 124], [400, 124], [400, 90]];
+  // o caminho da porta da entrada até o fim da fila: pelo corredor da sala de lazer (entre as mesinhas),
+  // pela passagem larga e pela sala do check-in, sem atravessar nada
+  const PORTA_EM = { portao: PORTA_X.portao + 16 };
+  const NA_ENTRADA = { x: VX2, y: (LZ.porta[0] + LZ.porta[1]) / 2 };                    // o meio da porta automática
+  const DA_ENTRADA = [[NA_ENTRADA.x + 16, NA_ENTRADA.y], [NA_ENTRADA.x - 24, NA_ENTRADA.y], [VX + 6, NA_ENTRADA.y], [440, 152], [400, 152], [400, 90]];
+  const CALC_X = (CALCADA.x0 + 1) * T + 4, CALC_Y = [CALCADA.y0 * T + 8, CALCADA.y1 * T - 10]; // as pontas da calçada
   // do guichê até o Portão 1 (dá a volta na fita, pelo lado mais perto)
   const caminhoPortao = (gx, alvo) => { const lado = gx < 250 ? 168 : 316; return [[gx, 84], [lado, 84], [lado, 124], [384, 124], [384, 200], alvo]; };
 
-  function chegaGente(sc) {
-    // entra pela porta da entrada (a porta abre sozinha) e vai para o fim da fila
-    const p = pessoa(sc, visual(), PORTA_EM.entrada, FORA_Y, 'up', corMala());
+  function chegaGente(sc, x, y) {
+    // chega pela calçada , entra pela porta automática e vai para o fim da fila
+    if (x == null) { x = CALC_X; y = CALC_Y[Math.random() < 0.5 ? 0 : 1]; }
+    const p = pessoa(sc, visual(), x, y, 'left', corMala());
     const i = V.fila.length;
     V.fila.push(p);
     vai(p, DA_ENTRADA.concat([naFila(i)]), 24, (q) => { q.a.dir = 'left'; });
@@ -967,11 +928,11 @@
   }
   function correAtrasado(sc) {
     // entra correndo com a mala pulando e vai direto ao portão (e embarca, se o embarque já começou)
-    const p = pessoa(sc, ATRASADO, PORTA_EM.entrada, FORA_Y, 'up', '#e86a5a');
+    const p = pessoa(sc, ATRASADO, CALC_X, CALC_Y[1], 'up', '#e86a5a');
     p.corre = true;
     V.atrasado = p;
     const fim = V.embarcando ? [[PORTA_EM.portao, DENTRO_Y], [PORTA_EM.portao, FORA_Y]] : [[396, 252]];
-    vai(p, [[PORTA_EM.entrada, DENTRO_Y], [PORTA_EM.entrada, 250], [372, 250]].concat(fim), 66, (q) => {
+    vai(p, [[NA_ENTRADA.x + 16, NA_ENTRADA.y + 4], [NA_ENTRADA.x - 24, NA_ENTRADA.y + 4], [VX + 6, 170], [440, 172], [372, 250]].concat(fim), 66, (q) => {
       if (q.a.y >= FORA_Y - 1) tira(sc, q);
       else { q.corre = false; q.a.dir = 'down'; q.vaga = -1; V.espera.unshift(q); } // espera no portão, ofegante, e é o primeiro a embarcar
     });
@@ -990,6 +951,20 @@
       const m = itemMala(a, q.mala, 0, 0); sc.drawables.push(m);
       V.passantes.push({ a, q, v: q.v, m });
     }
+    // a sala de lazer: a barista e o chapeiro atrás dos balcões, quem toma café nas mesinhas, quem olha os aviões do sofá
+    V.barista = new DL.Actor(BARISTA, 552, 50, 'down'); sc.drawables.push(V.barista);
+    V.chapeiro = new DL.Actor(CHAPEIRO, 668, 50, 'down'); sc.drawables.push(V.chapeiro);
+    V.cafeMesas = [];
+    for (const p of NO_CAFE) {
+      const [tx, ty] = MESAS[p.mesa], x = (tx + (p.face === 'L' ? -1 : 1)) * T + 8, y = ty * T + 8, dir = p.face === 'L' ? 'right' : 'left';
+      const a = new DL.Actor(p.look, x, y, dir), f = DL.charFrame(p.look, dir, 'sitR', false);
+      a.frame = () => f; a.z = 6; sc.drawables.push(a);
+      V.cafeMesas.push(p.mesa);
+      const cad = game.world.byId['CADEIRA-' + p.mesa + p.face]; if (cad) cad.ocupada = true;
+    }
+    for (const p of NO_SOFA) { const a = new DL.Actor(p.look, p.x, p.y, 'down'), f = DL.charFrame(p.look, 'down', 'sitR', false); a.frame = () => f; a.z = 5; sc.drawables.push(a); }
+    sc.drawables.push(new DL.Actor(VISUAIS[3], 528, 88, 'up'));   // esperando o café
+    sc.drawables.push(new DL.Actor(VISUAIS[6], 716, 88, 'up'));   // pedindo um lanche
     // a fila: dois nos guichês (com a mala do lado), três esperando
     GUICHES.forEach((g, k) => { const p = pessoa(sc, visual(), g.x, g.y, 'up', corMala()); V.guiche[k] = { p, t: 4 + k * 5, pronto: true }; });
     for (let i = 0; i < 3; i++) { const p = pessoa(sc, visual(), FILA_POS[i][0], FILA_POS[i][1], 'left', corMala()); V.fila.push(p); }
@@ -1048,7 +1023,7 @@
     });
     // chega mais gente pela entrada quando a fila fica curta
     V.tNovo -= dt;
-    if (V.tNovo <= 0 && V.fila.length < 3 && V.gente.length < 16) { chegaGente(sc); V.tNovo = 7 + Math.random() * 5; }
+    if (V.tNovo <= 0 && V.fila.length < 3 && V.gente.length < 16) { chegaGente(sc); V.tNovo = 12 + Math.random() * 8; }
     // o embarque, depois do aviso
     if (V.embarcando) { V.tEmb -= dt; if (V.tEmb <= 0) { embarcaUm(sc); V.tEmb = 2.4; } }
     // o atrasado
@@ -1074,8 +1049,9 @@
     for (const p of V.gente.slice()) passo(p, dt);
     // as portas abrem quando alguém passa por elas
     const perto = (x) => V.gente.some((p) => Math.abs(p.a.x - x) < 18 && p.a.y > VY - 26 && p.a.y < FORA_Y + 4);
-    const w = game.world.byId;
-    w.ENTRADA.open = clamp(w.ENTRADA.open + (perto(PORTA_EM.entrada) ? 3 : -2) * dt, 0, 1);
+    const w = game.world.byId, pl = game.player;
+    const naPorta = (a) => Math.abs(a.x - NA_ENTRADA.x) < 26 && Math.abs(a.y - NA_ENTRADA.y) < 24;
+    w.ENTRADA.open = clamp(w.ENTRADA.open + (V.gente.some((p) => naPorta(p.a)) || naPorta(pl) ? 3 : -2) * dt, 0, 1);
     if (st.fase === 'jogo') w.PORTAO.open = clamp(w.PORTAO.open + (perto(PORTA_EM.portao) ? 3 : -2) * dt, 0, 1);
   }
 
@@ -1092,96 +1068,52 @@
       lixo0: fazLixeira(9, 14), lixo1: fazLixeira(18, 11), totem: fazTotem(6, 7),
       maq0: fazMaquina(1, 6, '#c8262e'), maq1: fazMaquina(1, 7, '#2a5a9a'),
       portaoBalcao: fazPortaoBalcao(),
+      // a sala de lazer
+      paredeN2: DL.AeroLazer.paredeN(LZ, HP), vidroL2: fazVidracaL2(),
+      marquise: DL.AeroLazer.marquise(VX2, LZ.porta[0], LZ.porta[1], 'teto'), marquiseP: DL.AeroLazer.marquise(VX2, LZ.porta[0], LZ.porta[1], 'pilares'),
+      jard0: DL.AeroLazer.jardineira(VX + 2, VX + 14, 80, LZ.passa[0] - 2, 3), jard1: DL.AeroLazer.jardineira(VX + 2, VX + 14, LZ.passa[1] + 2, VY - 2, 9),
+      cafeFundo: DL.AeroLojas.cafeFundo(496, 608, 34), cafeFrente: DL.AeroLojas.cafeFrente(496, 608, 58),
+      lanchFundo: DL.AeroLazer.lanchFundo(640, 752, 34), lanchFrente: DL.AeroLazer.lanchFrente(640, 752, 58),
+      mesinha: DL.AeroLazer.mesaCentro(554, 234, 578, 246), lixo2: fazLixeira(39, 5),
     };
+    MESAS.forEach(([tx, ty], i) => {
+      PR['mesa' + i] = DL.AeroLojas.mesaCafe(tx * T + 8, ty * T + 8);
+      PR['cadL' + i] = DL.AeroLojas.cadeiraCafe((tx - 1) * T + 8, ty * T + 8, 'L');
+      PR['cadO' + i] = DL.AeroLojas.cadeiraCafe((tx + 1) * T + 8, ty * T + 8, 'O');
+    });
+    SOFAS.forEach(([x, y], i) => (PR['sofa' + i] = DL.AeroLazer.sofa(x, y, 3, ['#2f9e8f', '#d8a048', '#2f6a8a'][i])));
+    PLANTAS_L.forEach(([tx, ty], i) => (PR['plantaL' + i] = fazPlanta(tx, ty, i * 11 + 5)));
     CADEIRAS.forEach(([tx, ty, n], i) => (PR['cad' + i] = fazCadeiras(tx, ty, n)));
     PLANTAS.forEach(([tx, ty], i) => (PR['planta' + i] = fazPlanta(tx, ty, i * 7 + 3)));
     return PR;
   }
 
   /* ------------------------------------------------------------------ */
-  /* O painel das passagens (check-in)                                   */
+  /* As unidades da Trivento Educação (o painel de passagens: aeroporto-passagens.js) */
+  /* Uma unidade aparece acesa, com voo, quando está liberada (DL.Progresso) E tem "voo" aqui. Para abrir  */
+  /* outra no futuro: dê a ela um voo (e logo, se tiver) e libere-a no progresso. O painel se monta sozinho. */
   /* ------------------------------------------------------------------ */
   const UNIDADES = [
-    { id: 'canaa', cidade: 'Canaã dos Carajás', uf: 'PA', nome: 'Faculdade Serra Dourada', lon: -49.88, lat: -6.5, ativa: true },
-    { id: 'altamira', cidade: 'Altamira', uf: 'PA', nome: 'Faculdade Serra Dourada', lon: -52.21, lat: -3.2 },
-    { id: 'lorena', cidade: 'Lorena', uf: 'SP', nome: 'Unidade Lorena', lon: -45.12, lat: -22.73 },
-    Object.assign({ id: 'u4', lon: null, lat: null }, UNIDADE_4), // placeholder: veja UNIDADE_4 no começo do arquivo (com lon/lat, vira um ponto no mapa)
+    // lon/lat: onde fica no mapa do Brasil (sem lon/lat, vira o terreno misterioso com "?" no meio do Brasil); regiao: a miniatura (aeroporto-mapa.js)
+    { id: 'canaa', cidade: 'Canaã dos Carajás', uf: 'PA', estado: 'Pará', nome: 'Faculdade Serra Dourada', ativa: true, logo: 'serra-dourada', lon: -49.88, lat: -6.5, regiao: 'carajas',
+      voo: { numero: NUMERO_VOO, portao: '1', partida: '17:10', embarque: '16:50', duracao: '1h05' } },
+    { id: 'altamira', cidade: 'Altamira', uf: 'PA', estado: 'Pará', nome: 'Faculdade Serra Dourada', lon: -52.21, lat: -3.2, regiao: 'xingu' },
+    { id: 'lorena', cidade: 'Lorena', uf: 'SP', estado: 'São Paulo', nome: 'Unidade Lorena', lon: -45.12, lat: -22.73, regiao: 'mantiqueira' },
+    Object.assign({ id: 'u4', estado: 'local a definir', regiao: 'misterio' }, UNIDADE_4), // placeholder: veja UNIDADE_4 no começo do arquivo
   ];
-  // o contorno do Brasil (simplificado), em graus [lon, lat]
-  const BRASIL = [[-73.9, -7.3], [-72.9, -5.2], [-70.0, -4.3], [-69.5, -1.0], [-69.9, 1.0], [-67.9, 1.7], [-66.9, 1.2], [-64.9, 1.9], [-64.0, 2.4], [-64.6, 4.0], [-62.8, 4.0], [-61.2, 4.5], [-60.2, 5.2], [-59.6, 4.2], [-59.8, 2.2], [-58.0, 1.5], [-56.2, 1.9], [-54.6, 2.3], [-52.9, 2.2], [-51.6, 4.2], [-50.5, 1.8], [-49.9, 0.9], [-50.4, -0.2], [-48.5, -1.0], [-46.9, -0.9], [-44.6, -2.4], [-42.0, -2.7], [-40.0, -2.8], [-38.5, -3.7], [-36.5, -5.0], [-35.2, -5.5], [-34.8, -7.6], [-35.1, -9.0], [-36.4, -10.5], [-37.7, -12.0], [-38.9, -13.6], [-39.0, -15.5], [-39.2, -17.7], [-40.0, -19.8], [-41.0, -21.6], [-42.0, -22.9], [-44.6, -23.3], [-46.4, -24.0], [-48.0, -25.4], [-48.6, -26.8], [-48.7, -28.4], [-49.8, -29.4], [-50.8, -30.9], [-52.1, -32.2], [-53.4, -33.7], [-53.5, -32.5], [-55.6, -30.9], [-57.6, -30.2], [-55.9, -28.1], [-53.8, -27.1], [-54.6, -25.6], [-54.3, -24.1], [-55.6, -22.6], [-57.9, -22.1], [-57.9, -20.0], [-58.2, -17.3], [-60.2, -16.3], [-60.4, -13.6], [-62.4, -13.2], [-65.3, -11.0], [-66.6, -9.9], [-68.6, -11.0], [-70.5, -11.0], [-70.6, -9.5], [-72.4, -9.8], [-73.2, -9.4], [-73.9, -7.3]];
-  const MAPA = { w: 128, h: 128, lon0: -74.5, lon1: -34.2, lat0: 5.6, lat1: -34.2 };
-  const projeta = (lon, lat) => [((lon - MAPA.lon0) / (MAPA.lon1 - MAPA.lon0)) * (MAPA.w - 8) + 4, ((lat - MAPA.lat0) / (MAPA.lat1 - MAPA.lat0)) * (MAPA.h - 8) + 4];
-  function pintaMapa(c) {
-    const g = c.getContext('2d'), pts = BRASIL.map((p) => projeta(p[0], p[1])), w = MAPA.w, h = MAPA.h;
-    const dentro = (x, y) => { let d = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) d = !d; } return d; };
-    const m = new Uint8Array(w * h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = dentro(x + 0.5, y + 0.5) ? 1 : 0;
-    R(g, 0, 0, w, h, '#0b0d11');
-    for (let y = 0; y < h; y += 4) for (let x = (y / 4) % 2 ? 2 : 0; x < w; x += 4) R(g, x, y, 1, 1, '#151922');
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      if (!m[y * w + x]) continue;
-      const borda = !m[(y - 1) * w + x] || !m[(y + 1) * w + x] || !m[y * w + x - 1] || !m[y * w + x + 1];
-      R(g, x, y, 1, 1, borda ? '#4a5a7a' : (x + y) % 2 ? '#1e2638' : '#212a3e');
-    }
-  }
-  let TK = null;
-  function painel() {
-    if (TK) return TK;
-    const el = document.createElement('div');
-    el.id = 'tkPanel';
-    el.className = 'panel tk';
-    el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-label', 'Check-in da Trivento Educação');
-    el.innerHTML =
-      '<div class="panel__box tk__box">' +
-      '<header class="panel__head"><b class="tk__marca"><canvas class="tk__logo" width="16" height="16"></canvas>Trivento Educação · Check-in</b><button id="tkFechar" data-a="fechar" class="btn btn--ghost" type="button">Fechar <kbd>Esc</kbd></button></header>' +
-      '<div class="tk__corpo">' +
-      '<div class="tk__mapa"><canvas width="' + MAPA.w + '" height="' + MAPA.h + '"></canvas><div class="tk__pontos"></div></div>' +
-      '<div class="tk__lado"><div class="tk__titulo">Escolha o destino</div><ol class="tk__lista"></ol></div>' +
-      '</div>' +
-      '<div class="tk__cartao" hidden>' +
-      '<div class="tk__cartaoTopo"><canvas class="tk__logo" width="16" height="16"></canvas><b>TRIVENTO EDUCAÇÃO</b><span>Cartão de embarque</span></div>' +
-      '<div class="tk__cartaoCorpo"><div><small>Passageiro</small><b>Você</b></div><div><small>Destino</small><b>Canaã dos Carajás · PA</b></div><div><small>Voo</small><b>' + NUMERO_VOO + '</b></div><div><small>Portão</small><b>1</b></div><div><small>Embarque</small><b>Agora</b></div></div>' +
-      '</div>' +
-      '<footer class="panel__foot"><div id="tkMsg" class="panel__msg"></div><button id="tkComprar" class="btn tk__btn" type="button">Comprar passagem <kbd>Enter</kbd></button></footer>' +
-      '</div>';
-    document.body.appendChild(el);
-    for (const cv of el.querySelectorAll('.tk__logo')) { const g = cv.getContext('2d'); logo(g, 8, 8, 7); }
-    pintaMapa(el.querySelector('.tk__mapa canvas'));
-    const pontos = el.querySelector('.tk__pontos'), lista = el.querySelector('.tk__lista');
-    const refs = [];
-    for (const u of UNIDADES) {
-      let d = null;
-      if (u.lon != null) {
-        const [x, y] = projeta(u.lon, u.lat);
-        d = document.createElement('i');
-        d.style.left = (x / MAPA.w) * 100 + '%'; d.style.top = (y / MAPA.h) * 100 + '%';
-        d.innerHTML = '<span>' + u.cidade + '</span>';
-        pontos.appendChild(d);
-      }
-      const li = document.createElement('li');
-      li.innerHTML = '<span class="tk__dot"></span><span class="tk__nome"><b>' + u.cidade + '</b><small>' + u.nome + (u.uf !== '--' ? ' · ' + u.uf : '') + '</small></span><span class="tk__status"></span>';
-      lista.appendChild(li);
-      refs.push({ u, d, li, status: li.querySelector('.tk__status') });
-    }
-    TK = { el, refs, msg: el.querySelector('#tkMsg'), btn: el.querySelector('#tkComprar'), cartao: el.querySelector('.tk__cartao'), fechar: el.querySelector('#tkFechar'), aberto: false };
-    return TK;
-  }
-  // acende no mapa e na lista as unidades liberadas (DL.Progresso); só Canaã dos Carajás tem voo agora
-  function acendeUnidades() {
-    const lib = DL.Progresso ? DL.Progresso.liberadas() : ['canaa'];
-    for (const r of TK.refs) {
-      const on = lib.includes(r.u.id), voo = !!r.u.ativa;
-      if (r.d) r.d.className = 'tk__ponto' + (on ? ' is-on' : '');
-      r.li.className = 'tk__item' + (on ? ' is-on' : ' is-off') + (voo ? ' is-sel' : '');
-      r.status.textContent = voo ? 'Embarque agora' : on ? 'Liberada' : 'Em breve';
-    }
+  // o nome de quem viaja (o perfil do jogador), para o cartão de embarque
+  function passageiro() {
+    const p = DL.Perfil && DL.Perfil.atual ? DL.Perfil.atual() : null;
+    return (p && (p.nome || p.apelido)) || 'Passageiro(a)';
   }
 
   /* ------------------------------------------------------------------ */
   /* Estado, missão e o check-in                                         */
   /* ------------------------------------------------------------------ */
-  const st = { t: 0, fase: 'jogo', passagem: false, checkin: false, tc: 0 };
+  const st = { t: 0, fase: 'jogo', passagem: false, checkin: false, tc: 0, assento: null, cafe: false, cafePedido: null, fala: null };
+  // quem atende fala num balão (DL.Baloes)
+  function diz(ator, texto, dur) { st.fala = { ator, texto, ate: st.t + (dur || 3) }; }
+  const LANCHES = ['Saindo uma coxinha quentinha!', 'Pão de queijo fresquinho, acabou de sair do forno!', 'Hoje o suco de cupuaçu está uma delícia.', 'Um pastel de queijo? É para a viagem!'];
   let missaoAntes = null;
   const PASSOS = [
     ['Fazer o check-in da Trivento Educação (E)', () => st.checkin],
@@ -1192,32 +1124,27 @@
     $('missionSteps').innerHTML = PASSOS.map(([s, ok]) => '<li class="' + (ok() ? 'is-ok' : '') + '">' + s + '</li>').join('');
   }
   function abrePainel(game) {
-    const p = painel();
-    acendeUnidades();
     st.checkin = true; missao();
-    p.aberto = true; game.locked = true;
-    p.el.classList.add('is-open');
-    p.cartao.hidden = !st.passagem;
-    p.msg.innerHTML = st.passagem ? 'Passagem comprada. Boa viagem!' : 'Só <b class="tk__rosa">Canaã dos Carajás</b> tem voo agora. As outras unidades chegam nas próximas versões.';
-    p.btn.innerHTML = st.passagem ? 'Ir para o embarque <kbd>Enter</kbd>' : 'Comprar passagem <kbd>Enter</kbd>';
-    p.btn.onclick = () => (st.passagem ? fechaPainel(game) : compra(game));
-    p.fechar.onclick = () => fechaPainel(game);
+    game.locked = true;
+    DL.Passagens.abre({
+      unidades: UNIDADES, voo: 'Voo ' + NUMERO_VOO,
+      liberadas: () => (DL.Progresso ? DL.Progresso.liberadas() : ['canaa']),
+      hora: () => hora(PAINEL.min),
+      passageiro, jaComprou: st.passagem, assento: st.assento,
+      aoComprar: (d) => compra(d),
+      aoFechar: () => fechaPainel(game),
+    });
   }
-  function compra(game) {
-    const p = painel();
-    st.passagem = true; missao();
-    if (DL.Progresso) DL.Progresso.libera('canaa');
-    p.cartao.hidden = false;
-    p.msg.innerHTML = '<span class="ok">Passagem comprada!</span> Embarque no Portão 1.';
-    p.btn.innerHTML = 'Ir para o embarque <kbd>Enter</kbd>';
-    p.btn.onclick = () => fechaPainel(game);
+  function compra(d) {
+    st.passagem = true; st.assento = d.assento;
+    DL.Viagem.assento = d.assento;
+    missao();
+    if (DL.Progresso) DL.Progresso.libera(d.unidade);
     // o painel de partidas: Canaã dos Carajás vira de CHECK-IN para EMBARQUE (verde)
     if (PAINEL.status) { PAINEL.status.cor = COR.verde; escreve(PAINEL.status, 'EMBARQUE', 0.2); PAINEL.suja = true; }
   }
   function fechaPainel(game) {
-    const p = painel();
-    p.aberto = false; game.locked = false;
-    p.el.classList.remove('is-open');
+    game.locked = false;
     if (st.passagem && st.avisoEm == null) st.avisoEm = st.t + 0.8; // o aviso de embarque, logo depois
   }
 
@@ -1341,24 +1268,26 @@
     name: 'Aeroporto',
     tiles: ROWS,
     items,
-    spawn: [6, 15],
-    spawnDir: 'up',
+    spawn: [50, 9],
+    spawnDir: 'left',
     rooms: [],
     camera: { tilesWide: 26, minTilesHigh: 11, noBase: true, pixelH: 360, minS: 1 },
 
     enter(game) {
       const sc = game.scene, w = game.world;
       prepara();
-      Object.assign(st, { t: 0, fase: 'jogo', passagem: false, checkin: false, tc: 0, pretoSai: 0, avisoEm: null, avisoAte: null, falaEm: null });
+      GAME = game;
+      Object.assign(st, { t: 0, fase: 'jogo', passagem: false, checkin: false, tc: 0, assento: null, pretoSai: 0, avisoEm: null, avisoAte: null, falaEm: null, cafe: false, cafePedido: null, fala: null });
       pintaChao(sc.floor);
       sc.camFree = false;
       sc.background = (g) => {
-        // fora do saguão: o céu da tarde
+        // fora das salas: o céu da tarde
         const cw = sc.canvas.width, ch = sc.canvas.height, gr = g.createLinearGradient(0, 0, 0, ch);
         gr.addColorStop(0, '#3a1e48'); gr.addColorStop(0.5, '#a8323e'); gr.addColorStop(1, '#f07a2a');
         g.fillStyle = gr; g.fillRect(0, 0, cw, ch);
       };
       w.byId.BALCAO.ix = 248; w.byId.BALCAO.iy = 70;
+      w.byId.TOTEM.ix = 6 * T + 8; w.byId.TOTEM.iy = 7 * T + 16;
       w.byId.PORTAO.ix = PORTA_EM.portao; w.byId.PORTAO.iy = VY - 8;
       w.byId.PORTAO.open = 0; w.byId.ENTRADA.open = 0;
       montaPainel();
@@ -1378,6 +1307,8 @@
       st.t += dt;
       viraPainel(dt);
       vidaPasso(game, dt);
+      // o café pedido fica pronto em 2 s
+      if (st.cafePedido != null && st.t - st.cafePedido >= 2.2) { st.cafePedido = null; st.cafe = true; diz(V.barista, 'Café pronto! Sente numa mesinha para tomar.', 3); }
       if (st.avisoEm != null && st.t >= st.avisoEm) { st.avisoEm = Infinity; tocaAviso(); }
       if (st.falaEm != null && st.t >= st.falaEm) { st.falaEm = null; fala(AVISO); }
       if (st.avisoAte != null && st.t >= st.avisoAte) { st.avisoAte = null; avisoNaTela(false); }
@@ -1385,15 +1316,7 @@
     },
 
     key(game, ev) {
-      const p = TK;
-      if (p && p.aberto) {
-        if (ev.type === 'keydown' && !ev.repeat) {
-          if (ev.code === 'Escape') fechaPainel(game);
-          else if (ev.code === 'Enter' || ev.code === 'NumpadEnter' || ev.code === 'Space') p.btn.click();
-        }
-        ev.preventDefault();
-        return true;
-      }
+      if (DL.Passagens && DL.Passagens.aberto()) return DL.Passagens.tecla(ev);
       if (st.fase === 'embarque') {
         if (ev.type === 'keydown' && !ev.repeat && (ev.code === 'Escape' || ev.code === 'Enter' || ev.code === 'Space')) pula(game);
         ev.preventDefault();
@@ -1405,11 +1328,30 @@
     useLabel(game, e) {
       if (st.fase !== 'jogo') return null;
       if (e.id === 'BALCAO') return st.passagem ? 'Ver a passagem' : 'Fazer o check-in · Trivento Educação';
+      if (e.id === 'TOTEM') return st.passagem ? 'Totem · ver a passagem' : 'Totem · escolher o destino';
       if (e.id === 'PORTAO') return st.passagem ? 'Embarcar · Portão 1' : 'Portão 1 · compre a passagem no check-in';
+      if (e.id === 'CAFE') return st.cafe ? 'Café · seu café está pronto' : st.cafePedido != null ? null : 'Pedir um café';
+      if (e.id === 'LANCH') return 'Lanchonete · pedir um lanche';
+      if (e.id && e.id.indexOf('SOFA-') === 0) return 'Olhar os aviões pela vidraça';
+      if (e.kind === 'ap-cadeira') { const sentado = game.player.sitting; return sentado === e ? 'Levantar' : e.ocupada ? null : st.cafe ? 'Sentar e tomar o café' : 'Sentar'; }
       return null;
     },
     use(game, e) {
-      if (e.id === 'BALCAO') return abrePainel(game);
+      if (e.id === 'BALCAO' || e.id === 'TOTEM') return abrePainel(game);
+      if (e.id === 'CAFE') {
+        if (st.cafe) return game.toast('Seu café está no balcão. Sente numa mesinha para tomar!');
+        st.cafePedido = st.t; diz(V.barista, 'Saindo um cafezinho!', 2.2);
+        return;
+      }
+      if (e.id === 'LANCH') { diz(V.chapeiro, LANCHES[Math.floor(st.t) % LANCHES.length], 3); return; }
+      if (e.id && e.id.indexOf('SOFA-') === 0) { game.player.dir = 'down'; return game.toast('Lá fora: o avião da Trivento Educação espera no Portão 1. Lá no fundo, os aviões pousam e decolam na pista.'); }
+      if (e.kind === 'ap-cadeira') {
+        if (game.player.sitting === e) return game.stand();
+        if (e.ocupada) return;
+        game.sit(e);
+        if (st.cafe) game.toast('Hum, que cheirinho de café! Bom para começar a viagem.');
+        return;
+      }
       if (e.id === 'PORTAO') {
         if (!st.passagem) return game.toast('Primeiro compre a passagem no check-in da Trivento Educação.');
         embarca(game);
@@ -1417,6 +1359,10 @@
     },
 
     overlay(g, sc) {
+      // o balão de fala de quem está atendendo
+      if (st.fala && st.t < st.fala.ate && st.fala.ator && DL.Baloes) DL.Baloes.dizer('ap-fala', sc, st.fala.ator, st.fala.texto, { alto: 34, prioridade: 2 });
+      // a laje da marquise com o letreiro AEROPORTO: bem acima da cabeça de todos, sempre por cima
+      if (PR.marquise) { g.save(); K.isoT(g, sc); g.drawImage(PR.marquise.c, PR.marquise.X0, PR.marquise.Y0); g.restore(); }
       g.save();
       g.setTransform(1, 0, 0, 1, 0, 0);
       const cw = sc.canvas.width, ch = sc.canvas.height;
@@ -1438,11 +1384,13 @@
       $('cutCaption').classList.remove('is-on');
       avisoNaTela(false);
       if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) { /* tudo bem */ }
-      if (TK) { TK.aberto = false; TK.el.classList.remove('is-open'); }
+      if (DL.Passagens && DL.Passagens.aberto()) DL.Passagens.fecha();
       if (missaoAntes != null) { $('mission').querySelector('p').textContent = missaoAntes; $('missionSteps').innerHTML = ''; }
+      if (game.player.sitting) game.stand();
       game.scene.background = null;
       game.scene.S = game.scene.autoS || game.scene.S;
       V.gente = []; V.passantes = [];
+      GAME = null;
     },
   });
 
@@ -1454,5 +1402,6 @@
     g.drawImage(s.c, Math.round(s.X0 + (dx || 0) - (dy || 0)), Math.round(s.Y0 + ((dx || 0) + (dy || 0)) / 2 - (dz || 0)));
     g.globalAlpha = 1;
   }
-  DL.Aeroporto = { st, ROWS, AV, ROSA, ROSA_ESC, ROSA_CLARO, NUMERO_VOO, isoSpr, plana, logo, luz, poe, fazAviao, fazSombraAviao, fazTrator, fazCone, fazGerador };
+  // vivo(g, s, X, Y, t): as pás dos motores girando por cima do sprite do avião
+  DL.Aeroporto = { st, ROWS, AV, ROSA, ROSA_ESC, ROSA_CLARO, NUMERO_VOO, isoSpr, plana, logo, luz, poe, forro, VY, VX, VX2, LZ, fazAviao, fazSombraAviao, fazTrator, fazCone, fazGerador, vivo: (g, s, X, Y, t) => DL.AviaoModelo.vivo(g, s, X, Y, t), UNIDADES, hora: () => hora(PAINEL.min) };
 })();
