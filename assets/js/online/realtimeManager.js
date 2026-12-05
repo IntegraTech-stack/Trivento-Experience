@@ -1,0 +1,135 @@
+/* Supabase Presence + Broadcast. Sem sessão, o jogo continua solo.
+   Presence/broadcast são dados de clientes, não autorização para ações no banco. */
+(function () {
+  'use strict';
+  const DL = window.DL || (window.DL = {});
+  const Online = DL.Online || (DL.Online = {});
+  const listeners = new Map();
+  const MAPAS_ONLINE = new Set(['faculdade', 'rua', 'lago', 'datalab']);
+  const permitido = (mapaId) => MAPAS_ONLINE.has(mapaId) && !(DL.Menu && DL.Menu.aberto);
+  let generation = 0, channel = null, client = null, userId = null;
+  let members = new Map(), host = null, timer = null, ready = false;
+  let lastPos = null, lastSent = -Infinity;
+  const idOK = (v) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(v);
+  const timeOK = (v) => Number.isSafeInteger(v) && v >= 0;
+  const numberOK = (v) => Number.isFinite(v) && Math.abs(v) <= 1000000;
+  function presence(id, p) {
+    if (!idOK(id) || !p || typeof p.apelido !== 'string' || p.look !== 'player' ||
+        !['jogador', 'polo'].includes(p.papel) || !timeOK(p.desde)) return null;
+    return { id, apelido: p.apelido.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 18) || 'Visitante',
+      look: 'player', papel: p.papel, desde: p.desde };
+  }
+  function position(p) {
+    if (!p || !idOK(p.id) || !numberOK(p.x) || !numberOK(p.y) ||
+        !['up', 'down', 'left', 'right'].includes(p.dir) || typeof p.moving !== 'boolean' || !timeOK(p.t)) return null;
+    return { id: p.id, x: p.x, y: p.y, dir: p.dir, moving: p.moving, t: p.t };
+  }
+  function emit(event, value) {
+    for (const fn of listeners.get(event) || []) {
+      try { fn(value); } catch (e) { console.warn('[Realtime] listener:', e); }
+    }
+  }
+  function elect() {
+    const sorted = Array.from(members.values()).sort((a, b) =>
+      Number(b.papel === 'polo') - Number(a.papel === 'polo') || a.desde - b.desde || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const next = sorted.length ? sorted[0].id : null;
+    if (next !== host) { host = next; emit('autoridade', host); }
+  }
+  function sync(c) {
+    const next = new Map();
+    for (const [id, entries] of Object.entries(c.presenceState())) {
+      if (!Array.isArray(entries)) continue;
+      // Várias abas da mesma conta contam como um jogador; a entrada mais antiga permanece.
+      const valid = entries.map((p) => presence(id, p)).filter(Boolean).sort((a, b) => a.desde - b.desde);
+      if (valid.length) next.set(id, valid[0]);
+    }
+    const previous = members;
+    members = next;
+    elect();
+    for (const [id, p] of previous) if (!next.has(id)) emit('saiu', Object.assign({}, p));
+    for (const [id, p] of next) if (!previous.has(id)) emit('entrou', Object.assign({}, p, { minha: id === userId }));
+  }
+  function send(event, payload) {
+    if (!channel || !ready) return;
+    try { Promise.resolve(channel.send({ type: 'broadcast', event, payload })).catch(() => {}); } catch (_) { /* offline */ }
+  }
+  function sair() {
+    generation++;
+    clearInterval(timer); timer = null;
+    const old = channel, oldClient = client;
+    channel = client = null; ready = false; lastPos = null; lastSent = -Infinity;
+    const previous = members; members = new Map(); elect();
+    for (const p of previous.values()) emit('saiu', Object.assign({}, p));
+    userId = null;
+    if (old && oldClient) {
+      try { Promise.resolve(oldClient.removeChannel(old)).catch(() => {}); } catch (_) { /* offline */ }
+    }
+  }
+  async function entrar(mapaId) {
+    sair();
+    const token = generation;
+    if (!permitido(mapaId)) return;
+    try {
+      const s = DL.Supa && await DL.Supa.pronto;
+      if (token !== generation || !permitido(mapaId) || !s || !s.client || !s.user || !idOK(s.user.id)) return;
+      let polo = null;
+      try { if (Online.PingCheck) polo = await Online.PingCheck.escolherPolo(); } catch (_) { /* global */ }
+      if (token !== generation || !permitido(mapaId)) return;
+      const sala = polo && typeof polo.polo === 'string' && polo.polo.length <= 128 &&
+        polo.polo.trim() && !/[:\u0000-\u001f\u007f]/.test(polo.polo) ? polo.polo.trim() : 'global';
+      client = s.client; userId = s.user.id;
+      const desde = Date.now();
+      const c = channel = client.channel('venti:' + sala + ':' + mapaId,
+        { config: { presence: { key: userId }, broadcast: { self: false } } });
+      const active = () => token === generation && channel === c;
+      for (const event of ['sync', 'join', 'leave']) c.on('presence', { event }, () => { if (active()) sync(c); });
+      c.on('broadcast', { event: 'pos' }, ({ payload }) => {
+        if (!active()) return;
+        const p = position(payload);
+        if (p && p.id !== userId && members.has(p.id)) emit('pos', p);
+      });
+      c.on('broadcast', { event: 'estado' }, ({ payload: p }) => {
+        if (!active() || !p || p.id !== host || !timeOK(p.t) || !Array.isArray(p.jogadores) ||
+            p.jogadores.length > 1000 || !p.jogadores.every((id) => idOK(id) && members.has(id))) return;
+        emit('estado', { jogadores: p.jogadores.slice(), t: p.t });
+      });
+      c.subscribe((status) => {
+        if (!active()) return;
+        ready = status === 'SUBSCRIBED';
+        if (ready) {
+          const perfil = DL.Perfil && DL.Perfil.atual();
+          const p = presence(userId, { apelido: perfil && perfil.apelido || 'Visitante', look: 'player', papel: 'jogador', desde });
+          Promise.resolve(c.track({ apelido: p.apelido, look: p.look, papel: p.papel, desde })).catch(() => {});
+          lastPos = null; lastSent = -Infinity;
+        }
+      });
+      timer = setInterval(() => {
+        if (active() && ready && host === userId) {
+          const p = { jogadores: Array.from(members.keys()).sort(), t: Date.now() };
+          send('estado', Object.assign({ id: userId }, p)); emit('estado', p);
+        }
+      }, 2000);
+    } catch (_) { if (token === generation) sair(); }
+  }
+  Online.Realtime = {
+    entrar, sair, permitido,
+    souAutoridade: () => !!userId && host === userId,
+    autoridade: () => host,
+    jogadores: () => Array.from(members.values(), (p) => Object.assign({}, p, { minha: p.id === userId })),
+    on(event, fn) {
+      if (typeof fn !== 'function') return () => {};
+      if (!listeners.has(event)) listeners.set(event, new Set());
+      listeners.get(event).add(fn);
+      return () => listeners.get(event).delete(fn);
+    },
+    publicarPosicao(actor) {
+      if (!ready || !actor) return;
+      const now = Date.now(), p = position({ id: userId, x: actor.x, y: actor.y, dir: actor.dir, moving: actor.moving, t: now });
+      if (!p || now - lastSent < 100) return;
+      const changed = !lastPos || ['x', 'y', 'dir', 'moving'].some((k) => lastPos[k] !== p[k]);
+      if (!changed && now - lastSent < 2000) return;
+      send('pos', p); lastPos = p; lastSent = now;
+    },
+  };
+  window.addEventListener('pagehide', sair);
+})();

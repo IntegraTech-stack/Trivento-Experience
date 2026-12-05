@@ -1,0 +1,200 @@
+﻿const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const code = fs.readFileSync('assets/js/online/realtimeManager.js', 'utf8');
+function setup({ offline = false, ping, session } = {}) {
+  let now = 10000, interval, removed = 0;
+  const channels = [];
+  const client = {
+    channel(name, config) {
+      const handlers = {}, c = { name, config, state: {}, sent: [], tracks: [],
+        on(type, filter, fn) { handlers[type + ':' + filter.event] = fn; return c; },
+        subscribe(fn) { c.status = fn; return c; },
+        track(p) { c.tracks.push(p); return Promise.resolve(); },
+        send(p) { c.sent.push(p); return Promise.resolve(); },
+        presenceState: () => c.state,
+        fire: (type, event, payload) => handlers[type + ':' + event](payload),
+      };
+      channels.push(c); return c;
+    },
+    removeChannel() { removed++; return Promise.resolve(); },
+  };
+  const DL = { Supa: { pronto: session || Promise.resolve(offline ? null : { client, user: { id: 'local' } }) },
+    Perfil: { atual: () => ({ apelido: 'local' }) } };
+  if (ping) DL.Online = { PingCheck: { escolherPolo: ping } };
+  vm.runInNewContext(code, { window: { DL, addEventListener() {} }, console,
+    Date: { now: () => now }, setInterval(fn) { interval = fn; return 1; }, clearInterval() { interval = null; } });
+  return { DL, R: DL.Online.Realtime, channels, tick: () => interval && interval(), advance: (n) => { now += n; }, removed: () => removed };
+}
+const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel, apelido, look: 'player' });
+// Integra??o de remotos com a Scene real: desenho, interpola??o e refreshWorld.
+{
+  let clock = 1000;
+  const callbacks = {}, draws = [];
+  const DL = { T: 16, makeSheet: () => ({}), renderFloor: () => ({}), LOOKS: { player: {} },
+    Online: { Realtime: { on: (event, fn) => { callbacks[event] = fn; },
+      jogadores: () => [{ id: 'a', apelido: '<b>apelido</b>', minha: false }] } } };
+  const context = vm.createContext({ window: { DL }, performance: { now: () => clock }, console });
+  vm.runInContext(fs.readFileSync('assets/js/engine/scene.js', 'utf8'), context);
+  DL.Scene.prototype.resize = function () {};
+  const scene = new DL.Scene({ getContext: () => ({}) }, { world: { W: 20, H: 20, items: [] } });
+  scene.addPlayer(DL.LOOKS.player, 5, 5);
+  vm.runInContext(fs.readFileSync('assets/js/online/jogadores-remotos.js', 'utf8'), context);
+  const remote = DL.Online.Remotos;
+  remote.conectar(scene);
+  callbacks.pos({ id: 'a', x: 20, y: 20, dir: 'right', moving: true, t: 100 });
+  const actor = scene.remoteActors[0];
+  assert(actor instanceof DL.Actor); assert.equal(actor.look, DL.LOOKS.player); assert(actor.navIgnore);
+  clock = 1100;
+  callbacks.pos({ id: 'a', x: 40, y: 20, dir: 'right', moving: true, t: 200 });
+  clock = 1150; scene.update(0.05); assert.equal(actor.x, 30, 'buffer de 100ms interpola entre pacotes');
+  scene.refreshWorld(); assert.equal(scene.drawables.filter((a) => a === actor).length, 1);
+  scene.refreshWorld(); assert.equal(scene.drawables.length, 2, 'refresh n?o duplica atores');
+  callbacks.pos({ id: 'a', x: 200, y: 20, dir: 'right', moving: true, t: 150 });
+  clock = 1200; scene.update(0.05); assert.equal(actor.x, 40, 'pacote antigo ignorado');
+  callbacks.pos({ id: 'a', x: 999999, y: 20, dir: 'right', moving: true, t: 300 });
+  clock = 1800; scene.update(0.05); assert.equal(actor.x, 40); assert(!actor.moving);
+  scene.dpr = 1; scene.worldToScreen = (x, y) => ({ x, y });
+  remote.draw({ save() {}, restore() {}, setTransform() {}, strokeText() {}, fillText(t) { draws.push(t); } }, scene);
+  assert.equal(draws[0], '<b>apelido</b>', 'apelido desenhado como texto literal no canvas');
+  callbacks.saiu({ id: 'a' }); assert.equal(scene.remoteActors.length, 0); assert.equal(scene.drawables.length, 1);
+  callbacks.pos({ id: 'a', x: 10, y: 20, dir: 'down', moving: false, t: 400 });
+  const next = new DL.Scene({ getContext: () => ({}) }, { world: { W: 20, H: 20, items: [] } });
+  remote.conectar(next); assert.equal(scene.remoteActors.length, 0); assert.equal(next.remoteActors.length, 0);
+  console.log('online-remotos: Actor, interpola??o, refresh, nomes, remo??o e troca de cena OK');
+}
+(async () => {
+  // Integracao real game -> Realtime -> Presence -> atores da Scene.
+  {
+    const t = setup(), { DL, R } = t;
+    const allowed = ['faculdade', 'rua', 'lago', 'datalab'];
+    const excluded = ['aeroporto', 'pista', 'cabine', 'cockpit', 'chegada', 'voo', 'abertura', 'faculdade-sala7', 'desconhecido'];
+    Object.assign(DL, { T: 16, LOOKS: { player: {} }, makeSheet: () => ({}), renderFloor: () => ({}),
+      Menu: { aberto: false }, MAPS: {}, buildMap: () => ({ W: 20, H: 20, items: [], spawn: { x: 5, y: 5 } }) });
+    for (const id of allowed.concat(excluded)) DL.MAPS[id] = { id };
+    const context = vm.createContext({ window: { DL }, console, performance: { now: () => 1000 },
+      document: { getElementById: () => ({ getContext: () => ({}) }), querySelector: () => null } });
+    vm.runInContext(fs.readFileSync('assets/js/engine/scene.js', 'utf8'), context);
+    DL.Scene.prototype.resize = DL.Scene.prototype.start = DL.Scene.prototype.stop = function () {};
+    vm.runInContext(fs.readFileSync('assets/js/online/jogadores-remotos.js', 'utf8'), context);
+    const gameSource = fs.readFileSync('assets/js/game.js', 'utf8');
+    vm.runInContext(gameSource.slice(0, gameSource.indexOf('  DL.game = game;')) + '  DL.game = game;\n})();', context);
+    const game = DL.game;
+    game.updateHeldHud = () => {};
+    const flush = async () => { await Promise.resolve(); await Promise.resolve(); };
+    for (const id of allowed) {
+      assert(R.permitido(id));
+      game.loadMap(id); await flush();
+      assert.equal(t.channels.at(-1).name, 'venti:global:' + id);
+    }
+    let c = t.channels.at(-1);
+    c.status('SUBSCRIBED'); c.state = { local: [member(10000)], remote: [member(1)] };
+    c.fire('presence', 'sync');
+    c.fire('broadcast', 'pos', { payload: { id: 'remote', x: 20, y: 20, dir: 'down', moving: false, t: 1 } });
+    const oldScene = game.scene;
+    assert.equal(oldScene.remoteActors.length, 1);
+    DL.Menu.aberto = true;
+    game.atualizarOnline();
+    assert.equal(oldScene.remoteActors.length, 0, 'abrir menu remove atores remotos');
+    assert.equal(R.jogadores().length, 0); assert.equal(R.autoridade(), null);
+    const count = t.channels.length;
+    for (const id of allowed) {
+      assert(!R.permitido(id));
+      game.loadMap(id); await flush();
+      await R.entrar(id); // Nem uma chamada direta conecta por tras do menu.
+    }
+    assert.equal(t.channels.length, count);
+    DL.Menu.aberto = false; game.atualizarOnline(); await flush();
+    assert.equal(t.channels.length, count + 1, 'fechar menu reconecta sem trocar mapa');
+    game.atualizarOnline(); await flush(); assert.equal(t.channels.length, count + 1, 'nao reconecta a cada quadro');
+    for (const id of excluded) {
+      const connected = t.channels.length;
+      game.loadMap(id); await flush();
+      await R.entrar(id);
+      assert.equal(t.channels.length, connected, id + ' permanece solo');
+      assert.equal(game.scene.remoteActors.length, 0); assert.equal(R.jogadores().length, 0);
+    }
+    game.loadMap('rua'); await flush(); c = t.channels.at(-1);
+    c.status('SUBSCRIBED'); c.state = { remote: [member(1)] }; c.fire('presence', 'sync');
+    c.fire('broadcast', 'pos', { payload: { id: 'remote', x: 20, y: 20, dir: 'down', moving: false, t: 2 } });
+    const rua = game.scene;
+    game.loadMap('cockpit'); await flush();
+    assert.equal(rua.remoteActors.length, 0, 'sair do mapa interativo remove remotos da cena antiga');
+    c.fire('broadcast', 'pos', { payload: { id: 'remote', x: 21, y: 20, dir: 'down', moving: false, t: 3 } });
+    assert.equal(game.scene.remoteActors.length, 0, 'callback antigo nao repovoa cockpit');
+    game.loadMap('faculdade'); await flush();
+    assert.equal(t.channels.at(-1).name, 'venti:global:faculdade');
+    R.sair();
+    console.log('online-mapas: lista exata, menu, desconexao, limpeza e reconexao OK');
+  }
+  // O menu pode abrir enquanto a escolha do polo esta pendente.
+  {
+    let resolvePing;
+    const t = setup({ ping: () => new Promise((resolve) => { resolvePing = resolve; }) });
+    const pending = t.R.entrar('rua'); await new Promise(setImmediate);
+    t.DL.Menu = { aberto: true }; resolvePing(null); await pending;
+    assert.equal(t.channels.length, 0, 'menu bloqueia conexao pendente');
+  }
+  const t = setup(), R = t.R;
+  await R.entrar('rua');
+  const c = t.channels[0];
+  assert.equal(c.name, 'venti:global:rua');
+  assert.deepEqual(JSON.parse(JSON.stringify(c.config)), { config: { presence: { key: 'local' }, broadcast: { self: false } } });
+  c.status('SUBSCRIBED');
+  assert.equal(c.tracks[0].desde, 10000);
+  const hosts = [], entered = [], left = [], positions = [], states = [];
+  R.on('autoridade', (id) => hosts.push(id));
+  R.on('entrou', (p) => entered.push(p.id)); R.on('saiu', (p) => left.push(p.id));
+  R.on('pos', (p) => positions.push(p)); R.on('estado', (p) => states.push(p));
+  c.state = { local: [member(10000)], b: [member(3)], a: [member(3)], z: [member(1)] };
+  c.fire('presence', 'sync'); assert.equal(R.autoridade(), 'z', 'mais antigo vence');
+  delete c.state.z; c.fire('presence', 'leave'); assert.equal(R.autoridade(), 'a', 'desempate por id');
+  c.state.polo = [member(20000, 'polo')]; c.fire('presence', 'join');
+  assert.equal(R.autoridade(), 'polo', 'polo vence');
+  delete c.state.polo; c.fire('presence', 'leave');
+  assert.equal(R.autoridade(), 'a', 'sucessão sem reconectar'); assert.equal(t.channels.length, 1);
+  assert(left.includes('polo')); assert(entered.includes('a'));
+  c.state.bad = [member(NaN)]; c.state.evil = [member(1, 'admin')];
+  c.state.long = [member(99999, 'jogador', '<img onerror=evil>texto longo')];
+  c.state.badlook = [{ ...member(0), look: 'other' }];
+  c.state.badtime = [member('1')];
+  c.fire('presence', 'sync');
+  assert(!R.jogadores().some((p) => ['bad', 'evil', 'badlook', 'badtime'].includes(p.id)));
+  assert.equal(R.jogadores().find((p) => p.id === 'long').apelido.length, 18);
+  const pos = { id: 'a', x: 1, y: 2, dir: 'down', moving: true, t: 1 };
+  c.fire('broadcast', 'pos', { payload: pos }); assert.equal(positions.length, 1);
+  for (const invalid of [{ x: NaN }, { x: '2' }, { y: Infinity }, { x: 1e10 }, { dir: 'invalid' },
+    { moving: 'true' }, { t: -1 }, { t: '1' }, { id: 'unknown' }, { id: 'local' }]) {
+    c.fire('broadcast', 'pos', { payload: { ...pos, ...invalid } });
+  }
+  assert.equal(positions.length, 1, 'posição inválida recusada');
+  c.fire('broadcast', 'estado', { payload: { id: 'b', jogadores: ['a'], t: 1 } });
+  c.fire('broadcast', 'estado', { payload: { id: 'a', jogadores: ['unknown'], t: 1 } });
+  c.fire('broadcast', 'estado', { payload: { id: 'a', jogadores: ['a'], t: NaN } });
+  assert.equal(states.length, 0);
+  c.fire('broadcast', 'estado', { payload: { id: 'a', jogadores: ['a'], t: 1 } }); assert.equal(states.length, 1);
+  t.tick(); assert.equal(c.sent.length, 0, 'não autoridade não envia estado');
+  c.state = { local: [member(10000)] }; c.fire('presence', 'sync');
+  assert(R.souAutoridade()); t.tick(); assert.equal(c.sent[0].event, 'estado');
+  const actor = { x: 2, y: 3, dir: 'left', moving: false };
+  R.publicarPosicao(actor); R.publicarPosicao(actor); assert.equal(c.sent.length, 2);
+  t.advance(99); actor.x++; R.publicarPosicao(actor); assert.equal(c.sent.length, 2);
+  t.advance(1); R.publicarPosicao(actor); assert.equal(c.sent.length, 3);
+  t.advance(1999); R.publicarPosicao(actor); assert.equal(c.sent.length, 3);
+  t.advance(1); R.publicarPosicao(actor); assert.equal(c.sent.length, 4, 'heartbeat parado');
+  const copy = R.jogadores(); copy[0].desde = 0; assert.equal(R.jogadores()[0].desde, 10000);
+  const stop = R.on('pos', () => { throw Error('listener removido'); }); stop();
+  await R.entrar('faculdade'); assert.equal(t.removed(), 1); assert.equal(R.jogadores().length, 0);
+  c.fire('presence', 'sync'); assert.equal(R.jogadores().length, 0, 'callback de canal antigo ignorado');
+  R.sair(); assert.equal(R.autoridade(), null); assert(!R.souAutoridade());
+  const offline = setup({ offline: true }); await offline.R.entrar('rua'); assert.equal(offline.channels.length, 0);
+  const polo = setup({ ping: async () => ({ polo: 'São Paulo' }) });
+  await polo.R.entrar('rua'); assert.equal(polo.channels[0].name, 'venti:São Paulo:rua'); polo.R.sair();
+  const fallback = setup({ ping: async () => null }); await fallback.R.entrar('rua');
+  assert.equal(fallback.channels[0].name, 'venti:global:rua'); fallback.R.sair();
+  let resolve;
+  const race = setup({ session: new Promise((r) => { resolve = r; }) });
+  const pending = race.R.entrar('rua'); race.R.sair();
+  resolve({ client: {}, user: { id: 'local' } }); await pending; assert.equal(race.channels.length, 0);
+  console.log('online-realtime: eleição, sucessão, validação, throttle, solo e ciclo de canais OK');
+})().catch((e) => { console.error(e); process.exitCode = 1; });

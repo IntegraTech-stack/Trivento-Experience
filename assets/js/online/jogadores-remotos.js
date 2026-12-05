@@ -1,0 +1,67 @@
+/* Atores remotos: buffer de 100 ms no relógio local, sem extrapolação nem colisão. */
+(function () {
+  'use strict';
+  const DL = window.DL, Online = DL.Online, R = Online.Realtime;
+  let scene = null;
+  const remotos = new Map();
+  function remove(id) {
+    const r = remotos.get(id);
+    if (!r) return;
+    if (scene) {
+      scene.remoteActors = scene.remoteActors.filter((a) => a !== r.actor);
+      scene.drawables = scene.drawables.filter((a) => a !== r.actor);
+    }
+    remotos.delete(id);
+  }
+  R.on('saiu', (p) => remove(p.id));
+  R.on('pos', (p) => {
+    if (!scene || p.x < 0 || p.y < 0 || p.x > scene.mapW || p.y > scene.mapH) return;
+    const member = R.jogadores().find((m) => m.id === p.id && !m.minha);
+    if (!member) return;
+    let r = remotos.get(p.id);
+    if (!r) {
+      const actor = new DL.Actor(DL.LOOKS.player, p.x, p.y, p.dir);
+      actor.navIgnore = true;
+      r = { actor, packets: [], apelido: member.apelido, lastT: -1 };
+      remotos.set(p.id, r);
+      scene.remoteActors.push(actor); scene.drawables.push(actor);
+    }
+    if (p.t <= r.lastT) return;
+    r.lastT = p.t; r.apelido = member.apelido;
+    r.packets.push(Object.assign({ received: performance.now() }, p));
+    if (r.packets.length > 30) r.packets.shift();
+  });
+  Online.Remotos = {
+    conectar(sc) {
+      for (const id of Array.from(remotos.keys())) remove(id);
+      scene = sc; scene.remoteActors = [];
+    },
+    update(sc, dt) {
+      if (sc !== scene) return;
+      const target = performance.now() - 100;
+      for (const r of remotos.values()) {
+        const q = r.packets, a = r.actor;
+        while (q.length > 1 && q[1].received <= target) q.shift();
+        const first = q[0], next = q[1] || first;
+        const f = next.received > first.received ? Math.max(0, Math.min(1, (target - first.received) / (next.received - first.received))) : 1;
+        const x = first.x + (next.x - first.x) * f, y = first.y + (next.y - first.y) * f;
+        a.dist += Math.hypot(x - a.x, y - a.y);
+        a.x = x; a.y = y; a.dir = first.dir;
+        a.moving = first.moving && performance.now() - next.received < 500;
+        a.tick(dt);
+      }
+    },
+    draw(g, sc) {
+      if (sc !== scene || !sc.worldToScreen) return;
+      g.save();
+      g.setTransform(sc.dpr, 0, 0, sc.dpr, 0, 0);
+      g.font = 'bold 12px sans-serif'; g.textAlign = 'center';
+      g.lineWidth = 3; g.strokeStyle = '#17202b'; g.fillStyle = '#ffffff';
+      for (const r of remotos.values()) {
+        const p = sc.worldToScreen(r.actor.x, r.actor.y, 38);
+        g.strokeText(r.apelido, p.x, p.y); g.fillText(r.apelido, p.x, p.y);
+      }
+      g.restore();
+    },
+  };
+})();

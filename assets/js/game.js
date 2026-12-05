@@ -290,6 +290,17 @@
     },
     look: { x: 0, y: 0, vx: 0, vy: 0, drag: false, hold: 0 },
 
+    atualizarOnline() {
+      const R = DL.Online && DL.Online.Realtime;
+      if (!R) return;
+      const id = this.map && this.map.id;
+      const alvo = R.permitido(id) ? id : null;
+      if (this._onlineMapa === alvo) return;
+      this._onlineMapa = alvo;
+      if (alvo) R.entrar(alvo);
+      else R.sair(); // Presence limpa também os atores remotos da cena.
+    },
+
     loadMap(id, spawn) {
       const def = DL.MAPS[id];
       if (!def) throw new Error('Mapa não encontrado: ' + id);
@@ -308,6 +319,11 @@
       this.scene = new DL.Scene(canvas, Object.assign({ world: this.world }, def.camera));
       const sp = spawn ? { x: spawn[0] * DL.T + 8, y: spawn[1] * DL.T + 10 } : this.world.spawn;
       this.player = this.scene.addPlayer(DL.LOOKS.player, sp.x, sp.y, def.spawnDir || 'down');
+      this._onlineMapa = undefined;
+      this.atualizarOnline();
+      if (DL.Online) {
+        if (DL.Online.Remotos) DL.Online.Remotos.conectar(this.scene);
+      }
       // (os balões de fala dos NPCs pedidos no overlay do mapa viram HTML nítido: engine/baloes.js)
       const B = DL.Baloes;
       if (B) B.limpar();
@@ -316,6 +332,7 @@
         if (def.overlay) def.overlay(g, sc, this);
         if (B) B.fim(sc, this.player);
         fx.draw(g, sc, this.locked ? null : this.near);
+        if (DL.Online && DL.Online.Remotos) DL.Online.Remotos.draw(g, sc);
         this.drawFade(g, sc);
       };
       document.title = (def.name ? def.name + ' · ' : '') + 'Venti Experience';
@@ -420,6 +437,7 @@
     },
 
     step(dt) {
+      this.atualizarOnline();
       if (this.fade) {
         const f = this.fade;
         f.t += dt;
@@ -521,6 +539,7 @@
         }
       }
       fx.update(dt);
+      if (DL.Online && DL.Online.Realtime) DL.Online.Realtime.publicarPosicao(p);
 
       // a câmera segue o jogador, suave (um pouco acima dos pés)
       // (camera.lead do mapa: desloca o centro da câmera em px do mundo, ex. para mostrar mais de um lado do prédio)

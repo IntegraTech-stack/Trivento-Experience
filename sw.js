@@ -1,10 +1,13 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-06-chat-aeroporto-1';
+const RELEASE = '2026-12-07-online-aeroporto-2';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
+    "/assets/js/online/pingCheck.js",
+    "/assets/js/online/realtimeManager.js",
+    "/assets/js/online/jogadores-remotos.js",
     "/assets/css/celular.css",
     "/assets/css/celular.css?v=chat-global-1",
     "/assets/img/nav-logo.png",
@@ -47,11 +50,11 @@ const PRECACHE = [
     "/assets/js/engine/npc-navigation.js?v=npc-contact-stable-3",
     "/assets/js/engine/nuvens.js",
     "/assets/js/engine/scene.js",
-    "/assets/js/engine/scene.js?v=npc-navigation-1",
+    "/assets/js/engine/scene.js?v=online-1",
     "/assets/js/engine/sprites.js",
     "/assets/js/engine/world.js",
     "/assets/js/game.js",
-    "/assets/js/game.js?v=baloes-1",
+    "/assets/js/game.js?v=online-1",
     "/assets/js/main.js",
     "/assets/js/maps/abertura.js",
     "/assets/js/maps/abertura-pecas.js",

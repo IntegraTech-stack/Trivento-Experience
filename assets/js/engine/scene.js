@@ -82,6 +82,7 @@
       this.world.version = (this.world.version || 0) + 1;
       this.drawables = this.world.items.slice();
       if (this.player) this.drawables.push(this.player);
+      if (this.remoteActors) this.drawables.push(...this.remoteActors);
     }
 
     /* ---------- colisão ---------- */
@@ -135,6 +136,7 @@
     update(dt) {
       this.t += dt;
       if (this.player) this.player.tick(dt);
+      if (DL.Online && DL.Online.Remotos) DL.Online.Remotos.update(this, dt);
     }
 
     // laço do jogo: step(dt) é a lógica da página (teclado, missão); depois atualiza e desenha
