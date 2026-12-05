@@ -23,27 +23,71 @@
 
   /* ------------------------------------------------------------------ */
   /* O progresso (fases vencidas e estrelas)                              */
-  /* TODO(Supabase): gravar e ler da tabela de progresso do jogador no    */
-  /* Supabase (ex.: minigame_progresso { jogador_id, minigame, fase,      */
-  /* estrelas, vencida_em }); quem usa Progresso não precisa mudar.        */
+  /*                                                                      */
+  /* A API é síncrona: o localStorage é o cache e responde na hora. Com   */
+  /* Supabase (DL.Supa, assets/js/api/supabase.js) o progresso também vai */
+  /* para a tabela public.minigame_progresso (migration                   */
+  /* 20261205000000_minigame_progresso.sql), pela função registra_minigame, */
+  /* para seguir o jogador em outro aparelho. Como as estrelas só sobem,  */
+  /* sincronizar é ficar com a maior de cada fase (local × remoto).        */
+  /* Sem config, sem rede ou antes da migration: segue só no localStorage. */
   /* ------------------------------------------------------------------ */
   const KEY = 'venti-minigames';
+  const IDS = ['ponte', 'cidade', 'engrenagens'];
+  const valido = (id, fase, est) => IDS.indexOf(id) >= 0 && [0, 1, 2].indexOf(+fase) >= 0 && [1, 2, 3].indexOf(+est) >= 0;
   let CACHE = null; // (lido uma vez: a lâmpada da mesa pergunta a cada quadro)
   function leTudo() {
     if (CACHE) return CACHE;
-    try { const v = JSON.parse(localStorage.getItem(KEY) || '{}'); CACHE = v && typeof v === 'object' ? v : {}; } catch (e) { CACHE = {}; }
+    let v = {};
+    try { v = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { v = {}; }
+    // só o que faz sentido (o localStorage pode ter sido mexido)
+    CACHE = {};
+    for (const id of IDS) for (const f of [0, 1, 2]) { const e = v[id] && +v[id][f]; if (valido(id, f, e)) (CACHE[id] = CACHE[id] || {})[f] = e; }
     return CACHE;
   }
   function grava(v) { CACHE = v; try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* sem localStorage: vale só nesta visita */ } }
+  // grava no Supabase (a função só melhora as estrelas). Falha de rede não perde nada: fica no cache
+  // e sobe na próxima sincronização.
+  function enviaRemoto(linhas) {
+    if (!DL.Supa || !linhas.length) return Promise.resolve();
+    return DL.Supa.pronto.then((s) => {
+      if (!s) return;
+      return Promise.all(linhas.map((r) => s.client.rpc('registra_minigame', { p_minigame: r.minigame, p_fase: r.fase, p_estrelas: r.estrelas })
+        .then(({ error }) => { if (error) console.warn('[Minigames] não gravou no Supabase:', error.message); })));
+    }).catch((e) => console.warn('[Minigames] não gravou no Supabase:', e && e.message));
+  }
+  function sincroniza() {
+    if (!DL.Supa) return Promise.resolve(false);
+    return DL.Supa.pronto.then((s) => {
+      if (!s) return false;
+      return s.client.from('minigame_progresso').select('minigame, fase, estrelas').then(({ data, error }) => {
+        if (error) { console.warn('[Minigames] não leu do Supabase:', error.message); return false; }
+        const t = leTudo(), remoto = {};
+        let mudou = false;
+        for (const r of data || []) {
+          if (!valido(r.minigame, r.fase, r.estrelas)) continue;
+          (remoto[r.minigame] = remoto[r.minigame] || {})[r.fase] = r.estrelas;
+          if ((t[r.minigame] && t[r.minigame][r.fase] || 0) < r.estrelas) { (t[r.minigame] = t[r.minigame] || {})[r.fase] = r.estrelas; mudou = true; }
+        }
+        if (mudou) grava(t);
+        // sobe o que o servidor ainda não tem (ou tem com menos estrelas)
+        const sobe = [];
+        for (const id of Object.keys(t)) for (const f of Object.keys(t[id])) if ((remoto[id] && remoto[id][f] || 0) < t[id][f]) sobe.push({ minigame: id, fase: +f, estrelas: t[id][f] });
+        return enviaRemoto(sobe).then(() => true);
+      });
+    }).catch((e) => { console.warn('[Minigames] sincronização falhou:', e && e.message); return false; });
+  }
   const Progresso = {
     estrelas(id, fase) { const p = leTudo()[id]; return (p && p[fase]) || 0; },
     vencidas(id) { const p = leTudo()[id] || {}; return Object.keys(p).filter((k) => p[k] > 0).length; },
     vence(id, fase, est) {
+      if (!valido(id, fase, est)) return;
       const t = leTudo(); t[id] = t[id] || {};
-      if ((t[id][fase] || 0) < est) t[id][fase] = est;
-      grava(t);
+      if ((t[id][fase] || 0) < est) { t[id][fase] = est; grava(t); enviaRemoto([{ minigame: id, fase: +fase, estrelas: +est }]); }
     },
+    sincronizado: null, // Promise<boolean>: true quando o Supabase respondeu
   };
+  Progresso.sincronizado = sincroniza();
 
   /* ------------------------------------------------------------------ */
   /* Som (Web Audio, curto); respeita o botão de som do jogo             */

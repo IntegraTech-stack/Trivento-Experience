@@ -20,6 +20,7 @@ Regra prática:
 
 - **Login anônimo**: cada jogador ganha uma sessão sem cadastro (`signInAnonymously`). No banco ele aparece como `authenticated` com `is_anonymous = true`.
 - **RLS em todas as tabelas.** `progresso_jogador` permite só `SELECT` e `INSERT` das próprias linhas (`auth.uid() = jogador_id`). Não há UPDATE nem DELETE pelo cliente. `anon` não acessa nada além do catálogo `unidades`.
+- **`minigame_progresso`** (minigames de engenharia da Sala 7): uma linha por jogador, minigame e fase, com as melhores estrelas. O jogo grava pela função `registra_minigame` (SECURITY INVOKER, com o RLS do jogador); um trigger garante que as estrelas só sobem. Permite `SELECT`, `INSERT` e `UPDATE` só das estrelas das próprias linhas; sem DELETE; apagada em cascata com a conta.
 - **Chaves**
   - Publicável (`sb_publishable_...`): pública, vai no front.
   - Secreta (`sb_secret_...` / service_role): **nunca** no front nem no git. Nas Edge Functions hospedadas ela já vem em `SUPABASE_SERVICE_ROLE_KEY`. O cliente recusa chave secreta se alguém colar uma na config.
@@ -44,4 +45,4 @@ O `config.toml` foi gerado pela CLI 2.x (a 3.x usa `config.jsonc`). Use `npx sup
 
 `npx supabase@2 start` (precisa de Docker). Em `supabase-config.js` use `url: 'http://127.0.0.1:54321'` e a publishable key do `supabase status`. Para servir o site: `python -m http.server 5500`.
 
-Testes: `node tests/progresso.test.cjs`.
+Testes: `node tests/progresso.test.cjs` e `node tests/minigames-progresso.test.cjs`.
