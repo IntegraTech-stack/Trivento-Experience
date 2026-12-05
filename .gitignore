@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+node_modules/
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+.DS_Store
