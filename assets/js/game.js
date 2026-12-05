@@ -318,7 +318,7 @@
       const canvas = $('game');
       this.scene = new DL.Scene(canvas, Object.assign({ world: this.world }, def.camera));
       const sp = spawn ? { x: spawn[0] * DL.T + 8, y: spawn[1] * DL.T + 10 } : this.world.spawn;
-      this.player = this.scene.addPlayer(DL.LOOKS.player, sp.x, sp.y, def.spawnDir || 'down');
+      this.player = this.scene.addPlayer(DL.Avatar ? DL.Avatar.look(DL.Avatar.atual()) : DL.LOOKS.player, sp.x, sp.y, def.spawnDir || 'down');
       this._onlineMapa = undefined;
       this.atualizarOnline();
       if (DL.Online) {

@@ -10,6 +10,8 @@
   let generation = 0, channel = null, client = null, userId = null;
   let members = new Map(), host = null, timer = null, ready = false;
   let lastPos = null, lastSent = -Infinity;
+  let retrack = null;
+  const skinValida = (id) => DL.Avatar && DL.Avatar.lista().some((s) => s.id === id) ? id : 'player';
   const idOK = (v) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(v);
   const timeOK = (v) => Number.isSafeInteger(v) && v >= 0;
   const numberOK = (v) => Number.isFinite(v) && Math.abs(v) <= 1000000;
@@ -17,7 +19,7 @@
     if (!idOK(id) || !p || typeof p.apelido !== 'string' || p.look !== 'player' ||
         !['jogador', 'polo'].includes(p.papel) || !timeOK(p.desde)) return null;
     return { id, apelido: p.apelido.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 18) || 'Visitante',
-      look: 'player', papel: p.papel, desde: p.desde };
+      look: 'player', skin: skinValida(p.skin), papel: p.papel, desde: p.desde };
   }
   function position(p) {
     if (!p || !idOK(p.id) || !numberOK(p.x) || !numberOK(p.y) ||
@@ -48,6 +50,10 @@
     elect();
     for (const [id, p] of previous) if (!next.has(id)) emit('saiu', Object.assign({}, p));
     for (const [id, p] of next) if (!previous.has(id)) emit('entrou', Object.assign({}, p, { minha: id === userId }));
+    for (const [id, p] of next) {
+      const old = previous.get(id);
+      if (old && (old.skin !== p.skin || old.apelido !== p.apelido)) emit('atualizou', Object.assign({}, p, { minha: id === userId }));
+    }
   }
   function send(event, payload) {
     if (!channel || !ready) return;
@@ -57,7 +63,7 @@
     generation++;
     clearInterval(timer); timer = null;
     const old = channel, oldClient = client;
-    channel = client = null; ready = false; lastPos = null; lastSent = -Infinity;
+    channel = client = null; retrack = null; ready = false; lastPos = null; lastSent = -Infinity;
     const previous = members; members = new Map(); elect();
     for (const p of previous.values()) emit('saiu', Object.assign({}, p));
     userId = null;
@@ -82,6 +88,13 @@
       const c = channel = client.channel('venti:' + sala + ':' + mapaId,
         { config: { presence: { key: userId }, broadcast: { self: false } } });
       const active = () => token === generation && channel === c;
+      retrack = () => {
+        if (!active() || !ready) return;
+        const perfil = DL.Perfil && DL.Perfil.atual();
+        const p = presence(userId, { apelido: perfil && perfil.apelido || 'Visitante', look: 'player',
+          skin: DL.Avatar && DL.Avatar.atual(), papel: 'jogador', desde });
+        try { Promise.resolve(c.track({ apelido: p.apelido, look: p.look, skin: p.skin, papel: p.papel, desde })).catch(() => {}); } catch (_) { /* offline */ }
+      };
       for (const event of ['sync', 'join', 'leave']) c.on('presence', { event }, () => { if (active()) sync(c); });
       c.on('broadcast', { event: 'pos' }, ({ payload }) => {
         if (!active()) return;
@@ -97,9 +110,7 @@
         if (!active()) return;
         ready = status === 'SUBSCRIBED';
         if (ready) {
-          const perfil = DL.Perfil && DL.Perfil.atual();
-          const p = presence(userId, { apelido: perfil && perfil.apelido || 'Visitante', look: 'player', papel: 'jogador', desde });
-          Promise.resolve(c.track({ apelido: p.apelido, look: p.look, papel: p.papel, desde })).catch(() => {});
+          retrack();
           lastPos = null; lastSent = -Infinity;
         }
       });
@@ -113,6 +124,7 @@
   }
   Online.Realtime = {
     entrar, sair, permitido,
+    atualizarAvatar() { if (retrack) retrack(); },
     souAutoridade: () => !!userId && host === userId,
     autoridade: () => host,
     jogadores: () => Array.from(members.values(), (p) => Object.assign({}, p, { minha: p.id === userId })),

@@ -14,18 +14,31 @@
     remotos.delete(id);
   }
   R.on('saiu', (p) => remove(p.id));
+  function atualizar(r, member) {
+    // Somente IDs do catálogo local chegam ao sprite; nunca objetos vindos da rede.
+    const look = DL.Avatar ? DL.Avatar.look(member.skin) : DL.LOOKS.player;
+    if (r.actor.look !== look) {
+      r.actor.look = look; r.actor.sheet = DL.makeSheet(look); r.actor._poseCache = null;
+    }
+    r.apelido = member.apelido;
+  }
+  R.on('atualizou', (member) => {
+    const r = remotos.get(member.id);
+    if (r) atualizar(r, member);
+  });
   R.on('pos', (p) => {
     if (!scene || p.x < 0 || p.y < 0 || p.x > scene.mapW || p.y > scene.mapH) return;
     const member = R.jogadores().find((m) => m.id === p.id && !m.minha);
     if (!member) return;
     let r = remotos.get(p.id);
     if (!r) {
-      const actor = new DL.Actor(DL.LOOKS.player, p.x, p.y, p.dir);
+      const actor = new DL.Actor(DL.Avatar ? DL.Avatar.look(member.skin) : DL.LOOKS.player, p.x, p.y, p.dir);
       actor.navIgnore = true;
       r = { actor, packets: [], apelido: member.apelido, lastT: -1 };
       remotos.set(p.id, r);
       scene.remoteActors.push(actor); scene.drawables.push(actor);
     }
+    atualizar(r, member);
     if (p.t <= r.lastT) return;
     r.lastT = p.t; r.apelido = member.apelido;
     r.packets.push(Object.assign({ received: performance.now() }, p));
