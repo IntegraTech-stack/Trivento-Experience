@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <!-- segurança: só scripts deste site; rede só para o Supabase -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:54321 ws://127.0.0.1:54321; frame-src 'self' https://aluno.triventoeducacao.com.br; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -19,14 +19,30 @@
   <link rel="stylesheet" href="assets/css/trivento.css">
   <link rel="stylesheet" href="assets/css/minigame.css">
   <link rel="stylesheet" href="assets/css/agro-drone.css">
+  <link rel="stylesheet" href="assets/css/celular.css?v=nav-fullscreen-4">
   <link rel="stylesheet" href="assets/css/minigames.css">
+  <meta name="theme-color" content="#101b26">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Venti">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
+  <link rel="stylesheet" href="assets/css/pwa.css">
+  <script src="assets/js/ui/venti-ceu.js"></script>
+  <script src="assets/js/ui/preload.js"></script>
+  <script src="assets/js/engine/audio-unlock.js"></script>
 </head>
 <body>
   <canvas id="game" aria-label="Sala do DataLab em pixel art isométrica"></canvas>
 
   <!-- missão (canto de cima) -->
   <section id="mission" class="mission">
-    <h1>Missão</h1>
+    <div class="mission__head">
+      <h1>Missão</h1>
+      <button id="missionToggle" class="mission__toggle" type="button" aria-expanded="true" aria-label="Recolher missão">▾</button>
+    </div>
     <p>Coloque um servidor e um switch no rack, ligue o cabo e deixe o servidor online</p>
     <ol id="missionSteps"></ol>
     <div id="carry" class="carry"></div>
@@ -44,15 +60,68 @@
       <span class="touch-controls__joystick-knob" aria-hidden="true"></span>
     </div>
     <div class="touch-controls__actions">
-      <button class="touch-controls__action" type="button" data-action="use">Interagir</button>
-      <button class="touch-controls__action" type="button" data-action="eat">Comer</button>
+      <div class="touch-controls__shortcuts">
+        <button class="touch-controls__action touch-controls__action--shortcut" type="button" data-action="monitor" hidden>Monitor</button>
+        <button class="touch-controls__action touch-controls__action--shortcut" type="button" data-action="eat" hidden>Comer</button>
+      </div>
+      <button class="touch-controls__action touch-controls__action--use" type="button" data-action="use" disabled>Interagir</button>
       <div class="touch-controls__zoom" aria-label="Zoom">
         <button class="touch-controls__action" type="button" data-action="zoom-out" aria-label="Afastar">−</button>
         <button class="touch-controls__action" type="button" data-action="zoom-in" aria-label="Aproximar">+</button>
       </div>
+      <button id="phoneToggle" class="touch-controls__action phone-toggle" type="button"
+        aria-controls="phoneOverlay" aria-expanded="false">Celular</button>
     </div>
   </nav>
   <button id="mobileClosePanel" class="mobile-close-panel" type="button" aria-label="Fechar janela de interação" hidden>Fechar <span aria-hidden="true">×</span></button>
+
+  <div id="phoneOverlay" class="phone-overlay" role="dialog" aria-labelledby="phoneTitle" hidden>
+    <section class="phone">
+      <div class="phone__screen">
+        <div class="phone__notch" aria-hidden="true"><i></i></div>
+        <div class="phone__status" aria-label="Status do celular">
+          <time id="phoneClock">10:20</time>
+          <span class="phone__status-icons" aria-hidden="true">
+            <i class="phone__signal"></i><span>4G</span><i class="phone__battery"><b></b></i><small>100%</small>
+          </span>
+        </div>
+        <header id="phoneHeader" class="phone__header">
+          <button id="phoneBack" class="phone__back" type="button" aria-label="Voltar ao menu" hidden>‹</button>
+          <div class="phone__heading">
+            <h1 id="phoneTitle">Menu</h1>
+            <p id="phoneSubtitle">Venti Experience</p>
+          </div>
+          <button id="phoneClose" class="phone__close" type="button" aria-label="Fechar celular">×</button>
+        </header>
+        <main id="phoneContent" class="phone__content">
+          <div id="phoneHome" class="phone__home-screen">
+            <div class="phone__apps" role="list" aria-label="Aplicativos">
+              <button class="phone__app" type="button" data-phone-app="tarefas" role="listitem">
+                <span class="phone__app-icon phone__app-icon--tasks" aria-hidden="true">✓</span><span>Tarefas</span>
+              </button>
+              <button class="phone__app" type="button" data-phone-app="amigos" role="listitem">
+                <span class="phone__app-icon phone__app-icon--friends" aria-hidden="true">+</span><span>Amigos</span>
+              </button>
+              <button class="phone__app" type="button" data-phone-app="chat" role="listitem">
+                <span class="phone__app-icon phone__app-icon--chat" aria-hidden="true">...</span><span>Chat</span>
+              </button>
+              <button class="phone__app" type="button" data-phone-app="suporte" role="listitem">
+                <span class="phone__app-icon phone__app-icon--support" aria-hidden="true">!</span><span>Suporte</span>
+              </button>
+              <button class="phone__app" type="button" data-phone-app="nav" role="listitem">
+                <span class="phone__app-icon phone__app-icon--nav" aria-hidden="true">
+                  <img src="assets/img/nav-logo.png?v=1" alt="">
+                </span><span>NAV</span>
+              </button>
+            </div>
+            <p class="phone__local-note">Aplicativos iniciais · recursos online em desenvolvimento</p>
+          </div>
+          <section id="phoneAppView" class="phone__app-view" aria-live="polite" hidden></section>
+        </main>
+        <div class="phone__gesture" aria-hidden="true"><span></span></div>
+      </div>
+    </section>
+  </div>
 
   <div id="hint" class="hint"></div>
   <div id="toast" class="toast"></div>
@@ -303,6 +372,36 @@
   </div>
 
   <!-- A ordem importa (igual ao DataLab): motor → jogo → interface → mapas → início -->
+  <section id="ventiPreload" class="venti-overlay venti-overlay--ceu" aria-label="Carregando Venti Experience">
+    <canvas class="venti-ceu" aria-hidden="true"></canvas>
+    <div class="venti-load">
+      <h2 class="venti-titulo"><span class="venti-titulo__a">Venti</span><span class="venti-titulo__b">Experience</span></h2>
+      <div id="ventiPreloadProgress" class="venti-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="ventiPreloadStatus">
+        <span class="venti-barra__fill"></span>
+      </div>
+      <p id="ventiPreloadStatus" class="venti-load__status" aria-live="polite">Ligando os motores… 0%</p>
+    </div>
+  </section>
+  <section id="ventiInstall" class="venti-overlay venti-overlay--ceu" role="dialog" aria-modal="true" aria-labelledby="ventiInstallTitle" aria-describedby="ventiInstallMessage" hidden>
+    <canvas class="venti-ceu" aria-hidden="true"></canvas>
+    <div class="venti-install">
+      <div class="venti-install__palco">
+        <p class="venti-balao" aria-hidden="true">Oi! Me leva com você?</p>
+        <canvas id="ventiMascote" class="venti-mascote" aria-hidden="true"></canvas>
+      </div>
+      <div class="venti-painel">
+        <h2 id="ventiInstallTitle">Leve a Venti com você</h2>
+        <p id="ventiInstallMessage"></p>
+        <ol id="ventiInstallGuide" class="venti-passos" hidden>
+          <li><span class="venti-icone" aria-hidden="true"><svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="M7 1h2v1h1v1h1v1H9v6H7V4H5V3h1V2h1z M3 6h3v1H4v7h8V7h-2V6h3v9H3z" fill="currentColor"/></svg></span><span><b>1.</b> Toque em <strong>Compartilhar</strong> na barra de baixo do Safari.</span></li>
+          <li><span class="venti-icone" aria-hidden="true"><svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="M2 2h12v12H2z M3 3v10h10V3z M7 5h2v2h2v2H9v2H7V9H5V7h2z" fill="currentColor" fill-rule="evenodd"/></svg></span><span><b>2.</b> Escolha <strong>Adicionar à Tela de Início</strong> e confirme.</span></li>
+        </ol>
+        <button id="ventiInstallButton" class="venti-btn" type="button" hidden>Instalar App na Tela Inicial</button>
+        <button id="ventiInstallSkip" class="venti-btn venti-btn--fantasma" type="button">Continuar no navegador</button>
+      </div>
+    </div>
+  </section>
+  <script src="assets/js/ui/pwa-install.js"></script>
   <script src="assets/js/engine/sprites.js"></script>
   <script src="assets/js/engine/moveis.js"></script>
   <script src="assets/js/engine/scene.js?v=npc-navigation-1"></script>
@@ -318,6 +417,7 @@
   <script src="assets/vendor/supabase.js"></script>
   <script src="assets/js/supabase-config.js"></script>
   <script src="assets/js/api/supabase.js"></script>
+  <script src="assets/js/ui/celular.js"></script>
   <!-- o progresso do jogador (unidades liberadas): cache no localStorage, sincronizado com o Supabase -->
   <script src="assets/js/progresso.js"></script>
   <script src="assets/js/desafios.js"></script>
@@ -354,6 +454,7 @@
   <script src="assets/js/maps/datalab-som.js"></script>
   <script src="assets/js/maps/faculdade.js?v=camera-mobile-1"></script>
   <script src="assets/js/maps/faculdade-salas.js"></script>
+  <script src="assets/js/ui/celular-apps.js?v=nav-fullscreen-3"></script>
   <!-- a rua da Faculdade Serra Dourada e do DataLab (depois da viagem) -->
   <script src="assets/js/maps/rua.js?v=baloes-1"></script>
   <script src="assets/js/maps/datalab-saida.js?v=dominio-2"></script>

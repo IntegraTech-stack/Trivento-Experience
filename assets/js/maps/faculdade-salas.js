@@ -2546,6 +2546,21 @@
     panel.classList.add('is-open');
     rascunho.focus();
   }
+  DL.Atividades = {
+    listar() {
+      return Object.keys(ATIVIDADES_AULA).map((id) => {
+        const atividade = ATIVIDADES_AULA[id];
+        return { id, materia: atividade.materia, titulo: atividade.titulo };
+      });
+    },
+    abrir(id, game) {
+      const atividade = ATIVIDADES_AULA[id];
+      const jogador = game || DL.game;
+      if (!atividade) throw new Error('Atividade não encontrada: ' + id);
+      if (!jogador) throw new Error('O jogo ainda não está pronto para abrir atividades.');
+      abrirAtividade(jogador, { atividadeId: id });
+    },
+  };
   function pintarFaixaTeto(g, W) {
     R(g, 0, 0, W, 9, '#f2f3f1');
     for (let x = 0; x < W; x += 16) R(g, x, 0, 1, 9, '#d9dcda');

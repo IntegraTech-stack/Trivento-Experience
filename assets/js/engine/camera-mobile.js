@@ -69,6 +69,19 @@
       return true;
     },
     // lead do mapa já ajustado à largura da vista (1 no desktop)
+    // vetor normalizado do joystick virtual [-1..1] com deadzone configurável (padrão 0.15)
+    joystickVetor(dx, dy, radius, deadzone) {
+      const r = Math.max(1, radius || 1);
+      const dz = deadzone == null ? 0.15 : deadzone;
+      const dist = Math.hypot(dx, dy);
+      if (!dist) return { x: 0, y: 0, kx: 0, ky: 0, mag: 0 };
+      const scale = dist > r ? r / dist : 1;
+      const kx = dx * scale, ky = dy * scale;
+      const mag = Math.min(1, dist / r);
+      if (mag <= dz) return { x: 0, y: 0, kx, ky, mag: 0 };
+      const strength = (mag - dz) / (1 - dz);
+      return { x: (dx / dist) * strength, y: (dy / dist) * strength, kx, ky, mag: strength };
+    },
     lead(sc, lead) {
       if (!lead) return [0, 0];
       const f = sc && sc._camMobile ? CM.fatorLead(sc.canvas.width / sc.S) : 1;

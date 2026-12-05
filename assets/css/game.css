@@ -12,13 +12,15 @@
   --font: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; height: 100vh; height: 100dvh; background: var(--bg); color: var(--text); font: 14px/1.4 var(--font); overflow: hidden; }
-#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; touch-action: none; }
+html, body { margin: 0; height: 100%; height: 100vh; height: 100dvh; background: var(--bg); color: var(--text); font: 14px/1.4 var(--font); overflow: hidden; overscroll-behavior: none; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
 kbd { display: inline-block; padding: 1px 6px; border: 1px solid #3a414c; border-bottom-width: 2px; border-radius: 4px; background: #14171c; font: 12px var(--font); color: var(--text); }
 
 /* missão */
 .mission { position: fixed; top: 16px; left: 16px; width: min(360px, calc(100vw - 32px)); padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 8px; }
+.mission__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mission__toggle { display: none; }
 .mission h1 { margin: 0 0 4px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--warn); }
 .mission p { margin: 0 0 10px; font-size: 13px; }
 .mission ol { margin: 0; padding: 0; list-style: none; }
@@ -263,9 +265,16 @@ body:has(.panel.is-open) .game-qr, body:has(.loading:not([hidden])) .game-qr { o
   .hint { bottom: calc(84px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); white-space: normal; text-align: center; }
   .toast { bottom: calc(196px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); white-space: normal; text-align: center; } /* (acima do joystick/botões; a fala longa quebra a linha) */
   .held { left: 8px; bottom: calc(190px + env(safe-area-inset-bottom)); max-width: calc(100vw - 16px); pointer-events: none; }
-  .panel { padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
-  .panel__box { max-height: calc(100vh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto; }
+  .mission__toggle { display: inline-grid; place-items: center; min-width: 32px; min-height: 28px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: rgba(255, 255, 255, 0.06); color: var(--text); font: 14px/1 var(--font); touch-action: manipulation; }
+  .mission.is-collapsed { width: auto; max-width: min(240px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right))); padding: 6px 10px; }
+  .mission.is-collapsed .mission__head h1 { margin: 0; }
+  .mission.is-collapsed p, .mission.is-collapsed ol, .mission.is-collapsed .carry { display: none; }
+  .panel { padding: env(safe-area-inset-top) 0 0 0; align-items: end; overscroll-behavior: none; }
+  .panel__box { width: 100%; max-height: calc(100vh - env(safe-area-inset-top)); max-height: calc(100dvh - env(safe-area-inset-top)); border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); overscroll-behavior: contain; overflow: auto; }
   .panel__head, .panel__foot { flex-wrap: wrap; }
+  .panel__head { padding-right: max(112px, calc(104px + env(safe-area-inset-right))); }
+  .panel__head > [id$="Close"], .panel__head > [data-a="fechar"] { display: none; }
+  #quadroPanel .quadro__board { touch-action: none; overscroll-behavior: contain; }
 }
 
 @media (pointer: coarse), (any-pointer: coarse), (max-width: 640px) {
@@ -342,18 +351,39 @@ body:has(.panel.is-open) .game-qr, body:has(.loading:not([hidden])) .game-qr { o
     touch-action: none;
     -webkit-tap-highlight-color: transparent;
   }
-  .touch-controls__actions { display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
-  .touch-controls__action { min-width: 76px; min-height: 52px; padding: 8px 10px; font-size: 12px; }
+  .hint, .panel__head kbd, .cutscene__skip kbd, .held kbd { display: none; }
+  .touch-controls__joystick.is-active { border-color: rgba(126, 224, 161, 0.7); box-shadow: 0 0 14px rgba(126, 224, 161, 0.22); }
+  .touch-controls__actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: auto; }
+  .touch-controls__shortcuts { display: flex; justify-content: flex-end; gap: 6px; }
+  .touch-controls__action { min-width: 48px; min-height: 48px; padding: 8px 10px; font-size: 12px; transition: transform 0.08s ease, opacity 0.15s ease, border-color 0.15s ease, background 0.15s ease; }
+  .touch-controls__action:active:not(:disabled) { transform: scale(0.95); }
+  .touch-controls__action[hidden] { display: none; }
+  .touch-controls__action--shortcut { min-width: 68px; min-height: 48px; padding: 6px 10px; font-size: 11px; }
+  .touch-controls__action--use { min-width: 112px; max-width: 176px; min-height: 52px; line-height: 1.2; }
+  .touch-controls__action--use:disabled { opacity: 0.35; border-color: rgba(230, 232, 236, 0.22); }
+  .touch-controls__action--use.is-active { border-color: var(--ok); background: rgba(18, 48, 31, 0.92); color: var(--ok); box-shadow: 0 0 16px rgba(126, 224, 161, 0.25); }
   .touch-controls__zoom { display: flex; justify-content: flex-end; gap: 6px; }
-  .touch-controls__zoom .touch-controls__action { min-width: 44px; min-height: 40px; padding: 6px; font-size: 20px; }
+  .touch-controls__zoom .touch-controls__action { min-width: 48px; min-height: 48px; padding: 6px; font-size: 20px; }
+  .mobile-close-panel:not([hidden]) { min-width: 48px; min-height: 48px; }
   .menu-on .touch-controls, .in-cutscene .touch-controls { display: none; }
 }
 
-@media (max-height: 420px) and (pointer: coarse), (max-height: 420px) and (any-pointer: coarse) {
+@media (max-height: 480px) and (pointer: coarse), (max-height: 480px) and (any-pointer: coarse) {
+  .panel { padding: 0; align-items: stretch; }
+  .panel__box { height: 100dvh; max-height: 100dvh; border-radius: 0; }
   .touch-controls { --joystick-size: 104px; }
-  .touch-controls__action { min-height: 44px; }
-  .touch-controls__zoom .touch-controls__action { min-height: 36px; }
+  .touch-controls__action { min-height: 48px; }
+  .touch-controls__zoom .touch-controls__action { min-height: 44px; }
 }
+
+/* chips do terminal mobile e ajuste com visualViewport */
+.term__chips { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; padding: 8px 0 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.term__chips::-webkit-scrollbar { display: none; }
+.term__chip { flex: 0 0 auto; min-height: 36px; padding: 6px 10px; border: 1px solid #303947; border-radius: 16px; background: #141922; color: var(--breeze); font: 12px/1 var(--font); white-space: nowrap; touch-action: manipulation; cursor: pointer; }
+.term__chip:active { transform: scale(0.95); background: #1d2533; }
+.term__chip--arrow { color: var(--warn); border-color: rgba(255, 122, 23, 0.45); }
+#terminal.is-open .term { display: flex; flex-direction: column; max-height: 100%; }
+#terminal.is-open .term__body { flex: 1; min-height: 0; overflow-y: auto; }
 
 /* Lago (parte 0): botão de som, no canto de baixo (acima da faixa preta do filme) */
 .som-btn { position: fixed; left: 16px; bottom: calc(7vh + 12px); z-index: 5; background: rgba(13, 15, 20, 0.7); font-size: 12px; padding: 6px 10px; }

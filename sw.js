@@ -1,0 +1,161 @@
+/* Bump the release when deploying changed static files. Never cache user data.
+   Updates wait for existing tabs to close, avoiding mixed game versions. */
+'use strict';
+const RELEASE = '2026-12-05-trivento-1';
+const PREFIX = 'venti-static-';
+const CACHE = PREFIX + RELEASE;
+const PRECACHE = [
+    "/assets/css/celular.css",
+    "/assets/css/celular.css?v=nav-fullscreen-4",
+    "/assets/img/nav-logo.png",
+    "/assets/img/nav-logo.png?v=1",
+    "/assets/js/ui/celular.js",
+    "/assets/js/ui/celular-apps.js",
+    "/assets/js/ui/celular-apps.js?v=nav-fullscreen-3",
+    "/assets/css/aeroporto.css",
+    "/assets/css/atividade.css",
+    "/assets/css/cockpit.css",
+    "/assets/css/game.css",
+    "/assets/css/game.css?v=baloes-2",
+    "/assets/css/login.css",
+    "/assets/css/menu.css",
+    "/assets/css/microscope.css",
+    "/assets/css/minigames.css",
+    "/assets/css/notebook.css",
+    "/assets/css/pwa.css",
+    "/assets/css/violao.css",
+    "/assets/css/trivento.css",
+    "/assets/css/minigame.css",
+    "/assets/css/agro-drone.css",
+    "/assets/icons/apple-touch-icon.png",
+    "/assets/icons/icon-192.png",
+    "/assets/icons/icon-512.png",
+    "/assets/icons/icon-maskable-512.png",
+    "/assets/img/datalab-landing.png",
+    "/assets/img/qr-venti-experience.svg",
+    "/assets/js/api/supabase.js",
+    "/assets/js/engine/audio-unlock.js",
+    "/assets/js/engine/baloes.js",
+    "/assets/js/engine/baloes.js?v=baloes-2",
+    "/assets/js/engine/camera-mobile.js",
+    "/assets/js/engine/camera-mobile.js?v=camera-mobile-3",
+    "/assets/js/engine/iso.js",
+    "/assets/js/engine/iso.js?v=camera-mobile-1",
+    "/assets/js/engine/moveis.js",
+    "/assets/js/engine/npc-navigation.js",
+    "/assets/js/engine/npc-navigation.js?v=npc-contact-stable-3",
+    "/assets/js/engine/nuvens.js",
+    "/assets/js/engine/scene.js",
+    "/assets/js/engine/scene.js?v=npc-navigation-1",
+    "/assets/js/engine/sprites.js",
+    "/assets/js/engine/world.js",
+    "/assets/js/game.js",
+    "/assets/js/game.js?v=baloes-1",
+    "/assets/js/main.js",
+    "/assets/js/maps/abertura.js",
+    "/assets/js/maps/abertura-pecas.js",
+    "/assets/js/maps/aeroporto.js",
+    "/assets/js/maps/arte.js",
+    "/assets/js/maps/cabine.js",
+    "/assets/js/maps/chegada.js",
+    "/assets/js/maps/cockpit.js",
+    "/assets/js/maps/cockpit-arte.js",
+    "/assets/js/maps/datalab.js",
+    "/assets/js/maps/datalab-arte.js",
+    "/assets/js/maps/datalab-gente.js",
+    "/assets/js/maps/datalab-gente.js?v=baloes-1",
+    "/assets/js/maps/datalab-saida.js",
+    "/assets/js/maps/datalab-saida.js?v=dominio-2",
+    "/assets/js/maps/datalab-sala.js",
+    "/assets/js/maps/datalab-som.js",
+    "/assets/js/maps/faculdade.js",
+    "/assets/js/maps/faculdade.js?v=camera-mobile-1",
+    "/assets/js/maps/faculdade-alunos.js",
+    "/assets/js/maps/faculdade-alunos.js?v=baloes-1",
+    "/assets/js/maps/faculdade-natal.js",
+    "/assets/js/maps/faculdade-salas.js",
+    "/assets/js/maps/lago.js",
+    "/assets/js/maps/lago-cenario.js",
+    "/assets/js/maps/lago-ceu.js",
+    "/assets/js/maps/lago-cidade.js",
+    "/assets/js/maps/lago-forma.js",
+    "/assets/js/maps/lago-mapa.js",
+    "/assets/js/maps/lago-paleta.js",
+    "/assets/js/maps/lago-preparo.js",
+    "/assets/js/maps/lago-som.js",
+    "/assets/js/maps/lago-vida.js",
+    "/assets/js/maps/pista.js",
+    "/assets/js/maps/rua.js",
+    "/assets/js/maps/rua.js?v=baloes-1",
+    "/assets/js/maps/tony.js",
+    "/assets/js/maps/voo.js",
+    "/assets/js/minigames/cidade.js",
+    "/assets/js/minigames/comum.js",
+    "/assets/js/minigames/engrenagens.js",
+    "/assets/js/minigames/ponte.js",
+    "/assets/js/progresso.js",
+    "/assets/js/desafios.js",
+    "/assets/js/perfil.js",
+    "/assets/js/ui/ranking.js",
+    "/assets/js/ui/minigame.js",
+    "/assets/js/minigames/agro-drone-logica.js",
+    "/assets/js/minigames/agro-drone.js",
+    "/assets/js/supabase-config.js",
+    "/assets/js/ui/login.js",
+    "/assets/js/ui/menu.js",
+    "/assets/js/ui/monitor.js",
+    "/assets/js/ui/notebook.js",
+    "/assets/js/ui/preload.js",
+    "/assets/js/ui/venti-ceu.js",
+    "/assets/js/ui/pwa-install.js",
+    "/assets/js/ui/rack-panel.js",
+    "/assets/js/ui/terminal.js",
+    "/assets/js/ui/violao.js",
+    "/assets/vendor/supabase.js",
+    "/index.html",
+    "/manifest.webmanifest",
+    "/referencia/13-lago-detalhe.png"
+];
+const STATIC_PATHS = new Set(PRECACHE.map((path) => new URL(path, self.location.origin).pathname));
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
+});
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((key) => key.startsWith(PREFIX) && key !== CACHE).map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', (event) => {
+  const request = event.request, url = new URL(request.url);
+  // Cross-origin (including Supabase), writes, APIs and credentials are network-only.
+  if (request.method !== 'GET' || url.origin !== self.location.origin || request.headers.has('authorization') || /\/(?:api|auth|rest|storage|functions|realtime)(?:\/|$)/i.test(url.pathname)) return;
+  if (request.mode === 'navigate') {
+    // Only this static game's entry points get the offline app shell.
+    if (url.pathname !== '/' && url.pathname !== '/index.html') return;
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      try {
+        const response = await fetch(request, { signal: controller.signal });
+        if (!response.ok) throw new Error('Navigation unavailable');
+        if (!response.redirected && response.type === 'basic') await cache.put('/index.html', response.clone()).catch(() => {});
+        return response;
+      } catch (_) {
+        return (await cache.match('/index.html')) || new Response('Sem conexão. Conecte-se e tente novamente.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      } finally { clearTimeout(timer); }
+    })());
+    return;
+  }
+  if (!STATIC_PATHS.has(url.pathname) || url.pathname === '/index.html' || url.pathname === '/' || Array.from(url.searchParams.keys()).some((key) => key !== 'v')) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const hit = await cache.match(request);
+    if (hit) return hit;
+    const response = await fetch(request);
+    if (response.ok && response.type === 'basic' && !response.redirected && !/no-store|private/i.test(response.headers.get('Cache-Control') || '')) await cache.put(request, response.clone()).catch(() => {});
+    return response;
+  })());
+});

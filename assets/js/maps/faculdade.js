@@ -1613,6 +1613,7 @@
         let pointerId = null;
         const start = (ev) => {
           if (!ev.isPrimary || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+          if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
           pointerId = ev.pointerId;
           cv.setPointerCapture(pointerId);
           desenhando = true; last = pos(ev); traco(last, last);
