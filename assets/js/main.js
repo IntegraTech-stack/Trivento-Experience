@@ -4,8 +4,13 @@
   // o jogo começa no aeroporto: menu → aeroporto → pista → cabine → cockpit → chegada → filme do lago → ...
   // para testar um mapa direto: index.html?mapa=aeroporto (ou pista, cabine, cockpit, chegada, voo, lago, abertura, rua, faculdade, datalab)
   // sem ?mapa o jogo abre no menu inicial, com o aeroporto sendo montado por trás; ?menu=0 pula o menu
-  const url = new URLSearchParams(location.search), pedido = url.get('mapa');
-  const comecar = () => DL.game.loadMap(DL.MAPS[pedido] ? pedido : 'aeroporto');
+  // ?minigame=ponte (ou cidade, ou engrenagens) abre o minigame de engenharia direto, na Sala 7, sem andar até a mesa
+  const url = new URLSearchParams(location.search), minigame = url.get('minigame');
+  const pedido = url.get('mapa') || (minigame ? 'faculdade-sala7' : null);
+  const comecar = () => {
+    DL.game.loadMap(DL.MAPS[pedido] ? pedido : 'aeroporto');
+    if (minigame && DL.MiniEng && DL.MiniEng.jogo(minigame)) DL.MiniEng.abrir(DL.game, minigame);
+  };
   // o menu aparece primeiro; o aeroporto é montado logo depois (senão a página ficaria em branco)
   if (!DL.MAPS[pedido] && url.get('menu') !== '0') { DL.Menu.abrir(); requestAnimationFrame(() => setTimeout(comecar, 30)); }
   else comecar();

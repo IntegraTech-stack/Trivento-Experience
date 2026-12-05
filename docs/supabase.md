@@ -20,6 +20,7 @@ Regra prática:
 
 - **Login anônimo**: cada jogador ganha uma sessão sem cadastro (`signInAnonymously`). No banco ele aparece como `authenticated` com `is_anonymous = true`.
 - **RLS em todas as tabelas.** `progresso_jogador` permite só `SELECT` e `INSERT` das próprias linhas (`auth.uid() = jogador_id`). Não há UPDATE nem DELETE pelo cliente. `anon` não acessa nada além do catálogo `unidades`.
+- **`minigame_progresso`** (minigames de engenharia da Sala 7): uma linha por jogador, minigame e fase, com as melhores estrelas. O jogo grava pela função `registra_minigame` (SECURITY INVOKER, com o RLS do jogador); um trigger garante que as estrelas só sobem. Permite `SELECT`, `INSERT` e `UPDATE` só das estrelas das próprias linhas; sem DELETE; apagada em cascata com a conta.
 - **Chaves**
   - Publicável (`sb_publishable_...`): pública, vai no front.
   - Secreta (`sb_secret_...` / service_role): **nunca** no front nem no git. Nas Edge Functions hospedadas ela já vem em `SUPABASE_SERVICE_ROLE_KEY`. O cliente recusa chave secreta se alguém colar uma na config.
@@ -42,7 +43,7 @@ O `config.toml` foi gerado pela CLI 2.x (a 3.x usa `config.jsonc`). Use `npx sup
 
 ## Desafios, ranking, cadastro aluno/visitante e bolsa (Trivento, P0 itens 4 e 5)
 
-Migration: `supabase/migrations/20261205000000_desafios_ranking.sql`. Front: `assets/js/desafios.js` (`DL.Desafios`, `DL.Ranking`, `DL.Backend`) e `assets/js/perfil.js` (`DL.Perfil`).
+Migration: `supabase/migrations/20261205010000_desafios_ranking.sql`. Front: `assets/js/desafios.js` (`DL.Desafios`, `DL.Ranking`, `DL.Backend`) e `assets/js/perfil.js` (`DL.Perfil`).
 
 - **Quem é o jogador**: o mesmo usuário do Auth que o `DL.Supa` abre (anônimo ou a conta da tela de login). `perfis.id = auth.users.id`, então a Edge Function `excluir-jogador` apaga tudo em cascata.
 - **Cadastro aluno/visitante** (na tela de login, `ui/login.js`, que abre na primeira chegada à faculdade sem cadastro; "Agora não" deixa explorar sem pontuar): aluno usa "Criar conta" (nome, apelido, RA, e-mail, senha) ou "Entrar"; visitante usa "Entrar como visitante", sem senha (nome, apelido, e-mail, WhatsApp, curso de interesse; fica numa sessão anônima). Os dois aceitam os termos. Conta antiga sem cadastro completa apelido e RA depois de entrar. Grava pela função `criar_perfil`; as regras de validação ficam em `DL.Perfil.validar` (`assets/js/perfil.js`).
@@ -58,4 +59,4 @@ Testes: `node tests/desafios.test.cjs`, `node tests/perfil.test.cjs`, `node test
 
 `npx supabase@2 start` (precisa de Docker). Em `supabase-config.js` use `url: 'http://127.0.0.1:54321'` e a publishable key do `supabase status`. Para servir o site: `python -m http.server 5500`.
 
-Testes: `node tests/progresso.test.cjs`.
+Testes: `node tests/progresso.test.cjs` e `node tests/minigames-progresso.test.cjs`.

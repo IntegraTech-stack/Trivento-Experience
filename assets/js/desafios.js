@@ -27,7 +27,7 @@
    0 a `pontos` (bruto × pontos ÷ brutoMax); pode jogar de novo para melhorar e só a diferença soma.
 
    Bolsa: NÃO existe nada de bolsa no navegador (é surpresa). A faixa de cada jogador é calculada no
-   banco, a partir dos pontos (supabase/migrations/20261205000000_desafios_ranking.sql → bolsa_faixas e
+   banco, a partir dos pontos (supabase/migrations/20261205010000_desafios_ranking.sql → bolsa_faixas e
    a view bolsas_jogadores).
 
    Modo SUPABASE (DL.Supa com sessão: supabase-config.js preenchido e servidor no ar): o jogador é o usuário
