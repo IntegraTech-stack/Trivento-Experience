@@ -43,7 +43,7 @@
    banco, a partir dos pontos (supabase/migrations/20261205010000_desafios_ranking.sql → bolsa_faixas e
    a view bolsas_jogadores).
 
-   Modo SUPABASE (DL.Supa com sessão: supabase-config.js preenchido e servidor no ar): o jogador é o usuário
+   Modo SUPABASE (DL.Supa com sessão: variáveis do Supabase no Vercel e servidor no ar): o jogador é o usuário
    do Supabase Auth que o DL.Supa abre (anônimo ou conta da tela de login). O servidor confere a resposta
    (rpc responder_desafio) e grava os pontos junto do perfil; o navegador guarda só uma cópia para desenhar a tela.
    Modo LOCAL (sem config ou sem rede): tudo no localStorage; o ranking junta os perfis deste aparelho. */

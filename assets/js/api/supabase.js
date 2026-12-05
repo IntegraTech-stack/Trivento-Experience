@@ -1,6 +1,6 @@
 /* Venti Experience — o cliente Supabase do jogo (DL.Supa).
 
-   Depende de: assets/vendor/supabase.js (supabase-js, versão fixa) e assets/js/supabase-config.js
+   Depende de: assets/vendor/supabase.js (supabase-js, versão fixa) e /api/supabase-config
    (window.VENTI_SUPABASE = { url, chave }), carregados antes deste arquivo.
 
    Só vão para o navegador a URL do projeto e a chave PUBLICÁVEL (sb_publishable_... ou a antiga

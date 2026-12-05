@@ -8,7 +8,7 @@
 | API de servidor (lógica com segredos) | `supabase/functions/<nome>/index.ts` | Edge Functions (Deno). Usam a chave de serviço, que o Supabase injeta sozinho. |
 | Código compartilhado das functions | `supabase/functions/_shared/` | CORS com lista de origens, helpers. |
 | Cliente no navegador | `assets/js/api/supabase.js` | `DL.Supa`: cria o cliente e a sessão anônima e chama as functions. |
-| Config pública do front | `assets/js/supabase-config.js` | URL do projeto + chave **publicável**. Vai versionada. |
+| Config pública do front | `api/supabase-config.js` (função Vercel, servida em `/api/supabase-config`) | Lê URL + chave **publicável/anon** das variáveis de ambiente do Vercel (integração Supabase). Nada de chave no código. |
 | Biblioteca | `assets/vendor/supabase.js` | supabase-js com versão fixa (ver `assets/vendor/VERSOES.md`). |
 | Config do projeto/CLI | `supabase/config.toml` | Auth anônima ligada, rate limit, functions. |
 
@@ -37,7 +37,7 @@ Regra prática:
 3. `npx supabase@2 db push`: aplica `supabase/migrations/`.
 4. `npx supabase@2 secrets set ALLOWED_ORIGINS="https://venti-experience.vercel.app"`
 5. `npx supabase@2 functions deploy excluir-jogador`
-6. Preencher `url` em `assets/js/supabase-config.js` e fazer o deploy no Vercel.
+6. Vercel → Integrations → Supabase (ou Settings → Environment Variables): `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY` (ou `SUPABASE_PUBLISHABLE_KEY`). Depois, redeploy. A função recusa chave secreta.
 
 O `config.toml` foi gerado pela CLI 2.x (a 3.x usa `config.jsonc`). Use `npx supabase@2` até migrar.
 
@@ -67,6 +67,6 @@ Testes: `node tests/desafios.test.cjs`, `node tests/perfil.test.cjs`, `node test
 
 ## Desenvolvimento local
 
-`npx supabase@2 start` (precisa de Docker). Em `supabase-config.js` use `url: 'http://127.0.0.1:54321'` e a publishable key do `supabase status`. Para servir o site: `python -m http.server 5500`.
+`npx supabase@2 start` (precisa de Docker). Copie `.env.example` para `.env.local` (URL `http://127.0.0.1:54321` + a publishable key do `supabase status`) e rode `npx vercel dev`. Com `python -m http.server 5500` o `/api` não existe e o jogo roda offline.
 
-Testes: `node tests/progresso.test.cjs` e `node tests/minigames-progresso.test.cjs`.
+Testes: `node tests/progresso.test.cjs`, `node tests/minigames-progresso.test.cjs` e `node tests/supabase-config-api.test.cjs`.

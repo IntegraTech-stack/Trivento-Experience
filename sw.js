@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-05-aviao-1';
+const RELEASE = '2026-12-05-supabase-env-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -101,7 +101,6 @@ const PRECACHE = [
     "/assets/js/ui/minigame.js",
     "/assets/js/minigames/agro-drone-logica.js",
     "/assets/js/minigames/agro-drone.js",
-    "/assets/js/supabase-config.js",
     "/assets/js/ui/login.js",
     "/assets/js/ui/menu.js",
     "/assets/js/ui/monitor.js",
