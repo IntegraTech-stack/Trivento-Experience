@@ -21,9 +21,11 @@ create table public.cursos (
 create table public.desafios (
   id     text primary key,            -- mesmo id de ATIVIDADES_AULA / CATALOGO (assets/js/desafios.js)
   curso  text not null references public.cursos(id),
-  pontos int  not null check (pontos > 0),  -- conta: valor do acerto · minigame: pontuação máxima da partida
+  pontos int  not null check (pontos > 0),  -- conta: valor do acerto · minigame: quanto o recorde vale no ranking geral
   tipo    text not null default 'conta' check (tipo in ('conta', 'minigame')),
-  duracao int  check (tipo = 'conta' or duracao > 0)  -- minigame: segundos da partida
+  duracao   int,   -- minigame: duração mínima da partida (s)
+  bruto_max int,   -- minigame: pontuação máxima da partida (o ranking geral recebe bruto × pontos ÷ bruto_max)
+  check (tipo = 'conta' or (duracao > 0 and bruto_max > 0))
 );
 
 -- gabarito: um valor (com tolerância e alternativas) ou uma lista (ex.: x; y; z). Sem acesso pelo navegador.
@@ -80,6 +82,16 @@ create table public.minigame_partidas (
 );
 create index on public.minigame_partidas (perfil_id, iniciada_em);
 
+-- ranking próprio de cada minigame: o melhor resultado de cada jogador (pontos brutos e tempo)
+create table public.minigame_recordes (
+  perfil_id uuid not null references public.perfis(id) on delete cascade,
+  jogo_id   text not null references public.desafios(id),
+  pontos    int  not null check (pontos >= 0),
+  tempo     numeric(6,1) check (tempo >= 0),   -- desempate: menor tempo
+  em        timestamptz not null default now(),
+  primary key (perfil_id, jogo_id)
+);
+
 -- ================================================================ ranking público (só apelido)
 create view public.ranking_geral with (security_invoker = false) as
   select p.id, p.apelido, p.tipo, coalesce(sum(t.pontos), 0)::int as pontos,
@@ -94,6 +106,12 @@ create view public.ranking_curso with (security_invoker = false) as
   where t.pontos > 0
   group by p.id, d.curso
   order by d.curso, pontos desc, em asc;
+
+create view public.ranking_minigames with (security_invoker = false) as
+  select r.jogo_id, p.id, p.apelido, p.tipo, r.pontos, r.tempo, r.em
+  from public.minigame_recordes r join public.perfis p on p.id = r.perfil_id
+  where r.pontos > 0
+  order by r.jogo_id, r.pontos desc, r.tempo asc nulls last, r.em asc;
 
 -- ================================================================ BOLSA (só a equipe vê)
 -- Faixas por pontuação (a soma máxima hoje é 3.000 pontos: contas 4 × 200 + 19 × 100, minigames 300).
@@ -129,15 +147,18 @@ alter table public.perfis_contato    enable row level security;   -- sem policy:
 alter table public.tentativas        enable row level security;
 alter table public.bolsa_faixas      enable row level security;   -- sem policy: fechado
 alter table public.minigame_partidas enable row level security;   -- sem policy: só pelas funções
+alter table public.minigame_recordes enable row level security;   -- grava só por registrar_minigame
 
 create policy cursos_leitura    on public.cursos     for select using (true);
 create policy desafios_leitura  on public.desafios   for select using (true);
 create policy perfis_leitura    on public.perfis     for select using (true);   -- só apelido/tipo/avatar
 create policy perfis_editar     on public.perfis     for update using (id = auth.uid()) with check (id = auth.uid());
 create policy tentativas_minhas on public.tentativas for select using (perfil_id = auth.uid());
+create policy recordes_meus     on public.minigame_recordes for select using (perfil_id = auth.uid());
 
 -- o Supabase dá acesso padrão às tabelas novas para anon/authenticated: fecha o que é da equipe
 revoke all on public.perfis_contato, public.desafios_gabarito, public.bolsa_faixas, public.bolsas_jogadores, public.minigame_partidas from anon, authenticated;
+revoke insert, update, delete on public.minigame_recordes from anon, authenticated;
 revoke insert, update, delete on public.tentativas from anon, authenticated;
 grant select on public.ranking_geral, public.ranking_curso to anon, authenticated;
 
@@ -239,45 +260,64 @@ begin
   return pid;
 end $$;
 
--- vale o recorde: a linha de tentativas com pontos > 0 guarda o melhor resultado do jogador naquele minigame
-create or replace function public.registrar_minigame(p_partida uuid, p_pontos int)
+-- Fim da partida. p_bruto: pontuação da partida (0 a bruto_max) · p_tempo: segundos (desempate do ranking do minigame).
+-- Grava dois recordes: o do ranking do minigame (minigame_recordes, pontos brutos + tempo) e o do ranking geral
+-- (a linha de tentativas com pontos > 0, convertida para 0 a desafios.pontos).
+create or replace function public.registrar_minigame(p_partida uuid, p_bruto int, p_tempo numeric default null)
 returns json language plpgsql security definer set search_path = public as $$
-declare uid uuid := auth.uid(); m minigame_partidas; d desafios; antes int;
+declare uid uuid := auth.uid(); m minigame_partidas; d desafios; antes int; geral int; rec minigame_recordes; melhorou boolean := false;
 begin
   select * into m from minigame_partidas where id = p_partida and perfil_id = uid for update;
   if m.id is null or m.terminada_em is not null then return json_build_object('motivo', 'falha', 'ganho', 0); end if;
   select * into d from desafios where id = m.jogo_id;
-  -- a partida tem que ter durado quase o tempo todo (folga de 3 s) e não pode ter ficado aberta horas
+  -- a partida tem que ter durado o mínimo (folga de 3 s), não pode ter ficado aberta horas,
+  -- e o tempo informado não pode ser maior que o tempo real desde o início
   if now() < m.iniciada_em + make_interval(secs => d.duracao - 3) or now() > m.iniciada_em + interval '15 minutes'
-     or p_pontos is null or p_pontos < 0 or p_pontos > d.pontos then
+     or p_bruto is null or p_bruto < 0 or p_bruto > d.bruto_max
+     or (p_tempo is not null and (p_tempo < 0 or p_tempo > extract(epoch from now() - m.iniciada_em) + 2)) then
     update minigame_partidas set terminada_em = now() where id = m.id;
     return json_build_object('motivo', 'falha', 'ganho', 0);
   end if;
-  update minigame_partidas set pontos = p_pontos, terminada_em = now() where id = m.id;
+  update minigame_partidas set pontos = p_bruto, terminada_em = now() where id = m.id;
+
+  -- ranking do minigame: mais pontos; empate → menor tempo
+  select * into rec from minigame_recordes where perfil_id = uid and jogo_id = d.id for update;
+  if not found then
+    if p_bruto > 0 then
+      insert into minigame_recordes (perfil_id, jogo_id, pontos, tempo) values (uid, d.id, p_bruto, round(p_tempo, 1));
+      melhorou := true;
+    end if;
+  elsif p_bruto > rec.pontos or (p_bruto = rec.pontos and coalesce(p_tempo, 1e9) < coalesce(rec.tempo, 1e9)) then
+    update minigame_recordes set pontos = p_bruto, tempo = round(p_tempo, 1), em = now() where perfil_id = uid and jogo_id = d.id;
+    melhorou := true;
+  end if;
+
+  -- ranking geral: vale o recorde convertido; só a diferença soma
+  geral := round(p_bruto::numeric * d.pontos / d.bruto_max);
   select pontos into antes from tentativas where perfil_id = uid and desafio_id = d.id and pontos > 0;
-  if antes is not null and p_pontos <= antes then
-    return json_build_object('motivo', 'sem-recorde', 'ganho', 0, 'recorde', antes);
+  if geral = 0 or (antes is not null and geral <= antes) then
+    return json_build_object('motivo', 'sem-recorde', 'ganho', 0, 'recorde', coalesce(antes, 0), 'melhorou', melhorou);
   end if;
-  if p_pontos = 0 then return json_build_object('motivo', 'sem-recorde', 'ganho', 0, 'recorde', 0); end if;
   if antes is null then
-    insert into tentativas (perfil_id, desafio_id, acerto, pontos) values (uid, d.id, true, p_pontos);
+    insert into tentativas (perfil_id, desafio_id, acerto, pontos) values (uid, d.id, true, geral);
   else
-    update tentativas set pontos = p_pontos, criado_em = now() where perfil_id = uid and desafio_id = d.id and pontos > 0;
+    update tentativas set pontos = geral, criado_em = now() where perfil_id = uid and desafio_id = d.id and pontos > 0;
   end if;
-  return json_build_object('motivo', 'recorde', 'ganho', p_pontos - coalesce(antes, 0), 'recorde', p_pontos);
+  return json_build_object('motivo', 'recorde', 'ganho', geral - coalesce(antes, 0), 'recorde', geral, 'melhorou', melhorou);
 end $$;
 revoke all on function public.iniciar_minigame(text) from public, anon;
-revoke all on function public.registrar_minigame(uuid, int) from public, anon;
+revoke all on function public.registrar_minigame(uuid, int, numeric) from public, anon;
 grant execute on function public.iniciar_minigame(text) to authenticated;
-grant execute on function public.registrar_minigame(uuid, int) to authenticated;
+grant execute on function public.registrar_minigame(uuid, int, numeric) to authenticated;
 
 -- ================================================================ dados iniciais
 insert into public.cursos (id, nome) values
   ('ads', 'ADS'), ('engenharias', 'Engenharias'), ('biomedicina', 'Biomedicina'), ('fisioterapia', 'Fisioterapia'),
   ('medvet', 'Medicina Veterinária'), ('edfisica', 'Educação Física'), ('agronomia', 'Agronomia'), ('arquitetura', 'Arquitetura');
 
-insert into public.desafios (id, curso, pontos, tipo, duracao) values
-  ('agro_safra', 'agronomia', 300, 'minigame', 60);
+-- minigames: duração mínima (s) e pontuação máxima da partida. Mantenha igual ao CATALOGO de assets/js/desafios.js.
+insert into public.desafios (id, curso, pontos, tipo, duracao, bruto_max) values
+  ('agro_drone', 'agronomia', 300, 'minigame', 15, 800);
 
 insert into public.desafios (id, curso, pontos) values
   ('integral', 'engenharias', 200), ('algebra', 'engenharias', 200), ('oscilador', 'engenharias', 200), ('probabilidade', 'ads', 200),

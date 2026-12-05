@@ -11,14 +11,20 @@
      DL.Desafios.revelar(id)                 → Promise (viu a resolução: o desafio deixa de valer ponto)
      DL.Desafios.resumo()                    → { total, concluidos, totalDesafios, porCurso }
      DL.Desafios.iniciarMinigame(id)         → Promise<partida|null>  (chamar no começo da partida)
-     DL.Desafios.registrarMinigame(id, pontos, partida) → Promise<{ motivo: 'recorde'|'sem-recorde'|'sem-perfil'|'falha', ganho, recorde }>
-     DL.Desafios.recorde(id)                 → melhor pontuação do jogador naquele minigame (0 se nunca jogou)
+     DL.Desafios.registrarMinigame(id, bruto, partida, tempo)
+                                             → Promise<{ motivo: 'recorde'|'sem-recorde'|'sem-perfil'|'falha', ganho, recorde,
+                                                         geral, recordeJogo: { pontos, tempo }, melhorouJogo }>
+     DL.Desafios.recorde(id)                 → recorde do jogador naquele minigame no ranking GERAL (0 a `pontos`)
+     DL.Desafios.recordeJogo(id)             → recorde no ranking DO MINIGAME { pontos (brutos), tempo } ou null
      DL.Ranking.listar({ curso })            → Promise<[{ id, apelido, tipo, pontos, em }]>  (só apelido: LGPD)
+     DL.Ranking.listarMinigame(id)           → Promise<[{ id, apelido, tipo, pontos, tempo, em }]>  (ranking do minigame)
      DL.Backend                              → modo 'supabase' ou 'local' (ver config.js)
 
    Regras (plano 6.2): cada desafio vale pontos UMA vez; depois de MAX_TENTATIVAS erros ou de ver a
-   resolução, não pontua mais. MINIGAMES (tipo 'minigame'): vale o RECORDE do jogador (pode jogar de novo
-   para melhorar; só a diferença soma). Desempate do ranking: quem atingiu a pontuação primeiro.
+   resolução, não pontua mais. Desempate do ranking: quem atingiu a pontuação primeiro.
+   MINIGAMES (tipo 'minigame'): cada um tem o SEU ranking, com a pontuação bruta da partida (0 a brutoMax) e o
+   tempo (desempate: menor tempo, depois quem fez primeiro). No ranking geral vale o recorde convertido para
+   0 a `pontos` (bruto × pontos ÷ brutoMax); pode jogar de novo para melhorar e só a diferença soma.
 
    Bolsa: NÃO existe nada de bolsa no navegador (é surpresa). A faixa de cada jogador é calculada no
    banco, a partir dos pontos (supabase/schema.sql → bolsa_faixas e a view bolsas_jogadores).
@@ -46,8 +52,8 @@
 
   // atividadeId (ATIVIDADES_AULA) → curso e pontos. Mantenha igual à tabela `desafios` do schema.sql.
   const CATALOGO = {
-    // minigames (pontos = máximo da partida)
-    agro_safra: { curso: 'agronomia', pontos: 300, tipo: 'minigame', duracao: 60 },
+    // minigames: pontos = quanto vale no ranking geral · brutoMax = pontuação máxima da partida · duracao = mínimo (s)
+    agro_drone: { curso: 'agronomia', pontos: 300, tipo: 'minigame', duracao: 15, brutoMax: 800 },
     // contas
     integral: { curso: 'engenharias', pontos: 200 },
     algebra: { curso: 'engenharias', pontos: 200 },
@@ -82,6 +88,18 @@
   const chave = (pid) => 'trivento-pontuacao:' + pid;
   const lerEstado = (pid) => Object.assign(vazio(), lerJSON(chave(pid), {}));
   function perfilAtual() { return DL.Perfil ? DL.Perfil.atual() : null; }
+
+  // ranking próprio de cada minigame: recorde deste jogador (os dois modos) e ranking do aparelho (modo local)
+  const KEY_MG_RANK = 'trivento-minigames-ranking-local';   // { jogo: { pid: { apelido, tipo, pontos, tempo, em } } }
+  const chaveMg = (pid) => 'trivento-minigames:' + pid;      // { jogo: { pontos, tempo, em } }
+  const brutoMax = (info) => info.brutoMax || info.pontos;
+  const paraGeral = (info, bruto) => Math.round((bruto * info.pontos) / brutoMax(info));
+  // mais pontos primeiro · empate: menor tempo · depois quem fez primeiro
+  const semTempo = (t) => (t == null || !Number.isFinite(+t) ? Infinity : +t);
+  function compararMinigame(a, b) {
+    return b.pontos - a.pontos || semTempo(a.tempo) - semTempo(b.tempo) || (a.em || Infinity) - (b.em || Infinity);
+  }
+  const melhorQue = (novo, velho) => !velho || compararMinigame(novo, velho) < 0;
 
   function gravarEstado(pid, d) {
     gravarJSON(chave(pid), d);
@@ -158,6 +176,12 @@
         else if (!t.acerto) d.tentativas[t.desafio_id] = (d.tentativas[t.desafio_id] || 0) + 1;
       }
       gravarEstado(pid, d);
+      const mg = await sb.from('minigame_recordes').select('jogo_id, pontos, tempo, em').eq('perfil_id', pid);
+      if (!mg.error && mg.data) {
+        const rec = {};
+        for (const m of mg.data) rec[m.jogo_id] = { pontos: m.pontos, tempo: m.tempo == null ? null : +m.tempo, em: Date.parse(m.em) };
+        gravarJSON(chaveMg(pid), rec);
+      }
     },
     async rpc(id, texto, revelar) {
       const sb = await this.pronto();
@@ -171,11 +195,22 @@
       if (error) throw error;
       return data;   // id da partida
     },
-    async registrarMinigame(partida, pontos) {
+    // o servidor confere o tempo da partida, converte para o ranking geral e guarda os dois recordes
+    async registrarMinigame(partida, bruto, tempo) {
       const sb = await this.pronto();
-      const { data, error } = await sb.rpc('registrar_minigame', { p_partida: partida, p_pontos: pontos });
+      const { data, error } = await sb.rpc('registrar_minigame', { p_partida: partida, p_bruto: bruto, p_tempo: tempo == null ? null : tempo });
       if (error) throw error;
-      return data;   // { motivo, ganho, recorde }
+      return data;   // { motivo, ganho, recorde, melhorou }
+    },
+    async rankingMinigame(jogo) {
+      if (this.modo !== 'supabase') {
+        const linhas = lerJSON(KEY_MG_RANK, {})[jogo] || {};
+        return Object.keys(linhas).map((pid) => Object.assign({ id: pid }, linhas[pid]));
+      }
+      const sb = await this.pronto();
+      const { data, error } = await sb.from('ranking_minigames').select('id, apelido, tipo, pontos, tempo, em').eq('jogo_id', jogo).limit(100);
+      if (error) throw error;
+      return (data || []).map((l) => Object.assign(l, { tempo: l.tempo == null ? null : +l.tempo, em: l.em ? Date.parse(l.em) : 0 }));
     },
     async ranking(curso) {
       if (this.modo !== 'supabase') {
@@ -260,28 +295,51 @@
       if (Backend.modo !== 'supabase' || !perfilAtual() || !CATALOGO[id]) return Promise.resolve(null);
       return Backend.iniciarMinigame(id).catch((e) => { console.warn('[Trivento] iniciar_minigame falhou', e); return null; });
     },
-    async registrarMinigame(id, pontos, partida) {
+    recordeJogo(id) {
+      const p = perfilAtual();
+      return (p && lerJSON(chaveMg(p.id), {})[id]) || null;
+    },
+    // bruto: pontuação da partida (0 a brutoMax) · tempo: segundos (desempate do ranking do minigame), opcional
+    async registrarMinigame(id, bruto, partida, tempo) {
       const info = CATALOGO[id];
       const p = perfilAtual();
       if (!info || info.tipo !== 'minigame') return { motivo: 'falha', ganho: 0, recorde: 0 };
       if (!p) return { motivo: 'sem-perfil', ganho: 0, recorde: 0 };
-      pontos = Math.max(0, Math.min(info.pontos, Math.round(pontos) || 0));
+      bruto = Math.max(0, Math.min(brutoMax(info), Math.round(bruto) || 0));
+      tempo = tempo == null || !Number.isFinite(+tempo) ? null : Math.round(Math.max(0, +tempo) * 10) / 10;
+      const geral = paraGeral(info, bruto);
       const antes = this.recorde(id);
+      const novo = { pontos: bruto, tempo, em: Date.now() };
+      const velho = this.recordeJogo(id);
       let r;
       if (Backend.modo === 'supabase') {
         const pid = await partida;
         if (!pid) return { motivo: 'falha', ganho: 0, recorde: antes };
-        try { r = await Backend.registrarMinigame(pid, pontos); }
+        try { r = await Backend.registrarMinigame(pid, bruto, tempo); }
         catch (e) { console.warn('[Trivento] registrar_minigame falhou', e); return { motivo: 'falha', ganho: 0, recorde: antes }; }
+        if (r.motivo === 'falha') return Object.assign({ ganho: 0, recorde: antes }, r);
       } else {
-        r = pontos > antes ? { motivo: 'recorde', ganho: pontos - antes, recorde: pontos } : { motivo: 'sem-recorde', ganho: 0, recorde: antes };
+        r = geral > antes ? { motivo: 'recorde', ganho: geral - antes, recorde: geral } : { motivo: 'sem-recorde', ganho: 0, recorde: antes };
+        r.melhorou = bruto > 0 && melhorQue(novo, velho);
+        if (r.melhorou) {
+          // ranking do minigame neste aparelho
+          const todos = lerJSON(KEY_MG_RANK, {});
+          todos[id] = todos[id] || {};
+          todos[id][p.id] = Object.assign({ apelido: p.apelido, tipo: p.tipo }, novo);
+          gravarJSON(KEY_MG_RANK, todos);
+        }
+      }
+      if (r.melhorou) {
+        const meus = lerJSON(chaveMg(p.id), {});
+        meus[id] = novo;
+        gravarJSON(chaveMg(p.id), meus);
       }
       if (r.motivo === 'recorde') {
         const d = lerEstado(p.id);
         d.concluidos[id] = { curso: info.curso, pontos: r.recorde, em: Date.now() };
         gravarEstado(p.id, d);
       }
-      return r;
+      return Object.assign(r, { geral, melhorouJogo: !!r.melhorou, recordeJogo: this.recordeJogo(id) });
     },
     resumo() {
       const porCurso = {};
@@ -314,6 +372,11 @@
         .filter((l) => !curso || l.pontos > 0)
         .sort((a, b) => b.pontos - a.pontos || (a.em || Infinity) - (b.em || Infinity));
     },
+    async listarMinigame(id) {
+      const linhas = await Backend.rankingMinigame(id);
+      return linhas.filter((l) => l.pontos > 0).sort(compararMinigame);
+    },
+    compararMinigame,
     modo() { return Backend.modo; },
   };
 })();

@@ -54,20 +54,42 @@ const ok = (c, m) => { if (c) passes++; else { fails++; console.log('  FALHOU:',
   const agro = await R.listar({ curso: 'agronomia' });
   ok(agro.length === 1 && agro[0].apelido === 'Ana', 'ranking por curso');
 
-  console.log('5b. minigame: vale o recorde, só a diferença soma');
+  console.log('5b. minigame: vale o recorde (convertido para até 300 no geral), só a diferença soma');
   perfil = { id: 'v1', apelido: 'Ana', tipo: 'visitante' };
   const antesAna = (await R.listar({})).find((l) => l.id === 'v1').pontos;
-  let m = await D.registrarMinigame('agro_safra', 120, Promise.resolve(null));
-  ok(m.motivo === 'recorde' && m.ganho === 120, 'primeira partida é recorde');
-  m = await D.registrarMinigame('agro_safra', 90, null);
-  ok(m.motivo === 'sem-recorde' && m.recorde === 120, 'partida pior não muda nada');
-  m = await D.registrarMinigame('agro_safra', 9999, null);
-  ok(m.motivo === 'recorde' && m.recorde === 300 && m.ganho === 180, 'pontuação limitada ao máximo (300)');
-  ok((await R.listar({})).find((l) => l.id === 'v1').pontos === antesAna + 300, 'ranking soma o recorde');
-  ok(D.estado('agro_safra') === 'aberto', 'minigame nunca bloqueia');
+  let m = await D.registrarMinigame('agro_drone', 400, Promise.resolve(null), 50);
+  ok(m.motivo === 'recorde' && m.geral === 150 && m.ganho === 150, '400 de 800 vale 150 no ranking geral');
+  ok(m.melhorouJogo && m.recordeJogo.pontos === 400 && m.recordeJogo.tempo === 50, 'recorde do minigame guarda pontos brutos e tempo');
+  m = await D.registrarMinigame('agro_drone', 300, null, 20);
+  ok(m.motivo === 'sem-recorde' && m.recorde === 150 && !m.melhorouJogo, 'partida pior não muda nada');
+  m = await D.registrarMinigame('agro_drone', 400, null, 41.27);
+  ok(m.motivo === 'sem-recorde' && m.melhorouJogo && D.recordeJogo('agro_drone').tempo === 41.3, 'mesmos pontos em menos tempo melhora só o ranking do minigame');
+  m = await D.registrarMinigame('agro_drone', 9999, null, 30);
+  ok(m.motivo === 'recorde' && m.recorde === 300 && m.ganho === 150, 'pontuação limitada ao máximo (800 → 300)');
+  ok((await R.listar({})).find((l) => l.id === 'v1').pontos === antesAna + 300, 'ranking geral soma o recorde');
+  ok(D.estado('agro_drone') === 'aberto', 'minigame nunca bloqueia');
+
+  console.log('5c. ranking do minigame: pontos, depois menor tempo, depois quem fez primeiro');
+  perfil = { id: 'a1', apelido: 'Beto', tipo: 'aluno' };
+  await D.registrarMinigame('agro_drone', 620, null, 48);
+  perfil = { id: 'v2', apelido: 'Caio', tipo: 'visitante' };
+  await D.registrarMinigame('agro_drone', 620, null, 39.5);
+  perfil = { id: 'v3', apelido: 'Duda', tipo: 'visitante' };
+  await D.sincronizarPerfil();
+  await new Promise((res) => setTimeout(res, 5));
+  await D.registrarMinigame('agro_drone', 620, null, 39.5);
+  const mg = await R.listarMinigame('agro_drone');
+  ok(mg.map((l) => l.apelido).join(',') === 'Ana,Caio,Duda,Beto', 'ordem do minigame: ' + mg.map((l) => l.apelido + ' ' + l.pontos + '/' + l.tempo).join(', '));
+  const cmp = R.compararMinigame;
+  ok(cmp({ pontos: 500, tempo: 90 }, { pontos: 400, tempo: 10 }) < 0, 'mais pontos vence, mesmo mais lento');
+  ok(cmp({ pontos: 500, tempo: 30 }, { pontos: 500, tempo: 31 }) < 0, 'empate de pontos: menor tempo vence');
+  ok(cmp({ pontos: 500, tempo: 30, em: 1 }, { pontos: 500, tempo: 30, em: 2 }) < 0, 'empate total: quem fez primeiro');
+  ok(cmp({ pontos: 500, tempo: 99 }, { pontos: 500, tempo: null }) < 0, 'sem tempo fica atrás no empate');
+  ok(!JSON.stringify(mg).includes('@'), 'ranking do minigame não expõe e-mail');
+  perfil = { id: 'v1', apelido: 'Ana', tipo: 'visitante' };
 
   console.log('6. nada de bolsa nem contato no navegador');
-  const fonte = ['assets/js/desafios.js', 'assets/js/perfil.js', 'assets/js/ui/ranking.js']
+  const fonte = ['assets/js/desafios.js', 'assets/js/perfil.js', 'assets/js/ui/ranking.js', 'assets/js/minigames/agro-drone.js', 'assets/js/minigames/agro-drone-logica.js']
     .map((f) => fs.readFileSync(path.join(repo, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/ \/\/ .*$/gm, ''))
     .join('\n');
   const achado = fonte.split('\n').find((l) => /até 30%|bolsa/i.test(l));

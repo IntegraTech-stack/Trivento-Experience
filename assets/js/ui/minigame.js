@@ -19,7 +19,10 @@
          resultado() → { pontos, linhas: [texto], dica }
        }
      }
-   A pontuação final vale como RECORDE do jogador naquele minigame (pode jogar de novo para melhorar). */
+   A pontuação final vale como RECORDE do jogador naquele minigame (pode jogar de novo para melhorar).
+
+   Minigame com janela própria (várias fases, formulários...): registre DL.Minigames[id] = { titulo, curso, abrir(game), aberto() }
+   e cuide da tela e da pontuação nele mesmo (ex.: minigames/agro-drone.js). */
 (function () {
   'use strict';
   const DL = window.DL;
@@ -101,8 +104,11 @@
   }
 
   function abrir(id, jogo) {
-    def = DL.Minigames[id];
-    if (!def) throw new Error('Minigame não encontrado: ' + id);
+    const proprio = DL.Minigames[id];
+    if (!proprio) throw new Error('Minigame não encontrado: ' + id);
+    // minigame com janela própria (ex.: agro_drone): ele cuida de tudo, inclusive da pontuação
+    if (typeof proprio.abrir === 'function') return proprio.abrir(jogo || DL.game);
+    def = proprio;
     montar();
     idAtual = id; game = jogo || DL.game;
     canvas.width = def.largura; canvas.height = def.altura;
@@ -189,7 +195,10 @@
     if (game) game.locked = false;
   }
 
-  DL.Minigame = { abrir, fechar, aberto: () => fase !== 'fechado' };
+  DL.Minigame = {
+    abrir, fechar,
+    aberto: () => fase !== 'fechado' || Object.keys(DL.Minigames).some((k) => DL.Minigames[k].aberto && DL.Minigames[k].aberto()),
+  };
 
   const DIR = { ArrowUp: 'cima', KeyW: 'cima', ArrowDown: 'baixo', KeyS: 'baixo', ArrowLeft: 'esquerda', KeyA: 'esquerda', ArrowRight: 'direita', KeyD: 'direita' };
   window.addEventListener('keydown', (ev) => {

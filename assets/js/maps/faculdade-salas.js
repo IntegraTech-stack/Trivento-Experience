@@ -1273,7 +1273,7 @@
       madeira: '#c4aa67', veio: '#a98e50', luz: '#ddc982', sombra: '#7b6538' },
     6: { nome: 'Sala 6 · Agronomia', materia: 'Agronomia', id: 'faculdade-sala6-aula', cena: 'sala6Aula',
       atividades: ['agro_populacao', 'agro_irrigacao', 'agro_adubo'],
-      minigame: { id: 'agro_safra', desenho: (g, sc, e) => desenharBandejaMudas(g, sc, e) },
+      minigame: { id: 'agro_drone', desenho: (g, sc, e) => desenharDroneMesa(g, sc, e) },
       madeira: '#9b482b', veio: '#74331f', luz: '#b7643f', sombra: '#5d2e20' },
     8: { nome: 'Sala 8 · Arquitetura', materia: 'Arquitetura', id: 'faculdade-sala8-aula', cena: 'sala8Aula',
       atividades: ['arq_escala', 'arq_area', 'arq_rampa'],
@@ -2669,17 +2669,24 @@
       { s: '#9ca4a7', e: '#777f83', t: '#d8dcdd' });
     return caixaTela(x0, y0, x1, y1, 0, z + 2);
   }
-  // bandeja de mudas (minigame de Agronomia): caixa de madeira com mudinhas verdes e uma plaquinha
-  function desenharBandejaMudas(g, sc, e) {
+  // drone agrícola sobre a mesa do professor (minigame de Agronomia): corpo, tanque, 4 braços com hélices
+  function desenharDroneMesa(g, sc, e) {
     const K = DL.isoKit, cx = e.px + 8, cy = e.py + 8, z = e.drawZ || 20;
     K.isoT(g, sc);
-    K.box(g, cx - 9, cy - 5, cx + 9, cy + 5, z, z + 3, { s: '#8a5a32', e: '#6b4325', t: '#5a3a1e' });
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
-      const x = cx - 7 + i * 4.5, y = cy - 3 + j * 4.5;
-      K.box(g, x, y, x + 2, y + 2, z + 3, z + 5 + ((i + j) % 2), { s: '#2f7a2a', e: '#24611f', t: '#5fbf45' });
+    // pés de pouso
+    K.box(g, cx - 4, cy - 3, cx - 3, cy + 3, z, z + 2, { s: '#3a3f46', e: '#2b2f35', t: '#555b63' });
+    K.box(g, cx + 3, cy - 3, cx + 4, cy + 3, z, z + 2, { s: '#3a3f46', e: '#2b2f35', t: '#555b63' });
+    // braços em X
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const x = cx + dx * 6, y = cy + dy * 5;
+      K.line(g, [cx, cy, z + 4], [x, y, z + 4.5], '#2a2f37');
+      K.box(g, x - 1, y - 1, x + 1, y + 1, z + 4, z + 5.5, { s: '#2a2f37', e: '#1f2329', t: '#454b54' });
+      K.box(g, x - 2.6, y - 2.6, x + 2.6, y + 2.6, z + 5.5, z + 5.8, { s: 'rgba(190,200,210,0.55)', e: 'rgba(170,180,190,0.55)', t: 'rgba(220,228,235,0.6)' });
     }
-    K.box(g, cx + 6, cy + 3, cx + 9, cy + 4, z + 3, z + 9, { s: '#e9e2c8', e: '#cfc7aa', t: '#f6f0da' });
-    return caixaTela(cx - 9, cy - 5, cx + 9, cy + 5, 0, z + 10);
+    // corpo laranja com tanque azul
+    K.box(g, cx - 3, cy - 2.5, cx + 3, cy + 2.5, z + 2, z + 5, { s: '#d9661a', e: '#b4520f', t: '#ED721B' });
+    K.box(g, cx - 1.5, cy - 1.5, cx + 1.5, cy + 1.5, z + 5, z + 6.5, { s: '#4f9fcb', e: '#3b86b0', t: '#8fd0f0' });
+    return caixaTela(cx - 9, cy - 8, cx + 9, cy + 8, 0, z + 12);
   }
   function desenharFolhaAtividade(g, sc, e) {
     const K = DL.isoKit, cx = e.px + 8, cy = e.py + 8, z = e.drawZ || 17;
