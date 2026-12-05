@@ -226,7 +226,7 @@ textarea.phone__input { resize: vertical; }
 .phone__screen.is-nav .phone__content {
   position: absolute;
   z-index: 2;
-  inset: 0;
+  inset: 34px 0 0;
   overflow: hidden;
 }
 .phone__screen.is-nav .phone__app-view {
@@ -239,21 +239,22 @@ textarea.phone__input { resize: vertical; }
 .phone__screen.is-nav .phone__nav-frame {
   position: absolute;
   z-index: 1;
-  inset: 0;
+  top: 50%;
+  left: 50%;
   display: block;
-  width: 116.28%;
-  height: 116.28%;
+  width: 390px;
+  height: 844px;
   min-height: 0;
   border: 0;
   border-radius: 0;
-  transform: scale(0.86);
-  transform-origin: top left;
+  transform: translate(-50%, -50%) scale(var(--nav-scale, 1));
+  transform-origin: center;
 }
 .phone__screen.is-nav .phone__nav-exit {
   position: absolute;
   z-index: 2;
-  top: 10px;
-  right: 10px;
+  top: 3px;
+  left: 8px;
   display: grid;
   place-items: center;
   width: 28px;

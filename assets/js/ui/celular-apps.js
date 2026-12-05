@@ -9,6 +9,9 @@
   if (!DL || !game || !home || !view || !header || !title || !subtitle || !back || !screen || !close)
     throw new Error('Interface dos aplicativos do celular incompleta.');
 
+  const navViewport = { width: 390, height: 844 };
+  let navFrameObserver = null;
+  let navFrameResizeHandler = null;
   const keys = { friends: 'venti-phone-friends-v1', chat: 'venti-phone-chat-v1', reports: 'venti-phone-reports-v1' };
   const apps = {
     tarefas: ['Tarefas', 'Atividades dos cursos', tasks],
@@ -17,6 +20,21 @@
     suporte: ['Suporte', 'Protótipo local', support],
     nav: ['NAV', 'Portal do aluno', nav],
   };
+  function stopNavFrameResize() {
+    if (navFrameObserver) {
+      navFrameObserver.disconnect();
+      navFrameObserver = null;
+    }
+    if (navFrameResizeHandler) {
+      window.removeEventListener('resize', navFrameResizeHandler);
+      navFrameResizeHandler = null;
+    }
+  }
+  function fitNavFrame(frame) {
+    const bounds = view.getBoundingClientRect();
+    const scale = Math.min(bounds.width / navViewport.width, bounds.height / navViewport.height);
+    frame.style.setProperty('--nav-scale', String(scale));
+  }
   function el(tag, cls, text) {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
@@ -37,6 +55,7 @@
   function renderApp(id) {
     const app = apps[id];
     if (!app) return;
+    stopNavFrameResize();
     home.hidden = true;
     view.hidden = false;
     view.replaceChildren();
@@ -46,11 +65,27 @@
     subtitle.textContent = app[1];
     app[2]();
     screen.classList.toggle('is-nav', id === 'nav');
-    const focusTarget = id === 'nav' ? view.querySelector('.phone__nav-exit') : back;
+    if (id === 'nav') {
+      const frame = view.querySelector('.phone__nav-frame');
+      if (!frame) throw new Error('O quadro do NAV não foi criado.');
+      const fit = () => fitNavFrame(frame);
+      fit();
+      if (typeof ResizeObserver === 'function') {
+        navFrameObserver = new ResizeObserver(fit);
+        navFrameObserver.observe(view);
+      } else {
+        navFrameResizeHandler = fit;
+        window.addEventListener('resize', fit);
+      }
+    }
+    const focusTarget = id === 'nav' ? screen.querySelector('.phone__nav-exit') : back;
     if (focusTarget) focusTarget.focus();
   }
   function renderHome() {
+    stopNavFrameResize();
     screen.classList.remove('is-nav');
+    const navExit = screen.querySelector('.phone__nav-exit');
+    if (navExit) navExit.remove();
     view.hidden = true;
     home.hidden = false;
     view.replaceChildren();
@@ -259,10 +294,13 @@
     exit.title = 'Voltar aos aplicativos';
     exit.addEventListener('click', renderHome);
     const frame = el('iframe', 'phone__nav-frame');
+    frame.width = navViewport.width;
+    frame.height = navViewport.height;
     frame.src = 'https://aluno.triventoeducacao.com.br/login';
     frame.title = 'Portal NAV Aluno';
     frame.referrerPolicy = 'no-referrer'; frame.loading = 'lazy';
-    view.append(frame, exit);
+    view.append(frame);
+    screen.append(exit);
   }
   home.querySelectorAll('[data-phone-app]').forEach((button) => {
     button.addEventListener('click', () => renderApp(button.dataset.phoneApp));
