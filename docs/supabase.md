@@ -1,0 +1,47 @@
+# Supabase: arquitetura, segurança e onde ficam as APIs
+
+## Onde fica cada coisa
+
+| Camada | Pasta | O que vai lá |
+|---|---|---|
+| Banco (tabelas, RLS, funções SQL) | `supabase/migrations/` | Um `.sql` por mudança, com data no nome. É a única forma de mudar o schema. |
+| API de servidor (lógica com segredos) | `supabase/functions/<nome>/index.ts` | Edge Functions (Deno). Usam a chave de serviço, que o Supabase injeta sozinho. |
+| Código compartilhado das functions | `supabase/functions/_shared/` | CORS com lista de origens, helpers. |
+| Cliente no navegador | `assets/js/api/supabase.js` | `DL.Supa`: cria o cliente e a sessão anônima e chama as functions. |
+| Config pública do front | `assets/js/supabase-config.js` | URL do projeto + chave **publicável**. Vai versionada. |
+| Biblioteca | `assets/vendor/supabase.js` | supabase-js com versão fixa (ver `assets/vendor/VERSOES.md`). |
+| Config do projeto/CLI | `supabase/config.toml` | Auth anônima ligada, rate limit, functions. |
+
+Regra prática:
+- Ler e gravar dados do próprio jogador: direto do front pelo `DL.Supa`, protegido por RLS.
+- Precisa de segredo, de outro serviço (pagamento, e-mail) ou de passar por cima do RLS: crie uma Edge Function.
+
+## Modelo de segurança
+
+- **Login anônimo**: cada jogador ganha uma sessão sem cadastro (`signInAnonymously`). No banco ele aparece como `authenticated` com `is_anonymous = true`.
+- **RLS em todas as tabelas.** `progresso_jogador` permite só `SELECT` e `INSERT` das próprias linhas (`auth.uid() = jogador_id`). Não há UPDATE nem DELETE pelo cliente. `anon` não acessa nada além do catálogo `unidades`.
+- **Chaves**
+  - Publicável (`sb_publishable_...`): pública, vai no front.
+  - Secreta (`sb_secret_...` / service_role): **nunca** no front nem no git. Nas Edge Functions hospedadas ela já vem em `SUPABASE_SERVICE_ROLE_KEY`. O cliente recusa chave secreta se alguém colar uma na config.
+- **CSP** (`index.html`): só scripts do próprio site (sem inline, sem CDN), rede só para `*.supabase.co`, iframes só do portal do aluno.
+- **Cabeçalhos** (`vercel.json`): nosniff, `X-Frame-Options: DENY`, HSTS, Permissions-Policy.
+- **`.vercelignore`**: `supabase/`, `tests/`, `docs/` e as fotos de referência não são publicados.
+- **Edge Functions**: `verify_jwt = true` e CORS só para `ALLOWED_ORIGINS`.
+- **Offline**: sem config ou sem rede, o jogo segue no `localStorage` e sincroniza depois (o progresso só cresce, então a sincronização é uma união).
+
+## Colocar no ar
+
+1. Painel do Supabase → Authentication → Sign In / Providers → ligar **Allow anonymous sign-ins**. Recomendado: ligar CAPTCHA (Turnstile) contra criação em massa de contas.
+2. `npx supabase@2 login` e `npx supabase@2 link --project-ref <ref>`
+3. `npx supabase@2 db push`: aplica `supabase/migrations/`.
+4. `npx supabase@2 secrets set ALLOWED_ORIGINS="https://venti-experience.vercel.app"`
+5. `npx supabase@2 functions deploy excluir-jogador`
+6. Preencher `url` em `assets/js/supabase-config.js` e fazer o deploy no Vercel.
+
+O `config.toml` foi gerado pela CLI 2.x (a 3.x usa `config.jsonc`). Use `npx supabase@2` até migrar.
+
+## Desenvolvimento local
+
+`npx supabase@2 start` (precisa de Docker). Em `supabase-config.js` use `url: 'http://127.0.0.1:54321'` e a publishable key do `supabase status`. Para servir o site: `python -m http.server 5500`.
+
+Testes: `node tests/progresso.test.cjs`.

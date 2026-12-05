@@ -3,9 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- segurança: só scripts deste site; rede só para o Supabase -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:54321 ws://127.0.0.1:54321; frame-src 'self' https://aluno.triventoeducacao.com.br; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Venti Experience</title>
   <link rel="stylesheet" href="assets/css/game.css?v=baloes-2">
   <link rel="stylesheet" href="assets/css/menu.css">
+  <link rel="stylesheet" href="assets/css/login.css">
   <link rel="stylesheet" href="assets/css/violao.css">
   <link rel="stylesheet" href="assets/css/microscope.css">
   <link rel="stylesheet" href="assets/css/atividade.css">
@@ -306,7 +310,11 @@
   <script src="assets/js/engine/nuvens.js"></script>
   <script src="assets/js/engine/world.js"></script>
   <script src="assets/js/game.js?v=baloes-1"></script>
-  <!-- o progresso do jogador (unidades liberadas); hoje no localStorage, depois no Supabase -->
+  <!-- Supabase: biblioteca (versão fixa, assets/vendor/VERSOES.md), config pública e cliente (sessão anônima) -->
+  <script src="assets/vendor/supabase.js"></script>
+  <script src="assets/js/supabase-config.js"></script>
+  <script src="assets/js/api/supabase.js"></script>
+  <!-- o progresso do jogador (unidades liberadas): cache no localStorage, sincronizado com o Supabase -->
   <script src="assets/js/progresso.js"></script>
   <script src="assets/js/ui/rack-panel.js"></script>
   <script src="assets/js/ui/terminal.js"></script>
@@ -352,17 +360,9 @@
   <!-- a chegada: da janela do avião para dentro das nuvens, que se abrem no lago -->
   <script src="assets/js/maps/chegada.js"></script>
   <script src="assets/js/maps/voo.js"></script>
-  <!-- o menu inicial (depois do voo: ele usa o céu e as nuvens do menu) -->
+  <!-- o menu inicial e a tela de login (depois do voo: usa o céu e as nuvens do menu) -->
+  <script src="assets/js/ui/login.js"></script>
   <script src="assets/js/ui/menu.js"></script>
-  <script>
-    // o jogo começa no aeroporto: menu → aeroporto → pista → cabine → cockpit → chegada → filme do lago → ...
-    // para testar um mapa direto: index.html?mapa=aeroporto (ou pista, cabine, cockpit, chegada, voo, lago, abertura, rua, faculdade, datalab)
-    // sem ?mapa o jogo abre no menu inicial, com o aeroporto sendo montado por trás; ?menu=0 pula o menu
-    const url = new URLSearchParams(location.search), pedido = url.get('mapa');
-    const comecar = () => DL.game.loadMap(DL.MAPS[pedido] ? pedido : 'aeroporto');
-    // o menu aparece primeiro; o aeroporto é montado logo depois (senão a página ficaria em branco)
-    if (!DL.MAPS[pedido] && url.get('menu') !== '0') { DL.Menu.abrir(); requestAnimationFrame(() => setTimeout(comecar, 30)); }
-    else comecar();
-  </script>
+  <script src="assets/js/main.js"></script>
 </body>
 </html>

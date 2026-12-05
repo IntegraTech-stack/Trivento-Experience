@@ -408,16 +408,28 @@
 
   function jogar() {
     if (estado !== 'pronto') return;
-    estado = 'abre';
-    tt = 0;
-    destinos();
     root.classList.add('is-leaving');
     btn.classList.add('is-down');
     btn.blur();
-    DL.menuEspera = false;
     const Lg = DL.Lago;
-    if (Lg && Lg.state) Lg.state.espera = false; // (se o lago estiver por trás) o filme começa agora
     if (Lg && Lg.som && Lg.som.clique) Lg.som.clique(); // o clique também liga o som (regra do navegador)
+    if (DL.Login) {
+      estado = 'login';
+      DL.Login.abrir(() => {
+        if (estado !== 'login') return;
+        estado = 'abre';
+        tt = 0;
+        destinos();
+        DL.menuEspera = false;
+        if (Lg && Lg.state) Lg.state.espera = false; // (se o lago estiver por trás) o filme começa agora
+      });
+      return;
+    }
+    estado = 'abre';
+    tt = 0;
+    destinos();
+    DL.menuEspera = false;
+    if (Lg && Lg.state) Lg.state.espera = false; // (se o lago estiver por trás) o filme começa agora
   }
   function fecha() {
     estado = 'fechado';
@@ -431,6 +443,7 @@
   }
   // enquanto o menu está na tela o teclado é dele (senão Enter/Espaço pulariam o filme por trás)
   function tecla(ev) {
+    if (estado === 'login') return;
     ev.stopImmediatePropagation();
     if (ev.code === 'Enter' || ev.code === 'NumpadEnter' || ev.code === 'Space') {
       ev.preventDefault();
