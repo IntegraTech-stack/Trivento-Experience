@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-04-pwa-5';
+const RELEASE = '2026-12-04-pwa-6';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
