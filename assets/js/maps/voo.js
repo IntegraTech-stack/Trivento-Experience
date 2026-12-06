@@ -14,7 +14,8 @@
   const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 
   // linha do tempo (segundos)
-  const TL = { legenda: 0.6, desce: [5.6, 9.4], cobre: [8.0, 9.2], preto: [9.1, 9.7], fim: 9.75 };
+  // (encurtada para metade, era 9,75 s: só o necessário para emendar no filme do lago)
+  const TL = { legenda: 0.4, desce: [2.6, 4.7], cobre: [3.8, 4.6], preto: [4.5, 4.95], fim: 5.0, nuvens: [1.4, 2.4] };
   const HV = 360;
 
   /* ------------------------------------------------------------------ */
@@ -50,7 +51,7 @@
       nuv.push({ l: 0, img, x: i * 96 + (j & 1) * 48 + r() * 20, y: HV * 0.64 + j * 24 - img.height * 0.5, p: PAR[0], vao: vao + 96, ph: r() * 6.3 });
     }
     // a camada da frente: duas nuvens grandes que passam pelo avião (em t ≈ 3 s e t ≈ 4,6 s), e nenhuma depois
-    [[3.0, 0.56], [4.6, 0.8]].forEach(([tc, yk], i) => {
+    [[TL.nuvens[0], 0.56], [TL.nuvens[1], 0.8]].forEach(([tc, yk], i) => {
       const img = V.sprs[3][i * 2 % V.sprs[3].length];
       nuv.push({ l: 3, img, x: W * 0.36 + 150 - img.width / 2 + tc * 120 * PAR[3], y: HV * yk - img.height / 2, p: PAR[3], vao: 1e6, ph: i });
     });

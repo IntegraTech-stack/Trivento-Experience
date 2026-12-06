@@ -26,7 +26,12 @@
   /* ------------------------------------------------------------------ */
   /* Ajustes                                                             */
   /* ------------------------------------------------------------------ */
-  const DURACAO = 45;          // segundos de pilotagem (mude aqui)
+  /* OS ANÉIS (mude aqui): quantos são e o espaço entre um e outro (em segundos de voo; × VEL = em unidades do
+     mundo). Medido com um piloto automático que reage em 0,4 s (400 voos sorteados): até 3,6 s entre anéis ele
+     pega 100% deles; abaixo de ~3,2 s começam a aparecer anéis que não dá tempo de alcançar. 4 s deixa folga. */
+  const N_ANEIS = 5;           // quantos anéis no voo todo
+  const ESPACO_ANEIS = 4;      // segundos entre um anel e o próximo (≈ 1.040 unidades do mundo a 260/s)
+  const META = 2;              // quantos anéis precisa pegar para o voo dar certo (menos: "Tentar de novo" ou "Seguir viagem")
   const PREPARA = 3.5;         // INICIAR VOO: a cabeça volta, as luzes acendem, o Tony conta 3, 2, 1 e decola
   const INTRO = 2.2;           // o "sentar" antes de pilotar (entra do preto, a vista assenta)
   const CARTAO = [0.6, 7.5];   // quando o cartão dos controles aparece e some
@@ -34,19 +39,24 @@
   const F = CA.F;              // a "lente": px da tela por unidade a 1 de distância (a mesma da faixa 360)
   const GIRO = 1.7;            // segundos do giro de 360°
   const ANEL_R = 46;           // raio dos anéis (unidades do mundo)
-  const N_ANEIS = 8;            // quantos anéis no voo todo
-  const META = 3;              // quantos anéis precisa pegar para o voo dar certo (menos: "Tentar de novo" ou "Seguir viagem")
   const ANEL_LONGE = 1350;     // a que distância o anel aparece (~5 s até chegar nele)
-  // espalhados pelo voo: o primeiro logo depois de sentar, o último chega uns segundos antes do Tony
-  const ANEL_CADA = Math.max(1, (DURACAO - 8) / Math.max(1, N_ANEIS - 1));
+  const ANEL_CADA = ESPACO_ANEIS;
+  // a pilotagem dura o necessário para os anéis: o primeiro aparece 1,2 s depois de decolar, um a cada
+  // ESPACO_ANEIS, cada um leva ANEL_LONGE / VEL para chegar, e sobra um respiro antes do Tony assumir
+  const DURACAO = 1.2 + (N_ANEIS - 1) * ESPACO_ANEIS + ANEL_LONGE / VEL + 1.8;
   const ALT_MAX = 90;          // o quanto o avião pode subir/descer do nível (unidades)
   // o Tony (segundos contados a partir do fim da pilotagem): entra, fala, as mãos soltam o manche, a cena termina
-  const TONY = { entra: [0, 0.9], fala: 0.9, legenda: [0.9, 4.3], solta: [1.6, 2.6], fim: 5.2 };
+  // (encurtado para metade, era 5,2 s: a fala "Agora eu assumo." tem o mesmo ritmo, só sem as esperas)
+  const TONY = { entra: [0, 0.5], fala: 0.5, legenda: [0.5, 2.6], solta: [0.9, 1.7], fim: 2.7, orgulho: 1.3 };
   // a CUTSCENE no cockpit (os planos 5 a 8; os planos 1 a 4 são na cabine, cabine.js), em segundos desde a entrada:
   // 5 entrando pela porta, a vista abre e o sol bate no vidro; 6 o Tony gira a cadeira e fala; 7 o jogador senta,
   // afivela o cinto e põe o fone; 8 as faixas de cinema saem, as mãos vão ao manche e começa a exploração sentada
-  const CENA = { vira: [4.9, 5.4], fala: 5.7, solta: 9.4, volta: [9.6, 10.4], viraDeVolta: [10.4, 10.9], senta: [10.6, 11.3], baixa: [11.7, 12.4],
-    cinto: 13.1, sobe: [13.6, 14.3], fone: [14.4, 15.9], maos: [16.0, 16.9], fim: 17.6 };
+  // (encurtada para ~metade, era 17,6 s: a entrada pela porta e a aproximação mais curtas, sem as pausas entre um
+  //  gesto e outro; a fala do Tony no mesmo ritmo, 22 letras/s, e o balão fica ~2,6 s na tela)
+  //  portal: o batente passando; entra: a vista chegando perto; zoom: o close no Tony; flare: o sol no vidro
+  const CENA = { portal: [0.2, 1.6], entra: 2.0, zoom: [1.6, 2.2], flare: [0.1, 0.9, 2.2, 3.0],
+    vira: [1.9, 2.3], fala: 2.4, solta: 4.4, volta: [4.5, 5.0], viraDeVolta: [5.0, 5.4], senta: [5.1, 5.7], baixa: [5.9, 6.3],
+    cinto: 6.6, sobe: [6.8, 7.2], fone: [7.3, 8.1], maos: [8.2, 8.7], fim: 9.1 };
   const FALA_CENA = 'Chegou na hora! A cadeira é sua.';
   // as sílabas de "A-go-ra eu as-su-mo." (início, duração, tom): a boca abre em cada uma
   const SILABAS = [[0, 0.13, 1.0], [0.15, 0.12, 1.12], [0.29, 0.14, 1.05], [0.47, 0.18, 1.2], [0.72, 0.12, 1.08], [0.86, 0.12, 1.0], [1.0, 0.26, 0.84]];
@@ -505,9 +515,9 @@
       if (P.giroT >= 0) { e.expr = 'assustado'; e.gesto = 'segura'; e.inclina = Math.sin(P.giro) * 0.6; }
     } else if (tony >= 0) {
       // "Agora eu assumo.": vira para o jogador, fala (a boca segue as sílabas) e faz joinha
-      e.cabeca = 'frente'; e.expr = tony < TONY.fala + 1.3 ? 'normal' : 'orgulhoso';
+      e.cabeca = 'frente'; e.expr = tony < TONY.fala + TONY.orgulho ? 'normal' : 'orgulhoso';
       e.boca = [0, 1, 2][bocaTony(tony - TONY.fala)];
-      if (tony > TONY.fala + 1.2) e.gesto = 'joinha';
+      if (tony > TONY.fala + TONY.orgulho - 0.1) e.gesto = 'joinha';
     }
     return e;
   }
@@ -963,15 +973,15 @@
     const senta = smooth(C.senta[0], C.senta[1], s);
     c.alto = Math.round(30 * (1 - senta) - (s > C.senta[1] ? 3 * Math.exp(-(s - C.senta[1]) * 9) * Math.sin((s - C.senta[1]) * 22) : 0));
     // entrando pela porta: o batente passa pelos lados (portal) e a vista se aproxima devagar
-    c.portal = 1 - smooth(0.5, 3.8, s);
-    const entra = 1 + 0.06 * smooth(0, 4.4, s) * (1 - senta);
+    c.portal = 1 - smooth(C.portal[0], C.portal[1], s);
+    const entra = 1 + 0.06 * smooth(0, C.entra, s) * (1 - senta);
     // o close no Tony enquanto ele vira e fala
-    const zt = smooth(4.6, 5.5, s) * (1 - smooth(C.volta[0], C.volta[1], s));
+    const zt = smooth(C.zoom[0], C.zoom[1], s) * (1 - smooth(C.volta[0], C.volta[1], s));
     c.zoom = entra + (1.7 - entra) * zt;
     // (o foco: a cabeça do Tony vai da posição dela até um pouco à direita do meio, em cima; o resto da tela acompanha)
     c.foco = zt > 0.001 && V.tonyCab ? V.tonyCab : null;
     c.alvo = c.foco ? [c.foco[0] + (V.k.VW * 0.64 - c.foco[0]) * zt, c.foco[1] + (V.k.VH * 0.42 - c.foco[1]) * zt] : null;
-    c.flare = smooth(0.2, 1.5, s) * (1 - smooth(4.0, 5.2, s));
+    c.flare = smooth(C.flare[0], C.flare[1], s) * (1 - smooth(C.flare[2], C.flare[3], s));
     c.cinto = smooth(C.cinto - 0.8, C.cinto, s);
     c.clique = s >= C.cinto && s < C.cinto + 0.18 ? 1 : 0;
     c.fone = s >= C.fone[0] && s < C.fone[1] ? (s - C.fone[0]) / (C.fone[1] - C.fone[0]) : -1;

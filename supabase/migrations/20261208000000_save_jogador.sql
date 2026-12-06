@@ -3,7 +3,7 @@
 -- A conta excluída remove o save em cascata. Não há DELETE pelo cliente.
 create table public.save_jogador (
   jogador_id      uuid primary key default auth.uid() references auth.users (id) on delete cascade,
-  mapa_atual      text check (mapa_atual in ('faculdade', 'rua', 'lago', 'datalab')),
+  mapa_atual      text check (mapa_atual in ('aeroporto', 'faculdade', 'rua', 'lago', 'datalab')),
   pos_x           double precision,
   pos_y           double precision,
   direcao         text,

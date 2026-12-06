@@ -19,7 +19,8 @@
   const ease = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; };
 
   // a linha do tempo (segundos) — mude aqui
-  const TL = { entra: [0, 0.6], olha: [0, 2.8], janela: [2.6, 5.4], desce: [4.6, 8.8], cobre: [5.8, 9.0], troca: 9.2 };
+  // (encurtada para ~metade, era 9,2 s: sem a espera parada no começo e com as etapas se sobrepondo)
+  const TL = { entra: [0, 0.5], olha: [0, 1.0], janela: [0.8, 3.4], desce: [2.0, 4.9], cobre: [3.0, 5.0], troca: 5.2 };
   const HV = 360;
 
   /* ------------------------------------------------------------------ */

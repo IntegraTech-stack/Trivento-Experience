@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const DL = window.DL;
-  const MAPAS = ['faculdade', 'rua', 'lago', 'datalab'];
+  const MAPAS = ['aeroporto', 'faculdade', 'rua', 'lago', 'datalab'];
   const COLUNAS = 'mapa_atual,pos_x,pos_y,direcao,intro_concluida,atualizado_em';
   let sessao = null;
   const envios = new Map();

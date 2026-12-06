@@ -18,10 +18,11 @@
   const FADE = 0.28;   // segundos de cada metade da transição entre mapas
   const USE_DIST = 20; // até quantos px dos pés o jogador alcança um objeto
   const JOYSTICK_DEADZONE = 0.15;
-  const MAPAS_SAVE = new Set(['faculdade', 'rua', 'lago', 'datalab']);
+  const MAPAS_SAVE = new Set(['aeroporto', 'faculdade', 'rua', 'lago', 'datalab']);
   let touchTarget = { x: 0, y: 0 };
   let touchMove = { x: 0, y: 0 };
   const phoneOpen = () => document.body.classList.contains('phone-open');
+  const chatTyping = () => document.body.classList.contains('chat-typing');
 
   /* ------------------------------------------------------------------ */
   /* Som procedural (Web Audio, sem arquivos externos)                   */
@@ -255,6 +256,7 @@
     player: null,
     keys: new Set(),
     locked: false,  // true enquanto um painel está aberto (o jogador fica parado)
+    saveLiberado: true, // main.js segura o save no boot até o auto-load decidir
     near: null,     // objeto ao alcance agora
     held: null,     // lanche/bebida na mão ({ id, nome, bites })
 
@@ -295,7 +297,9 @@
       const R = DL.Online && DL.Online.Realtime;
       if (!R) return;
       const id = this.map && this.map.id;
-      const alvo = R.permitido(id) ? id : null;
+      const classes = document.body && document.body.classList;
+      const cutscene = classes && classes.contains && classes.contains('in-cutscene');
+      const alvo = R.permitido(id) && !(this.player && this.player.hidden) && !cutscene ? id : null;
       if (this._onlineMapa === alvo) return;
       this._onlineMapa = alvo;
       if (alvo) R.entrar(alvo);
@@ -354,7 +358,9 @@
 
     _estadoSave() {
       // semSave: o painel de perfil liga antes de reiniciar o save e recarregar, para nada regravar a posição
-      if (this.semSave || !this.map || !this.player || !MAPAS_SAVE.has(this.map.id)) return null;
+      // saveLiberado === false: boot ainda decidindo auto-load; Menu.aberto: não grava antes de clicar Jogar
+      if (this.semSave || this.saveLiberado === false || (DL.Menu && DL.Menu.aberto) ||
+          !this.map || !this.player || !MAPAS_SAVE.has(this.map.id)) return null;
       return {
         mapa: this.map.id,
         x: Math.round(this.player.x * 100) / 100,
@@ -486,8 +492,8 @@
       touchMove.y += (touchTarget.y - touchMove.y) * jl;
       if (!touchTarget.x && !touchTarget.y && Math.hypot(touchMove.x, touchMove.y) < 0.01) { touchMove.x = 0; touchMove.y = 0; }
       let ix = 0, iy = 0;
-      if (phoneOpen()) p.vx = p.vy = 0;
-      if (!this.locked && !phoneOpen()) {
+      if (phoneOpen() || chatTyping()) p.vx = p.vy = 0;
+      if (!this.locked && !phoneOpen() && !chatTyping()) {
         if (this.keys.has('left')) ix -= 1;
         if (this.keys.has('right')) ix += 1;
         if (this.keys.has('up')) iy -= 1;
@@ -570,7 +576,6 @@
         }
       }
       fx.update(dt);
-      if (DL.Online && DL.Online.Realtime) DL.Online.Realtime.publicarPosicao(p);
       if (DL.Save && typeof DL.Save.salva === 'function' && this.map && MAPAS_SAVE.has(this.map.id) && p && !p.hidden) {
         this._saveTimer = (this._saveTimer || 0) + dt;
         if (this._saveTimer >= 5) {
@@ -628,6 +633,13 @@
 
       if (this.map.update) this.map.update(this, dt);
 
+      // O mapa pode esconder/mover o jogador numa cutscene durante update.
+      // Publica só depois disso, sem reaproveitar posição de uma cena anterior.
+      this.atualizarOnline();
+      if (sc === this.scene && this._onlineMapa && !(DL.Menu && DL.Menu.aberto)) {
+        DL.Online.Realtime.publicarPosicao(p);
+      }
+
       // dica de interação
       this.near = this.locked ? null : this.findNear();
       // (só mexe no DOM quando o texto muda: escrever a cada quadro obrigava o navegador a refazer o estilo e a pintura da dica)
@@ -680,7 +692,7 @@
   }, { passive: false });
 
   window.addEventListener('keydown', (ev) => {
-    if (phoneOpen()) return;
+    if (phoneOpen() || chatTyping()) return;
     // um painel aberto (rack, terminal) fica com o teclado; ele mesmo decide o que bloquear
     if (game.map && game.map.key && game.map.key(game, ev)) return;
     const tag = ev.target && ev.target.tagName;
@@ -754,7 +766,7 @@
     if (joystick) {
       joystick.addEventListener('pointerdown', (ev) => {
         ev.preventDefault();
-        if ((ev.pointerType === 'mouse' && ev.button !== 0) || game.locked || joystickPointer !== null) return;
+        if ((ev.pointerType === 'mouse' && ev.button !== 0) || game.locked || chatTyping() || joystickPointer !== null) return;
         const rect = joystick.getBoundingClientRect();
         joystickPointer = ev.pointerId;
         joystickRadius = Math.max(24, Math.min(rect.width, rect.height) * 0.36);

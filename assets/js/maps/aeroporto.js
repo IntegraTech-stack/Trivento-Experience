@@ -1207,7 +1207,9 @@
   /* A cena do Portão 1: de perto (zoom 2×), ele passa pela porta de     */
   /* vidro e some; a tela escurece e vai para a pista (pista.js)          */
   /* ------------------------------------------------------------------ */
-  const CENA = { abre: [0.35, 0.8], ate: [0.3, 1.6], entra: [1.6, 2.6], fecha: [2.8, 3.2], fim: 3.6 };
+  // (encurtada para metade, era 3,6 s: ele já está do lado da porta ao apertar E, então chega e passa no passo
+  //  normal; a câmera aproxima mais depressa; a porta fecha e corta)
+  const CENA = { abre: [0.1, 0.5], ate: [0, 0.6], entra: [0.6, 1.3], fecha: [1.35, 1.6], fim: 1.8, zoom: 0.7 };
   const NA_PORTA = { x: PORTA_EM.portao, y: VY - 6 }, LA_FORA = { x: PORTA_EM.portao, y: VY + 16 };
   function anda(pl, x, y, dir) {
     const dx = x - pl.x, dy = y - pl.y, d = Math.hypot(dx, dy);
@@ -1251,11 +1253,11 @@
     if (t < E.ate[1]) { const k = easeIO(span(t, E.ate[0], E.ate[1])); anda(pl, lerp(st.de.x, NA_PORTA.x, k), lerp(st.de.y, NA_PORTA.y, k)); }
     else if (t < E.entra[1]) anda(pl, NA_PORTA.x, lerp(NA_PORTA.y, LA_FORA.y, span(t, E.entra[0], E.entra[1])), 'down');
     else pl.moving = false;
-    pl.alpha = 1 - smooth(E.entra[0] + 0.35, E.entra[1], t);
+    pl.alpha = 1 - smooth(E.entra[0] + 0.25, E.entra[1], t);
     if (t > E.entra[1]) pl.hidden = true;
     // a câmera, de perto (2×), vai até a porta
     sc.S = (sc.autoS || 1) * 2;
-    const k = easeIO(span(t, 0, 1.2));
+    const k = easeIO(span(t, 0, E.zoom));
     mira(sc, lerp(st.cam0.X, NA_PORTA.x - NA_PORTA.y, k), lerp(st.cam0.Y, (NA_PORTA.x + NA_PORTA.y) / 2 - 20, k));
     if (t >= E.fim) pula(game);
   }
