@@ -1,10 +1,12 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-06-datalab-ads-1';
+const RELEASE = '2026-12-06-trivento-sunset-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
+    "/assets/js/academico.js",
+    "/assets/js/ui/perfil-publico.js",
     "/assets/css/datalab-console.css",
     "/assets/js/minigames/datalab-console-data.js",
     "/assets/js/minigames/datalab-console-core.js",
@@ -47,10 +49,13 @@ const PRECACHE = [
     "/assets/css/minigame.css",
     "/assets/css/agro-drone.css",
     "/assets/css/ads-codereview.css",
-    "/assets/icons/apple-touch-icon.png",
-    "/assets/icons/icon-192.png",
-    "/assets/icons/icon-512.png",
-    "/assets/icons/icon-maskable-512.png",
+    "/assets/img/icons/apple-touch-icon.png",
+    "/assets/img/icons/favicon-32.png",
+    "/assets/img/icons/favicon.ico",
+    "/assets/img/icons/icon.svg",
+    "/assets/img/icons/icon-192.png",
+    "/assets/img/icons/icon-512.png",
+    "/assets/img/icons/icon-maskable-512.png",
     "/assets/img/datalab-landing.png",
     "/assets/img/qr-venti-experience.svg",
     "/assets/js/api/supabase.js",

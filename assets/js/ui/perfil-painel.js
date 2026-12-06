@@ -8,6 +8,8 @@
   let btnHud = null;
   let btnIco = null;
   let btnNome = null;
+  let btnTag = null;
+  let preencherAcademico = null;
   let overlay = null;
   let el = {};
 
@@ -29,6 +31,7 @@
     const p = DL.Perfil && typeof DL.Perfil.atual === 'function' ? DL.Perfil.atual() : null;
     const apelido = p && p.apelido ? String(p.apelido).trim() : '';
     texto(btnNome, apelido || 'Perfil');
+    if (DL.Academico) DL.Academico.badge(btnTag, DL.Academico.atual());
     if (DL.Avatar && typeof DL.Avatar.desenharRetrato === 'function') {
       DL.Avatar.desenharRetrato(btnIco, DL.Avatar.atual());
     }
@@ -73,6 +76,11 @@
   }
 
   async function atualizarDados() {
+    if (DL.Academico) {
+      const tag = DL.Academico.atual();
+      DL.Academico.badge(el.tag, tag);
+      if (preencherAcademico) preencherAcademico(tag);
+    }
     const perfil = DL.Perfil && typeof DL.Perfil.atual === 'function' ? DL.Perfil.atual() : null;
     texto(el.apelido, (perfil && perfil.apelido) || 'Sem cadastro');
     texto(el.nome, (perfil && perfil.nome) || '—');
@@ -221,6 +229,8 @@
     btnNome.className = 'perfil-hud-btn__nome';
     btnHud.appendChild(btnIco);
     btnHud.appendChild(btnNome);
+    btnTag = document.createElement('span');
+    btnHud.appendChild(btnTag);
     btnHud.addEventListener('click', abrir);
     document.body.appendChild(btnHud);
 
@@ -264,8 +274,14 @@
           '</section>' +
           '</div>' +
           '<section class="perfil-panel__future" aria-labelledby="perfilFuturoTitulo">' +
-            '<h3 id="perfilFuturoTitulo" class="perfil-panel__label">Sua jornada</h3>' +
-            '<p>Espaço reservado para futuras conquistas e opções do jogador.</p>' +
+            '<h3 id="perfilFuturoTitulo" class="perfil-panel__label">Sua jornada acadêmica</h3>' +
+            '<span id="perfilTag"></span>' +
+            '<form id="perfilAcademicoForm" class="perfil-panel__academico">' +
+              '<label for="perfilCurso">Curso</label><select id="perfilCurso" name="curso" required></select>' +
+              '<label for="perfilPeriodo">Período</label><select id="perfilPeriodo" name="periodo" required></select>' +
+              '<button id="perfilTagSalvar" class="btn" type="submit">Salvar curso e período</button>' +
+              '<p id="perfilTagMsg" class="perfil-panel__msg" aria-live="polite"></p>' +
+            '</form>' +
           '</section>' +
           '<section class="perfil-panel__logout">' +
             '<button id="perfilReiniciarBtn" class="btn btn--ghost perfil-panel__reset-btn" type="button">Reassistir Cutscene / Reiniciar Posição</button>' +
@@ -283,6 +299,11 @@
     document.body.appendChild(overlay);
 
     el = {
+      tag: overlay.querySelector('#perfilTag'),
+      curso: overlay.querySelector('#perfilCurso'),
+      periodo: overlay.querySelector('#perfilPeriodo'),
+      tagSalvar: overlay.querySelector('#perfilTagSalvar'),
+      tagMsg: overlay.querySelector('#perfilTagMsg'),
       fechar: overlay.querySelector('#perfilPanelFechar'),
       apelido: overlay.querySelector('#perfilValApelido'),
       status: overlay.querySelector('#perfilValStatus'),
@@ -302,6 +323,25 @@
       cancelarSair: overlay.querySelector('#perfilSairCancelar'),
       confirmarSair: overlay.querySelector('#perfilSairConfirmar'),
     };
+    if (DL.Academico) {
+      preencherAcademico = DL.Academico.selecionar(el.curso, el.periodo, DL.Academico.atual());
+      DL.Academico.on((tag) => {
+        atualizarBotaoHud();
+        DL.Academico.badge(el.tag, tag);
+        if (preencherAcademico) preencherAcademico(tag);
+      });
+    }
+    overlay.querySelector('#perfilAcademicoForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      if (!DL.Academico || el.tagSalvar.disabled) return;
+      el.tagSalvar.disabled = true;
+      texto(el.tagMsg, 'Salvando…');
+      try {
+        await DL.Academico.salvar({ curso: el.curso.value, periodo: el.periodo.value });
+        texto(el.tagMsg, 'Tag salva!');
+      } catch (e) { texto(el.tagMsg, e.message || 'Não foi possível salvar a tag.'); }
+      finally { el.tagSalvar.disabled = false; }
+    });
 
     el.fechar.addEventListener('click', fechar);
     overlay.addEventListener('click', (ev) => {

@@ -66,6 +66,7 @@
   function membro(id) { return R && R.jogadores().find((p) => p.id === id); }
   function mensagem(p, pessoa, minha) {
     return { id: p.id, sala: atual, userId: pessoa.id, nickname: pessoa.apelido, skin: pessoa.skin || 'player',
+      ...(DL.Academico ? DL.Academico.normalizar(pessoa) : {}),
       texto: p.texto, tipo: 'chat', criadoEm: new Date(p.t).toISOString(), minha };
   }
   function recebe(p) {

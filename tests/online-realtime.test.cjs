@@ -351,5 +351,25 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
     assert.equal(chat.sala(), null);
     assert.deepEqual(eventos, ['polo-x:aeroporto', null, 'polo-x:rua', null]);
   }
-  console.log('online-realtime: eleição, sucessão, validação, throttle, solo e ciclo de canais OK');
+  {
+    const t = setup(), { DL, R } = t;
+    vm.runInNewContext(fs.readFileSync('assets/js/academico.js', 'utf8'), { window: { DL }, setTimeout, console });
+    await DL.Academico.pronto;
+    DL.Academico.carregar({ id: 'local', user_metadata: { curso: 'ads', periodo: 4 } });
+    await R.entrar('rua'); const c = t.channels.at(-1); c.status('SUBSCRIBED');
+    assert.equal(c.tracks.at(-1).curso, 'ads'); assert.equal(c.tracks.at(-1).periodo, 4);
+    const updates = []; R.on('atualizou', (p) => updates.push(p));
+    c.state = { local: [{ ...member(10000), curso: 'ads', periodo: 4 }],
+      outro: [{ ...member(1), curso: 'engenharia-civil', periodo: 2, email: 'privado@example.com' }] };
+    c.fire('presence', 'sync');
+    const pessoa = R.jogadores().find((p) => p.id === 'outro');
+    assert.equal(pessoa.periodo, 2); assert.equal(pessoa.email, undefined);
+    c.state.outro[0].periodo = 11; c.fire('presence', 'sync');
+    assert.equal(updates.at(-1).curso, null, 'Presence inválido cai no badge padrão');
+    DL.Academico.carregar({ id: 'local', user_metadata: { curso: 'farmacia', periodo: 10 } });
+    assert.equal(c.tracks.at(-1).curso, 'farmacia'); assert.equal(c.tracks.at(-1).periodo, 10);
+    assert.equal(c.tracks.at(-1).desde, 10000, 'editar tag mantém a ordem do Presence');
+    R.sair();
+  }
+  console.log('online-realtime: eleição, sucessão, validação, throttle, solo, tags acadêmicas e ciclo de canais OK');
 })().catch((e) => { console.error(e); process.exitCode = 1; });

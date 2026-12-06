@@ -82,11 +82,17 @@
       '<label class="login__check" for="loginIdade' + sufixo + '"><input type="checkbox" id="loginIdade' + sufixo + '" name="maioridade">' +
         '<span>Tenho 18 anos ou mais, ou tenho autorização do meu responsável para participar.</span></label>';
   }
+  function camposAcademicos(sufixo) {
+    return '<div class="login__campo"><label for="loginCursoAluno' + sufixo + '">Curso</label>' +
+      '<div class="login__entrada"><select id="loginCursoAluno' + sufixo + '" name="curso" required></select></div></div>' +
+      '<div class="login__campo"><label for="loginPeriodo' + sufixo + '">Período</label>' +
+      '<div class="login__entrada"><select id="loginPeriodo' + sufixo + '" name="periodo" required></select></div></div>';
+  }
   // valores de um formulário no formato que DL.Perfil.validar espera
   function camposDe(form) {
     const f = form.elements, v = function (n) { return f[n] ? f[n].value : ''; };
     return {
-      nome: v('nome'), apelido: v('apelido'), ra: v('ra'), email: v('email'), whatsapp: v('whatsapp'), curso: v('curso'),
+      nome: v('nome'), apelido: v('apelido'), ra: v('ra'), email: v('email'), whatsapp: v('whatsapp'), curso: v('curso'), periodo: v('periodo'),
       aceite: !!(f.aceite && f.aceite.checked), maioridade: !!(f.maioridade && f.maioridade.checked),
     };
   }
@@ -184,6 +190,7 @@
           '</div>' +
           campo('loginApelidoCriar', 'apelido', 'Apelido no jogo', 'text', 'maxlength="18" autocomplete="nickname" placeholder="aparece no ranking"') +
           campo('loginRa', 'ra', 'RA', 'text', 'inputmode="numeric" maxlength="12" placeholder="só números"') +
+          camposAcademicos('Criar') +
           '<div class="login__campo">' +
             '<label for="loginEmailCriar">E-mail</label>' +
             '<div class="login__entrada">' +
@@ -230,6 +237,7 @@
           campo('loginNomeComp', 'nome', 'Nome completo', 'text', 'autocomplete="name" maxlength="80"') +
           campo('loginApelidoComp', 'apelido', 'Apelido no jogo', 'text', 'maxlength="18" autocomplete="nickname" placeholder="aparece no ranking"') +
           campo('loginRaComp', 'ra', 'RA', 'text', 'inputmode="numeric" maxlength="12" placeholder="só números"') +
+          camposAcademicos('Comp') +
           aceites('Comp') +
           '<button class="login__enviar" type="submit" data-rotulo="Salvar cadastro">Salvar cadastro</button>' +
           '<button type="button" class="login__voltar" data-voltar>← entrar com outra conta</button>' +
@@ -278,6 +286,10 @@
     el.sub = root.querySelector('.login__sub');
     const cursos = (DL.Cursos || []).map(function (c) { return '<option value="' + c.id + '">' + c.nome + '</option>'; }).join('');
     root.querySelector('#loginCurso').innerHTML = '<option value="">Escolha um curso…</option>' + cursos;
+    if (DL.Academico) {
+      DL.Academico.selecionar(el.formCriar.elements.curso, el.formCriar.elements.periodo);
+      el.academicoComp = DL.Academico.selecionar(el.formComp.elements.curso, el.formComp.elements.periodo);
+    }
     el.olhos = Array.prototype.slice.call(root.querySelectorAll('[data-olho]'));
     el.senhas = [el.senhaEntrar, el.senhaCriar, el.confCriar];
     el.campos = Array.prototype.slice.call(root.querySelectorAll('input, select'));
@@ -479,7 +491,7 @@
 
   // o Tab não escapa para os botões do jogo atrás do card
   function focaveis() {
-    const lista = el.root.querySelectorAll('button, input, a[href], [tabindex]:not([tabindex="-1"])');
+    const lista = el.root.querySelectorAll('button, input, select, a[href], [tabindex]:not([tabindex="-1"])');
     return Array.prototype.filter.call(lista, function (no) {
       return !no.disabled && no.tabIndex !== -1 && !perto(no, '[hidden]');
     });
@@ -580,6 +592,8 @@
     campos.email = email;
     const erroCadastro = DL.Perfil && DL.Perfil.validar('aluno', campos);
     if (erroCadastro) { problema(el.formCriar, erroCadastro); return; }
+    const tag = DL.Academico && DL.Academico.normalizar(campos);
+    if (!tag || !tag.curso) { problema(el.formCriar, { campo: 'periodo', msg: 'Escolha seu curso e um período válido.' }); return; }
     const aluno = DL.Perfil ? DL.Perfil.dados('aluno', campos) : null;
     limparAviso();
 
@@ -597,7 +611,7 @@
         email: email,
         password: senha,
         // o cadastro vai junto: se a confirmação de e-mail estiver ligada, ele é salvo no primeiro login
-        options: { data: aluno ? { nome: nome, apelido: aluno.apelido, tipo: 'aluno', ra: aluno.ra, aceite: aluno.aceiteTermos } : { nome: nome } },
+        options: { data: Object.assign(aluno ? { nome: nome, apelido: aluno.apelido, tipo: 'aluno', ra: aluno.ra, aceite: aluno.aceiteTermos } : { nome: nome }, tag) },
       }).then(function (r) {
         if (r && r.error) throw r.error;
         const dados = (r && r.data) || {};
@@ -605,6 +619,7 @@
         const sessao = dados.session;
 
         if (sessao && usuario) {
+          if (DL.Academico) DL.Academico.carregar(usuario);
           return salvarCadastro(aluno, usuario, seq);
         }
         if (usuario) {
@@ -645,6 +660,7 @@
 
   // entrou numa conta: usa o cadastro dela; se não tiver, salva o que veio do "Criar conta" ou pede para completar
   function depoisDeEntrar(usuario, seq) {
+    if (DL.Academico) DL.Academico.carregar(usuario);
     if (!DL.Perfil) { concluir(usuario); return null; }
     return Promise.resolve(DL.Perfil.trocouConta(usuario)).then(function () { return DL.Perfil.daConta(usuario); }).then(function (perfil) {
       if (seq !== st.seq || !st.aberto) return null;
@@ -664,6 +680,7 @@
 
   function preencherCompletar(usuario, dados) {
     const f = el.formComp.elements, meta = (usuario && usuario.user_metadata) || {};
+    if (el.academicoComp) el.academicoComp(meta);
     if (!f.nome.value) f.nome.value = (dados && dados.nome) || meta.nome || '';
     if (!f.apelido.value) f.apelido.value = (dados && dados.apelido) || meta.apelido || '';
     if (!f.ra.value) f.ra.value = (dados && dados.ra) || meta.ra || '';
@@ -673,10 +690,20 @@
     const campos = camposDe(el.formComp);
     const erro = DL.Perfil.validar('aluno', campos);
     if (erro) { problema(el.formComp, erro); return; }
+    const tag = DL.Academico && DL.Academico.normalizar(campos);
+    if (!tag || !tag.curso) { problema(el.formComp, { campo: 'periodo', msg: 'Escolha seu curso e um período válido.' }); return; }
     if (st.conta && st.conta.email) campos.email = st.conta.email;
     limparAviso();
     const seq = ++st.seq;
-    salvarCadastro(DL.Perfil.dados('aluno', campos), st.conta, seq);
+    carregando(true, 'Salvando…');
+    DL.Academico.salvar(tag, st.conta && st.conta.id).then(function () {
+      if (seq !== st.seq || !st.aberto) return;
+      return salvarCadastro(DL.Perfil.dados('aluno', campos), st.conta, seq);
+    }).catch(function (e) {
+      if (seq !== st.seq) return;
+      carregando(false);
+      aviso(e.message || 'Não foi possível salvar sua tag.', 'erro');
+    });
   }
 
   /* ---------- visitante (sem senha) ---------- */
@@ -760,7 +787,7 @@
       const form = formularioAtivo();
       const ehBotao = perto(alvo, 'button, a, [role="tab"]');
       const noForm = alvo && (alvo === form || alvo.form === form);
-      if (!ehBotao && noForm && !st.enviando && form) {
+      if (!ehBotao && alvo.tagName !== 'SELECT' && noForm && !st.enviando && form) {
         ev.preventDefault();
         enviar(form);
       }

@@ -45,6 +45,28 @@
     if (r.packets.length > 30) r.packets.shift();
   });
   Online.Remotos = {
+    perfilEm(sc, x, y) {
+      if (sc !== scene || sc.peopleAlpha === 0) return null;
+      let actor = null;
+      if (sc.iso && typeof sc.pickAt === 'function') {
+        actor = sc.pickAt(x, y);
+      } else if (sc.worldToScreen) {
+        const C = DL.CHAR || { FW: 22, FH: 31, AX: 11, AY: 29 };
+        const escala = sc.S / (sc.dpr || 1);
+        for (const r of Array.from(remotos.values()).sort((a, b) => a.actor.y - b.actor.y)) {
+          const a = r.actor;
+          if (a.hidden) continue;
+          const p = sc.worldToScreen(a.x, a.y, a.z || 0);
+          if (x >= p.x - C.AX * escala && x <= p.x + (C.FW - C.AX) * escala &&
+              y >= p.y - C.AY * escala && y <= p.y + (C.FH - C.AY) * escala) actor = a;
+        }
+      }
+      for (const [id, r] of remotos) if (r.actor === actor && !actor.hidden) {
+        const p = R.jogadores().find((m) => m.id === id && !m.minha);
+        return p ? { id: p.id, apelido: p.apelido, skin: p.skin, curso: p.curso, periodo: p.periodo } : null;
+      }
+      return null;
+    },
     conectar(sc) {
       for (const id of Array.from(remotos.keys())) remove(id);
       scene = sc; scene.remoteActors = [];

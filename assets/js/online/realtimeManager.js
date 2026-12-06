@@ -31,8 +31,9 @@
   function presence(id, p) {
     if (!idOK(id) || !p || typeof p.apelido !== 'string' || p.look !== 'player' ||
         !['jogador', 'polo'].includes(p.papel) || !timeOK(p.desde)) return null;
+    const tag = DL.Academico ? DL.Academico.normalizar(p) : { curso: null, periodo: null };
     return { id, apelido: p.apelido.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 18) || 'Visitante',
-      look: 'player', skin: skinValida(p.skin), papel: p.papel, desde: p.desde };
+      look: 'player', skin: skinValida(p.skin), papel: p.papel, desde: p.desde, ...tag };
   }
   function position(p) {
     if (!p || !idOK(p.id) || !numberOK(p.x) || !numberOK(p.y) ||
@@ -68,7 +69,7 @@
     for (const [id, p] of next) if (!previous.has(id)) emit('entrou', Object.assign({}, p, { minha: id === userId }));
     for (const [id, p] of next) {
       const old = previous.get(id);
-      if (old && (old.skin !== p.skin || old.apelido !== p.apelido)) emit('atualizou', Object.assign({}, p, { minha: id === userId }));
+      if (old && (old.skin !== p.skin || old.apelido !== p.apelido || old.curso !== p.curso || old.periodo !== p.periodo)) emit('atualizou', Object.assign({}, p, { minha: id === userId }));
     }
   }
   function send(event, payload) {
@@ -120,6 +121,7 @@
     if (!permitido(mapaId)) return;
     try {
       let s = DL.Supa && await DL.Supa.pronto;
+      if (DL.Academico) await DL.Academico.pronto;
       if (s && s.client.auth && s.client.auth.getSession) {
         const { data, error } = await s.client.auth.getSession();
         s = !error && data && data.session && data.session.user ? { client: s.client, user: data.session.user } : null;
@@ -143,9 +145,10 @@
       retrack = () => {
         if (!active() || !ready) return;
         const perfil = DL.Perfil && DL.Perfil.atual();
+        const tag = DL.Academico ? DL.Academico.atual() : {};
         const p = presence(userId, { apelido: perfil && perfil.apelido || 'Visitante', look: 'player',
-          skin: DL.Avatar && DL.Avatar.atual(), papel: 'jogador', desde });
-        try { Promise.resolve(c.track({ apelido: p.apelido, look: p.look, skin: p.skin, papel: p.papel, desde })).catch(() => {}); } catch (_) { /* offline */ }
+          skin: DL.Avatar && DL.Avatar.atual(), papel: 'jogador', desde, ...tag });
+        try { Promise.resolve(c.track({ apelido: p.apelido, look: p.look, skin: p.skin, papel: p.papel, desde, curso: p.curso, periodo: p.periodo })).catch(() => {}); } catch (_) { /* offline */ }
       };
       for (const event of ['sync', 'join', 'leave']) c.on('presence', { event }, () => { if (active()) sync(c); });
       c.on('broadcast', { event: 'pos' }, ({ payload }) => {

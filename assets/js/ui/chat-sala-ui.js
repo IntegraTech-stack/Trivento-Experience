@@ -179,6 +179,11 @@
       const txt = document.createElement('span');
       txt.textContent = String(msg.texto);
       linha.appendChild(nick);
+      if (DL.Academico) {
+        const badge = document.createElement('span');
+        DL.Academico.badge(badge, msg);
+        linha.appendChild(badge);
+      }
       linha.appendChild(txt);
     }
 
