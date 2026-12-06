@@ -662,6 +662,22 @@
       Lg.game = game;
       if (DEBUG) setTimeout(() => validarMapa(game), 0);
       if (Lg.som) Lg.som.enter();
+      if (game._restoringSave) {
+        st.phase = 'play';
+        st.band = 0;
+        st.ky = 1;
+        st.haze = 0;
+        sc.camFree = false;
+        sc.resize();
+        game.locked = false;
+        game.player.hidden = false;
+        game.player.alpha = 1;
+        document.body.classList.remove('in-cutscene', 'lago-film', 'lago-nuvens');
+        $('cutscene').hidden = true;
+        showMission(true);
+        if (DL.Abertura && DL.Abertura.preparar) DL.Abertura.preparar();
+        return;
+      }
       game.locked = true;
       game.player.hidden = true;
       document.body.classList.add('in-cutscene', 'lago-film');

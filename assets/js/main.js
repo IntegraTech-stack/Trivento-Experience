@@ -7,11 +7,30 @@
   // ?minigame=ponte (ou cidade, ou engrenagens) abre o minigame de engenharia direto, na Sala 7, sem andar até a mesa
   const url = new URLSearchParams(location.search), minigame = url.get('minigame');
   const pedido = url.get('mapa') || (minigame ? 'faculdade-sala7' : null);
+  const MAPAS_SAVE = new Set(['faculdade', 'rua', 'lago', 'datalab']);
   const comecar = () => {
+    if (DL.game.map) return;
     DL.game.loadMap(DL.MAPS[pedido] ? pedido : 'aeroporto');
     if (minigame && DL.MiniEng && DL.MiniEng.jogo(minigame)) DL.MiniEng.abrir(DL.game, minigame);
+  };
+  const tentarAutoLoad = () => {
+    if (DL.MAPS[pedido] || !DL.Save || !DL.game || typeof DL.game.restaurarSave !== 'function') return;
+    const aplicar = (save) => {
+      if (!save || save.intro_concluida !== true) return false;
+      if (DL.game.map && MAPAS_SAVE.has(DL.game.map.id)) return false;
+      return DL.game.restaurarSave(save);
+    };
+    const pronto = (DL.Supa && DL.Supa.pronto) ? Promise.resolve(DL.Supa.pronto).catch(() => null) : Promise.resolve(null);
+    pronto.then(() => {
+      const local = typeof DL.Save.local === 'function' ? DL.Save.local() : null;
+      if (aplicar(local)) return;
+      if (typeof DL.Save.carrega === 'function') {
+        return DL.Save.carrega().then((remoto) => { aplicar(remoto); }).catch(() => {});
+      }
+    });
   };
   // o menu aparece primeiro; o aeroporto é montado logo depois (senão a página ficaria em branco)
   if (!DL.MAPS[pedido] && url.get('menu') !== '0') { DL.Menu.abrir(); requestAnimationFrame(() => setTimeout(comecar, 30)); }
   else comecar();
+  tentarAutoLoad();
 })();

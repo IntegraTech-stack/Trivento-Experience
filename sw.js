@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-07-perfil-painel-1';
+const RELEASE = '2026-12-08-save-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -107,6 +107,7 @@ const PRECACHE = [
     "/assets/js/minigames/engrenagens.js",
     "/assets/js/minigames/ponte.js",
     "/assets/js/progresso.js",
+    "/assets/js/save.js",
     "/assets/js/desafios.js",
     "/assets/js/perfil.js",
     "/assets/js/ui/ranking.js",

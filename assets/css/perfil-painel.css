@@ -316,6 +316,17 @@ body:has(.phone-overlay:not([hidden])) .perfil-hud-btn {
   border-top: 1px solid var(--line, #262b33);
 }
 
+.perfil-panel__reset-btn {
+  font-size: 11px;
+  padding: 6px 10px;
+  color: var(--dim, #8a919c);
+}
+
+.perfil-panel__reset-btn:hover:not(:disabled) {
+  color: var(--breeze, #a0c3ec);
+  border-color: var(--breeze, #a0c3ec);
+}
+
 .perfil-panel__confirm {
   display: grid;
   gap: 8px;

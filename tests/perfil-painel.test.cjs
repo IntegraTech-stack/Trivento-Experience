@@ -82,12 +82,22 @@ function montar({ perfil = null, supaUser = null, avatar = true, polo = null } =
   const winListeners = new Map();
   const previews = [];
   const salvos = [];
-  const chamadas = { rtSair: 0, avatarReset: 0, perfilSair: 0, abrirCadastro: 0 };
+  const chamadas = { rtSair: 0, avatarReset: 0, perfilSair: 0, abrirCadastro: 0, salvaAgora: [], reinicia: 0, reload: 0 };
   let skinAtual = 'player';
   let keysCleared = false;
 
   const DL = {
-    game: { locked: false, held: 'item', keys: { clear() { keysCleared = true; } } },
+    game: {
+      locked: false,
+      held: 'item',
+      map: { id: 'faculdade' },
+      player: { x: 120, y: 240, dir: 'up' },
+      keys: { clear() { keysCleared = true; } },
+    },
+    Save: {
+      salvaAgora(estado) { chamadas.salvaAgora.push({ estado, antesDeSair: chamadas.perfilSair }); },
+      async reinicia() { chamadas.reinicia++; },
+    },
     Perfil: {
       atual: () => perfil,
       async sair() { chamadas.perfilSair++; },
@@ -123,6 +133,9 @@ function montar({ perfil = null, supaUser = null, avatar = true, polo = null } =
 
   const windowObj = {
     DL,
+    location: {
+      reload() { chamadas.reload++; },
+    },
     addEventListener(ev, fn) {
       if (!winListeners.has(ev)) winListeners.set(ev, []);
       winListeners.get(ev).push(fn);
@@ -230,8 +243,24 @@ async function testar(nome, fn) {
     assert.strictEqual(env.chamadas.avatarReset, 1);
     assert.strictEqual(env.chamadas.perfilSair, 1);
     assert.strictEqual(env.chamadas.abrirCadastro, 1);
+    assert.strictEqual(env.chamadas.salvaAgora.length, 1);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(env.chamadas.salvaAgora[0])), {
+      estado: { mapa: 'faculdade', x: 120, y: 240, direcao: 'up' },
+      antesDeSair: 0,
+    });
     assert.strictEqual(env.DL.game.held, null);
     assert.strictEqual(env.DL.PerfilPainel.aberto, false);
+  });
+
+  await testar('botao Reassistir Cutscene / Reiniciar Posicao chama DL.Save.reinicia e recarrega', async () => {
+    const env = montar({ perfil: { id: '1', apelido: 'Caio' } });
+    env.DL.PerfilPainel.abrir();
+    const btn = env.dom.byId.get('perfilReiniciarBtn');
+    assert.ok(btn);
+    btn.click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.strictEqual(env.chamadas.reinicia, 1);
+    assert.strictEqual(env.chamadas.reload, 1);
   });
 
   console.log(ok + ' testes ok');

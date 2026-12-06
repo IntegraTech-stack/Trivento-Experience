@@ -361,6 +361,16 @@
     if (cb) {
       try { cb(usuario); } catch (e) { console.error('[Login] onSuccess falhou:', e); }
     }
+    if (usuario && DL.Save && DL.game && typeof DL.game.restaurarSave === 'function') {
+      const local = typeof DL.Save.local === 'function' ? DL.Save.local() : null;
+      if (local && local.intro_concluida === true) {
+        DL.game.restaurarSave(local);
+      } else if (typeof DL.Save.carrega === 'function') {
+        Promise.resolve(DL.Save.carrega()).then((save) => {
+          if (save && save.intro_concluida === true) DL.game.restaurarSave(save);
+        }).catch(() => {});
+      }
+    }
   }
 
   /* ---------- abas e senhas ---------- */

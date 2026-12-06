@@ -18,6 +18,7 @@
   let dirIdx = 0;
   let salvando = false;
   let saindo = false;
+  let reiniciando = false;
 
   function texto(node, valor) {
     if (node) node.textContent = valor == null ? '' : String(valor);
@@ -133,6 +134,27 @@
     }
   }
 
+  async function reiniciarPosicao() {
+    if (reiniciando) return;
+    reiniciando = true;
+    if (el.reiniciarBtn) el.reiniciarBtn.disabled = true;
+    definirMensagem('Reiniciando posição…', '');
+    if (DL.game) DL.game.semSave = true; // senão o timer ou o pagehide do reload regravam a posição
+    try {
+      if (DL.Save && typeof DL.Save.reinicia === 'function') {
+        await DL.Save.reinicia();
+      }
+      if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+        window.location.reload();
+      }
+    } catch (e) {
+      definirMensagem((e && e.message) || 'Não foi possível reiniciar a posição.', 'bad');
+      reiniciando = false;
+      if (DL.game) DL.game.semSave = false;
+      if (el.reiniciarBtn) el.reiniciarBtn.disabled = false;
+    }
+  }
+
   async function confirmarSaida() {
     if (saindo) return;
     saindo = true;
@@ -141,6 +163,14 @@
     definirMensagem('Encerrando sessão…', '');
 
     try {
+      if (DL.Save && typeof DL.Save.salvaAgora === 'function' && DL.game && DL.game.map && DL.game.player) {
+        DL.Save.salvaAgora({
+          mapa: DL.game.map.id,
+          x: DL.game.player.x,
+          y: DL.game.player.y,
+          direcao: DL.game.player.dir || 'down',
+        });
+      }
       if (DL.Online && DL.Online.Realtime && typeof DL.Online.Realtime.sair === 'function') {
         DL.Online.Realtime.sair();
       }
@@ -227,6 +257,7 @@
             '<div id="perfilPanelMsg" class="perfil-panel__msg" aria-live="polite"></div>' +
           '</section>' +
           '<section class="perfil-panel__logout">' +
+            '<button id="perfilReiniciarBtn" class="btn btn--ghost perfil-panel__reset-btn" type="button">Reassistir Cutscene / Reiniciar Posição</button>' +
             '<button id="perfilSairBtn" class="btn btn--danger" type="button">Sair da Conta</button>' +
             '<div id="perfilSairConfirm" class="perfil-panel__confirm" hidden>' +
               '<span>Deseja sair da conta neste aparelho?</span>' +
@@ -254,6 +285,7 @@
       skinNome: overlay.querySelector('#perfilSkinNome'),
       salvar: overlay.querySelector('#perfilSkinSalvar'),
       msg: overlay.querySelector('#perfilPanelMsg'),
+      reiniciarBtn: overlay.querySelector('#perfilReiniciarBtn'),
       sairBtn: overlay.querySelector('#perfilSairBtn'),
       sairConfirm: overlay.querySelector('#perfilSairConfirm'),
       cancelarSair: overlay.querySelector('#perfilSairCancelar'),
@@ -281,6 +313,7 @@
       desenharPreview();
     });
     el.salvar.addEventListener('click', salvarSkin);
+    el.reiniciarBtn.addEventListener('click', reiniciarPosicao);
     el.sairBtn.addEventListener('click', () => {
       el.sairConfirm.hidden = false;
     });

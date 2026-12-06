@@ -18,6 +18,7 @@
   const FADE = 0.28;   // segundos de cada metade da transição entre mapas
   const USE_DIST = 20; // até quantos px dos pés o jogador alcança um objeto
   const JOYSTICK_DEADZONE = 0.15;
+  const MAPAS_SAVE = new Set(['faculdade', 'rua', 'lago', 'datalab']);
   let touchTarget = { x: 0, y: 0 };
   let touchMove = { x: 0, y: 0 };
   const phoneOpen = () => document.body.classList.contains('phone-open');
@@ -317,8 +318,14 @@
       this._stepMark = 0;
       const canvas = $('game');
       this.scene = new DL.Scene(canvas, Object.assign({ world: this.world }, def.camera));
-      const sp = spawn ? { x: spawn[0] * DL.T + 8, y: spawn[1] * DL.T + 10 } : this.world.spawn;
-      this.player = this.scene.addPlayer(DL.Avatar ? DL.Avatar.look(DL.Avatar.atual()) : DL.LOOKS.player, sp.x, sp.y, def.spawnDir || 'down');
+      const sp = Array.isArray(spawn)
+        ? { x: spawn[0] * DL.T + 8, y: spawn[1] * DL.T + 10 }
+        : (spawn && Number.isFinite(spawn.px) && Number.isFinite(spawn.py))
+          ? { x: spawn.px, y: spawn.py }
+          : this.world.spawn;
+      const dir = (spawn && !Array.isArray(spawn) && spawn.dir) ? spawn.dir : (def.spawnDir || 'down');
+      this._restoringSave = !!(spawn && !Array.isArray(spawn) && spawn.fromSave);
+      this.player = this.scene.addPlayer(DL.Avatar ? DL.Avatar.look(DL.Avatar.atual()) : DL.LOOKS.player, sp.x, sp.y, dir);
       this._onlineMapa = undefined;
       this.atualizarOnline();
       if (DL.Online) {
@@ -337,7 +344,31 @@
       };
       document.title = (def.name ? def.name + ' · ' : '') + 'Venti Experience';
       if (def.enter) def.enter(this);
+      this._restoringSave = false;
+      this._saveTimer = 0;
+      const stSave = this._estadoSave();
+      this._lastSavePos = stSave ? Object.assign({}, stSave) : null;
+      if (stSave && DL.Save && typeof DL.Save.salva === 'function') DL.Save.salva(stSave);
       this.scene.start((dt) => this.step(dt));
+    },
+
+    _estadoSave() {
+      // semSave: o painel de perfil liga antes de reiniciar o save e recarregar, para nada regravar a posição
+      if (this.semSave || !this.map || !this.player || !MAPAS_SAVE.has(this.map.id)) return null;
+      return {
+        mapa: this.map.id,
+        x: Math.round(this.player.x * 100) / 100,
+        y: Math.round(this.player.y * 100) / 100,
+        direcao: this.player.dir || 'down',
+      };
+    },
+
+    restaurarSave(save) {
+      if (!save || save.intro_concluida !== true || !MAPAS_SAVE.has(save.mapa) || !DL.MAPS[save.mapa]) return false;
+      if (!Number.isFinite(save.x) || !Number.isFinite(save.y)) return false;
+      this.fade = null;
+      this.loadMap(save.mapa, { px: save.x, py: save.y, dir: save.direcao || 'down', fromSave: true });
+      return true;
     },
 
     // Troca de mapa com uma transição curta: a tela escurece, o mapa troca e a tela volta a abrir.
@@ -540,6 +571,18 @@
       }
       fx.update(dt);
       if (DL.Online && DL.Online.Realtime) DL.Online.Realtime.publicarPosicao(p);
+      if (DL.Save && typeof DL.Save.salva === 'function' && this.map && MAPAS_SAVE.has(this.map.id) && p && !p.hidden) {
+        this._saveTimer = (this._saveTimer || 0) + dt;
+        if (this._saveTimer >= 5) {
+          this._saveTimer = 0;
+          const atual = this._estadoSave();
+          const ant = this._lastSavePos;
+          if (atual && (!ant || ant.mapa !== atual.mapa || ant.x !== atual.x || ant.y !== atual.y || ant.direcao !== atual.direcao)) {
+            this._lastSavePos = Object.assign({}, atual);
+            DL.Save.salva(atual);
+          }
+        }
+      }
 
       // a câmera segue o jogador, suave (um pouco acima dos pés)
       // (camera.lead do mapa: desloca o centro da câmera em px do mundo, ex. para mostrar mais de um lado do prédio)
@@ -612,6 +655,14 @@
     },
   };
   DL.game = game;
+
+  const salvarAoSair = () => {
+    if (!DL.Save || typeof DL.Save.salvaAgora !== 'function') return;
+    const e = game._estadoSave();
+    if (e) DL.Save.salvaAgora(e);
+  };
+  window.addEventListener('beforeunload', salvarAoSair);
+  window.addEventListener('pagehide', salvarAoSair);
 
   /* ---------- zoom: roda do mouse, + e − (também os do teclado numérico), 0 volta ao normal ---------- */
   // (desligado com painel aberto, nos filmes e com o menu; a conta dos pixels fica em iso.js: DL.zoomPasso)
