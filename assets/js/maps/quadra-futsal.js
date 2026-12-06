@@ -107,8 +107,178 @@
     { id: 'CERCA-LATERAL', kind: 'quadra-cerca', tx: COURT.x + COURT.w, ty: COURT.y, tw: 1, th: COURT.h,
       axis: 'y', solid: false, isoRect: [(COURT.x + COURT.w) * T, COURT.y * T, (COURT.x + COURT.w) * T + 1, (COURT.y + COURT.h) * T],
       isoH: 19, drawIso: desenharCerca },
+    { id: 'PROFESSOR-VOLEI', kind: 'volei-interacao', tx: 13, ty: 6, solid: false, drawIso: () => null, useDist: 30 },
     { id: 'VOLTAR-SALA-4', kind: 'quadra-saida', tx: 2, ty: 8, solid: false, drawIso: desenharSaida, isoH: 23, useDist: 28 },
   ];
+
+  let uniformeTemporario = null, aquecimento = null;
+
+  function vestirJogador(game) {
+    const jogador = game.player;
+    if (!jogador || typeof DL.makeSheet !== 'function') return;
+    if (uniformeTemporario && uniformeTemporario.jogador === jogador) {
+      if (jogador.look !== uniformeTemporario.look) {
+        jogador.look = uniformeTemporario.look;
+        jogador.sheet = DL.makeSheet(uniformeTemporario.look);
+        jogador._poseCache = null;
+      }
+      return;
+    }
+
+    restaurarUniformeJogador();
+    const lookAtual = DL.Avatar && typeof DL.Avatar.atual === 'function' && typeof DL.Avatar.look === 'function'
+      ? DL.Avatar.look(DL.Avatar.atual())
+      : jogador.look;
+    const uniforme = Object.assign({}, lookAtual || jogador.look, {
+      shirt: '#1c704d',
+      listras: '#f4f3e8',
+      pants: '#e8e4d7',
+      shorts: '#e8e4d7',
+      shoes: '#f4f3e8',
+      badge: null,
+      lanyard: null,
+      vest: null,
+      cap: null,
+    });
+    uniformeTemporario = {
+      jogador,
+      look: uniforme,
+      lookOriginal: jogador.look,
+      sheetOriginal: jogador.sheet,
+      poseCacheOriginal: jogador._poseCache,
+    };
+    jogador.look = uniforme;
+    jogador.sheet = DL.makeSheet(uniforme);
+    jogador._poseCache = null;
+  }
+
+  function restaurarUniformeJogador() {
+    if (!uniformeTemporario) return;
+    const salvo = uniformeTemporario;
+    const lookAtual = DL.Avatar && typeof DL.Avatar.atual === 'function' && typeof DL.Avatar.look === 'function'
+      ? DL.Avatar.look(DL.Avatar.atual())
+      : salvo.lookOriginal;
+    const look = lookAtual || salvo.lookOriginal;
+    salvo.jogador.look = look;
+    salvo.jogador.sheet = look === salvo.lookOriginal ? salvo.sheetOriginal : DL.makeSheet(look);
+    salvo.jogador._poseCache = look === salvo.lookOriginal ? salvo.poseCacheOriginal : null;
+    uniformeTemporario = null;
+  }
+
+  function lookAluno(body, skin, hair, hairStyle, shirt, shorts, listras) {
+    return { body, skin, hair, hairStyle, shirt, listras, pants: shorts, shorts, shoes: '#eceff3' };
+  }
+
+  function colocarPessoas(game) {
+    const pessoas = [
+      { x: 7, y: 7, dir: 'right', atividade: 'corrida', rota: [[7, 7], [10, 7], [10, 11], [7, 11]], velocidade: 25,
+        look: lookAluno('f', '#f2c8a0', '#1d1612', 'ponytail', '#e8c15a', '#3a4a6a', '#fff8df') },
+      { x: 16, y: 7, dir: 'left', atividade: 'corrida', rota: [[16, 7], [19, 7], [19, 11], [16, 11]], velocidade: 24,
+        look: lookAluno('m', '#c68a5c', '#4a2f1d', 'curly', '#c4553c', '#232a36', '#f4e8d9') },
+      { x: 11, y: 9, dir: 'right', atividade: 'corrida', rota: [[11, 9], [15, 9]], velocidade: 22,
+        look: lookAluno('m', '#e0ac7e', '#121014', 'buzz', '#1f7f96', '#4b4b4b', '#e5f3ed') },
+      { x: 11, y: 11, dir: 'right', atividade: 'corrida', rota: [[11, 11], [15, 11]], velocidade: 23,
+        look: lookAluno('f', '#a86b42', '#7a4e2a', 'bun', '#8e5cc4', '#3a4a6a', '#f0e9fa') },
+      { x: 6, y: 6, dir: 'down', atividade: 'alongamento',
+        look: lookAluno('m', '#b97750', '#2a1c16', 'short', '#2f6d8b', '#273746', '#f4f3e8') },
+      { x: 20, y: 6, dir: 'down', atividade: 'alongamento',
+        look: lookAluno('f', '#d6a77a', '#4a2f1d', 'ponytail', '#e27a36', '#303c4b', '#fff0dc') },
+      { x: 6, y: 12, dir: 'up', atividade: 'alongamento',
+        look: lookAluno('m', '#9d6242', '#1d1612', 'buzz', '#278878', '#263c35', '#e5f3ed') },
+      { x: 20, y: 12, dir: 'up', atividade: 'aquecimento',
+        look: lookAluno('f', '#f2c8a0', '#351c2a', 'bun', '#cf4d65', '#3a3042', '#fce8ee') },
+      { x: 10, y: 6, dir: 'down', atividade: 'aquecimento',
+        look: lookAluno('m', '#d19a70', '#34241c', 'short', '#376bba', '#273746', '#e8efff') },
+      { x: 16, y: 6, dir: 'down', atividade: 'aquecimento',
+        look: lookAluno('f', '#b87951', '#211711', 'ponytail', '#74a844', '#354b2b', '#f1f5df') },
+    ];
+    const fasesAlongamento = [
+      { pose: 'reach', duracao: 2.4 }, { pose: null, duracao: 0.6 },
+      { pose: 'wave', duracao: 2.4 }, { pose: null, duracao: 0.6 },
+    ];
+    const fasesAquecimento = [
+      { pose: 'warmupA', duracao: 0.35 }, { pose: 'warmupB', duracao: 0.35 },
+    ];
+    const alunos = [];
+    const professor = new DL.Actor({
+      body: 'm', skin: '#b97750', hair: '#2a1c16', hairStyle: 'short',
+      shirt: '#2f6d8b', listras: '#f4f3e8', pants: '#273746', shorts: '#273746', shoes: '#eceff3',
+    }, 13 * T + 8, 6 * T + 8, 'down');
+    professor.pose = 'talk';
+    professor.navIgnore = true;
+    game.scene.drawables.push(professor);
+
+    for (const pessoa of pessoas) {
+      const ator = new DL.Actor(pessoa.look, pessoa.x * T + 8, pessoa.y * T + 8, pessoa.dir);
+      ator.atividadeQuadra = pessoa.atividade;
+      const fases = pessoa.atividade === 'alongamento' ? fasesAlongamento : fasesAquecimento;
+      const pontos = pessoa.rota && pessoa.rota.map(([x, y]) => ({ x: x * T + 8, y: y * T + 10 }));
+      const rotina = {
+        ator,
+        atividade: pessoa.atividade,
+        pontos,
+        alvo: 1,
+        velocidade: pessoa.velocidade,
+        fases,
+        fase: 0,
+        tempo: fases[0].duracao,
+      };
+      if (pontos) ator.pose = null;
+      else {
+        ator.navIgnore = true;
+        ator.pose = fases[0].pose;
+      }
+      alunos.push(rotina);
+      game.scene.drawables.push(ator);
+    }
+
+    const limite = {
+      x0: COURT.x * T + 10,
+      y0: COURT.y * T + 10,
+      x1: (COURT.x + COURT.w) * T - 10,
+      y1: (COURT.y + COURT.h) * T - 10,
+    };
+    aquecimento = {
+      nav: new DL.NpcNavigation(game.scene, {
+        canWalk: (x, y) => x >= limite.x0 && x <= limite.x1 && y >= limite.y0 && y <= limite.y1,
+      }),
+      alunos,
+    };
+    const interacao = game.world.byId['PROFESSOR-VOLEI'];
+    if (interacao) { interacao.ix = 13 * T + 8; interacao.iy = 6 * T + 8; }
+  }
+
+  function atualizarAquecimento(dt) {
+    if (!aquecimento) return;
+    const delta = Math.max(0, Math.min(Number(dt) || 0, 0.1));
+    if (!delta) return;
+    aquecimento.nav.begin(delta);
+    for (const rotina of aquecimento.alunos) {
+      if (rotina.pontos) {
+        const alvo = rotina.pontos[rotina.alvo];
+        const status = aquecimento.nav.move(rotina.ator, alvo, rotina.velocidade, delta);
+        if (status === 'arrived') {
+          rotina.alvo = (rotina.alvo + 1) % rotina.pontos.length;
+          rotina.ator.pose = null;
+        }
+        continue;
+      }
+
+      rotina.tempo -= delta;
+      if (rotina.tempo <= 0) {
+        rotina.fase = (rotina.fase + 1) % rotina.fases.length;
+        rotina.tempo += rotina.fases[rotina.fase].duracao;
+        rotina.ator.pose = rotina.fases[rotina.fase].pose;
+      }
+    }
+  }
+
+  function pararAquecimento(game) {
+    if (!aquecimento) return;
+    for (const rotina of aquecimento.alunos) aquecimento.nav.forget(rotina.ator);
+    if (game && game.scene && game.scene.npcNavigation === aquecimento.nav) game.scene.npcNavigation = null;
+    aquecimento = null;
+  }
 
   DL.registerMap({
     id: 'quadra-futsal',
@@ -122,24 +292,39 @@
       style: { wall: 'quadra-futsal', wallColor: '#deddd2', light: 'bright' } }],
     camera: { tilesWide: 20, minTilesHigh: 9, pixelH: 480, minS: 2 },
     enter(game) {
+      if (typeof DL.NpcNavigation !== 'function') throw new Error('A navegação dos alunos da quadra não carregou.');
       DL.FacKit.prepararSalas(game);
       DL.FacKit.esconderMissao(true);
       pintarQuadra(game.scene.floor);
+      colocarPessoas(game);
+      vestirJogador(game);
       game.world.byId['VOLTAR-SALA-4'].ix = 2 * T + 8;
       game.world.byId['VOLTAR-SALA-4'].iy = 8 * T + 8;
       game.toast('Quadra de futsal');
     },
-    leave() {
+    leave(game) {
+      if (DL.Volei && DL.Volei.aberto()) DL.Volei.fechar();
+      pararAquecimento(game);
+      restaurarUniformeJogador();
       DL.FacKit.esconderMissao(false);
+    },
+    update(game, dt) {
+      vestirJogador(game);
+      atualizarAquecimento(dt);
     },
     background(g) {
       g.fillStyle = '#5c6159';
       g.fillRect(0, 0, g.canvas.width, g.canvas.height);
     },
     useLabel(game, e) {
+      if (e.id === 'PROFESSOR-VOLEI') return 'Desafiar o professor no vôlei';
       return e.id === 'VOLTAR-SALA-4' ? 'Voltar para a sala de Educação Física' : '';
     },
     use(game, e) {
+      if (e.id === 'PROFESSOR-VOLEI') {
+        if (!DL.Volei) throw new Error('O desafio de vôlei não carregou.');
+        return DL.Volei.abrir(game);
+      }
       if (e.id !== 'VOLTAR-SALA-4') return;
       if (DL.sfx) DL.sfx.blip();
       game.goTo('faculdade-sala4-aula', [10, 2]);

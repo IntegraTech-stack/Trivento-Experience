@@ -82,6 +82,8 @@
     const blush = 'rgba(224,110,100,0.45)';
     // (Venti) L.gordinho: tronco mais largo e barriga; L.listras: cor das listras verticais da camisa
     const gd = L.gordinho ? 1 : 0;
+    const warmupA = pose === 'warmupA', warmupB = pose === 'warmupB';
+    const shorts = [];
 
     const leg = (x, dy, col) => {
       R(g, x, ay - 6 + dy, 3, 4, col);
@@ -99,18 +101,20 @@
     } else if (sit) {
       // no legs
     } else if (!side) {
-      const lDy = pose === 'B' || pose === 'danceB' ? -1 : 0;
-      const rDy = pose === 'A' || pose === 'danceA' ? -1 : 0;
+      const lDy = pose === 'B' || pose === 'danceB' || warmupB ? -1 : 0;
+      const rDy = pose === 'A' || pose === 'danceA' || warmupA ? -1 : 0;
       leg(ax - 3 - gd, lDy, L.pants);
       leg(ax + gd, rDy, L.pants);
+      shorts.push([ax - 3 - gd, lDy], [ax + gd, rDy]);
       if (gd) R(g, ax - 1, ay - 6, 2, 1, pantsD);
       else R(g, ax - 1, ay - 6 + lDy, 1, 4, pantsD);
     } else {
       let back = ax - 2, front = ax - 1;
-      if (pose === 'A') { back = ax - 4; front = ax + 1; }
-      if (pose === 'B') { back = ax + 1; front = ax - 4; }
+      if (pose === 'A' || warmupA) { back = ax - 4; front = ax + 1; }
+      if (pose === 'B' || warmupB) { back = ax + 1; front = ax - 4; }
       leg(back, 0, pantsD);
       leg(front, 0, L.pants);
+      shorts.push([back, 0], [front, 0]);
       R(g, front + 3, ay - 2, 1, 1, L.shoes);
       R(g, front + 3, ay - 1, 1, 1, shoeD);
     }
@@ -118,7 +122,7 @@
     // torso + arms
     const ty = ay - 13 + bob;
     if (!side) {
-      const sw = pose === 'A' ? -1 : pose === 'B' ? 1 : 0;
+      const sw = pose === 'A' || warmupA ? -1 : pose === 'B' || warmupB ? 1 : 0;
       R(g, ax - 4 - gd, ty, 8 + 2 * gd, 8, shirt);
       R(g, ax - 4 - gd, ty, 1, 8, shirtL);
       R(g, ax + 3 + gd, ty, 1, 8, shirtD);
@@ -208,7 +212,7 @@
         g.clearRect(ax + 3, ty + 4, 1, 2);
       }
     } else {
-      const sw = pose === 'A' ? 1 : pose === 'B' ? -1 : 0;
+      const sw = pose === 'A' || warmupA ? 1 : pose === 'B' || warmupB ? -1 : 0;
       R(g, ax - 3, ty, 6, 8, shirt);
       R(g, ax - 3, ty, 1, 8, shirtD);
       R(g, ax + 2, ty, 1, 8, shirtL);
@@ -238,6 +242,13 @@
         R(g, ax - 1 + sw, ty + 1, 2, 1, shirtL);
         if (L.listras) R(g, ax - 1 + sw, ty + 1, 1, 5, L.listras);
         hand(ax - 1 + sw, ty + 6, 2, 2);
+      }
+    }
+
+    if (L.shorts && !sit) {
+      for (const [x, dy] of shorts) {
+        R(g, x, ay - 5 + dy, 3, 2, L.shorts);
+        R(g, x, ay - 3 + dy, 3, 1, L.skin);
       }
     }
 
