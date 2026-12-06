@@ -1,0 +1,20 @@
+/* App Temas. Widget e carcaça consomem as variáveis --cel-* no CSS do celular. */
+[data-cel-wallpaper]:not([data-cel-wallpaper="padrao"]) .phone__screen,
+[data-cel-wallpaper]:not([data-cel-wallpaper="padrao"]) .phone-widget__screen { background-size: cover; background-position: center; }
+.phone__app-icon--temas { background: linear-gradient(145deg, #536779, #253349); }
+.cel-temas { display: flex; flex-direction: column; gap: 12px; color: #e4f0ed; font-size: 12px; }
+.cel-temas h2 { margin: 6px 0 0; font-size: 14px; }
+.cel-temas__intro { margin: 0; line-height: 1.5; color: #b5c9d0; }
+.cel-temas__grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.cel-temas__opcao { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 6px 3px; border: 1px solid #40505d; border-radius: 9px; background: #101820; color: #e4f0ed; font: inherit; cursor: pointer; }
+.cel-temas__opcao[aria-pressed="true"], .cel-temas button[aria-pressed="true"] { border-color: var(--cel-acento, #56f2b1); box-shadow: 0 0 0 1px var(--cel-acento, #56f2b1); }
+.cel-temas__opcao:focus-visible, .cel-temas input:focus-visible { outline: 2px solid #e4f0ed; outline-offset: 2px; }
+.cel-temas__cor { width: 28px; height: 28px; border: 1px solid #8ba0ae; border-radius: 50%; }
+.cel-temas__fundo { width: 100%; height: 58px; border-radius: 5px; }
+.cel-temas__campo { display: flex; flex-direction: column; gap: 7px; padding: 9px; border-radius: 8px; background: #101820; }
+.cel-temas__campo input[type="color"] { width: 100%; height: 36px; border: 0; background: transparent; cursor: pointer; }
+.cel-temas__campo input[type="file"] { width: 100%; min-width: 0; color: #c5d5dc; font: inherit; }
+.cel-temas__foto { min-height: 90px; border: 1px solid #40505d; border-radius: 8px; background-size: cover !important; background-position: center !important; }
+.cel-temas__status { min-height: 2em; margin: 0; color: #c5d5dc; line-height: 1.4; }
+.cel-temas [hidden] { display: none !important; }
+@container (max-width: 210px) { .cel-temas__grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

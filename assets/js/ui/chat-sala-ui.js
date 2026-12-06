@@ -38,10 +38,12 @@
   let digitandoTimer = 0;
   let rafId = 0;
   let meuUserId = null;
+  let iniciado = false;
 
   const idsVistos = new Set();
   const posRemotas = new Map();
   const baloesPorUsuario = new Map(); // userId -> { wrap, items: [] }
+  const unsubs = [];
 
   function limite() {
     return (DL.ChatSala && Number.isFinite(DL.ChatSala.LIMITE) && DL.ChatSala.LIMITE > 0)
@@ -433,19 +435,24 @@
     }
   }
 
-  async function aoMudarSala(novaSala) {
-    const sala = novaSala || null;
-    salaAtual = sala;
-    seqSala++;
-    const token = seqSala;
-
+  function limparChat() {
     clearTimeout(digitandoTimer);
     digitandoTimer = 0;
+    clearTimeout(erroTimer);
+    erroTimer = 0;
     limparBaloes();
     limparLista();
+    posRemotas.clear();
     mostrarErro('');
     naoLidas = 0;
     atualizarBadge();
+  }
+
+  function aoMudarSala(novaSala) {
+    const sala = novaSala || null;
+    salaAtual = sala;
+
+    limparChat();
 
     if (!root) return;
     if (!sala) {
@@ -457,16 +464,6 @@
 
     root.hidden = false;
     if (headTitulo) headTitulo.textContent = tituloSala(sala);
-
-    if (DL.ChatSala && typeof DL.ChatSala.historico === 'function') {
-      try {
-        const msgs = await DL.ChatSala.historico();
-        if (token !== seqSala || !Array.isArray(msgs)) return;
-        const recentes = msgs.slice(-MAX_MSGS);
-        for (const m of recentes) adicionarMensagemNaLista(m, false);
-        if (lista) lista.scrollTop = lista.scrollHeight;
-      } catch (_) { /* mantém chat utilizável mesmo se histórico falhar */ }
-    }
   }
 
   function aoReceberMensagem(msg) {
@@ -509,7 +506,7 @@
         '<button id="chatSalaToggle" class="chat-sala__toggle" type="button" aria-expanded="true" aria-label="Minimizar chat">_</button>' +
       '</header>' +
       '<div id="chatSalaLista" class="chat-sala__lista" role="log" aria-live="polite" aria-relevant="additions">' +
-        '<div id="chatSalaVazio" class="chat-sala__vazio">Nenhuma mensagem nesta sala ainda.</div>' +
+        '<div id="chatSalaVazio" class="chat-sala__vazio">Mensagens desta sala somem quando você sai.</div>' +
       '</div>' +
       '<div id="chatSalaErro" class="chat-sala__erro" role="alert" hidden></div>' +
       '<form id="chatSalaForm" class="chat-sala__form">' +
@@ -525,6 +522,7 @@
     toggleBtn = root.querySelector('#chatSalaToggle');
     lista = root.querySelector('#chatSalaLista');
     vazioEl = root.querySelector('#chatSalaVazio');
+    if (vazioEl) vazioEl.textContent = 'Mensagens desta sala somem quando você sai.';
     erroEl = root.querySelector('#chatSalaErro');
     form = root.querySelector('#chatSalaForm');
     input = root.querySelector('#chatSalaInput');
@@ -572,32 +570,69 @@
     });
   }
 
+  function desinscreverTudo() {
+    while (unsubs.length) {
+      const fn = unsubs.pop();
+      if (typeof fn === 'function') {
+        try { fn(); } catch (_) {}
+      }
+    }
+  }
+
   function iniciar() {
-    if (!DL.ChatSala) return;
+    if (!DL.ChatSala || iniciado) return;
+    iniciado = true;
     construirDom();
 
     if (DL.Supa && DL.Supa.pronto) {
       Promise.resolve(DL.Supa.pronto).then((s) => {
         meuUserId = s && s.user ? s.user.id : null;
+        if (s && s.client && s.client.auth && s.client.auth.onAuthStateChange) {
+          const res = s.client.auth.onAuthStateChange((_ev, sessao) => {
+            const novoId = sessao && sessao.user ? sessao.user.id : null;
+            if (novoId !== meuUserId) {
+              meuUserId = novoId;
+              limparChat();
+            }
+          });
+          if (res && res.data && res.data.subscription && typeof res.data.subscription.unsubscribe === 'function') {
+            unsubs.push(() => res.data.subscription.unsubscribe());
+          }
+        }
       }).catch(() => {});
     }
 
     const rt = DL.Online && DL.Online.Realtime;
     if (rt && typeof rt.on === 'function') {
-      rt.on('pos', (p) => {
+      const u1 = rt.on('pos', (p) => {
         if (p && p.id) posRemotas.set(p.id, { x: p.x, y: p.y });
       });
-      rt.on('saiu', (p) => {
+      const u2 = rt.on('saiu', (p) => {
         if (p && p.id) posRemotas.delete(p.id);
       });
+      if (typeof u1 === 'function') unsubs.push(u1);
+      if (typeof u2 === 'function') unsubs.push(u2);
     }
 
     if (typeof DL.ChatSala.on === 'function') {
-      DL.ChatSala.on('sala', (ev) => aoMudarSala(ev && ev.sala));
-      DL.ChatSala.on('mensagem', aoReceberMensagem);
-      DL.ChatSala.on('digitando', aoMudarDigitando);
-      DL.ChatSala.on('apagada', (ev) => removerMensagemPorId(ev && ev.id));
+      const add = (ev, fn) => {
+        try {
+          const u = DL.ChatSala.on(ev, fn);
+          if (typeof u === 'function') unsubs.push(u);
+        } catch (_) {}
+      };
+      add('sala', (ev) => aoMudarSala(ev && ev.sala));
+      add('mensagem', aoReceberMensagem);
+      add('digitando', aoMudarDigitando);
+      add('apagada', (ev) => removerMensagemPorId(ev && ev.id));
     }
+
+    const aoSairPagina = () => {
+      notificarDigitando(false);
+      limparChat();
+    };
+    window.addEventListener('pagehide', aoSairPagina);
+    unsubs.push(() => window.removeEventListener('pagehide', aoSairPagina));
 
     if (typeof DL.ChatSala.sala === 'function') {
       const inicial = DL.ChatSala.sala();
@@ -614,6 +649,8 @@
   DL.ChatSalaUI = {
     minimizar: () => definirMinimizado(true),
     expandir: () => definirMinimizado(false),
+    limpar: limparChat,
+    desmontar: () => { desinscreverTudo(); limparChat(); iniciado = false; },
     get digitando() { return document.body.classList.contains('chat-typing'); },
   };
 })();

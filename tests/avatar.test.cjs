@@ -6,10 +6,11 @@ const flush = async () => { await new Promise(setImmediate); await new Promise((
 function setup({ user = { id: 'local', user_metadata: {} }, offline = false, cache, blockedStorage = false } = {}) {
   const storage = new Map(cache ? [['venti-avatar', JSON.stringify(cache)]] : []);
   const calls = [], channels = [], sheets = new Map();
-  let currentUser = user, authCallback, updateError = null;
+  let currentUser = user, updateError = null;
+  const authCallbacks = new Set(); // Auth real admite vários módulos assinantes.
   const client = {
     auth: {
-      onAuthStateChange(fn) { authCallback = fn; },
+      onAuthStateChange(fn) { authCallbacks.add(fn); return { data: { subscription: { unsubscribe: () => authCallbacks.delete(fn) } } }; },
       async getSession() { return { data: { session: currentUser && { user: currentUser } } }; },
       async updateUser(payload) {
         calls.push(payload);
@@ -60,7 +61,7 @@ function setup({ user = { id: 'local', user_metadata: {} }, offline = false, cac
   }
   return { context, DL, A: DL.Avatar, R: DL.Online.Realtime, storage, calls, channels, scene,
     user: () => currentUser, fail(error) { updateError = error; },
-    auth(event, next) { currentUser = next; authCallback(event, next ? { user: next } : null); } };
+    auth(event, next) { currentUser = next; for (const fn of authCallbacks) fn(event, next ? { user: next } : null); } };
 }
 const member = (skin) => ({ apelido: 'Remoto', look: 'player', papel: 'jogador', desde: 1, skin });
 (async () => {

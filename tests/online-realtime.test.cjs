@@ -11,7 +11,7 @@ function setup({ offline = false, ping, session } = {}) {
         on(type, filter, fn) { handlers[type + ':' + filter.event] = fn; return c; },
         subscribe(fn) { c.status = fn; return c; },
         track(p) { c.tracks.push(p); return Promise.resolve(); },
-        send(p) { c.sent.push(p); return Promise.resolve(); },
+        send(p) { c.sent.push(p); return Promise.resolve('ok'); },
         presenceState: () => c.state,
         fire: (type, event, payload) => handlers[type + ':' + event](payload),
       };
@@ -107,7 +107,7 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
     vm.runInContext(gameSource.slice(0, gameSource.indexOf('  DL.game = game;')) + '  DL.game = game;\n})();', context);
     const game = DL.game;
     game.updateHeldHud = () => {};
-    const flush = async () => { await Promise.resolve(); await Promise.resolve(); };
+    const flush = async () => { await new Promise(setImmediate); };
     for (const id of allowed) {
       assert(R.permitido(id));
       game.loadMap(id); await flush();
@@ -327,7 +327,7 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
   // ChatSala consome a sala real e os mesmos joins do Presence, inclusive o meu.
   {
     const t = setup({ ping: async () => ({ polo: 'polo-x' }) }), eventos = [], mensagens = [];
-    vm.runInNewContext(fs.readFileSync('assets/js/chat-sala.js', 'utf8'), { window: { DL: t.DL }, console, setTimeout, clearTimeout });
+    vm.runInNewContext(fs.readFileSync('assets/js/chat-sala.js', 'utf8'), { window: { DL: t.DL, addEventListener() {} }, console, setTimeout, clearTimeout });
     const chat = t.DL.ChatSala;
     chat.on('sala', (p) => eventos.push(p.sala)); chat.on('mensagem', (m) => mensagens.push(m));
     await t.R.entrar('aeroporto'); await new Promise(setImmediate);
@@ -345,7 +345,7 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
     delete c.state.outro; c.fire('presence', 'leave');
     assert.equal(digitando.at(-1).digitando, false, 'Presence limpa estado remoto no ChatSala real');
     await t.R.entrar('rua'); await new Promise(setImmediate);
-    assert.equal(chat.sala(), 'polo-x:rua'); assert.equal(t.removed(), 2, 'remove canais Presence e chat antigos');
+    assert.equal(chat.sala(), 'polo-x:rua'); assert.equal(t.removed(), 1, 'remove somente o canal compartilhado antigo');
     assert.equal(digitando.at(-1).digitando, false); assert(digitando.at(-1).minha);
     t.R.sair();
     assert.equal(chat.sala(), null);

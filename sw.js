@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-08-quadra-futsal-2';
+const RELEASE = '2026-12-08-quadra-futsal-chat-efemero-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -13,9 +13,11 @@ const PRECACHE = [
     "/assets/css/perfil-painel.css",
     "/assets/css/celular.css",
     "/assets/css/celular.css?v=nav-pan-control-2",
+    "/assets/css/celular-temas.css",
     "/assets/img/nav-logo.png",
     "/assets/img/nav-logo.png?v=1",
     "/assets/js/ui/celular.js",
+    "/assets/js/celular-temas.js",
     "/assets/js/ui/celular-apps.js",
     "/assets/js/ui/celular-apps.js?v=nav-pan-control-3",
     "/assets/js/chat.js",

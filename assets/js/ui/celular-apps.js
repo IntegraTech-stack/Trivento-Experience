@@ -20,6 +20,7 @@
     chat: ['Chat global', 'Todos os jogadores', chat],
     suporte: ['Suporte', 'Protótipo local', support],
     nav: ['NAV', 'Portal do aluno', nav],
+    temas: ['Temas', 'Personalize seu celular', temas],
   };
   function stopCurrentApp() {
     if (stopApp) { const stop = stopApp; stopApp = null; try { stop(); } catch (error) { console.error('[celular] Erro ao fechar app.', error); } }
@@ -363,6 +364,72 @@
     pan.title = 'Arraste para ver as laterais do NAV';
     view.append(frame);
     screen.append(exit, pan);
+  }
+  function temas() {
+    const T = DL.CelularTema;
+    if (!T) { view.appendChild(notice('Os temas não estão disponíveis agora.', true)); return; }
+    const box = el('section', 'cel-temas');
+    box.appendChild(el('p', 'cel-temas__intro', 'Sua escolha aparece no celular e no widget. Imagens pessoais ficam só neste navegador.'));
+    const status = el('p', 'cel-temas__status'); status.setAttribute('role', 'status');
+    const cores = el('div', 'cel-temas__grade'), fundos = el('div', 'cel-temas__grade cel-temas__grade--fundos');
+    const botoesTema = [], botoesFundo = [];
+    for (const t of T.temas().filter((t) => t.id !== 'custom')) {
+      const button = el('button', 'cel-temas__opcao'); button.type = 'button';
+      const amostra = el('span', 'cel-temas__cor'); amostra.style.background = t.carcaca;
+      button.append(amostra, el('span', '', t.nome));
+      button.addEventListener('click', () => { T.aplicar({ tema: t.id }); status.textContent = 'Tema aplicado.'; });
+      botoesTema.push([button, t.id]); cores.appendChild(button);
+    }
+    for (const w of T.wallpapers().filter((w) => w.id !== 'custom')) {
+      const button = el('button', 'cel-temas__opcao'); button.type = 'button';
+      const amostra = el('span', 'cel-temas__fundo'); amostra.style.background = w.background;
+      button.append(amostra, el('span', '', w.nome));
+      button.addEventListener('click', () => { T.aplicar({ wallpaper: w.id }); status.textContent = 'Papel de parede aplicado.'; });
+      botoesFundo.push([button, w.id]); fundos.appendChild(button);
+    }
+    const corLabel = el('label', 'cel-temas__campo', 'Sua cor');
+    const cor = el('input'); cor.type = 'color'; cor.value = T.cor();
+    cor.setAttribute('aria-label', 'Cor personalizada do celular');
+    cor.addEventListener('change', () => { T.aplicar({ tema: 'custom', cor: cor.value }); status.textContent = 'Cor personalizada aplicada.'; });
+    corLabel.appendChild(cor);
+    const fotoLabel = el('label', 'cel-temas__campo', 'Sua imagem (até 5 MB)');
+    const arquivo = el('input'); arquivo.type = 'file'; arquivo.accept = 'image/*';
+    arquivo.setAttribute('aria-label', 'Escolher imagem para o papel de parede'); fotoLabel.appendChild(arquivo);
+    const fotoPreview = el('div', 'cel-temas__foto'); fotoPreview.setAttribute('aria-label', 'Prévia da sua imagem');
+    const usarFoto = el('button', 'phone__small-button', 'Usar minha imagem'); usarFoto.type = 'button';
+    usarFoto.addEventListener('click', () => T.aplicar({ wallpaper: 'custom' }));
+    const removerFoto = el('button', 'phone__small-button', 'Remover imagem'); removerFoto.type = 'button';
+    removerFoto.addEventListener('click', () => { T.removerImagem(); status.textContent = 'Imagem removida deste navegador.'; });
+    let aberto = true;
+    arquivo.addEventListener('change', async () => {
+      const file = arquivo.files && arquivo.files[0]; if (!file) return;
+      arquivo.disabled = true; status.textContent = 'Preparando imagem…';
+      try { await T.imagem(file); if (aberto) status.textContent = 'Imagem aplicada e guardada só neste navegador.'; }
+      catch (e) { if (aberto) status.textContent = e.message || 'Não foi possível usar essa imagem.'; }
+      finally { if (aberto) { arquivo.disabled = false; arquivo.value = ''; } }
+    });
+    const atualizar = () => {
+      const escolha = T.atual();
+      for (const [button, id] of botoesTema) button.setAttribute('aria-pressed', String(escolha.tema === id));
+      for (const [button, id] of botoesFundo) button.setAttribute('aria-pressed', String(escolha.wallpaper === id));
+      cor.value = T.cor();
+      const temFoto = T.temFoto();
+      fotoPreview.hidden = !temFoto; usarFoto.hidden = !temFoto; removerFoto.hidden = !temFoto;
+      fotoPreview.style.background = temFoto ? T.previaImagem() : '';
+      usarFoto.setAttribute('aria-pressed', String(escolha.wallpaper === 'custom'));
+    };
+    box.append(el('h2', '', 'Cores'), cores, corLabel, el('h2', '', 'Papéis de parede'), fundos,
+      fotoLabel, fotoPreview, usarFoto, removerFoto, status);
+    view.appendChild(box); atualizar();
+    window.addEventListener('venti:cel-tema', atualizar);
+    stopApp = () => { aberto = false; window.removeEventListener('venti:cel-tema', atualizar); };
+  }
+  // O app se registra sem depender de alterações no HTML estático do telefone.
+  if (!home.querySelector('[data-phone-app="temas"]')) {
+    const button = el('button', 'phone__app'); button.type = 'button'; button.dataset.phoneApp = 'temas';
+    button.setAttribute('role', 'listitem');
+    const icon = el('span', 'phone__app-icon phone__app-icon--temas', '⚙'); icon.setAttribute('aria-hidden', 'true');
+    button.append(icon, el('span', '', 'Temas')); (home.querySelector('.phone__apps') || home).appendChild(button);
   }
   home.querySelectorAll('[data-phone-app]').forEach((button) => {
     button.addEventListener('click', () => renderApp(button.dataset.phoneApp));
