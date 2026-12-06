@@ -315,16 +315,27 @@
       const [ux, uy] = ponto(ev), [wx, wy] = paraMundo(ux, uy), z = clamp(P.cam.zt * (ev.deltaY < 0 ? 1.25 : 0.8), 1, 3);
       zoomEm(z, wx, wy, ux, uy);
     }, { passive: false });
-    window.addEventListener('resize', () => { if (P.aberto) dimensiona(); });
+    const redimensiona = () => { if (P.aberto) dimensiona(); };
+    window.addEventListener('resize', redimensiona);
+    window.addEventListener('orientationchange', () => setTimeout(redimensiona, 120));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', redimensiona);
   }
   function dimensiona() {
-    const vw = window.innerWidth, vh = window.innerHeight, dpr = window.devicePixelRatio || 1;
+    // área útil: visualViewport (barras do navegador mobile) menos o padding do painel (= safe-area/notch, ver aeroporto.css)
+    const vv = window.visualViewport, dpr = window.devicePixelRatio || 1;
+    const cs = getComputedStyle(P.el), px = (v) => parseFloat(v) || 0;
+    const vw = (vv ? vv.width : window.innerWidth) - px(cs.paddingLeft) - px(cs.paddingRight);
+    const vh = (vv ? vv.height : window.innerHeight) - px(cs.paddingTop) - px(cs.paddingBottom);
     P.giro = vh > vw * 1.15 && vw < 760;              // celular em pé: a tela gira e fica deitada
+    const toque = window.matchMedia && window.matchMedia('(pointer: coarse), (any-pointer: coarse)').matches;
     const margem = vw < 760 || vh < 520 ? 0 : 24;
-    const aw = (P.giro ? vh : vw) - margem, ah = (P.giro ? vw : vh) - margem;
+    const aw = Math.max(1, (P.giro ? vh : vw) - margem), ah = Math.max(1, (P.giro ? vw : vh) - margem);
     P.k = Math.max(1, Math.floor(Math.min((aw * dpr) / W, (ah * dpr) / H)));
     P.cv.width = W * P.k; P.cv.height = H * P.k;
-    P.cv.style.width = (W * P.k) / dpr + 'px'; P.cv.style.height = (H * P.k) / dpr + 'px';
+    // no celular a tela ocupa toda a área útil (escala fracionária, ainda pixelada) para os botões ficarem grandes ao toque;
+    // no computador mantém a escala inteira de pixels
+    const esc = toque ? Math.min(aw / W, ah / H) : (W * P.k) / dpr / W;
+    P.cv.style.width = Math.floor(W * esc) + 'px'; P.cv.style.height = Math.floor(H * esc) + 'px';
     P.cv.classList.toggle('is-giro', P.giro);
     P.out.imageSmoothingEnabled = false;
   }

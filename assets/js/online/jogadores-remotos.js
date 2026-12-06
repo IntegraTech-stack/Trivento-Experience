@@ -85,6 +85,18 @@
         a.moving = first.moving && performance.now() - next.received < 500;
         a.tick(dt);
       }
+      // (emotes) remoto andando para a dança na hora, para não deslizar dançando pelo mapa
+      const E = DL.Emotes;
+      if (E && typeof E.observarMovimento === 'function') {
+        for (const [id, r] of remotos) {
+          try { E.observarMovimento(id, r.actor.moving); } catch (e) { /* lógica dos emotes ausente */ }
+        }
+      }
+    },
+    // [[userId, actor], ...] dos remotos desta cena (emotes-render.js desenha as animações neles)
+    lista(sc) {
+      if (sc && sc !== scene) return [];
+      return Array.from(remotos, ([id, r]) => [id, r.actor]);
     },
     draw(g, sc) {
       if (sc !== scene || !sc.worldToScreen) return;

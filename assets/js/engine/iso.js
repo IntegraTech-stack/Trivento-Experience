@@ -689,7 +689,8 @@
       g.fill();
     }
     g.globalAlpha = ga * alpha * (ghost ? 0.24 : 1);
-    g.drawImage(a.frame(), X - C.AX, Y - C.AY);
+    // (emotes) o pulo/balanço sobe só o sprite; a sombra fica no chão
+    g.drawImage(a.frame(), X - C.AX, Y - C.AY - (a.emoteLift || 0));
     g.globalAlpha = ga;
     return { rect: [X - 7, Y - C.AY + 1, X + 7, Y + 1] };
   }
