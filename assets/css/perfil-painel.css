@@ -3,7 +3,7 @@
   position: fixed;
   z-index: 46;
   top: max(16px, env(safe-area-inset-top));
-  right: max(174px, calc(166px + env(safe-area-inset-right)));
+  right: max(16px, env(safe-area-inset-right));
   display: inline-flex;
   align-items: center;
   gap: 10px;
