@@ -66,7 +66,7 @@ function setup({ user = { id: 'local', user_metadata: {} }, offline = false, cac
 const member = (skin) => ({ apelido: 'Remoto', look: 'player', papel: 'jogador', desde: 1, skin });
 (async () => {
   const t = setup(); await flush(); const { A, DL, R } = t;
-  assert.deepEqual(Object.keys(A).sort(), ['lista', 'atual', 'look', 'desenharPreview', 'aplicar', 'salvar', 'carregar', 'resetar'].sort());
+  assert.deepEqual(Object.keys(A).sort(), ['lista', 'atual', 'look', 'desenharPreview', 'desenharRetrato', 'aplicar', 'salvar', 'carregar', 'resetar'].sort());
   const list = A.lista(); assert(list.length >= 6 && list.length <= 10);
   assert.equal(new Set(list.map((s) => s.id)).size, list.length);
   assert.equal(A.atual(), 'player');
@@ -96,7 +96,19 @@ const member = (skin) => ({ apelido: 'Remoto', look: 'player', papel: 'jogador',
     assert.equal(images[i].frame.dir, dir); assert.equal(images[i].frame.look, A.look('marina'));
     assert.equal(images[i].w, 110); assert.equal(images[i].h, 155);
   }
+  const recortes = [];
+  const retratoContext = { save() {}, restore() {}, setTransform() {}, clearRect() {},
+    drawImage(...args) { recortes.push(args); } };
+  const retrato = { width: 48, height: 45, getContext: () => retratoContext };
+  A.desenharRetrato(retrato, 'marina');
+  assert.equal(recortes[0][0].look, A.look('marina'));
+  assert.equal(recortes[0][0].dir, 'down');
+  assert.deepEqual(recortes[0].slice(1), [3, 1, 16, 15, 0, 0, 48, 45]);
+  assert.equal(retratoContext.imageSmoothingEnabled, false);
+  let hudSkin = null;
+  DL.PerfilPainel = { atualizar() { hudSkin = A.atual(); } };
   await A.salvar('rafael'); assert.equal(t.calls[0].data.skin, 'rafael'); assert.equal(A.atual(), 'rafael');
+  assert.equal(hudSkin, 'rafael', 'HUD acompanha o avatar aplicado');
   assert.equal(JSON.parse(t.storage.get('venti-avatar')).userId, 'local');
   assert.equal(JSON.parse(t.storage.get('venti-avatar')).skin, 'rafael');
   t.fail(new Error('rede')); await assert.rejects(A.salvar('bia'), /rede/);

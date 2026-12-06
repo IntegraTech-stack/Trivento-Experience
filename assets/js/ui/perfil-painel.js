@@ -29,7 +29,9 @@
     const p = DL.Perfil && typeof DL.Perfil.atual === 'function' ? DL.Perfil.atual() : null;
     const apelido = p && p.apelido ? String(p.apelido).trim() : '';
     texto(btnNome, apelido || 'Perfil');
-    texto(btnIco, apelido ? apelido.charAt(0).toUpperCase() : 'P');
+    if (DL.Avatar && typeof DL.Avatar.desenharRetrato === 'function') {
+      DL.Avatar.desenharRetrato(btnIco, DL.Avatar.atual());
+    }
     btnHud.setAttribute('aria-label', apelido ? `Abrir perfil de ${apelido}` : 'Abrir painel de perfil');
   }
 
@@ -123,6 +125,7 @@
     } finally {
       salvando = false;
       if (el.salvar) el.salvar.disabled = !listaSkins.length;
+      atualizarBotaoHud();
     }
   }
 
@@ -209,7 +212,9 @@
     btnHud.id = 'perfilHudBtn';
     btnHud.type = 'button';
     btnHud.className = 'perfil-hud-btn';
-    btnIco = document.createElement('span');
+    btnIco = document.createElement('canvas');
+    btnIco.width = 48;
+    btnIco.height = 45;
     btnIco.className = 'perfil-hud-btn__ico';
     btnIco.setAttribute('aria-hidden', 'true');
     btnNome = document.createElement('span');
@@ -233,6 +238,7 @@
           '<button id="perfilPanelFechar" class="perfil-panel__close" type="button" aria-label="Fechar painel">×</button>' +
         '</header>' +
         '<div class="perfil-panel__body">' +
+          '<div class="perfil-panel__main">' +
           '<section class="perfil-panel__info" aria-label="Dados da conta">' +
             '<div class="perfil-panel__item"><span class="perfil-panel__label">Apelido</span><strong id="perfilValApelido" class="perfil-panel__val"></strong></div>' +
             '<div class="perfil-panel__item"><span class="perfil-panel__label">Status</span><strong id="perfilValStatus" class="perfil-panel__val perfil-panel__val--ok"></strong></div>' +
@@ -243,18 +249,23 @@
           '<section class="perfil-panel__avatar" aria-label="Personalizar avatar">' +
             '<span class="perfil-panel__label">Aparência</span>' +
             '<div class="perfil-panel__avatar-stage">' +
-              '<button id="perfilSkinPrev" class="perfil-panel__nav" type="button" aria-label="Skin anterior">‹</button>' +
+              '<button id="perfilSkinPrev" class="perfil-panel__nav" type="button" aria-label="Skin anterior">&lt;</button>' +
               '<div class="perfil-panel__canvas-wrap">' +
                 '<canvas id="perfilAvatarCanvas" class="perfil-panel__canvas" width="96" height="96"></canvas>' +
                 '<button id="perfilAvatarDir" class="perfil-panel__dir" type="button" aria-label="Girar personagem">↻</button>' +
               '</div>' +
-              '<button id="perfilSkinNext" class="perfil-panel__nav" type="button" aria-label="Próxima skin">›</button>' +
+              '<button id="perfilSkinNext" class="perfil-panel__nav" type="button" aria-label="Próxima skin">&gt;</button>' +
             '</div>' +
             '<div class="perfil-panel__avatar-foot">' +
               '<span id="perfilSkinNome" class="perfil-panel__skin-name"></span>' +
               '<button id="perfilSkinSalvar" class="btn" type="button">Salvar avatar</button>' +
             '</div>' +
             '<div id="perfilPanelMsg" class="perfil-panel__msg" aria-live="polite"></div>' +
+          '</section>' +
+          '</div>' +
+          '<section class="perfil-panel__future" aria-labelledby="perfilFuturoTitulo">' +
+            '<h3 id="perfilFuturoTitulo" class="perfil-panel__label">Sua jornada</h3>' +
+            '<p>Espaço reservado para futuras conquistas e opções do jogador.</p>' +
           '</section>' +
           '<section class="perfil-panel__logout">' +
             '<button id="perfilReiniciarBtn" class="btn btn--ghost perfil-panel__reset-btn" type="button">Reassistir Cutscene / Reiniciar Posição</button>' +

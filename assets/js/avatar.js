@@ -31,6 +31,7 @@
     }
     const R = DL.Online && DL.Online.Realtime;
     if (R && R.atualizarAvatar) R.atualizarAvatar();
+    if (DL.PerfilPainel && typeof DL.PerfilPainel.atualizar === 'function') DL.PerfilPainel.atualizar();
     return atual;
   }
   function carregar(user) {
@@ -47,6 +48,19 @@
     lista: () => catalogo.map(({ id, nome }) => ({ id, nome })),
     atual: () => atual,
     look: (id) => looks.get(normalizar(id)),
+    desenharRetrato(canvas, id) {
+      if (!canvas || typeof canvas.getContext !== 'function') return;
+      const g = canvas.getContext('2d');
+      if (!g) return;
+      const frame = DL.makeSheet(looks.get(normalizar(id))).down.idle;
+      g.save();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, canvas.width, canvas.height);
+      g.imageSmoothingEnabled = false;
+      // Mesmo enquadramento frontal usado pelos retratos do chat (sprite 22x31).
+      g.drawImage(frame, 3, 1, 16, 15, 0, 0, canvas.width, canvas.height);
+      g.restore();
+    },
     desenharPreview(canvas, id, dir) {
       if (!canvas || typeof canvas.getContext !== 'function') return;
       const g = canvas.getContext('2d');

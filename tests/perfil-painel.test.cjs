@@ -81,6 +81,7 @@ function montar({ perfil = null, supaUser = null, avatar = true, polo = null } =
   const dom = criarDom();
   const winListeners = new Map();
   const previews = [];
+  const retratos = [];
   const salvos = [];
   const chamadas = { rtSair: 0, avatarReset: 0, perfilSair: 0, abrirCadastro: 0, salvaAgora: [], reinicia: 0, reload: 0 };
   let skinAtual = 'player';
@@ -120,6 +121,7 @@ function montar({ perfil = null, supaUser = null, avatar = true, polo = null } =
     DL.Avatar = {
       lista: () => [{ id: 'player', nome: 'Venti' }, { id: 'marina', nome: 'Marina' }],
       atual: () => skinAtual,
+      desenharRetrato: (canvas, id) => retratos.push({ canvas, id }),
       desenharPreview: (canvas, id, dir) => previews.push({ canvas, id, dir }),
       salvar: async (id) => {
         if (id === 'erro') throw new Error('Falha simulada');
@@ -150,7 +152,7 @@ function montar({ perfil = null, supaUser = null, avatar = true, polo = null } =
   }, { filename: 'perfil-painel.js' });
 
   return {
-    dom, DL, previews, salvos, chamadas,
+    dom, DL, previews, retratos, salvos, chamadas,
     getKeysCleared: () => keysCleared,
     dispararTecla(key) {
       let parado = false;
@@ -182,6 +184,8 @@ async function testar(nome, fn) {
     const btn = env.dom.byId.get('perfilHudBtn');
     assert.ok(btn);
     assert.strictEqual(btn.children[1].textContent, '<Ana>');
+    assert.strictEqual(btn.children[0].tagName, 'CANVAS');
+    assert.strictEqual(env.retratos[0].id, 'player');
 
     env.DL.PerfilPainel.abrir();
     await new Promise((r) => setTimeout(r, 0));
@@ -211,6 +215,7 @@ async function testar(nome, fn) {
     env.dom.byId.get('perfilSkinSalvar').click();
     await new Promise((r) => setTimeout(r, 0));
     assert.deepStrictEqual(env.salvos, ['marina']);
+    assert.strictEqual(env.retratos[env.retratos.length - 1].id, 'marina');
     assert.ok(env.dom.byId.get('perfilPanelMsg').textContent.includes('Marina'));
   });
 
