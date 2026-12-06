@@ -1,0 +1,493 @@
+/* Trivento Experience — Menu de Emotes e Danças (HUD + Seletor).
+   Paleta oficial Serra Dourada / Trivento:
+   - Verde escuro / institucional: #044C34 / #0b5a3c / #0f7a50
+   - Verde claro destaque: #7ee0a1
+   - Laranja Trivento / Serra Dourada: #ec7a1c / #c55d0a / #ffb067
+   - Dourado: #e2b23a
+   - Texto claro: #f4faf7 / #b2cec0 */
+
+:root {
+  --em-verde-esc: #044C34;
+  --em-verde: #0b5a3c;
+  --em-verde-2: #0f7a50;
+  --em-verde-claro: #7ee0a1;
+  --em-laranja: #ec7a1c;
+  --em-laranja-esc: #c55d0a;
+  --em-laranja-claro: #ffb067;
+  --em-dourado: #e2b23a;
+  --em-fundo: #071912;
+  --em-card: #0c261c;
+  --em-card-hover: #123628;
+  --em-borda: #1d4d3a;
+  --em-texto: #f4faf7;
+  --em-suave: #b2cec0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Botão dedicado na HUD (ao lado do chat ou canto inferior esquerdo) */
+/* ------------------------------------------------------------------ */
+.emotes-hud {
+  position: fixed;
+  z-index: 44;
+  left: var(--em-x, max(16px, env(safe-area-inset-left)));
+  bottom: var(--em-y, max(16px, env(safe-area-inset-bottom)));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  height: 40px;
+  padding: 0 11px;
+  border: 2px solid var(--em-laranja);
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--em-verde-2) 0%, var(--em-verde-esc) 100%);
+  color: var(--em-texto);
+  font: 700 13px/1 var(--font, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  box-shadow:
+    inset 0 1px 0 rgba(126, 224, 161, 0.35),
+    0 4px 14px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.emotes-hud[hidden] {
+  display: none !important;
+}
+
+.emotes-hud:hover {
+  border-color: var(--em-laranja-claro);
+  background: linear-gradient(180deg, #138c5c 0%, var(--em-verde) 100%);
+  transform: translateY(-1px);
+}
+
+.emotes-hud:active {
+  transform: scale(0.96);
+}
+
+.emotes-hud.is-aberto {
+  border-color: var(--em-dourado);
+  background: linear-gradient(180deg, var(--em-laranja) 0%, var(--em-laranja-esc) 100%);
+  color: #fffaf2;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 163, 0.5),
+    0 0 0 2px rgba(236, 122, 28, 0.35),
+    0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.emotes-hud.is-emote {
+  border-color: var(--em-verde-claro);
+  box-shadow:
+    0 0 0 2px rgba(126, 224, 161, 0.35),
+    0 4px 16px rgba(15, 122, 80, 0.5);
+}
+
+.emotes-hud__icone {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.emotes-hud__tecla {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid rgba(255, 176, 103, 0.55);
+  border-radius: 4px;
+  background: rgba(4, 24, 16, 0.72);
+  color: var(--em-laranja-claro);
+  font: 800 10px/1 var(--font, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+}
+
+.emotes-hud.is-aberto .emotes-hud__tecla {
+  border-color: rgba(255, 255, 255, 0.45);
+  background: rgba(60, 24, 4, 0.45);
+  color: #fff;
+}
+
+/* ------------------------------------------------------------------ */
+/* Camada externa para fechar ao clicar/tocar fora                    */
+/* ------------------------------------------------------------------ */
+.emotes-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: transparent;
+}
+
+.emotes-fundo[hidden] {
+  display: none !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Seletor de Emotes (grade compacta responsiva com abas)             */
+/* ------------------------------------------------------------------ */
+.emotes-painel {
+  position: fixed;
+  z-index: 45;
+  left: clamp(10px, var(--em-px, 16px), calc(100vw - min(344px, calc(100vw - 20px)) - 10px));
+  bottom: clamp(12px, var(--em-py, 66px), calc(100dvh - 180px));
+  width: min(344px, calc(100vw - 20px));
+  max-height: min(360px, calc(100dvh - 88px));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border: 2px solid var(--em-laranja);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(11, 44, 31, 0.96) 0%, rgba(7, 25, 18, 0.98) 100%);
+  color: var(--em-texto);
+  font: 12px/1.35 var(--font, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  box-shadow:
+    inset 0 1px 0 rgba(126, 224, 161, 0.28),
+    0 14px 36px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+  animation: emotes-entrar 0.14s ease-out;
+}
+
+.emotes-painel[hidden] {
+  display: none !important;
+}
+
+@keyframes emotes-entrar {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.emotes-painel__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--em-borda);
+  background: linear-gradient(90deg, rgba(4, 76, 52, 0.95) 0%, rgba(15, 122, 80, 0.65) 100%);
+}
+
+.emotes-painel__marca {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--em-laranja-claro);
+  margin-right: 2px;
+}
+
+.emotes-painel__abas {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+
+.emotes-aba {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--em-borda);
+  border-radius: 7px;
+  background: rgba(4, 30, 20, 0.7);
+  color: var(--em-suave);
+  font: 700 11px/1.1 var(--font, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.emotes-aba:hover {
+  border-color: var(--em-verde-claro);
+  color: var(--em-texto);
+}
+
+.emotes-aba.is-ativa {
+  border-color: var(--em-laranja);
+  background: linear-gradient(180deg, var(--em-laranja) 0%, var(--em-laranja-esc) 100%);
+  color: #fffaf2;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 163, 0.4);
+}
+
+.emotes-aba.tem-ativo::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--em-verde-claro);
+  box-shadow: 0 0 6px var(--em-verde-claro);
+  flex: 0 0 auto;
+}
+
+.emotes-aba__curto {
+  display: none;
+}
+
+.emotes-painel__fechar {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border: 1px solid var(--em-borda);
+  border-radius: 7px;
+  background: rgba(4, 30, 20, 0.7);
+  color: var(--em-suave);
+  font: 700 16px/1 var(--font, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.emotes-painel__fechar:hover {
+  border-color: var(--em-laranja);
+  color: var(--em-texto);
+}
+
+/* Grade compacta */
+.emotes-grade {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.emotes-grade__vazio {
+  grid-column: 1 / -1;
+  margin: 14px 0;
+  text-align: center;
+  color: var(--em-suave);
+}
+
+.emotes-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 62px;
+  padding: 7px 4px;
+  border: 1px solid var(--em-borda);
+  border-radius: 9px;
+  background: var(--em-card);
+  color: var(--em-texto);
+  font: 600 11px/1.15 var(--font, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.1s ease, background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.emotes-item:hover {
+  border-color: var(--em-laranja);
+  background: var(--em-card-hover);
+  transform: translateY(-1px);
+}
+
+.emotes-item:active {
+  transform: scale(0.95);
+}
+
+.emotes-item.is-ativo {
+  border-color: var(--em-verde-claro);
+  background: linear-gradient(180deg, rgba(15, 122, 80, 0.85) 0%, rgba(4, 76, 52, 0.95) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(126, 224, 161, 0.45),
+    0 0 0 1px rgba(126, 224, 161, 0.4);
+}
+
+.emotes-item.is-negado {
+  animation: emotes-tremer 0.24s ease;
+  border-color: var(--em-laranja);
+}
+
+@keyframes emotes-tremer {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+
+.emotes-item__icone {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.emotes-item__nome {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 100%;
+  word-break: break-word;
+}
+
+.emotes-item__tecla {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  font: 700 9px/1 var(--font, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  color: var(--em-suave);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.emotes-item__loop {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--em-dourado);
+  pointer-events: none;
+}
+
+.emotes-item.is-ativo .emotes-item__loop {
+  color: var(--em-verde-claro);
+}
+
+/* Rodapé */
+.emotes-painel__pe {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--em-borda);
+  background: rgba(4, 24, 16, 0.85);
+  color: var(--em-suave);
+  font-size: 10px;
+}
+
+.emotes-painel__aviso {
+  color: var(--em-laranja-claro);
+  font-weight: 700;
+  min-height: 12px;
+}
+
+.emotes-painel.tem-aviso .emotes-painel__dica {
+  display: none;
+}
+
+.emotes-painel__dica kbd {
+  padding: 0 4px;
+  border: 1px solid var(--em-borda);
+  border-radius: 3px;
+  background: var(--em-fundo);
+  color: var(--em-laranja-claro);
+  font: 700 9px/1.2 var(--font, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+}
+
+/* Oculta botão e painel durante menu, cutscene, transição, celular ou modais abertos */
+.menu-on .emotes-hud,
+.login-on .emotes-hud,
+.in-cutscene .emotes-hud,
+.map-fade .emotes-hud,
+.phone-open .emotes-hud,
+body:has(.panel.is-open) .emotes-hud,
+body:has(.login.is-open) .emotes-hud,
+body:has(.perfil-panel.is-open) .emotes-hud,
+body:has(.loading:not([hidden])) .emotes-hud,
+.menu-on .emotes-painel,
+.login-on .emotes-painel,
+.in-cutscene .emotes-painel,
+.map-fade .emotes-painel,
+.phone-open .emotes-painel,
+body:has(.panel.is-open) .emotes-painel,
+body:has(.login.is-open) .emotes-painel,
+body:has(.perfil-panel.is-open) .emotes-painel,
+body:has(.loading:not([hidden])) .emotes-painel {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Mobile / toque                                                     */
+/* ------------------------------------------------------------------ */
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 640px) {
+  .emotes-hud {
+    /* Sem chat aberto, fica logo acima do joystick virtual */
+    left: var(--em-x, max(12px, env(safe-area-inset-left)));
+    bottom: var(--em-y, calc(clamp(104px, 30vw, 136px) + 22px + env(safe-area-inset-bottom)));
+    min-width: 46px;
+    height: 44px;
+    padding: 0 12px;
+  }
+
+  .emotes-hud__tecla,
+  .emotes-item__tecla,
+  .emotes-painel__dica {
+    display: none;
+  }
+
+  .emotes-painel {
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: auto;
+    max-width: 420px;
+    margin: 0 auto;
+    max-height: min(56dvh, 380px);
+  }
+
+  .emotes-painel__marca {
+    display: none;
+  }
+
+  .emotes-aba {
+    min-height: 36px;
+    font-size: 12px;
+  }
+
+  .emotes-aba__longo {
+    display: none;
+  }
+
+  .emotes-aba__curto {
+    display: inline;
+  }
+
+  .emotes-painel__fechar {
+    width: 36px;
+    height: 36px;
+  }
+
+  .emotes-grade {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .emotes-item {
+    min-height: 66px;
+    padding: 8px 4px;
+  }
+
+  .emotes-item__icone {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 360px) {
+  .emotes-grade {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emotes-painel,
+  .emotes-item.is-negado {
+    animation: none;
+  }
+  .emotes-hud,
+  .emotes-item,
+  .emotes-aba {
+    transition: none;
+  }
+}

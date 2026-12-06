@@ -32,6 +32,9 @@
       if (this.blinkT > 0) this.blinkT -= dt;
     }
     frame() {
+      // (emotes) dança/ação em andamento troca o quadro: assets/js/emotes/emotes-render.js
+      const emote = DL.EmotesRender ? DL.EmotesRender.frame(this) : null;
+      if (emote) return emote;
       if (!this.moving && this.pose && DL.charFrame) {
         const k = this.dir + '|' + this.pose + '|' + (this.blinkT > 0 ? 1 : 0);
         this._poseCache = this._poseCache || new Map();
@@ -137,6 +140,7 @@
       this.t += dt;
       if (this.player) this.player.tick(dt);
       if (DL.Online && DL.Online.Remotos) DL.Online.Remotos.update(this, dt);
+      if (DL.EmotesRender) DL.EmotesRender.update(this, dt);
     }
 
     // laço do jogo: step(dt) é a lógica da página (teclado, missão); depois atualiza e desenha

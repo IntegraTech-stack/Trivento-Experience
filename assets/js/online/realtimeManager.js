@@ -18,10 +18,25 @@
   let localDigitando = false, digitandoEnviado = false, ultimoDigitando = -Infinity;
   const digitacoesRecebidas = new Map();
   const INTERVALO_DIGITANDO = 1500;
+  const emotesRecebidos = new Map();
+  const INTERVALO_EMOTE = 1000;
+  let ultimoEmote = -Infinity, emoteEnviado = false;
   const skinValida = (id) => DL.Avatar && DL.Avatar.lista().some((s) => s.id === id) ? id : 'player';
   const idOK = (v) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(v);
   const timeOK = (v) => Number.isSafeInteger(v) && v >= 0;
   const numberOK = (v) => Number.isFinite(v) && Math.abs(v) <= 1000000;
+  function emotePayload(p) {
+    if (!p || !idOK(p.id) || !timeOK(p.t) || p.t > 8640000000000000 ||
+        p.t > Date.now() + 5000 || Date.now() - p.t > 30000) return null;
+    const catalogo = DL.Emotes && DL.Emotes.CATALOGO;
+    if (p.emote !== null && (typeof p.emote !== 'string' || !Array.isArray(catalogo) ||
+        !catalogo.some((e) => e.id === p.emote))) return null;
+    return { id: p.id, emote: p.emote, t: p.t };
+  }
+  function limparEmote(id) {
+    emotesRecebidos.delete(id);
+    if (id !== userId && DL.Emotes) DL.Emotes.cancelar(id);
+  }
   function chatPayload(p) {
     if (!p || typeof p.id !== 'string' || !/^([a-zA-Z0-9_-]{1,128}):[a-zA-Z0-9_-]{8,128}$/.test(p.id) ||
         typeof p.texto !== 'string' || !p.texto.trim() || Array.from(p.texto).length > 150 ||
@@ -64,6 +79,7 @@
     elect();
     for (const [id, p] of previous) if (!next.has(id)) {
       digitacoesRecebidas.delete(id);
+      limparEmote(id);
       emit('saiu', Object.assign({}, p));
     }
     for (const [id, p] of next) if (!previous.has(id)) emit('entrou', Object.assign({}, p, { minha: id === userId }));
@@ -96,6 +112,8 @@
     publicarDigitando(false); // best-effort no canal antigo, antes de removê-lo
     localDigitando = digitandoEnviado = false; ultimoDigitando = -Infinity;
     digitacoesRecebidas.clear();
+    for (const id of emotesRecebidos.keys()) limparEmote(id);
+    ultimoEmote = -Infinity; emoteEnviado = false;
     generation++;
     clearInterval(timer); timer = null;
     const old = channel, oldClient = client;
@@ -169,6 +187,22 @@
           ultimo: p.digitando ? agora : anterior.ultimo });
         emit('digitando', { userId: p.userId, digitando: p.digitando, minha: false });
       });
+      c.on('broadcast', { event: 'player_emote' }, (pacote) => {
+        if (!active() || !ready) return;
+        const p = emotePayload(pacote && pacote.payload);
+        if (!p || p.id === userId || !members.has(p.id) || !DL.Emotes ||
+            typeof DL.Emotes.receber !== 'function') return;
+        const anterior = emotesRecebidos.get(p.id), agora = Date.now();
+        if (anterior && (p.t < anterior.t || (p.t === anterior.t && p.emote !== null))) return;
+        // Cancelamento é imediato, mas não reinicia o cooldown dos disparos.
+        if (p.emote === null) {
+          if (!anterior || !anterior.ativo) return;
+        } else if (anterior && agora - anterior.ultimo < INTERVALO_EMOTE) return;
+        if (!DL.Emotes.receber(p.id, p.emote, p.t)) return;
+        emotesRecebidos.set(p.id, { t: p.t, ativo: p.emote !== null,
+          ultimo: p.emote === null ? anterior.ultimo : agora });
+        emit('player_emote', p);
+      });
       c.on('broadcast', { event: 'chat_mensagem' }, (pacote) => {
         if (!active() || !ready) return;
         const p = chatPayload(pacote && pacote.payload);
@@ -205,6 +239,18 @@
   Online.Realtime = {
     entrar, sair, permitido,
     publicarDigitando,
+    publicarEmote(emote, t = Date.now()) {
+      const p = emotePayload({ id: userId, emote, t }), agora = Date.now();
+      if (!p || !ready || !channel) return false;
+      if (emote === null) {
+        if (!emoteEnviado) return false;
+        emoteEnviado = false;
+      } else {
+        if (agora - ultimoEmote < INTERVALO_EMOTE) return false;
+        ultimoEmote = agora; emoteEnviado = true;
+      }
+      send('player_emote', p); return true;
+    },
     async publicarChat(payload) {
       const p = chatPayload(payload), c = channel, token = generation;
       if (!p || !ready || !c || !members.has(userId) || p.id.split(':')[0] !== userId) return false;

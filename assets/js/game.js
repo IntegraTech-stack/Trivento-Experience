@@ -338,12 +338,14 @@
       // (os balões de fala dos NPCs pedidos no overlay do mapa viram HTML nítido: engine/baloes.js)
       const B = DL.Baloes;
       if (B) B.limpar();
+      if (DL.EmotesRender) DL.EmotesRender.limpar();
       this.scene.overlay = (g, sc) => {
         if (B) B.inicio();
         if (def.overlay) def.overlay(g, sc, this);
         if (B) B.fim(sc, this.player);
         fx.draw(g, sc, this.locked ? null : this.near);
         if (DL.Online && DL.Online.Remotos) DL.Online.Remotos.draw(g, sc);
+        if (DL.EmotesRender) DL.EmotesRender.draw(g, sc); // partículas e balões dos emotes
         this.drawFade(g, sc);
       };
       document.title = (def.name ? def.name + ' · ' : '') + 'Venti Experience';
