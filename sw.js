@@ -1,10 +1,14 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-08-ads-cabos-ping-1';
+const RELEASE = '2026-12-06-datalab-ads-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
+    "/assets/css/datalab-console.css",
+    "/assets/js/minigames/datalab-console-data.js",
+    "/assets/js/minigames/datalab-console-core.js",
+    "/assets/js/minigames/datalab-console.js",
     "/assets/css/ads-rede.css",
     "/assets/js/minigames/ads-rede-logica.js",
     "/assets/js/minigames/ads-rede.js",
@@ -127,6 +131,14 @@ const PRECACHE = [
     "/assets/js/minigames/ads-codereview.js",
     "/assets/js/minigames/ads-fluxograma.js",
     "/assets/css/ads-fluxograma.css",
+    "/assets/js/maps/datalab-ads.js",
+    "/assets/css/datalab-ads.css",
+    "/assets/js/minigames/datalab-codigo-desafios.js",
+    "/assets/js/minigames/datalab-codigo-banco.js",
+    "/assets/js/minigames/datalab-codigo.js",
+    "/assets/css/datalab-codigo.css",
+    "/assets/css/datalab-netlab.css",
+    "/assets/js/minigames/datalab-netlab.js",
     "/assets/js/ui/login.js",
     "/assets/js/ui/menu.js",
     "/assets/js/ui/monitor.js",

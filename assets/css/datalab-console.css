@@ -1,0 +1,69 @@
+/* Portado de DataLab/assets/css/demo.css: .term, .term__main/bar/out/line/side/steps,
+   .term__answer e .hcard. Classes isoladas para não alterar o terminal da missão existente.
+   Tokens de DataLab/assets/css/base.css; verde de destaque solicitado: #3dffa2. */
+.datalab-console { --hairline: #394b6d; --canvas-mid: #1b2540; --ink: #e6ecf5; --body: #c4cede; --mute: #8a98ad; --signal: #3dffa2; --breeze: #479bff; --sunset-soft: #f5a623; --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; padding: 0; width: min(1080px, calc(100vw - 32px)); max-width: none; height: min(660px, calc(var(--dlc-vh, 100dvh) - 32px)); max-height: calc(var(--dlc-vh, 100dvh) - 16px); border: 1px solid var(--hairline); border-radius: 0; background: #0b111d; color: var(--ink); box-shadow: 0 24px 80px #0008; font: 14px/20px system-ui, sans-serif; overflow: hidden; }
+.datalab-console::backdrop { background: rgba(6,7,9,.65); backdrop-filter: blur(3px); }
+.datalab-console *, .datalab-console *::before, .datalab-console *::after { box-sizing: border-box; }
+.datalab-console [hidden] { display: none !important; }
+.datalab-console button, .datalab-console select, .datalab-console input { font: inherit; }
+.datalab-console button { min-height: 44px; padding: 8px 12px; border: 1px solid var(--hairline); border-radius: 0; background: #141b2c; color: var(--ink); cursor: pointer; touch-action: manipulation; }
+.datalab-console button:hover { border-color: var(--signal); color: var(--signal); }
+.datalab-console :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.datalab-console button:disabled { opacity: .5; cursor: default; }
+.dlc-term { display: grid; grid-template-columns: minmax(0,1fr) 340px; height: 100%; }
+.dlc-term__main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #0b111d; }
+.dlc-term__bar { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 14px; border-bottom: 1px solid var(--hairline); background: #141b2c; }
+.dlc-term__bar h2 { margin: 0; font: 500 14px/20px var(--font-mono); }
+.dlc-term__where { margin-right: auto; min-width: 0; }
+.dlc-term__where small { display: block; color: var(--mute); font: 11px/16px var(--font-mono); }
+.dlc-term__lights { display: inline-flex; gap: 5px; }
+.dlc-term__lights i { width: 8px; height: 8px; border-radius: 50%; background: var(--canvas-mid); }
+.dlc-term__lights i:first-child { background: var(--signal); }
+.dlc-term__out { flex: 1; min-height: 100px; overflow-y: auto; padding: 14px 16px 6px; font: 400 13px/20px var(--font-mono); color: var(--body); white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: var(--canvas-mid) transparent; user-select: text; }
+.dlc-term__out .w { color: var(--sunset-soft); }
+.dlc-term__out .ok { color: var(--signal); }
+.dlc-term__out .m { color: var(--mute); }
+.dlc-term__out .p { color: var(--breeze); }
+.dlc-term__p { color: var(--signal); white-space: nowrap; }
+.dlc-term__line { display: flex; align-items: center; gap: 8px; padding: 10px 16px 14px; margin: 0; border-top: 1px solid rgba(255,255,255,.04); font: 400 13px/20px var(--font-mono); }
+.dlc-term__line input { flex: 1; min-width: 0; height: 44px; border: 0; outline: none; background: transparent; color: var(--ink); font: inherit; caret-color: var(--signal); }
+.dlc-term__line input:focus-visible { box-shadow: inset 0 -2px var(--signal); }
+.dlc-term__side { display: flex; flex-direction: column; min-width: 0; gap: 10px; padding: 16px; border-left: 1px solid var(--hairline); background: #141b2c; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--canvas-mid) transparent; }
+.dlc-term__side label, .dlc-term__eyebrow { color: var(--signal); font: 11px/16px var(--font-mono); text-transform: uppercase; letter-spacing: .06em; }
+.dlc-term__side select { width: 100%; min-height: 44px; background: #0b111d; color: var(--ink); border: 1px solid var(--hairline); padding: 8px; }
+.dlc-term__goal { font-size: 14px; line-height: 20px; color: var(--body); margin: 0; }
+.dlc-term__steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hairline); }
+.dlc-term__steps li { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--hairline); font-size: 13px; line-height: 18px; color: var(--mute); }
+.dlc-term__steps li.is-current { color: var(--ink); }
+.dlc-term__steps li.is-done { color: var(--body); }
+.dlc-term__chk { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1px solid var(--hairline); border-radius: 50%; font: 400 10px/1 var(--font-mono); }
+.dlc-term__steps li.is-current .dlc-term__chk { border-color: var(--breeze); color: var(--breeze); }
+.dlc-term__steps li.is-done .dlc-term__chk { border-color: var(--signal); background: var(--signal); color: #0a0a0a; }
+.dlc-term__hint { font-size: 12px; line-height: 16px; color: var(--mute); padding: 10px 12px; border: 1px solid var(--hairline); background: #0b111d; }
+.dlc-term__hint p { margin: 0 0 8px; }
+.dlc-term__hint code { display: block; font: 400 12px/18px var(--font-mono); color: var(--signal); white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 8px; }
+.dlc-term__answer { display: flex; gap: 6px; margin: 0; }
+.dlc-term__answer input { flex: 1; min-width: 0; height: 44px; padding: 0 8px; border: 1px solid var(--hairline); background: #0b111d; color: var(--ink); font: 400 13px/28px var(--font-mono); }
+.dlc-term__status { color: var(--signal); font-size: 12px; min-height: 18px; margin: 0; }
+.dlc-term__note { margin: auto 0 0; font-size: 11px; line-height: 16px; color: var(--mute); }
+.dlc-term__next { background: #12362c !important; color: var(--signal) !important; }
+@media(max-width: 760px) {
+  .datalab-console { width: calc(100vw - 12px); height: calc(var(--dlc-vh, 100dvh) - 12px); max-height: none; }
+  .dlc-term { grid-template-columns: 1fr; grid-template-rows: minmax(220px,1fr) auto; }
+  .dlc-term__side { border-left: 0; border-top: 1px solid var(--hairline); max-height: 45dvh; padding: 12px; }
+  .dlc-term__bar { padding: 8px; gap: 8px; }
+  .dlc-term__lights { display: none; }
+  .dlc-term__line { flex-wrap: wrap; padding: 6px 10px; gap: 4px 8px; }
+  .dlc-term__p { flex-basis: 100%; }
+  .dlc-term__line input, .dlc-term__answer input { font-size: 16px; }
+  .dlc-term__out { padding: 10px; }
+  .dlc-term__where small { font-size: 10px; }
+}
+@media(max-height: 500px) {
+  .dlc-term { grid-template-columns: minmax(0,1fr) minmax(160px,40%); grid-template-rows: 1fr; }
+  .dlc-term__side { max-height: none; border-left: 1px solid var(--hairline); border-top: 0; }
+  .dlc-term__note { display: none; }
+}
+.datalab-console.is-compact .dlc-term { grid-template-columns: minmax(0,1fr) minmax(160px,40%); grid-template-rows: minmax(0,1fr); }
+.datalab-console.is-compact .dlc-term__side { max-height: none; border-left: 1px solid var(--hairline); border-top: 0; }
+.datalab-console.is-compact .dlc-term__note { display: none; }

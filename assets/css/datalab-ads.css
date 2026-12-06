@@ -1,0 +1,10 @@
+/* Trivento Experience — a lista das Tasks de ADS dentro da caixa da missão, no DataLab (maps/datalab-ads.js) */
+.dl-ads { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(126, 224, 161, 0.25); }
+.dl-ads h2 { display: flex; justify-content: space-between; margin: 0 0 6px; color: #7ee0a1; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
+.dl-ads h2 b { color: #fff; font-weight: 600; }
+.dl-ads ol { margin: 0; padding: 0; list-style: none; }
+.dl-ads li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 12px; }
+.dl-ads li em { flex: none; color: #9fb3a8; font-style: normal; font-size: 11px; }
+.dl-ads li.is-done span { color: #9fb3a8; text-decoration: line-through; }
+.dl-ads li.is-done em { color: #7ee0a1; }
+.mission.is-collapsed .dl-ads { display: none; }
