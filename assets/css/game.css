@@ -484,9 +484,49 @@ body:has(.panel.is-open) .game-qr, body:has(.loading:not([hidden])) .game-qr { o
 @media (max-height: 480px) and (pointer: coarse), (max-height: 480px) and (any-pointer: coarse) {
   .panel { padding: 0; align-items: stretch; }
   .panel__box { height: 100dvh; max-height: 100dvh; border-radius: 0; }
-  .touch-controls { --joystick-size: 104px; }
-  .touch-controls__action { min-height: 48px; }
-  .touch-controls__zoom .touch-controls__action { min-height: 44px; }
+  .touch-controls { --joystick-size: 116px; }
+}
+
+/* ---------- HUD mobile compacta + joystick quadrado (estilo DataLab, paleta Serra Dourada) ----------
+   verde #0b5a3c / #0f7a50, verde claro #7ee0a1, laranja #ec7a1c, dourado #e2b23a, contorno #2B1429.
+   Os botões encolhem para liberar o mapa; o joystick mantém tamanho ergonômico. */
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 640px) {
+  .touch-controls { --sd-verde: #0b5a3c; --sd-verde2: #0f7a50; --sd-claro: #7ee0a1; --sd-laranja: #ec7a1c; --sd-ouro: #e2b23a; --sd-contorno: #2B1429; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .touch-controls, .touch-controls * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  .touch-controls__joystick {
+    border: 3px solid var(--sd-contorno);
+    border-radius: 0;
+    background:
+      linear-gradient(rgba(126, 224, 161, 0.22), rgba(126, 224, 161, 0.22)) center / 3px 70% no-repeat,
+      linear-gradient(rgba(126, 224, 161, 0.22), rgba(126, 224, 161, 0.22)) center / 70% 3px no-repeat,
+      rgba(11, 90, 60, 0.62);
+    box-shadow: inset 0 3px 0 rgba(126, 224, 161, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.35), 0 3px 0 var(--sd-contorno);
+  }
+  .touch-controls__joystick-knob {
+    width: 40%;
+    height: 40%;
+    border: 3px solid var(--sd-contorno);
+    border-radius: 0;
+    background: linear-gradient(180deg, #f0c85a 0%, var(--sd-ouro) 55%, #b9861f 100%);
+    box-shadow: inset 0 3px 0 #ffe8a3, inset 0 -3px 0 #8a5a12, 0 3px 0 var(--sd-contorno);
+  }
+  .touch-controls__joystick.is-active { border-color: var(--sd-contorno); box-shadow: inset 0 3px 0 rgba(126, 224, 161, 0.5), 0 3px 0 var(--sd-contorno), 0 0 0 2px var(--sd-claro), 0 0 14px rgba(126, 224, 161, 0.35); }
+  .touch-controls__actions { gap: 6px; }
+  .touch-controls__shortcuts, .touch-controls__zoom { gap: 5px; }
+  .touch-controls__action {
+    min-width: 40px; min-height: 40px; padding: 4px 8px;
+    border: 2px solid var(--sd-contorno); border-radius: 0;
+    background: rgba(11, 90, 60, 0.86); color: #fff3c0; font-size: 11px;
+    box-shadow: inset 0 2px 0 rgba(126, 224, 161, 0.4), inset 0 -2px 0 rgba(0, 0, 0, 0.35), 0 2px 0 var(--sd-contorno);
+  }
+  .touch-controls__action--shortcut { min-width: 56px; min-height: 40px; padding: 4px 8px; font-size: 10px; }
+  .touch-controls__action--use { min-width: 92px; max-width: 150px; min-height: 44px; background: linear-gradient(180deg, #f4a261 0%, var(--sd-laranja) 100%); color: var(--sd-contorno); font-weight: 800; box-shadow: inset 0 2px 0 #ffe8a3, inset 0 -2px 0 #9e4716, 0 2px 0 var(--sd-contorno); }
+  .touch-controls__action--use:disabled { opacity: 0.4; border-color: var(--sd-contorno); }
+  .touch-controls__action--use.is-active { border-color: var(--sd-contorno); background: linear-gradient(180deg, #a6f0c0 0%, var(--sd-claro) 100%); color: var(--sd-contorno); box-shadow: inset 0 2px 0 #e4ffef, inset 0 -2px 0 var(--sd-verde2), 0 2px 0 var(--sd-contorno), 0 0 14px rgba(126, 224, 161, 0.35); }
+  .touch-controls__zoom .touch-controls__action { min-width: 40px; min-height: 40px; padding: 4px; font-size: 18px; }
+  /* botão do celular do jogo (criado por assets/js/ui/celular.js) */
+  .touch-controls__action--phone { min-width: 44px; padding: 4px; background: linear-gradient(180deg, var(--sd-verde2) 0%, var(--sd-verde) 100%); border-color: var(--sd-contorno); }
+  .touch-controls__action--phone svg { display: block; width: 22px; height: 22px; }
 }
 
 /* chips do terminal mobile e ajuste com visualViewport */

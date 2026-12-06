@@ -471,6 +471,28 @@ textarea.phone__input { resize: vertical; }
   .phone__gesture span { width: 68px; height: 3px; }
 }
 @media (max-height: 480px) { .phone { width: min(180px, calc((100dvh - 40px) * 360 / 740)); } }
+/* Mobile: o widget cortado some (o celular abre pelo botão #phoneHudButton da HUD) e,
+   na horizontal, a janela fica centralizada e limitada pela altura útil, sem cortar bordas. */
+@media (pointer: coarse), (any-pointer: coarse) {
+  .phone-widget { display: none !important; }
+}
+@media (orientation: landscape) and (pointer: coarse), (orientation: landscape) and (any-pointer: coarse) {
+  .phone-overlay {
+    top: 50%;
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    transform-origin: center;
+    transform: translate3d(-50%, calc(-50% + 20px), 0) scale(0.82);
+  }
+  .phone-overlay.is-visible { transform: translate3d(-50%, -50%, 0) scale(1); }
+  .phone {
+    width: calc((100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 360 / 740);
+    max-width: 240px;
+    min-width: 150px;
+  }
+  body.phone-open::before { content: ""; position: fixed; inset: 0; z-index: 59; background: rgba(7, 8, 13, 0.45); pointer-events: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .phone-overlay,
   .phone-widget {

@@ -21,6 +21,10 @@
     suporte: ['Suporte', 'Protótipo local', support],
     nav: ['NAV', 'Portal do aluno', nav],
     temas: ['Temas', 'Personalize seu celular', temas],
+    lembretes: ['Lembretes', 'Notificações neste dispositivo', () => {
+      if (DL.Notifications) DL.Notifications.mount(view);
+      else view.appendChild(notice('Lembretes indisponíveis neste momento.', true));
+    }],
   };
   function stopCurrentApp() {
     if (stopApp) { const stop = stopApp; stopApp = null; try { stop(); } catch (error) { console.error('[celular] Erro ao fechar app.', error); } }
@@ -430,6 +434,12 @@
     button.setAttribute('role', 'listitem');
     const icon = el('span', 'phone__app-icon phone__app-icon--temas', '⚙'); icon.setAttribute('aria-hidden', 'true');
     button.append(icon, el('span', '', 'Temas')); (home.querySelector('.phone__apps') || home).appendChild(button);
+  }
+  if (!home.querySelector('[data-phone-app="lembretes"]')) {
+    const button = el('button', 'phone__app'); button.type = 'button'; button.dataset.phoneApp = 'lembretes';
+    button.setAttribute('role', 'listitem');
+    const icon = el('span', 'phone__app-icon phone__app-icon--reminders', '🔔'); icon.setAttribute('aria-hidden', 'true');
+    button.append(icon, el('span', '', 'Lembretes')); (home.querySelector('.phone__apps') || home).appendChild(button);
   }
   home.querySelectorAll('[data-phone-app]').forEach((button) => {
     button.addEventListener('click', () => renderApp(button.dataset.phoneApp));

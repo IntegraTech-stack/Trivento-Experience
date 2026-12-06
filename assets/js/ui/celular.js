@@ -86,4 +86,27 @@
     open();
   });
   close.addEventListener('click', shut);
+
+  // Mobile: botão próprio na HUD (o widget cortado do canto fica oculto via celular.css).
+  // Criado aqui para não depender de markup extra no index.html.
+  const shortcuts = document.querySelector('#touchControls .touch-controls__shortcuts');
+  if (shortcuts && !document.getElementById('phoneHudButton')) {
+    const hudButton = document.createElement('button');
+    hudButton.id = 'phoneHudButton';
+    hudButton.type = 'button';
+    hudButton.className = 'touch-controls__action touch-controls__action--phone';
+    hudButton.setAttribute('aria-controls', 'phoneOverlay');
+    hudButton.setAttribute('aria-expanded', 'false');
+    hudButton.setAttribute('aria-label', 'Abrir celular');
+    hudButton.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">' +
+      '<rect x="4" y="1" width="8" height="14" fill="#2B1429"/>' +
+      '<rect x="5" y="2" width="6" height="12" fill="#e2b23a"/>' +
+      '<rect x="6" y="3" width="4" height="8" fill="#7ee0a1"/>' +
+      '<rect x="7" y="12" width="2" height="1" fill="#2B1429"/>' +
+      '<rect x="6" y="4" width="2" height="1" fill="#e4ffef"/></svg>';
+    shortcuts.prepend(hudButton);
+    hudButton.addEventListener('click', () => { if (opened) shut(); else open(); });
+    new MutationObserver(() => hudButton.setAttribute('aria-expanded', toggle.getAttribute('aria-expanded') || 'false'))
+      .observe(toggle, { attributes: true, attributeFilter: ['aria-expanded'] });
+  }
 })();

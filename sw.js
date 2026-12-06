@@ -1,10 +1,13 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-06-trivento-emotes-1';
+const RELEASE = '2026-12-06-trivento-mobile-pwa-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
+    "/assets/js/ui/mobile-orientation.js",
+    "/assets/js/ui/pwa-notifications.js",
+    "/assets/css/pwa-notifications.css",
     "/assets/js/academico.js",
     "/assets/js/ui/perfil-publico.js",
     "/assets/css/datalab-console.css",
@@ -174,6 +177,19 @@ const PRECACHE = [
     "/referencia/13-lago-detalhe.png"
 ];
 const STATIC_PATHS = new Set(PRECACHE.map((path) => new URL(path, self.location.origin).pathname));
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  // Destino fixo do próprio jogo: dados de notificações não podem abrir URLs externas.
+  event.waitUntil((async () => {
+    const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const tab = tabs.find((client) => {
+      const url = new URL(client.url);
+      return url.origin === self.location.origin && (url.pathname === '/' || url.pathname === '/index.html');
+    });
+    if (tab) return tab.focus();
+    return self.clients.openWindow('/');
+  })());
+});
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
 });
