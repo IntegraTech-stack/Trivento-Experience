@@ -1349,6 +1349,12 @@
       { id: 'AULA-' + n + '-MESA-PROF', kind: 'table', tx: 8, ty: 1, tw: 2, th: 1,
         solid: true, drawIso: desenharMesaProfessor, isoH: 22 },
     ];
+    if (n === 4) {
+      out.push(sobre('AULA-4-MESA-PROF', 'bola-futsal', 9, 1, {
+        id: 'AULA-4-BOLA-FUTSAL', drawIso: desenharBolaFutsal, drawZ: 20, isoH: 29,
+        useDist: 28, ponto: [9 * T + 8, T + 8],
+      }));
+    }
     let cadeira = 0;
     for (const y of [3, 5, 7]) for (const x of [3, 5, 7, 11, 13]) {
       const indice = cadeira++;
@@ -2684,6 +2690,32 @@
       { s: '#9ca4a7', e: '#777f83', t: '#d8dcdd' });
     return caixaTela(x0, y0, x1, y1, 0, z + 2);
   }
+  function desenharBolaFutsal(g, sc, e) {
+    const K = DL.isoKit, x = e.px + 8, y = e.py + 8, z = DL.isoSurfaceTop(e.host), r = 4;
+    const sx = x - y, sy = (x + y) / 2 - z - r;
+    K.isoT(g, sc);
+    g.beginPath();
+    g.ellipse(sx, sy, r, r, 0, 0, Math.PI * 2);
+    const luz = g.createRadialGradient(sx - 1.5, sy - 1.5, 0.5, sx, sy, r);
+    luz.addColorStop(0, '#ffffff');
+    luz.addColorStop(0.7, '#e8e9e7');
+    luz.addColorStop(1, '#aeb3b4');
+    g.fillStyle = luz;
+    g.fill();
+    g.strokeStyle = '#303438';
+    g.lineWidth = 0.7;
+    g.stroke();
+    g.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+      const px = sx + Math.cos(a) * 1.3, py = sy + Math.sin(a) * 1.3;
+      if (i) g.lineTo(px, py); else g.moveTo(px, py);
+    }
+    g.closePath();
+    g.fillStyle = '#303438';
+    g.fill();
+    return caixaTela(x - r, y - r, x + r, y + r, z, z + r * 2);
+  }
   // drone agrícola sobre a mesa do professor (minigame de Agronomia): corpo, tanque, 4 braços com hélices
   function desenharDroneMesa(g, sc, e) {
     const K = DL.isoKit, cx = e.px + 8, cy = e.py + 8, z = e.drawZ || 20;
@@ -3222,6 +3254,7 @@
       },
       useLabel: (game, e) => {
         if (e.id === 'ADS-PROJECAO') return 'Assistir à apresentação do DataLab';
+        if (e.id === 'AULA-4-BOLA-FUTSAL') return 'Entrar na quadra de futsal';
         if (e.id === 'PORTA') return o.rotuloSaida || 'Voltar ao corredor';
         if (e.id && (e.id.indexOf('COORD-NOTEBOOK-') === 0 || e.id.indexOf('COORD-DESKTOP-') === 0)) return 'Acessar NAV Aluno';
         if (e.kind === 'cafeteira-coord') return 'Tomar um cafezinho';
@@ -3235,6 +3268,10 @@
       },
       use(game, e) {
         if (e.id === 'ADS-PROJECAO') return abrirProjecaoDataLab(game);
+        if (e.id === 'AULA-4-BOLA-FUTSAL') {
+          if (DL.sfx) DL.sfx.blip();
+          return game.goTo('quadra-futsal', [4, 9]);
+        }
         if (e.id && (e.id.indexOf('COORD-NOTEBOOK-') === 0 || e.id.indexOf('COORD-DESKTOP-') === 0)) {
           if (DL.sfx) DL.sfx.blip();
           return abrirComputadorCoordenacao(game);
