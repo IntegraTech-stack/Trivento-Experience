@@ -96,17 +96,17 @@ function ambiente({ local, remoto, offline = false, bloqueado = false, inicio, l
     const ts = f.S.local().atualizado_em;
     await f.S.salva(estado);
     ok(f.upserts.length === 1 && f.S.local().atualizado_em === ts, 'parado não envia nem renova timestamp');
-    for (const mudanca of [{ x: 2 }, { y: 3 }, { direcao: 'o' }, { mapa: 'datalab' }]) {
+    for (const mudanca of [{ x: 2 }, { y: 3 }, { direcao: 'o' }, { mapa: 'aeroporto' }, { mapa: 'datalab' }]) {
       Object.assign(estado, mudanca); await f.S.salva(estado);
     }
-    ok(f.upserts.length === 5, 'envia mudanças em cada campo');
+    ok(f.upserts.length === 6, 'envia mudanças em cada campo (inclui aeroporto)');
     for (const invalido of [null, {}, { ...estado, mapa: 'aviao' }, { ...estado, x: NaN },
       { ...estado, y: Infinity }, { ...estado, x: '1' }, { ...estado, direcao: {} }]) await f.S.salva(invalido);
-    ok(f.upserts.length === 5 && f.S.local().mapa === 'datalab', 'entrada inválida não afeta backup/remoto');
+    ok(f.upserts.length === 6 && f.S.local().mapa === 'datalab', 'entrada inválida não afeta backup/remoto');
     ok(f.upserts[0].opt.onConflict === 'jogador_id', 'upsert na chave do jogador');
     const imediato = f.S.salvaAgora({ ...estado, mapa: 'lago' });
     ok(imediato && typeof imediato.then === 'undefined' && f.S.local().mapa === 'lago', 'salvaAgora é síncrono');
-    ok(f.upserts.length === 6, 'best-effort inicia imediatamente quando livre');
+    ok(f.upserts.length === 7, 'best-effort inicia imediatamente quando livre');
     await tick();
     await f.S.reinicia();
     const reset = f.S.local();
@@ -174,6 +174,7 @@ function ambiente({ local, remoto, offline = false, bloqueado = false, inicio, l
   {
     const sql = src('supabase/migrations/20261208000000_save_jogador.sql');
     ok(/enable row level security/i.test(sql), 'RLS ligado');
+    ok(/'aeroporto'/.test(sql), 'migration aceita aeroporto');
     ok(/revoke all on public.save_jogador from anon, authenticated/i.test(sql), 'revoga grants prévios');
     ok(/grant select, insert, update on public.save_jogador to authenticated/i.test(sql), 'só ações autorizadas');
     for (const acao of ['select', 'insert', 'update']) ok(new RegExp('for ' + acao + '\\s+to authenticated', 'i').test(sql), 'policy ' + acao);

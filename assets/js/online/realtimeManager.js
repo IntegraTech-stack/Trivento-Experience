@@ -5,8 +5,10 @@
   const DL = window.DL || (window.DL = {});
   const Online = DL.Online || (DL.Online = {});
   const listeners = new Map();
-  const MAPAS_ONLINE = new Set(['faculdade', 'rua', 'lago', 'datalab']);
-  const permitido = (mapaId) => MAPAS_ONLINE.has(mapaId) && !(DL.Menu && DL.Menu.aberto);
+  const MAPAS_ONLINE = new Set(['aeroporto', 'faculdade', 'rua', 'lago', 'datalab']);
+  // O aeroporto é montado no boot, por trás do menu; já pode descobrir a sala.
+  const permitido = (mapaId) => MAPAS_ONLINE.has(mapaId) &&
+    (mapaId === 'aeroporto' || !(DL.Menu && DL.Menu.aberto));
   let generation = 0, channel = null, client = null, userId = null;
   let members = new Map(), host = null, timer = null, ready = false;
   let lastPos = null, lastSent = -Infinity;
@@ -135,7 +137,7 @@
       return () => listeners.get(event).delete(fn);
     },
     publicarPosicao(actor) {
-      if (!ready || !actor) return;
+      if (!ready || !actor || actor.hidden || (DL.Menu && DL.Menu.aberto)) return;
       const now = Date.now(), p = position({ id: userId, x: actor.x, y: actor.y, dir: actor.dir, moving: actor.moving, t: now });
       if (!p || now - lastSent < 100) return;
       const changed = !lastPos || ['x', 'y', 'dir', 'moving'].some((k) => lastPos[k] !== p[k]);

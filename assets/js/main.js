@@ -7,7 +7,8 @@
   // ?minigame=ponte (ou cidade, ou engrenagens) abre o minigame de engenharia direto, na Sala 7, sem andar até a mesa
   const url = new URLSearchParams(location.search), minigame = url.get('minigame');
   const pedido = url.get('mapa') || (minigame ? 'faculdade-sala7' : null);
-  const MAPAS_SAVE = new Set(['faculdade', 'rua', 'lago', 'datalab']);
+  const MAPAS_SAVE = new Set(['aeroporto', 'faculdade', 'rua', 'lago', 'datalab']);
+  const MAPAS_POS_INTRO = new Set(['faculdade', 'rua', 'lago', 'datalab']);
   const comecar = () => {
     if (DL.game.map) return;
     DL.game.loadMap(DL.MAPS[pedido] ? pedido : 'aeroporto');
@@ -15,9 +16,11 @@
   };
   const tentarAutoLoad = () => {
     if (DL.MAPS[pedido] || !DL.Save || !DL.game || typeof DL.game.restaurarSave !== 'function') return;
+    DL.game.saveLiberado = false;
     const aplicar = (save) => {
-      if (!save || save.intro_concluida !== true) return false;
-      if (DL.game.map && MAPAS_SAVE.has(DL.game.map.id)) return false;
+      if (!save || save.intro_concluida !== true || !MAPAS_SAVE.has(save.mapa)) return false;
+      if (DL.game.map && MAPAS_POS_INTRO.has(DL.game.map.id)) return false;
+      DL.game.saveLiberado = true;
       return DL.game.restaurarSave(save);
     };
     const pronto = (DL.Supa && DL.Supa.pronto) ? Promise.resolve(DL.Supa.pronto).catch(() => null) : Promise.resolve(null);
@@ -27,10 +30,12 @@
       if (typeof DL.Save.carrega === 'function') {
         return DL.Save.carrega().then((remoto) => { aplicar(remoto); }).catch(() => {});
       }
+    }).finally(() => {
+      DL.game.saveLiberado = true;
     });
   };
+  tentarAutoLoad();
   // o menu aparece primeiro; o aeroporto é montado logo depois (senão a página ficaria em branco)
   if (!DL.MAPS[pedido] && url.get('menu') !== '0') { DL.Menu.abrir(); requestAnimationFrame(() => setTimeout(comecar, 30)); }
   else comecar();
-  tentarAutoLoad();
 })();

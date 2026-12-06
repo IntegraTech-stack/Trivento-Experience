@@ -177,18 +177,34 @@ async function testar(nome, fn) {
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 (async () => {
-  await testar('auto-save salva ao entrar em faculdade/rua/lago/datalab e ignora aeroporto', async () => {
+  await testar('auto-save salva ao entrar em aeroporto/faculdade/rua/lago/datalab e respeita saveLiberado, Menu.aberto e semSave', async () => {
     const env = montarGame();
+    env.DL.game.saveLiberado = false;
     env.DL.game.loadMap('aeroporto');
-    assert.strictEqual(env.salvaCalls.length, 0);
+    assert.strictEqual(env.salvaCalls.length, 0, 'nao salva com saveLiberado=false no boot');
+
+    env.DL.game.saveLiberado = true;
+    env.DL.Menu = { aberto: true };
+    env.DL.game.loadMap('aeroporto');
+    assert.strictEqual(env.salvaCalls.length, 0, 'nao salva enquanto Menu.aberto=true');
+
+    env.DL.Menu.aberto = false;
+    env.DL.game.loadMap('aeroporto');
+    assert.strictEqual(env.salvaCalls.length, 1);
+    assert.deepStrictEqual(plain(env.salvaCalls[0]), { mapa: 'aeroporto', x: 32, y: 32, direcao: 'down' });
+
+    env.DL.game.semSave = true;
+    env.DL.game.loadMap('faculdade');
+    assert.strictEqual(env.salvaCalls.length, 1, 'semSave impede gravacao no reset');
+    env.DL.game.semSave = false;
 
     env.DL.game.loadMap('faculdade');
-    assert.strictEqual(env.salvaCalls.length, 1);
-    assert.deepStrictEqual(plain(env.salvaCalls[0]), { mapa: 'faculdade', x: 100, y: 120, direcao: 'up' });
+    assert.strictEqual(env.salvaCalls.length, 2);
+    assert.deepStrictEqual(plain(env.salvaCalls[1]), { mapa: 'faculdade', x: 100, y: 120, direcao: 'up' });
 
     env.DL.game.loadMap('datalab');
-    assert.strictEqual(env.salvaCalls.length, 2);
-    assert.deepStrictEqual(plain(env.salvaCalls[1]), { mapa: 'datalab', x: 400, y: 420, direcao: 'left' });
+    assert.strictEqual(env.salvaCalls.length, 3);
+    assert.deepStrictEqual(plain(env.salvaCalls[2]), { mapa: 'datalab', x: 400, y: 420, direcao: 'left' });
   });
 
   await testar('timer de 5s salva somente se a posicao mudou', async () => {
@@ -269,6 +285,77 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
     await new Promise((r) => setTimeout(r, 10));
     assert.strictEqual(envNovo.restored.length, 0);
     assert.deepStrictEqual(plain(envNovo.loaded), ['aeroporto']);
+  });
+
+  await testar('main.js nao sobrescreve save no boot e restaura mesmo com aeroporto carregado', async () => {
+    const remoteSave = { mapa: 'faculdade', x: 140, y: 260, direcao: 'up', intro_concluida: true };
+    let resolveCarrega;
+    const salvaChamadas = [];
+    const loaded = [];
+    const restored = [];
+    const DL = {
+      MAPS: { aeroporto: { id: 'aeroporto' }, faculdade: { id: 'faculdade' } },
+      Menu: { abrir() {}, get aberto() { return true; } },
+      Supa: { pronto: Promise.resolve({ user: { id: 'u1' } }) },
+      Save: {
+        local: () => null,
+        carrega: () => new Promise((r) => { resolveCarrega = r; }),
+        salva: (e) => { salvaChamadas.push(e); return Promise.resolve(e); },
+      },
+      game: {
+        map: null,
+        saveLiberado: true,
+        loadMap(id) {
+          this.map = DL.MAPS[id];
+          loaded.push(id);
+          if (this.saveLiberado) DL.Save.salva({ mapa: id, x: 0, y: 0, direcao: 'down' });
+        },
+        restaurarSave(save) {
+          this.map = DL.MAPS[save.mapa];
+          restored.push(save);
+          return true;
+        },
+      },
+    };
+    vm.runInNewContext(mainCodigo, {
+      window: { DL },
+      DL,
+      location: { search: '' },
+      URLSearchParams,
+      requestAnimationFrame: (fn) => fn(),
+      setTimeout: (fn) => fn(),
+      Promise,
+      Set,
+    }, { filename: 'main.js' });
+
+    // Aeroporto carregou por tras do menu, sem sobrescrever save
+    assert.deepStrictEqual(plain(loaded), ['aeroporto']);
+    assert.strictEqual(salvaChamadas.length, 0);
+    assert.strictEqual(DL.game.saveLiberado, false);
+
+    // Aguarda pronto.then() disparar carrega(), depois resolve com save da faculdade
+    await new Promise((r) => setTimeout(r, 0));
+    resolveCarrega(remoteSave);
+    await new Promise((r) => setTimeout(r, 15));
+    assert.deepStrictEqual(plain(restored), [remoteSave]);
+    assert.strictEqual(DL.game.map.id, 'faculdade');
+    assert.strictEqual(DL.game.saveLiberado, true);
+  });
+
+  await testar('restaurarSave tambem restaura aeroporto na posicao e direcao salvas', async () => {
+    const env = montarGame();
+    const okAero = env.DL.game.restaurarSave({
+      mapa: 'aeroporto',
+      x: 240,
+      y: 190,
+      direcao: 'right',
+      intro_concluida: true,
+    });
+    assert.strictEqual(okAero, true);
+    assert.strictEqual(env.DL.game.map.id, 'aeroporto');
+    assert.strictEqual(env.DL.game.player.x, 240);
+    assert.strictEqual(env.DL.game.player.y, 190);
+    assert.strictEqual(env.DL.game.player.dir, 'right');
   });
 
   console.log(ok + ' testes ok');

@@ -61,19 +61,45 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
   callbacks.pos({ id: 'a', x: 10, y: 20, dir: 'down', moving: false, t: 400 });
   const next = new DL.Scene({ getContext: () => ({}) }, { world: { W: 20, H: 20, items: [] } });
   remote.conectar(next); assert.equal(scene.remoteActors.length, 0); assert.equal(next.remoteActors.length, 0);
+  // O aeroporto usa o mesmo renderizador: balcões, cadeiras e paredes têm drawIso/isoRect.
+  // Exercita o render real, em vez de ordenar uma lista artificial só no teste.
+  DL.mk = (width, height) => ({ width, height, getContext: () => ({}) });
+  vm.runInContext(fs.readFileSync('assets/js/engine/iso.js', 'utf8'), context);
+  DL.CHAR = { AX: 8, AY: 32 };
+  next.player = null;
+  next.canvas.width = next.canvas.height = 640;
+  next.S = next.dpr = 1;
+  next.o.noBase = true;
+  next._isoSt = { src: next.floor, w: next.world, v: next.world.version, W: 20, H: 20,
+    floor: { width: 320, height: 320 }, runs: [] };
+  const ordem = [];
+  next.ctx = new Proxy({ globalAlpha: 1, drawImage(img) { if (img === 'remoto') ordem.push('remoto'); },
+    createLinearGradient: () => ({ addColorStop() {} }) }, { get: (o, k) => k in o ? o[k] : () => {} });
+  callbacks.pos({ id: 'a', x: 100, y: 80, dir: 'down', moving: false, t: 500 });
+  const avatar = next.remoteActors[0]; avatar.frame = () => 'remoto';
+  for (const [id, rect, h] of [['BALCAO', [80, 100, 120, 108], 40],
+    ['CADEIRA', [90, 100, 110, 108], 22], ['PAREDE', [80, 100, 120, 104], 70]]) {
+    next.drawables = [avatar, { kind: 'ap', isoRect: rect, isoH: h, drawIso() { ordem.push(id); } }];
+    avatar.y = 80; ordem.length = 0; next.render();
+    assert.deepEqual(ordem, ['remoto', id], id + ': remoto atrás');
+    avatar.y = 130; ordem.length = 0; next.render();
+    assert.deepEqual(ordem, [id, 'remoto'], id + ': remoto à frente');
+  }
   console.log('online-remotos: Actor, interpola??o, refresh, nomes, remo??o e troca de cena OK');
 }
 (async () => {
   // Integracao real game -> Realtime -> Presence -> atores da Scene.
   {
     const t = setup(), { DL, R } = t;
-    const allowed = ['faculdade', 'rua', 'lago', 'datalab'];
-    const excluded = ['aeroporto', 'pista', 'cabine', 'cockpit', 'chegada', 'voo', 'abertura', 'faculdade-sala7', 'desconhecido'];
+    const allowed = ['aeroporto', 'faculdade', 'rua', 'lago', 'datalab'];
+    const excluded = ['pista', 'cabine', 'cockpit', 'chegada', 'voo', 'abertura', 'faculdade-sala7', 'desconhecido'];
     Object.assign(DL, { T: 16, LOOKS: { player: {} }, makeSheet: () => ({}), renderFloor: () => ({}),
-      Menu: { aberto: false }, MAPS: {}, buildMap: () => ({ W: 20, H: 20, items: [], spawn: { x: 5, y: 5 } }) });
+      Menu: { aberto: false }, MAPS: {}, buildMap: () => ({ W: 20, H: 20, items: [], portals: [], spawn: { x: 5, y: 5 } }) });
     for (const id of allowed.concat(excluded)) DL.MAPS[id] = { id };
+    const classes = new Set();
+    const classList = { contains: (v) => classes.has(v), toggle() {} };
     const context = vm.createContext({ window: { DL }, console, performance: { now: () => 1000 },
-      document: { getElementById: () => ({ getContext: () => ({}) }), querySelector: () => null } });
+      document: { body: { classList }, getElementById: () => ({ getContext: () => ({}), classList }), querySelector: () => null } });
     vm.runInContext(fs.readFileSync('assets/js/engine/scene.js', 'utf8'), context);
     DL.Scene.prototype.resize = DL.Scene.prototype.start = DL.Scene.prototype.stop = function () {};
     vm.runInContext(fs.readFileSync('assets/js/online/jogadores-remotos.js', 'utf8'), context);
@@ -98,15 +124,22 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
     assert.equal(oldScene.remoteActors.length, 0, 'abrir menu remove atores remotos');
     assert.equal(R.jogadores().length, 0); assert.equal(R.autoridade(), null);
     const count = t.channels.length;
-    for (const id of allowed) {
+    for (const id of allowed.filter((id) => id !== 'aeroporto')) {
       assert(!R.permitido(id));
       game.loadMap(id); await flush();
       await R.entrar(id); // Nem uma chamada direta conecta por tras do menu.
     }
     assert.equal(t.channels.length, count);
+    game.loadMap('aeroporto'); await flush();
+    assert.equal(t.channels.at(-1).name, 'venti:global:aeroporto', 'boot conecta aeroporto por tras do menu');
+    assert.equal(t.channels.length, count + 1);
+    c = t.channels.at(-1); c.status('SUBSCRIBED');
+    R.publicarPosicao(game.player);
+    assert.equal(c.sent.length, 0, 'menu nao publica jogador de fundo');
+    game.loadMap('datalab'); await flush();
     DL.Menu.aberto = false; game.atualizarOnline(); await flush();
-    assert.equal(t.channels.length, count + 1, 'fechar menu reconecta sem trocar mapa');
-    game.atualizarOnline(); await flush(); assert.equal(t.channels.length, count + 1, 'nao reconecta a cada quadro');
+    assert.equal(t.channels.length, count + 2, 'fechar menu reconecta sem trocar mapa');
+    game.atualizarOnline(); await flush(); assert.equal(t.channels.length, count + 2, 'nao reconecta a cada quadro');
     for (const id of excluded) {
       const connected = t.channels.length;
       game.loadMap(id); await flush();
@@ -124,6 +157,41 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
     assert.equal(game.scene.remoteActors.length, 0, 'callback antigo nao repovoa cockpit');
     game.loadMap('faculdade'); await flush();
     assert.equal(t.channels.at(-1).name, 'venti:global:faculdade');
+    // Transições repetidas aeroporto <-> rua descartam atores e callbacks antigos.
+    for (const id of ['aeroporto', 'rua', 'aeroporto']) {
+      const anterior = t.channels.at(-1), scAnterior = game.scene, removidos = t.removed();
+      game.loadMap(id); await flush();
+      assert.equal(t.removed(), removidos + 1, 'remove canal ao trocar mapa');
+      assert.equal(t.channels.at(-1).name, 'venti:global:' + id);
+      anterior.fire('broadcast', 'pos', { payload: { id: 'remote', x: 30, y: 40, dir: 'down', moving: true, t: 50 } });
+      assert.equal(game.scene.remoteActors.length, 0, 'callbacks anteriores não criam atores no mapa novo');
+      c = t.channels.at(-1); c.status('SUBSCRIBED');
+      c.state = { remote: [member(1)] }; c.fire('presence', 'sync');
+      c.fire('broadcast', 'pos', { payload: { id: 'remote', x: 20, y: 30, dir: 'down', moving: false, t: 1 } });
+      assert.equal(game.scene.remoteActors.length, 1, 'primeiro pacote do mapa novo não herda timestamp anterior');
+      assert.equal(scAnterior.remoteActors.length, 0);
+    }
+    // O update do aeroporto pode iniciar a cutscene/esconder o jogador no mesmo quadro.
+    game.scene.moveActor = () => {};
+    game.scene.screenDir = () => ({ x: 0, y: 0 });
+    game.scene.mapW = game.scene.mapH = 320;
+    c = t.channels.at(-1);
+    game.map.update = () => { game.player.hidden = true; };
+    game.step(0.016);
+    assert.equal(c.sent.length, 0, 'não publica posição antes de descobrir hidden no update');
+    assert.equal(game.scene.remoteActors.length, 0, 'hidden desliga canal e limpa remotos');
+    game.map.update = null; game.player.hidden = false;
+    game.atualizarOnline(); await flush();
+    c = t.channels.at(-1); c.status('SUBSCRIBED');
+    game.map.update = () => { classes.add('in-cutscene'); };
+    game.step(0.016);
+    assert.equal(c.sent.length, 0, 'cutscene não publica mesmo com personagem visível');
+    const duranteCena = t.channels.length;
+    game.atualizarOnline(); await flush();
+    assert.equal(t.channels.length, duranteCena, 'cutscene permanece solo');
+    classes.delete('in-cutscene'); game.map.update = null;
+    game.atualizarOnline(); await flush();
+    assert.equal(t.channels.at(-1).name, 'venti:global:aeroporto', 'fim da cutscene reconecta aeroporto');
     R.sair();
     console.log('online-mapas: lista exata, menu, desconexao, limpeza e reconexao OK');
   }
@@ -177,6 +245,8 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
   c.state = { local: [member(10000)] }; c.fire('presence', 'sync');
   assert(R.souAutoridade()); t.tick(); assert.equal(c.sent[0].event, 'estado');
   const actor = { x: 2, y: 3, dir: 'left', moving: false };
+  actor.hidden = true; R.publicarPosicao(actor); assert.equal(c.sent.length, 1, 'hidden não publica nem em chamada direta');
+  actor.hidden = false;
   R.publicarPosicao(actor); R.publicarPosicao(actor); assert.equal(c.sent.length, 2);
   t.advance(99); actor.x++; R.publicarPosicao(actor); assert.equal(c.sent.length, 2);
   t.advance(1); R.publicarPosicao(actor); assert.equal(c.sent.length, 3);
@@ -189,7 +259,7 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
   R.sair(); assert.equal(R.autoridade(), null); assert(!R.souAutoridade());
   const offline = setup({ offline: true }); await offline.R.entrar('rua'); assert.equal(offline.channels.length, 0);
   const polo = setup({ ping: async () => ({ polo: 'São Paulo' }) });
-  await polo.R.entrar('rua'); assert.equal(polo.channels[0].name, 'venti:São Paulo:rua'); polo.R.sair();
+  await polo.R.entrar('aeroporto'); assert.equal(polo.channels[0].name, 'venti:São Paulo:aeroporto'); polo.R.sair();
   const fallback = setup({ ping: async () => null }); await fallback.R.entrar('rua');
   assert.equal(fallback.channels[0].name, 'venti:global:rua'); fallback.R.sair();
   let resolve;
