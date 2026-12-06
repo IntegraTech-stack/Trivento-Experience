@@ -10,6 +10,7 @@
   const permitido = (mapaId) => MAPAS_ONLINE.has(mapaId) &&
     (mapaId === 'aeroporto' || !(DL.Menu && DL.Menu.aberto));
   let generation = 0, channel = null, client = null, userId = null;
+  let salaAtual = null;
   let members = new Map(), host = null, timer = null, ready = false;
   let lastPos = null, lastSent = -Infinity;
   let retrack = null;
@@ -66,6 +67,7 @@
     clearInterval(timer); timer = null;
     const old = channel, oldClient = client;
     channel = client = null; retrack = null; ready = false; lastPos = null; lastSent = -Infinity;
+    if (salaAtual !== null) { salaAtual = null; emit('sala', { sala: null }); }
     const previous = members; members = new Map(); elect();
     for (const p of previous.values()) emit('saiu', Object.assign({}, p));
     userId = null;
@@ -89,6 +91,8 @@
       const desde = Date.now();
       const c = channel = client.channel('venti:' + sala + ':' + mapaId,
         { config: { presence: { key: userId }, broadcast: { self: false } } });
+      salaAtual = sala + ':' + mapaId;
+      emit('sala', { sala: salaAtual });
       const active = () => token === generation && channel === c;
       retrack = () => {
         if (!active() || !ready) return;
@@ -126,6 +130,7 @@
   }
   Online.Realtime = {
     entrar, sair, permitido,
+    sala: () => salaAtual, // sem o prefixo de transporte "venti:"
     atualizarAvatar() { if (retrack) retrack(); },
     souAutoridade: () => !!userId && host === userId,
     autoridade: () => host,

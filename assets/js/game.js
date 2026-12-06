@@ -22,6 +22,7 @@
   let touchTarget = { x: 0, y: 0 };
   let touchMove = { x: 0, y: 0 };
   const phoneOpen = () => document.body.classList.contains('phone-open');
+  const chatTyping = () => document.body.classList.contains('chat-typing');
 
   /* ------------------------------------------------------------------ */
   /* Som procedural (Web Audio, sem arquivos externos)                   */
@@ -491,8 +492,8 @@
       touchMove.y += (touchTarget.y - touchMove.y) * jl;
       if (!touchTarget.x && !touchTarget.y && Math.hypot(touchMove.x, touchMove.y) < 0.01) { touchMove.x = 0; touchMove.y = 0; }
       let ix = 0, iy = 0;
-      if (phoneOpen()) p.vx = p.vy = 0;
-      if (!this.locked && !phoneOpen()) {
+      if (phoneOpen() || chatTyping()) p.vx = p.vy = 0;
+      if (!this.locked && !phoneOpen() && !chatTyping()) {
         if (this.keys.has('left')) ix -= 1;
         if (this.keys.has('right')) ix += 1;
         if (this.keys.has('up')) iy -= 1;
@@ -691,7 +692,7 @@
   }, { passive: false });
 
   window.addEventListener('keydown', (ev) => {
-    if (phoneOpen()) return;
+    if (phoneOpen() || chatTyping()) return;
     // um painel aberto (rack, terminal) fica com o teclado; ele mesmo decide o que bloquear
     if (game.map && game.map.key && game.map.key(game, ev)) return;
     const tag = ev.target && ev.target.tagName;
@@ -765,7 +766,7 @@
     if (joystick) {
       joystick.addEventListener('pointerdown', (ev) => {
         ev.preventDefault();
-        if ((ev.pointerType === 'mouse' && ev.button !== 0) || game.locked || joystickPointer !== null) return;
+        if ((ev.pointerType === 'mouse' && ev.button !== 0) || game.locked || chatTyping() || joystickPointer !== null) return;
         const rect = joystick.getBoundingClientRect();
         joystickPointer = ev.pointerId;
         joystickRadius = Math.max(24, Math.min(rect.width, rect.height) * 0.36);

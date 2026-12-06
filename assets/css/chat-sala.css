@@ -1,0 +1,384 @@
+/* Venti Experience — Chat da Sala (canto inferior esquerdo) e Balões estilo Habbo.
+   Estética alinhada ao HUD escuro (#0d0f14, borda #262b33, acentos #7ee0a1 / #a0c3ec)
+   e balões nítidos em px CSS (#fffdf6 / #29313b) por cima do canvas. */
+
+.chat-sala {
+  position: fixed;
+  z-index: 44;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(340px, calc(100vw - 32px));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border: 1px solid var(--line, #262b33);
+  border-radius: 10px;
+  background: rgba(13, 15, 20, 0.88);
+  backdrop-filter: blur(6px);
+  color: var(--text, #e6e8ec);
+  font: 12px/1.4 var(--font, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  transition: width 0.16s ease, opacity 0.16s ease;
+}
+
+.chat-sala[hidden] {
+  display: none !important;
+}
+
+.chat-sala.is-minimized {
+  width: auto;
+  max-width: min(240px, calc(100vw - 32px));
+}
+
+.chat-sala.is-minimized .chat-sala__lista,
+.chat-sala.is-minimized .chat-sala__form,
+.chat-sala.is-minimized .chat-sala__erro {
+  display: none;
+}
+
+.chat-sala__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(38, 43, 51, 0.85);
+  background: rgba(18, 21, 28, 0.75);
+}
+
+.chat-sala.is-minimized .chat-sala__head {
+  border-bottom: 0;
+}
+
+.chat-sala__titulo-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.chat-sala__dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: var(--ok, #7ee0a1);
+  box-shadow: 0 0 6px rgba(126, 224, 161, 0.55);
+}
+
+.chat-sala__titulo {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ok, #7ee0a1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-sala__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--ok, #7ee0a1);
+  color: #0b1410;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.chat-sala__badge[hidden] {
+  display: none !important;
+}
+
+.chat-sala__toggle {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 1px solid #353c48;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dim, #8a919c);
+  font: 700 12px/1 var(--font, monospace);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.chat-sala__toggle:hover,
+.chat-sala__toggle:focus-visible {
+  border-color: var(--breeze, #a0c3ec);
+  color: var(--text, #e6e8ec);
+  outline: none;
+}
+
+.chat-sala__lista {
+  max-height: 152px;
+  min-height: 68px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.chat-sala__vazio {
+  color: var(--dim, #8a919c);
+  font-size: 11px;
+  font-style: italic;
+}
+
+.chat-sala__linha {
+  font-size: 12px;
+  line-height: 1.35;
+  word-break: break-word;
+  color: var(--text, #e6e8ec);
+}
+
+.chat-sala__linha--sistema {
+  color: var(--breeze, #a0c3ec);
+  font-size: 11px;
+  font-style: italic;
+}
+
+.chat-sala__nick {
+  font-weight: 700;
+  color: #d8e5f7;
+}
+
+.chat-sala__linha--minha .chat-sala__nick {
+  color: var(--ok, #7ee0a1);
+}
+
+.chat-sala__erro {
+  padding: 2px 10px 4px;
+  font-size: 11px;
+  color: #ffb3bc;
+}
+
+.chat-sala__erro[hidden] {
+  display: none !important;
+}
+
+.chat-sala__form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-top: 1px solid rgba(38, 43, 51, 0.85);
+  background: rgba(10, 12, 16, 0.9);
+}
+
+.chat-sala__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 4px 8px;
+  border: 1px solid #303744;
+  border-radius: 6px;
+  background: #12161e;
+  color: var(--text, #e6e8ec);
+  font: 12px/1.2 var(--font, monospace);
+}
+
+.chat-sala__input::placeholder {
+  color: #6d7583;
+}
+
+.chat-sala__input:focus {
+  border-color: var(--ok, #7ee0a1);
+  outline: none;
+}
+
+.chat-sala__cont {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: var(--dim, #8a919c);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-sala__cont.is-near {
+  color: #f6c96b;
+}
+
+.chat-sala__enviar {
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgba(126, 224, 161, 0.45);
+  border-radius: 6px;
+  background: #12301f;
+  color: var(--ok, #7ee0a1);
+  font: 700 11px/1 var(--font, monospace);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.chat-sala__enviar:hover:not(:disabled),
+.chat-sala__enviar:focus-visible {
+  border-color: var(--ok, #7ee0a1);
+  background: #19422b;
+  outline: none;
+}
+
+.chat-sala__enviar:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Oculta chat e balões durante menu, cutscene, transição ou modais abertos */
+.menu-on .chat-sala,
+.in-cutscene .chat-sala,
+.map-fade .chat-sala,
+.phone-open .chat-sala,
+body:has(.panel.is-open) .chat-sala,
+body:has(.login.is-open) .chat-sala,
+body:has(.perfil-panel.is-open) .chat-sala,
+body:has(.loading:not([hidden])) .chat-sala {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.menu-on .chat-baloes,
+.in-cutscene .chat-baloes,
+.map-fade .chat-baloes,
+.phone-open .chat-baloes,
+body:has(.panel.is-open) .chat-baloes,
+body:has(.login.is-open) .chat-baloes,
+body:has(.perfil-panel.is-open) .chat-baloes {
+  visibility: hidden;
+}
+
+/* Mobile: posicionado acima do joystick virtual (canto inferior esquerdo) */
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 640px) {
+  .chat-sala {
+    left: max(12px, env(safe-area-inset-left));
+    bottom: calc(clamp(104px, 30vw, 136px) + 22px + env(safe-area-inset-bottom));
+    width: min(280px, calc(100vw - 24px));
+  }
+
+  .chat-sala__lista {
+    max-height: 112px;
+    min-height: 52px;
+  }
+
+  .chat-sala__toggle {
+    min-width: 34px;
+    min-height: 30px;
+  }
+
+  .chat-sala__input,
+  .chat-sala__enviar {
+    height: 34px;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Balões de fala estilo Habbo sobre a cabeça dos personagens         */
+/* ------------------------------------------------------------------ */
+.chat-baloes {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.chat-baloes__ator {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  transform: translate3d(-9999px, -9999px, 0);
+  will-change: transform;
+}
+
+.chat-balao {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  padding: 4px 9px 4px 5px;
+  border: 1.5px solid #29313b;
+  border-radius: 12px;
+  background: #fffdf6;
+  color: #1c222b;
+  font: 500 12px/1.3 var(--font, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+  transform: translate3d(-50%, -100%, 0);
+  animation: chatBalaoEntra 0.18s ease-out;
+  transition: opacity 0.55s ease, transform 0.18s ease-out;
+}
+
+.chat-balao.is-fading {
+  opacity: 0;
+}
+
+.chat-balao:last-child::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: #29313b;
+}
+
+.chat-balao:last-child::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(100% - 1.5px);
+  z-index: 1;
+  transform: translateX(-50%);
+  border: 4px solid transparent;
+  border-top-color: #fffdf6;
+}
+
+.chat-balao__avatar {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1px solid rgba(41, 49, 59, 0.3);
+  background: #e9eef5;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.chat-balao__corpo {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.chat-balao__nick {
+  font-weight: 700;
+  color: #16202c;
+}
+
+.chat-balao__texto {
+  color: #242b35;
+}
+
+@keyframes chatBalaoEntra {
+  from {
+    opacity: 0;
+    transform: translate3d(-50%, calc(-100% + 6px), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(-50%, -100%, 0);
+  }
+}

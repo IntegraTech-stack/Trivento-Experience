@@ -259,12 +259,34 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
   R.sair(); assert.equal(R.autoridade(), null); assert(!R.souAutoridade());
   const offline = setup({ offline: true }); await offline.R.entrar('rua'); assert.equal(offline.channels.length, 0);
   const polo = setup({ ping: async () => ({ polo: 'São Paulo' }) });
-  await polo.R.entrar('aeroporto'); assert.equal(polo.channels[0].name, 'venti:São Paulo:aeroporto'); polo.R.sair();
+  await polo.R.entrar('aeroporto'); assert.equal(polo.channels[0].name, 'venti:São Paulo:aeroporto');
+  assert.equal(polo.R.sala(), 'São Paulo:aeroporto');
+  polo.R.sair(); assert.equal(polo.R.sala(), null);
   const fallback = setup({ ping: async () => null }); await fallback.R.entrar('rua');
   assert.equal(fallback.channels[0].name, 'venti:global:rua'); fallback.R.sair();
   let resolve;
   const race = setup({ session: new Promise((r) => { resolve = r; }) });
   const pending = race.R.entrar('rua'); race.R.sair();
   resolve({ client: {}, user: { id: 'local' } }); await pending; assert.equal(race.channels.length, 0);
+  // ChatSala consome a sala real e os mesmos joins do Presence, inclusive o meu.
+  {
+    const t = setup({ ping: async () => ({ polo: 'polo-x' }) }), eventos = [], mensagens = [];
+    vm.runInNewContext(fs.readFileSync('assets/js/chat-sala.js', 'utf8'), { window: { DL: t.DL }, console });
+    const chat = t.DL.ChatSala;
+    chat.on('sala', (p) => eventos.push(p.sala)); chat.on('mensagem', (m) => mensagens.push(m));
+    await t.R.entrar('aeroporto'); await new Promise(setImmediate);
+    assert.equal(chat.sala(), 'polo-x:aeroporto');
+    const c = t.channels.find((c) => c.name === 'venti:polo-x:aeroporto');
+    c.status('SUBSCRIBED'); c.state = { local: [member(10000)], outro: [member(1, 'jogador', 'Outro')] };
+    c.fire('presence', 'sync'); c.fire('presence', 'sync');
+    assert.equal(mensagens.length, 2, 'sync repetido não duplica avisos de entrada');
+    assert(mensagens.every((m) => m.tipo === 'sistema' && m.sala === chat.sala()));
+    assert(mensagens.some((m) => m.userId === 'local' && m.minha));
+    await t.R.entrar('rua'); await new Promise(setImmediate);
+    assert.equal(chat.sala(), 'polo-x:rua'); assert.equal(t.removed(), 2, 'remove canais Presence e chat antigos');
+    t.R.sair();
+    assert.equal(chat.sala(), null);
+    assert.deepEqual(eventos, ['polo-x:aeroporto', null, 'polo-x:rua', null]);
+  }
   console.log('online-realtime: eleição, sucessão, validação, throttle, solo e ciclo de canais OK');
 })().catch((e) => { console.error(e); process.exitCode = 1; });
