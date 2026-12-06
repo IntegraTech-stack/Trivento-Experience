@@ -31,17 +31,21 @@
   const xJan = (i) => xFil(i) + 15;          // a janela de cada fileira (na frente do rosto de quem senta)
   const XP = xFil(17);                       // a parede da frente da cabine (a copa e a cortina; a porta do comando atrás)
 
-  // linha do tempo (segundos)
+  // linha do tempo (segundos). Encurtada para ~metade (era 39,6 s): só as falas principais, cada uma na tela
+  // pelo menos o tempo da boca dela (17 letras/s) e com folga para ler; os planos de levantar, do corredor e da
+  // porta mais curtos (a caminhada continua no mesmo passo, PASSO_S)
   const FALAS = [
-    { t: [1.0, 5.4], txt: () => 'Boa tarde! Bem-vindos ao voo ' + VOO() + ' com destino a Canaã dos Carajás.', pose: 'wave' },
-    { t: [5.6, 10.6], txt: () => 'Em caso de despressurização, máscaras de oxigênio cairão automaticamente.', pose: 'talk', mostra: 'mascara' },
-    { t: [10.8, 16.4], txt: () => 'Em caso de queda do Wi-Fi a bordo: mantenha a calma, desligue o roteador e ligue de novo.', pose: 'talk', mostra: 'roteador' },
-    { t: [16.6, 19.2], txt: () => 'Tenham um ótimo voo!', pose: 'wave' },
-    { t: [19.7, 23.9], txt: () => 'O comandante quer conhecer você! Vem comigo até a cabine de comando.', pose: 'wave' },
+    { t: [0.8, 4.6], txt: () => 'Boa tarde! Bem-vindos ao voo ' + VOO() + ' para Canaã dos Carajás.', pose: 'wave' },
+    { t: [4.8, 8.4], txt: () => 'Se faltar ar, as máscaras de oxigênio caem sozinhas.', pose: 'talk', mostra: 'mascara' },
+    { t: [8.6, 13.0], txt: () => 'Se faltar Wi-Fi: mantenha a calma, desligue o roteador e ligue de novo.', pose: 'talk', mostra: 'roteador' },
+    { t: [13.4, 17.2], txt: () => 'O comandante quer conhecer você! Vem comigo até a cabine.', pose: 'wave', close: true },
   ];
   // anda: o jogador levanta (levanta) e os dois seguem pelo corredor até a cabine de comando (para a direita)
   // c1..c4: o começo de cada plano da cutscene (1 o close, 2 levantando, 3 o corredor, 4 a porta); fim: vai para o cockpit
-  const TL = { cinto: 0.9, legenda: [0.3, 4.2], c1: 19.4, c2: 24.2, levanta: [24.9, 25.5], c3: 27.0, anda: 27.3, c4: 35.0, fim: 39.6 };
+  const TL = { cinto: 0.9, legenda: [0.3, 3.0], c1: 13.2, c2: 17.4, levanta: [17.6, 18.1], c3: 18.5, anda: 18.6, c4: 20.8, fim: 23.5 };
+  // a porta da cabine de comando (segundos desde o começo do plano 4): o braço aperta o painel, os 3 bipes, o bip
+  // duplo de destravado, o som da porta e a porta deslizando
+  const PORTA_T = { aperta: [0.25, 1.0], bip: 0.35, bipCada: 0.18, destrava: 0.95, som: 1.1, abre: [1.15, 2.0] };
   const PASSO_S = 30; // px por segundo andando no corredor
 
   /* ------------------------------------------------------------------ */
@@ -270,7 +274,7 @@
           R(g, cx - 5, py + 3, 1, 2, LOOK_COMISSARIA.skin); R(g, cx + 4, py + 3, 1, 2, LOOK_COMISSARIA.skin);
         } else {
           // o roteador na frente do peito: os LEDs apagam ("desligue") e voltam ("ligue de novo")
-          const u = t - f.t[0], leds = !(u > 2.6 && u < 3.8), ry = py + 2;
+          const u = t - f.t[0], leds = !(u > 1.8 && u < 2.7), ry = py + 2; // (apaga e volta no meio da fala)
           desenhaRoteador(g, cx, ry, t, leds);
           R(g, cx - 8, ry + 1, 1, 3, LOOK_COMISSARIA.skin); R(g, cx + 7, ry + 1, 1, 3, LOOK_COMISSARIA.skin);
         }
@@ -343,7 +347,7 @@
 
   /* ---------- o plano 1: o close da comissária (o boneco dela ampliado; o fundo é a cabine desfocada) ---------- */
   function close(tg, W, t) {
-    const u = t - TL.c1, f = FALAS[4], n = Math.max(0, (t - f.t[0]) * 17), txt = f.txt();
+    const u = t - TL.c1, f = FALAS.find((x) => x.close), n = Math.max(0, (t - f.t[0]) * 17), txt = f.txt();
     const fala = t >= f.t[0] && n < txt.length + 2 && DL.Tony.boca(txt, n) > 0;
     // o mesmo boneco do corredor, só com o pixel maior (3×; 2× numa tela estreita): fala, pisca e no fim acena "vem!"
     const s = W < 100 ? 2 : 3, pisca = ((t + 0.4) % 3.3) < 0.12;
@@ -360,7 +364,7 @@
   function porta(g, W, t) {
     const u = t - TL.c4, chao = Y.corredor, mx = Math.round(W / 2) + (W < 100 ? 26 : 10), // (tela estreita: a porta vai para a direita e os dois cabem)
        x0 = mx - (PORTA.w >> 1), x1 = x0 + PORTA.w, y1 = chao - 3, y0 = y1 - PORTA.h;
-    const abre = smooth(2.2, 3.4, u), led = u >= 1.6;
+    const abre = smooth(PORTA_T.abre[0], PORTA_T.abre[1], u), led = u >= PORTA_T.destrava;
     // a parede (a copa), o teto e o chão
     R(g, 0, 0, W, HV, '#e2dbcf');
     for (let x = mx % 12; x < W; x += 12) R(g, x, 12, 1, y1 - 12, '#d2cabd');
@@ -409,7 +413,7 @@
       g.globalCompositeOperation = 'source-over';
     }
     // os bonecos: a comissária de lado, esticando o braço até o painel (as três teclas), e o jogador atrás dela
-    const aperta = u > 0.6 && u < 1.8, pisca = ((t + 0.8) % 3.9) < 0.12;
+    const aperta = u > PORTA_T.aperta[0] && u < PORTA_T.aperta[1], pisca = ((t + 0.8) % 3.9) < 0.12;
     poeBoneco(g, boneco(DL.LOOKS.player, 'right', 'idle', ((t + 1.9) % 4.1) < 0.12), kx - (W < 100 ? 21 : 26), chao); // (numa tela estreita ele fica mais perto, para caber)
     poeBoneco(g, boneco(LOOK_COMISSARIA, abre > 0.5 ? 'down' : 'right', aperta ? 'reach' : abre > 0.5 ? 'wave' : 'idle', pisca), kx - 6 + (aperta && (u * 4) % 1 < 0.45 ? 1 : 0), chao);
   }
@@ -444,7 +448,7 @@
     const vg = tg.createRadialGradient(W / 2, HV / 2, HV * 0.3, W / 2, HV / 2, W * 0.7);
     vg.addColorStop(0, 'rgba(255,200,130,0)'); vg.addColorStop(1, 'rgba(30,10,30,0.35)');
     tg.fillStyle = vg; tg.fillRect(0, 0, W, HV);
-    const branco = smooth(TL.fim - 1.1, TL.fim - 0.1, t);
+    const branco = smooth(TL.fim - 0.8, TL.fim - 0.1, t);
     if (branco > 0.003) { tg.fillStyle = 'rgba(255,246,228,' + branco.toFixed(3) + ')'; tg.fillRect(0, 0, W, HV); }
     let preto = 1 - smooth(0, 0.7, t);
     if (S.skipAt != null) preto = Math.max(preto, smooth(S.skipAt, S.skipAt + 0.4, t));
@@ -629,9 +633,9 @@
       if (i !== S.fala) { S.fala = i; legendaFala(i >= 0 ? FALAS[i].txt() : null); }
       // a porta: três teclas, o bip duplo (destravou) e a porta deslizando
       const u = t - TL.c4;
-      if (u > 0.85 && S.bips < 3 && u > 0.85 + S.bips * 0.25) { S.bips++; bip(1900, 0.06); }
-      if (u > 1.6 && S.bips === 3) { S.bips = 4; bip(1400, 0.08, 0.05); setTimeout(() => bip(2100, 0.12, 0.05), 110); }
-      if (u > 2.15 && !S.porta) { S.porta = true; portaSom(); }
+      if (u > PORTA_T.bip && S.bips < 3 && u > PORTA_T.bip + S.bips * PORTA_T.bipCada) { S.bips++; bip(1900, 0.06); }
+      if (u > PORTA_T.destrava && S.bips === 3) { S.bips = 4; bip(1400, 0.08, 0.05); setTimeout(() => bip(2100, 0.12, 0.05), 110); }
+      if (u > PORTA_T.som && !S.porta) { S.porta = true; portaSom(); }
       const end = S.skipAt != null ? S.skipAt + 0.45 : TL.fim;
       if (t >= end) fim(game);
     },
