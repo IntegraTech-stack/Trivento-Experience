@@ -1,0 +1,70 @@
+/* Identidade Serra Dourada: verde #0b5a3c e laranja #ec7a1c (trivento.css). */
+.ads-rede { --rede-verde: #0b5a3c; --rede-laranja: #ec7a1c; --rede-claro: #fff5e9; width: min(880px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 2px solid var(--rede-laranja); border-radius: 20px; background: #082f23; color: var(--rede-claro); font: 15px/1.5 system-ui, sans-serif; box-shadow: 0 24px 90px #0009; overflow: auto; }
+.ads-rede::backdrop { background: #031c15c9; backdrop-filter: blur(5px); }
+.ads-rede *, .ads-rede *::before, .ads-rede *::after { box-sizing: border-box; }
+.ads-rede [hidden] { display: none !important; }
+.ads-rede button { font: inherit; cursor: pointer; min-height: 44px; border: 1px solid #54846e; border-radius: 10px; background: var(--rede-verde); color: var(--rede-claro); padding: 9px 14px; transition: background .18s, border-color .18s, box-shadow .18s; }
+.ads-rede button:hover { background: #126c49; border-color: var(--rede-laranja); }
+.ads-rede button:focus-visible { outline: 3px solid var(--rede-laranja); outline-offset: 3px; }
+.ads-rede button:disabled { opacity: .6; cursor: default; }
+.ads-rede__head { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 22px 26px; background: var(--rede-verde); border-bottom: 1px solid #51816a; }
+.ads-rede__head p { margin: 0; color: #ffb56c; font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+.ads-rede h2 { font-size: clamp(20px, 4vw, 29px); margin: 4px 0 0; line-height: 1.2; }
+.ads-rede__actions { display: flex; gap: 8px; flex-shrink: 0; }
+.ads-rede__hint-button { border-color: var(--rede-laranja) !important; font-weight: 800 !important; }
+.ads-rede__body { padding: 22px 26px; }
+.ads-rede__steps { display: flex; list-style: none; padding: 0; gap: 8px; margin: 0 0 20px; }
+.ads-rede__steps li { flex: 1; border-bottom: 3px solid #56836d; padding-bottom: 9px; font-size: 12px; color: #c4ddce; }
+.ads-rede__steps li[aria-current=step] { border-color: var(--rede-laranja); color: #ffb56c; font-weight: 800; }
+.ads-rede h3 { font-size: 20px; margin: 0 0 5px; }
+.ads-rede__intro { margin: 0 0 18px; color: #c4ddce; font-size: 14px; }
+.ads-rede__hint { padding: 12px 15px; border: 1px solid var(--rede-laranja); border-radius: 10px; background: #61401f; margin: 0 0 16px; }
+.ads-rede__patch { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(50px, 20vw, 210px); padding: 18px; border: 1px solid #51816a; border-radius: 14px; background: #06291f; touch-action: pan-y; }
+.ads-rede__ports { display: grid; gap: 12px; position: relative; z-index: 2; pointer-events: none; }
+.ads-rede__ports h4 { font-size: 11px; margin: 0; letter-spacing: .1em; color: #c4ddce; }
+.ads-rede .ads-rede__port { --cabo: var(--rede-laranja); display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; border-color: #51816a; background: #0b3d2b; padding: 10px; pointer-events: auto; touch-action: none; min-height: 58px; font-size: 13px; }
+.ads-rede__port small { display: block; color: #c4ddce; font-size: 10px; }
+.ads-rede__port[data-destino] { flex-direction: row-reverse; text-align: right; }
+.ads-rede__port i { display: block; width: 12px; height: 18px; border: 2px solid #fff5e9; background: var(--cabo); flex-shrink: 0; border-radius: 3px; }
+.ads-rede [data-tom=claro] { --cabo: #fff5e9; }
+.ads-rede [data-tom=verde] { --cabo: #73c798; }
+.ads-rede [data-tom=ouro] { --cabo: #ffb56c; }
+.ads-rede .is-selected, .ads-rede .is-hint { outline: 3px solid var(--rede-laranja); outline-offset: 2px; }
+.ads-rede .is-connected { border-color: #73c798; background: #145b3d; }
+.ads-rede__wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; overflow: visible; }
+.ads-rede__wires path { fill: none; stroke-width: 5; stroke-linecap: round; stroke: var(--cabo, #ec7a1c); }
+.ads-rede__wires path[data-tom=claro] { stroke-dasharray: 9 5; }
+.ads-rede__wires path[data-tom=verde] { stroke-dasharray: 2 7; }
+.ads-rede__wires path.is-draft { opacity: .65; }
+.ads-rede__grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; max-width: 460px; margin: 16px auto; }
+.ads-rede .ads-rede__node { position: relative; padding: 5px; aspect-ratio: 1.16; min-width: 0; min-height: 44px; background: #0b3d2b; border: 1px solid #51816a; }
+.ads-rede__node svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.ads-rede__node:not(button) { display: grid; place-items: center; text-align: center; }
+.ads-rede__node path { fill: none; stroke: #ffb56c; stroke-width: 10; stroke-linecap: round; }
+.ads-rede__node circle { fill: #ec7a1c; }
+.ads-rede__node[data-tipo=firewall] { background: #663c1e; color: #ffe0b9; font-size: clamp(9px, 2vw, 13px); }
+.ads-rede__node[data-tipo=cliente], .ads-rede__node[data-tipo=nuvem] { color: #ffb56c; font-size: clamp(10px, 2.4vw, 15px); font-weight: 800; }
+.ads-rede .is-packet { background: #387c50; box-shadow: 0 0 0 3px #ec7a1c, 0 0 24px #ec7a1c80; }
+.ads-rede .is-failed { outline: 3px solid #ffb56c; background: #663c1e; }
+.ads-rede__legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 20px; color: #c4ddce; font-size: 12px; }
+.ads-rede__footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; border-top: 1px solid #51816a; padding-top: 16px; }
+.ads-rede__status { flex: 1 1 240px; margin: 0; font-size: 13px; color: #ffcf9c; }
+.ads-rede .ads-rede__primary { background: var(--rede-laranja); color: #251b0d; border-color: var(--rede-laranja); font-weight: 800; }
+.ads-rede .ads-rede__primary:hover { background: #ffb56c; }
+.ads-rede__success { text-align: center; padding: 20px 0; }
+.ads-rede__success strong { font-size: 42px; color: #ffb56c; }
+.ads-rede__success p { color: #c4ddce; }
+.ads-rede__meter { height: 6px; background: #315e47; border-radius: 10px; margin-top: 12px; overflow: hidden; }
+.ads-rede__meter span { display: block; background: var(--rede-laranja); height: 100%; transition: width .25s; }
+@media(max-width: 540px) {
+  .ads-rede { width: calc(100vw - 12px); max-height: calc(100dvh - 12px); border-radius: 14px; font-size: 14px; }
+  .ads-rede__head, .ads-rede__body { padding: 16px; }
+  .ads-rede__head { gap: 8px; }
+  .ads-rede__actions { gap: 5px; }
+  .ads-rede__actions button { padding: 8px 10px; }
+  .ads-rede__patch { padding: 10px; gap: 48px; }
+  .ads-rede__ports { gap: 10px; min-width: 0; }
+  .ads-rede .ads-rede__port { padding: 8px 6px; font-size: 12px; }
+  .ads-rede__grid { gap: 6px; }
+}
+@media(prefers-reduced-motion: reduce) { .ads-rede * { transition: none !important; animation: none !important; } }

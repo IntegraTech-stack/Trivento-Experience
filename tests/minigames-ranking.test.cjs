@@ -34,6 +34,11 @@ function carregarDesafios(extra) {
   const achados = [];   // { desafio, arquivo }
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) {
     const t = fs.readFileSync(path.join(dir, f), 'utf8');
+    // Atividades didáticas podem optar explicitamente por não pontuar (sem catálogo/migration).
+    if (/\branking:\s*false/.test(t)) {
+      ok(!/\.(?:registrarMinigame|iniciarMinigame)\s*\(/.test(t), f + ': atividade local não envia pontos');
+      continue;
+    }
     // base de engenharia: registrar({ id: 'x', ..., desafio?: 'y' }) → desafio 'eng_x' (ou o desafio informado)
     for (const m of t.matchAll(/\.registrar\(\{([\s\S]*?)criar\s*\(/g)) {
       const id = (m[1].match(/\bid:\s*'([\w-]+)'/) || [])[1];

@@ -1,10 +1,13 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-08-faculdade-colisao-profundidade-1';
+const RELEASE = '2026-12-08-ads-cabos-ping-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
+    "/assets/css/ads-rede.css",
+    "/assets/js/minigames/ads-rede-logica.js",
+    "/assets/js/minigames/ads-rede.js",
     "/assets/js/online/pingCheck.js",
     "/assets/js/online/realtimeManager.js",
     "/assets/js/online/jogadores-remotos.js",
@@ -39,6 +42,7 @@ const PRECACHE = [
     "/assets/css/trivento.css",
     "/assets/css/minigame.css",
     "/assets/css/agro-drone.css",
+    "/assets/css/ads-codereview.css",
     "/assets/icons/apple-touch-icon.png",
     "/assets/icons/icon-192.png",
     "/assets/icons/icon-512.png",
@@ -120,6 +124,9 @@ const PRECACHE = [
     "/assets/js/ui/minigame.js",
     "/assets/js/minigames/agro-drone-logica.js",
     "/assets/js/minigames/agro-drone.js",
+    "/assets/js/minigames/ads-codereview.js",
+    "/assets/js/minigames/ads-fluxograma.js",
+    "/assets/css/ads-fluxograma.css",
     "/assets/js/ui/login.js",
     "/assets/js/ui/menu.js",
     "/assets/js/ui/monitor.js",

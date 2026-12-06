@@ -517,8 +517,20 @@
     // desafios de ADS nos lugares vagos da 3ª fileira
     out.push(folhaDesafio('ADS-2', 'ads_binario', 4, FILEIRAS[2], 18, 4 * T + 8, FILEIRAS[2] * T + 28));
     out.push(folhaDesafio('ADS-2', 'ads_laco', 6, FILEIRAS[2], 18, 6 * T + 8, FILEIRAS[2] * T + 28));
+    // Task 1 ADS (Code Review Rápido) no notebook vago: fileira 0, coluna 5
+    out.push(sobre('ADS-0', 'minigame', 5, FILEIRAS[0], Object.assign(
+      { id: 'ADS-0-CODEREVIEW', minigameId: 'ads_codereview', tela: '#7ee0a1', costas: false, drawIso: desenharNotebook, isoH: 24, glow: 'rgba(126,224,161,0.08)' },
+      ver('Jogar · Code Review Rápido', 'Task de ADS: encontre e corrija os erros escondidos no código.'),
+      ponto(5 * T + 8, FILEIRAS[0] * T + 28),
+    )));
     out.push(sobre('ADS-2', 'caixa-ads', 4, FILEIRAS[2], ponto(4 * T - 8, FILEIRAS[2] * T + 8)));
     out.push(sobre('ADS-4', 'copo', 6, FILEIRAS[4]));
+    // Task 3 ADS (Fluxograma lógico, minigames/ads-fluxograma.js) no notebook vago: fileira 3, coluna 4 (tela laranja)
+    out.push(sobre('ADS-3', 'minigame', 4, FILEIRAS[3], Object.assign(
+      { id: 'ADS-3-FLUXOGRAMA', minigameId: 'ads_fluxograma', tela: '#ec7a1c', costas: false, drawIso: desenharNotebook, isoH: 24, glow: 'rgba(236,122,28,0.08)' },
+      ver('Jogar · Fluxograma lógico', 'Task de ADS: monte o fluxograma arrastando os blocos e faça a energia chegar ao fim.'),
+      ponto(4 * T + 8, FILEIRAS[3] * T + 28),
+    )));
     out.push({ kind: 'ponto', solid: false, wall: true, tx: 1, ty: 4, drawIso: () => null, dica: 'Ler os avisos', texto: 'Quadro de avisos da sala de ADS.', ponto: [T + 10, 4.5 * T] });
     out.push({ id: 'PORTA', kind: 'porta', sala: 1, tx: S1.porta, ty: 1, solid: false, drawIso: desenharPortaAds, isoRect: [S1.porta * T, T + 12, S1.porta * T + T, 2 * T], isoH: 48, to: 'faculdade', toSpawn: F.VOLTA[1], ponto: [S1.porta * T + 8, 2 * T + 8] });
     return out;
