@@ -55,6 +55,13 @@ function criarDom() {
     setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = v; }
     getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
     appendChild(ch) { ch.parentNode = this; this.children.push(ch); return ch; }
+    insertBefore(ch, ref) {
+      ch.parentNode = this;
+      const idx = ref ? this.children.indexOf(ref) : -1;
+      if (idx >= 0) this.children.splice(idx, 0, ch);
+      else this.children.push(ch);
+      return ch;
+    }
     removeChild(ch) {
       const i = this.children.indexOf(ch);
       if (i >= 0) { this.children.splice(i, 1); ch.parentNode = null; }
@@ -132,6 +139,7 @@ function montarChat({ salaInicial = 'global:aeroporto', historicoInicial = [], e
   const chatListeners = new Map();
   const rtListeners = new Map();
   const enviadas = [];
+  const digitandoCalls = [];
   let salaAtual = salaInicial;
   let keysCleared = 0;
 
@@ -162,6 +170,7 @@ function montarChat({ salaInicial = 'global:aeroporto', historicoInicial = [], e
       LIMITE: 150,
       sala: () => salaAtual,
       historico: async () => historicoInicial,
+      digitando: (ativo) => { digitandoCalls.push(!!ativo); },
       enviar: async (texto) => {
         enviadas.push(texto);
         if (enviarResp) return enviarResp(texto);
@@ -196,6 +205,7 @@ function montarChat({ salaInicial = 'global:aeroporto', historicoInicial = [], e
     dom,
     DL,
     enviadas,
+    digitandoCalls,
     getKeysCleared: () => keysCleared,
     emitChat(ev, payload) {
       if (ev === 'sala') salaAtual = payload && payload.sala;
@@ -346,6 +356,54 @@ async function testar(nome, fn) {
     DL.game.keys.add('right');
     DL.game.step(0.1);
     assert.strictEqual(DL.game.player.x, x0, 'jogador nao anda enquanto chat-typing esta ativo');
+  });
+
+  await testar('indicador de digitacao envia true/false no input, apaga no blur/envio/limpar e exibe mini-balao', async () => {
+    const env = montarChat();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const input = env.dom.byId.get('chatSalaInput');
+    input.focus();
+
+    // Teclas sem alterar texto nao disparam digitando(true)
+    input.dispatch('keydown', { key: 'ArrowLeft', stopPropagation() {} });
+    assert.deepStrictEqual(env.digitandoCalls, []);
+
+    // Digitar texto dispara digitando(true)
+    input.value = 'oi';
+    input.dispatch('input');
+    assert.deepStrictEqual(env.digitandoCalls, [true]);
+
+    // Apagar todo o texto dispara digitando(false)
+    input.value = '';
+    input.dispatch('input');
+    assert.deepStrictEqual(env.digitandoCalls, [true, false]);
+
+    // Digitar de novo e enviar com Enter dispara digitando(false)
+    input.value = 'tudo bem?';
+    input.dispatch('input');
+    input.dispatch('keydown', { key: 'Enter', isComposing: false, stopPropagation() {} });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepStrictEqual(env.digitandoCalls, [true, false, true, false]);
+
+    // Evento digitando remoto cria mini-balao com 3 pontinhos e some ao chegar mensagem
+    const baloes = env.dom.byId.get('chatBaloes');
+    env.emitChat('digitando', { userId: 'u-remoto', digitando: true, minha: false });
+    assert.strictEqual(baloes.children.length, 1);
+    const mini = baloes.children[0].querySelector('.chat-balao-digitando');
+    assert.ok(mini, 'mini-balao de digitacao criado');
+    assert.strictEqual(mini.children.length, 3, 'contem 3 pontinhos');
+
+    // Mensagem do mesmo userId remove o mini-balao imediatamente e mostra o balao de fala
+    env.emitChat('mensagem', { id: 'msg-r1', sala: 'global:aeroporto', userId: 'u-remoto', nickname: 'Caio', skin: 'caio', tipo: 'chat', texto: 'Cheguei!' });
+    assert.strictEqual(baloes.children[0].querySelector('.chat-balao-digitando'), null, 'mini-balao removido ao chegar mensagem');
+    assert.ok(baloes.children[0].querySelector('.chat-balao'), 'balao de fala exibido no lugar');
+
+    // Blur garante digitando(false)
+    input.value = 'rascunho';
+    input.dispatch('input');
+    input.blur();
+    assert.strictEqual(env.digitandoCalls[env.digitandoCalls.length - 1], false);
   });
 
   console.log(ok + ' testes ok');

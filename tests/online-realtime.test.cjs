@@ -268,10 +268,66 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
   const race = setup({ session: new Promise((r) => { resolve = r; }) });
   const pending = race.R.entrar('rua'); race.R.sair();
   resolve({ client: {}, user: { id: 'local' } }); await pending; assert.equal(race.channels.length, 0);
+  // Digitação usa o canal da sala, limita true (inclusive alternância) e para sem atraso.
+  {
+    const t = setup(), eventos = [];
+    t.R.on('digitando', (p) => eventos.push({ ...p }));
+    t.R.publicarDigitando(true); assert.equal(eventos.length, 0, 'sem canal não há estado local');
+    await t.R.entrar('aeroporto'); const c = t.channels[0];
+    t.R.publicarDigitando(true); t.R.publicarDigitando(true);
+    assert.equal(eventos.length, 1); assert.equal(eventos[0].minha, true);
+    assert.equal(c.sent.length, 0, 'aguarda assinatura para enviar');
+    c.status('SUBSCRIBED'); assert.equal(c.sent.length, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(c.sent[0])), {
+      type: 'broadcast', event: 'digitando', payload: { userId: 'local', digitando: true },
+    });
+    for (let i = 0; i < 100; i++) t.R.publicarDigitando(true);
+    t.advance(1499); t.R.publicarDigitando(true); assert.equal(c.sent.length, 1);
+    t.advance(1); t.R.publicarDigitando(true); assert.equal(c.sent.length, 2, 'keep-alive em 1,5s');
+    assert.equal(eventos.length, 1, 'keep-alive não duplica balão local');
+    t.R.publicarDigitando(false); t.R.publicarDigitando(false); assert.equal(c.sent.length, 3);
+    for (let i = 0; i < 100; i++) { t.R.publicarDigitando(true); t.R.publicarDigitando(false); }
+    assert.equal(c.sent.length, 3, 'alternar não burla limite de rede');
+    for (const v of ['true', null, {}, 1]) t.R.publicarDigitando(v);
+    assert.equal(c.sent.length, 3);
+    t.advance(1500); t.R.publicarDigitando(true); assert.equal(c.sent.length, 4);
+    c.status('CHANNEL_ERROR'); c.status('SUBSCRIBED');
+    assert.equal(c.sent.length, 5, 'reconexão repõe estado ainda ativo');
+    await t.R.entrar('rua');
+    assert.equal(c.sent.at(-1).payload.digitando, false, 'saída avisa false no canal antigo');
+    assert.equal(eventos.at(-1).digitando, false);
+    const nova = t.channels.at(-1); nova.status('SUBSCRIBED');
+    assert.equal(nova.sent.length, 0, 'não herda true da sala anterior');
+    t.R.sair();
+  }
+  // Broadcast recebido só aceita boolean e membro do Presence, com limite por membro.
+  {
+    const t = setup(), eventos = [];
+    await t.R.entrar('aeroporto'); const c = t.channels[0];
+    c.status('SUBSCRIBED'); c.state = { local: [member(10000)], outro: [member(1)] };
+    c.fire('presence', 'sync'); t.R.on('digitando', (p) => eventos.push({ ...p }));
+    const enviar = (payload) => c.fire('broadcast', 'digitando', { payload });
+    const p = { userId: 'outro', digitando: true };
+    for (const invalido of [null, {}, { ...p, userId: 'intruso' }, { ...p, userId: 3 },
+      { ...p, userId: 'local' }, { ...p, digitando: 'true' }, { ...p, digitando: 1 }]) enviar(invalido);
+    assert.equal(eventos.length, 0);
+    enviar(p); assert.deepEqual(eventos, [{ userId: 'outro', digitando: true, minha: false }]);
+    for (let i = 0; i < 100; i++) enviar(p);
+    assert.equal(eventos.length, 1);
+    enviar({ ...p, digitando: false }); assert.equal(eventos.at(-1).digitando, false);
+    enviar(p); assert.equal(eventos.length, 2, 'true rápido depois de false também é bloqueado');
+    t.advance(1500); enviar(p); assert.equal(eventos.length, 3);
+    delete c.state.outro; c.fire('presence', 'leave'); enviar(p); assert.equal(eventos.length, 3);
+    c.state.outro = [member(2)]; c.fire('presence', 'join'); enviar(p);
+    assert.equal(eventos.length, 4, 'reentrada começa sem estado herdado');
+    await t.R.entrar('rua'); const n = eventos.length; enviar(p);
+    assert.equal(eventos.length, n, 'callback antigo não vaza para sala nova');
+    t.R.sair();
+  }
   // ChatSala consome a sala real e os mesmos joins do Presence, inclusive o meu.
   {
     const t = setup({ ping: async () => ({ polo: 'polo-x' }) }), eventos = [], mensagens = [];
-    vm.runInNewContext(fs.readFileSync('assets/js/chat-sala.js', 'utf8'), { window: { DL: t.DL }, console });
+    vm.runInNewContext(fs.readFileSync('assets/js/chat-sala.js', 'utf8'), { window: { DL: t.DL }, console, setTimeout, clearTimeout });
     const chat = t.DL.ChatSala;
     chat.on('sala', (p) => eventos.push(p.sala)); chat.on('mensagem', (m) => mensagens.push(m));
     await t.R.entrar('aeroporto'); await new Promise(setImmediate);
@@ -282,8 +338,15 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
     assert.equal(mensagens.length, 2, 'sync repetido não duplica avisos de entrada');
     assert(mensagens.every((m) => m.tipo === 'sistema' && m.sala === chat.sala()));
     assert(mensagens.some((m) => m.userId === 'local' && m.minha));
+    const digitando = []; chat.on('digitando', (p) => digitando.push({ ...p }));
+    chat.digitando(true);
+    c.fire('broadcast', 'digitando', { payload: { userId: 'outro', digitando: true } });
+    assert.equal(digitando.length, 2); assert(digitando[0].minha); assert(!digitando[1].minha);
+    delete c.state.outro; c.fire('presence', 'leave');
+    assert.equal(digitando.at(-1).digitando, false, 'Presence limpa estado remoto no ChatSala real');
     await t.R.entrar('rua'); await new Promise(setImmediate);
     assert.equal(chat.sala(), 'polo-x:rua'); assert.equal(t.removed(), 2, 'remove canais Presence e chat antigos');
+    assert.equal(digitando.at(-1).digitando, false); assert(digitando.at(-1).minha);
     t.R.sair();
     assert.equal(chat.sala(), null);
     assert.deepEqual(eventos, ['polo-x:aeroporto', null, 'polo-x:rua', null]);

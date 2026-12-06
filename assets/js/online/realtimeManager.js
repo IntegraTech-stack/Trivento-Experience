@@ -14,6 +14,9 @@
   let members = new Map(), host = null, timer = null, ready = false;
   let lastPos = null, lastSent = -Infinity;
   let retrack = null;
+  let localDigitando = false, digitandoEnviado = false, ultimoDigitando = -Infinity;
+  const digitacoesRecebidas = new Map();
+  const INTERVALO_DIGITANDO = 1500;
   const skinValida = (id) => DL.Avatar && DL.Avatar.lista().some((s) => s.id === id) ? id : 'player';
   const idOK = (v) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(v);
   const timeOK = (v) => Number.isSafeInteger(v) && v >= 0;
@@ -51,7 +54,10 @@
     const previous = members;
     members = next;
     elect();
-    for (const [id, p] of previous) if (!next.has(id)) emit('saiu', Object.assign({}, p));
+    for (const [id, p] of previous) if (!next.has(id)) {
+      digitacoesRecebidas.delete(id);
+      emit('saiu', Object.assign({}, p));
+    }
     for (const [id, p] of next) if (!previous.has(id)) emit('entrou', Object.assign({}, p, { minha: id === userId }));
     for (const [id, p] of next) {
       const old = previous.get(id);
@@ -62,7 +68,26 @@
     if (!channel || !ready) return;
     try { Promise.resolve(channel.send({ type: 'broadcast', event, payload })).catch(() => {}); } catch (_) { /* offline */ }
   }
+  function publicarDigitando(valor) {
+    if (typeof valor !== 'boolean' || !channel || !userId) return;
+    if (localDigitando !== valor) {
+      localDigitando = valor;
+      emit('digitando', { userId, digitando: valor, minha: true });
+    }
+    if (!ready) return;
+    const agora = Date.now();
+    if (valor && agora - ultimoDigitando >= INTERVALO_DIGITANDO) {
+      send('digitando', { userId, digitando: true });
+      ultimoDigitando = agora; digitandoEnviado = true;
+    } else if (!valor && digitandoEnviado) {
+      // Parar é imediato; alternar true/false não contorna o limite dos true.
+      send('digitando', { userId, digitando: false }); digitandoEnviado = false;
+    }
+  }
   function sair() {
+    publicarDigitando(false); // best-effort no canal antigo, antes de removê-lo
+    localDigitando = digitandoEnviado = false; ultimoDigitando = -Infinity;
+    digitacoesRecebidas.clear();
     generation++;
     clearInterval(timer); timer = null;
     const old = channel, oldClient = client;
@@ -107,6 +132,19 @@
         const p = position(payload);
         if (p && p.id !== userId && members.has(p.id)) emit('pos', p);
       });
+      c.on('broadcast', { event: 'digitando' }, (pacote) => {
+        if (!active() || !ready) return;
+        const p = pacote && pacote.payload;
+        if (!p || !idOK(p.userId) || typeof p.digitando !== 'boolean' ||
+            p.userId === userId || !members.has(p.userId)) return;
+        const anterior = digitacoesRecebidas.get(p.userId);
+        const agora = Date.now();
+        if (p.digitando && anterior && agora - anterior.ultimo < INTERVALO_DIGITANDO) return;
+        if (!p.digitando && (!anterior || !anterior.digitando)) return;
+        digitacoesRecebidas.set(p.userId, { digitando: p.digitando,
+          ultimo: p.digitando ? agora : anterior.ultimo });
+        emit('digitando', { userId: p.userId, digitando: p.digitando, minha: false });
+      });
       c.on('broadcast', { event: 'estado' }, ({ payload: p }) => {
         if (!active() || !p || p.id !== host || !timeOK(p.t) || !Array.isArray(p.jogadores) ||
             p.jogadores.length > 1000 || !p.jogadores.every((id) => idOK(id) && members.has(id))) return;
@@ -118,6 +156,8 @@
         if (ready) {
           retrack();
           lastPos = null; lastSent = -Infinity;
+          ultimoDigitando = -Infinity; digitandoEnviado = false;
+          if (localDigitando) publicarDigitando(true);
         }
       });
       timer = setInterval(() => {
@@ -130,6 +170,7 @@
   }
   Online.Realtime = {
     entrar, sair, permitido,
+    publicarDigitando,
     sala: () => salaAtual, // sem o prefixo de transporte "venti:"
     atualizarAvatar() { if (retrack) retrack(); },
     souAutoridade: () => !!userId && host === userId,

@@ -22,6 +22,26 @@
   let atual = null, versao = 0, assinatura = null, ordemSistema = 0;
   let historicoLido = false;
   let conhecidas = new Map(), entregues = new Set(), apagadas = new Set();
+  const digitacoes = new Map();
+  function encerraDigitacao(userId) {
+    const estado = digitacoes.get(userId);
+    if (!estado) return;
+    clearTimeout(estado.timer);
+    digitacoes.delete(userId);
+    emit('digitando', { userId, digitando: false, minha: estado.minha });
+  }
+  function recebeDigitacao(p) {
+    if (!atual || !p || typeof p.userId !== 'string' || typeof p.digitando !== 'boolean' || typeof p.minha !== 'boolean') return;
+    if (!p.digitando) { encerraDigitacao(p.userId); return; }
+    const anterior = digitacoes.get(p.userId);
+    if (anterior) clearTimeout(anterior.timer);
+    const estado = { minha: p.minha, timer: null };
+    digitacoes.set(p.userId, estado);
+    if (!p.minha) estado.timer = setTimeout(() => {
+      if (digitacoes.get(p.userId) === estado) encerraDigitacao(p.userId);
+    }, 4000);
+    if (!anterior) emit('digitando', { userId: p.userId, digitando: true, minha: p.minha });
+  }
   const salaValida = (v) => typeof v === 'string' &&
     /^[^:\u0000-\u001f\u007f]{1,128}:(aeroporto|faculdade|rua|lago|datalab)$/.test(v) &&
     v.split(':')[0].trim() === v.split(':')[0] && !!v.split(':')[0].trim();
@@ -52,7 +72,11 @@
   function lembra(m, nova) {
     if (!m || apagadas.has(m.id)) return;
     conhecidas.set(m.id, m);
-    if (nova && !entregues.has(m.id)) { entregues.add(m.id); emit('mensagem', m); }
+    if (nova && !entregues.has(m.id)) {
+      if (m.minha && R && R.publicarDigitando) R.publicarDigitando(false);
+      encerraDigitacao(m.userId);
+      entregues.add(m.id); emit('mensagem', m);
+    }
     else if (!nova) entregues.add(m.id); // histórico não reaparece em balões via um INSERT atrasado
     limita(conhecidas, 500); limita(entregues, 1000);
   }
@@ -117,6 +141,7 @@
   function troca(sala) {
     const proxima = salaValida(sala) ? sala : null;
     if (proxima === atual) return;
+    for (const id of Array.from(digitacoes.keys())) encerraDigitacao(id);
     versao++;
     desliga();
     atual = proxima;
@@ -128,6 +153,9 @@
 
   DL.ChatSala = {
     LIMITE,
+    digitando(valor) {
+      if (atual && typeof valor === 'boolean' && R && R.publicarDigitando) R.publicarDigitando(valor);
+    },
     sala: () => atual,
     async historico() {
       const sala = atual, token = versao;
@@ -147,22 +175,24 @@
       if (token !== versao) return { ok: false, erro: 'A sala mudou. Envie novamente na sala atual.' };
       try {
         const { data, error } = await s.client.rpc('enviar_mensagem_sala', { p_sala: sala, p_texto: t });
-        if (error) return falha();
+        if (error) { console.warn('[ChatSala] envio falhou:', error.code || '', error.message); return falha(); }
         if (!data || !data.ok) return { ok: false, erro: ERROS[data && data.motivo] || 'Mensagem recusada.' };
         const m = msg(data.msg, s, sala);
         if (!m) return falha();
         if (token === versao) lembra(m, true); // RPC e INSERT ao vivo entregam a minha só uma vez
         return { ok: true, msg: m };
-      } catch (_) { return falha(); }
+      } catch (e) { console.warn('[ChatSala] envio falhou:', e && e.message); return falha(); }
     },
     on(evento, fn) {
-      if (!['mensagem', 'sala', 'apagada'].includes(evento) || typeof fn !== 'function') return () => {};
+      if (!['mensagem', 'sala', 'apagada', 'digitando'].includes(evento) || typeof fn !== 'function') return () => {};
       if (!listeners.has(evento)) listeners.set(evento, new Set());
       listeners.get(evento).add(fn);
       return () => listeners.get(evento).delete(fn);
     },
   };
   if (R) {
+    R.on('digitando', recebeDigitacao);
+    R.on('saiu', (p) => encerraDigitacao(p.id));
     R.on('sala', (p) => troca(p.sala));
     R.on('entrou', (p) => {
       if (!atual || p.papel === 'polo') return;

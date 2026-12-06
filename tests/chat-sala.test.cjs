@@ -16,6 +16,8 @@ const linha = (id = 'm1', extra = {}) => ({ id, sala, user_id: 'outro', nickname
 function setup({ inicial = sala, offline = false, pronto, auth = false } = {}) {
   const handlers = {}, canais = [], removidos = [], leituras = [], rpcs = [], avisos = [];
   let atual = inicial;
+  let agora = 0, proximoTimer = 0;
+  const timers = new Map(), digitandoEnvios = [];
   const f = { rows: [], erroSelect: false, erroRpc: false, motivo: null, esperaSelect: null, esperaRpc: null, userId: 'eu' };
   const client = {
     from(tabela) {
@@ -48,18 +50,28 @@ function setup({ inicial = sala, offline = false, pronto, auth = false } = {}) {
     removeChannel(c) { removidos.push(c); return Promise.resolve(); },
   };
   if (auth) client.auth = { getSession: async () => ({ data: { session: f.userId ? { user: { id: f.userId } } : null } }) };
-  const R = { sala: () => atual, on(evento, fn) { (handlers[evento] ||= []).push(fn); return () => {}; } };
+  const R = { sala: () => atual, on(evento, fn) { (handlers[evento] ||= []).push(fn); return () => {}; },
+    publicarDigitando(valor) {
+      digitandoEnvios.push(valor);
+      for (const fn of handlers.digitando || []) fn({ userId: f.userId, digitando: valor, minha: true });
+    } };
   const DL = { Supa: { pronto: pronto || Promise.resolve(offline ? null : { client, user: { id: 'eu' } }) },
     Online: { Realtime: R }, Avatar: { lista: () => [{ id: 'player' }, { id: 'marina' }] } };
-  vm.runInNewContext(src('assets/js/chat-sala.js'), { window: { DL }, console: { warn: (...p) => avisos.push(p) } });
+  vm.runInNewContext(src('assets/js/chat-sala.js'), { window: { DL }, console: { warn: (...p) => avisos.push(p) },
+    setTimeout(fn, ms) { const id = ++proximoTimer; timers.set(id, { fn, ate: agora + ms }); return id; },
+    clearTimeout(id) { timers.delete(id); } });
   return Object.assign(f, { DL, S: DL.ChatSala, client, canais, removidos, leituras, rpcs,
+    digitandoEnvios, timers,
+    advance(ms) { agora += ms; for (const [id, t] of Array.from(timers)) if (t.ate <= agora) { timers.delete(id); t.fn(); } },
+    digitacao(p) { for (const fn of handlers.digitando || []) fn(p); },
+    sai(p) { for (const fn of handlers.saiu || []) fn(p); },
     troca(nova) { atual = nova; for (const fn of handlers.sala || []) fn({ sala: nova }); },
     entra(p) { for (const fn of handlers.entrou || []) fn(p); } });
 }
 
 test('contrato, sala e fallback offline sem dependências de UI', async () => {
   const f = setup({ offline: true, inicial: null });
-  assert.deepEqual(Object.keys(f.S).sort(), ['LIMITE', 'enviar', 'historico', 'on', 'sala']);
+  assert.deepEqual(Object.keys(f.S).sort(), ['LIMITE', 'digitando', 'enviar', 'historico', 'on', 'sala']);
   assert.equal(f.S.LIMITE, 150); assert.equal(f.S.sala(), null);
   assert.equal((await f.S.historico()).length, 0);
   assert.match((await f.S.enviar('oi')).erro, /mapa online/);
@@ -220,4 +232,65 @@ test('SQL: acesso só pela RPC, identidade do servidor, filtros e proteção con
   assert.match(sql, /p_sala, uid, meu_nick, minha_skin, t, 'chat', agora/);
   assert.match(sql, /alter publication supabase_realtime add table public.mensagens_sala/i);
   assert.doesNotMatch(src('assets/js/chat-sala.js'), /innerHTML/);
+});
+
+test('digitando local: síncrono, idempotente para a UI, boolean estrito e sem banco', () => {
+  const f = setup(), eventos = [];
+  const off = f.S.on('digitando', (p) => eventos.push(JSON.parse(JSON.stringify(p))));
+  assert.equal(f.S.digitando(true), undefined);
+  f.S.digitando(true);
+  assert.deepEqual(eventos, [{ userId: 'eu', digitando: true, minha: true }]);
+  assert.equal(f.timers.size, 0, 'expiração local fica com o debounce da interface');
+  for (const invalido of [null, 'true', 1, {}, undefined]) f.S.digitando(invalido);
+  assert.equal(f.digitandoEnvios.length, 2);
+  f.S.digitando(false); f.S.digitando(false);
+  assert.deepEqual(eventos.at(-1), { userId: 'eu', digitando: false, minha: true });
+  assert.equal(eventos.length, 2); assert.equal(f.rpcs.length, 0); assert.equal(f.leituras.length, 0);
+  off(); f.S.digitando(true); assert.equal(eventos.length, 2);
+  f.troca(null); const antes = f.digitandoEnvios.length;
+  f.S.digitando(true); assert.equal(f.digitandoEnvios.length, antes);
+});
+
+test('digitação remota expira em 4s, keep-alive renova sem evento repetido', () => {
+  const f = setup(), eventos = [];
+  f.S.on('digitando', (p) => eventos.push({ ...p }));
+  const p = { userId: 'outro', digitando: true, minha: false };
+  f.digitacao(p); f.advance(1500); f.digitacao(p); f.advance(3999);
+  assert.equal(eventos.length, 1); assert.equal(f.timers.size, 1);
+  f.advance(1);
+  assert.equal(eventos.length, 2); assert.equal(eventos[1].digitando, false);
+  assert.equal(eventos[1].minha, false); assert.equal(f.timers.size, 0);
+  f.digitacao({ ...p, digitando: false }); assert.equal(eventos.length, 2);
+});
+
+test('mensagem real, saída do Presence e troca de sala limpam digitação e timers', async () => {
+  const f = setup(), eventos = [];
+  await tick(); const c = f.canais[0];
+  f.S.on('digitando', (p) => eventos.push({ ...p }));
+  const p = { userId: 'outro', digitando: true, minha: false };
+  f.digitacao(p); c.fire('INSERT', { new: linha() });
+  assert.equal(eventos.at(-1).digitando, false); assert.equal(f.timers.size, 0);
+  f.digitacao(p); f.sai({ id: 'outro' });
+  assert.equal(eventos.at(-1).digitando, false); assert.equal(f.timers.size, 0);
+  f.digitacao(p); f.S.digitando(true); f.troca('global:rua');
+  assert.equal(eventos.at(-1).digitando, false); assert.equal(f.timers.size, 0);
+  assert(eventos.slice(-2).every((p) => p.digitando === false));
+  const n = eventos.length; f.advance(10000); assert.equal(eventos.length, n);
+  f.troca(sala); f.S.digitando(true);
+  await f.S.enviar('oi');
+  assert.equal(eventos.at(-1).digitando, false); assert.equal(eventos.at(-1).minha, true);
+  assert.equal(f.digitandoEnvios.at(-1), false, 'mensagem minha também publica parada');
+});
+
+test('histórico e avisos sistema não apagam digitação nova; payload inválido não cria timers', async () => {
+  const f = setup(), eventos = [];
+  f.S.on('digitando', (p) => eventos.push(p));
+  for (const p of [null, {}, { userId: 3, digitando: true, minha: false },
+    { userId: 'outro', digitando: 1, minha: false }, { userId: 'outro', digitando: true }]) f.digitacao(p);
+  assert.equal(eventos.length, 0); assert.equal(f.timers.size, 0);
+  f.digitacao({ userId: 'outro', digitando: true, minha: false });
+  f.rows = [linha()]; await f.S.historico();
+  f.entra({ id: 'outro', apelido: 'Outro' });
+  assert.equal(eventos.length, 1);
+  f.troca(null); assert.equal(f.timers.size, 0);
 });

@@ -35,6 +35,7 @@
   let salaAtual = null;
   let seqSala = 0;
   let erroTimer = 0;
+  let digitandoTimer = 0;
   let rafId = 0;
   let meuUserId = null;
 
@@ -63,6 +64,13 @@
     contEl.classList.toggle('is-near', len >= lim - 20);
   }
 
+  function notificarDigitando(ativo) {
+    clearTimeout(digitandoTimer);
+    digitandoTimer = 0;
+    if (DL.ChatSala && typeof DL.ChatSala.digitando === 'function') {
+      DL.ChatSala.digitando(!!ativo);
+    }
+  }
   function mostrarErro(msg) {
     if (!erroEl) return;
     clearTimeout(erroTimer);
@@ -194,10 +202,64 @@
     if (item.el && item.el.parentNode) item.el.remove();
     const idx = grupo.items.indexOf(item);
     if (idx >= 0) grupo.items.splice(idx, 1);
-    if (!grupo.items.length) {
+    if (!grupo.items.length && !grupo.typingEl) {
       if (grupo.wrap && grupo.wrap.parentNode) grupo.wrap.remove();
       baloesPorUsuario.delete(grupo.userId);
     }
+  }
+
+  function removerDigitando(userId) {
+    const uid = String(userId || '');
+    const grupo = baloesPorUsuario.get(uid);
+    if (!grupo || !grupo.typingEl) return;
+    if (grupo.typingEl.parentNode) grupo.typingEl.remove();
+    grupo.typingEl = null;
+    if (!grupo.items.length) {
+      if (grupo.wrap && grupo.wrap.parentNode) grupo.wrap.remove();
+      baloesPorUsuario.delete(uid);
+    }
+  }
+
+  function aoMudarDigitando(ev) {
+    if (!baloesRoot || !ev || !salaAtual) return;
+    const uid = String(ev.userId || (ev.minha ? 'local' : ''));
+    if (!uid) return;
+    if (!ev.digitando) {
+      removerDigitando(uid);
+      return;
+    }
+
+    let grupo = baloesPorUsuario.get(uid);
+    if (!grupo) {
+      const wrap = document.createElement('div');
+      wrap.className = 'chat-baloes__ator';
+      baloesRoot.appendChild(wrap);
+      grupo = { userId: uid, minha: !!ev.minha, wrap, items: [], typingEl: null };
+      baloesPorUsuario.set(uid, grupo);
+    } else if (ev.minha) {
+      grupo.minha = true;
+    }
+
+    if (!grupo.typingEl) {
+      const mini = document.createElement('div');
+      mini.className = 'chat-balao-digitando';
+      for (let i = 0; i < 3; i++) {
+        const dot = document.createElement('span');
+        dot.className = 'chat-balao-digitando__dot';
+        mini.appendChild(dot);
+      }
+      grupo.wrap.appendChild(mini);
+      grupo.typingEl = mini;
+    }
+
+    const pos = obterPosicaoAtor(uid, grupo.minha);
+    if (pos) {
+      grupo.wrap.style.visibility = 'visible';
+      grupo.wrap.style.transform = 'translate3d(' + pos.x + 'px,' + pos.y + 'px,0)';
+    } else {
+      grupo.wrap.style.visibility = 'hidden';
+    }
+    iniciarLoopBaloes();
   }
 
   function limparBaloes() {
@@ -287,7 +349,7 @@
       const wrap = document.createElement('div');
       wrap.className = 'chat-baloes__ator';
       baloesRoot.appendChild(wrap);
-      grupo = { userId: uid, minha: !!msg.minha, wrap, items: [] };
+      grupo = { userId: uid, minha: !!msg.minha, wrap, items: [], typingEl: null };
       baloesPorUsuario.set(uid, grupo);
     } else if (msg.minha) {
       grupo.minha = true;
@@ -321,7 +383,11 @@
 
     balao.appendChild(avatar);
     balao.appendChild(corpo);
-    grupo.wrap.appendChild(balao);
+    if (grupo.typingEl && grupo.typingEl.parentNode === grupo.wrap) {
+      grupo.wrap.insertBefore(balao, grupo.typingEl);
+    } else {
+      grupo.wrap.appendChild(balao);
+    }
 
     const item = {
       id: msg.id ? String(msg.id) : null,
@@ -346,6 +412,7 @@
     const texto = input.value.trim();
     if (!texto) return;
 
+    notificarDigitando(false);
     enviando = true;
     if (enviarBtn) enviarBtn.disabled = true;
     mostrarErro('');
@@ -372,6 +439,8 @@
     seqSala++;
     const token = seqSala;
 
+    clearTimeout(digitandoTimer);
+    digitandoTimer = 0;
     limparBaloes();
     limparLista();
     mostrarErro('');
@@ -409,6 +478,7 @@
       atualizarBadge();
     }
     if (msg.tipo === 'chat') {
+      if (msg.userId || msg.minha) removerDigitando(msg.userId || 'local');
       criarBalaoHabbo(msg);
     }
   }
@@ -472,9 +542,18 @@
 
     input.addEventListener('blur', () => {
       document.body.classList.remove('chat-typing');
+      notificarDigitando(false);
     });
 
-    input.addEventListener('input', atualizarContador);
+    input.addEventListener('input', () => {
+      atualizarContador();
+      if (input.value.trim().length > 0) {
+        notificarDigitando(true);
+        digitandoTimer = setTimeout(() => notificarDigitando(false), 2000);
+      } else {
+        notificarDigitando(false);
+      }
+    });
 
     input.addEventListener('keydown', (ev) => {
       ev.stopPropagation();
@@ -516,6 +595,7 @@
     if (typeof DL.ChatSala.on === 'function') {
       DL.ChatSala.on('sala', (ev) => aoMudarSala(ev && ev.sala));
       DL.ChatSala.on('mensagem', aoReceberMensagem);
+      DL.ChatSala.on('digitando', aoMudarDigitando);
       DL.ChatSala.on('apagada', (ev) => removerMensagemPorId(ev && ev.id));
     }
 
