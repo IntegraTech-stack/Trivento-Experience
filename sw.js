@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-06-trivento-sunset-1';
+const RELEASE = '2026-12-06-trivento-sunset-vet-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -56,6 +56,7 @@ const PRECACHE = [
     "/assets/img/icons/icon-192.png",
     "/assets/img/icons/icon-512.png",
     "/assets/img/icons/icon-maskable-512.png",
+    "/assets/css/vet.css",
     "/assets/img/datalab-landing.png",
     "/assets/img/qr-venti-experience.svg",
     "/assets/js/api/supabase.js",
@@ -144,6 +145,11 @@ const PRECACHE = [
     "/assets/css/datalab-codigo.css",
     "/assets/css/datalab-netlab.css",
     "/assets/js/minigames/datalab-netlab.js",
+    "/assets/js/minigames/vet-casos.js",
+    "/assets/js/minigames/vet-logica.js",
+    "/assets/js/minigames/vet.js",
+    "/assets/js/minigames/vet-pequenos.js",
+    "/assets/js/minigames/vet-grandes.js",
     "/assets/js/ui/login.js",
     "/assets/js/ui/menu.js",
     "/assets/js/ui/monitor.js",

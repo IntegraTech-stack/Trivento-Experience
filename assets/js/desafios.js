@@ -36,7 +36,7 @@
      Minigames feitos na base DL.Minigame (ui/minigame.js) ou na base de engenharia (DL.MiniEng, minigames/comum.js)
      já fazem o passo 3 sozinhos. O teste tests/minigames-ranking.test.cjs falha se faltar o passo 1 ou 2.
    Regra: os minigames de um mesmo curso somam no máximo 300 pontos no ranking geral (soma máxima do ranking hoje:
-   3.300 = contas 2.700 + Agronomia 300 + Engenharias 300). A bolsa é calculada só no banco e usa outra conta
+   3.600 = contas 2.700 + Agronomia 300 + Engenharias 300 + Medicina Veterinária 300). A bolsa é calculada só no banco e usa outra conta
    (contas + a primeira partida de minigame, congelada); o teste tests/minigames-ranking.test.cjs trava o máximo dela.
 
    Bolsa: NÃO existe nada de bolsa no navegador (é surpresa). A faixa de cada jogador é calculada no
@@ -73,6 +73,9 @@
     eng_ponte: { curso: 'engenharias', pontos: 100, tipo: 'minigame', duracao: 3, brutoMax: 9 },
     eng_cidade: { curso: 'engenharias', pontos: 100, tipo: 'minigame', duracao: 3, brutoMax: 9 },
     eng_engrenagens: { curso: 'engenharias', pontos: 100, tipo: 'minigame', duracao: 3, brutoMax: 9 },
+    // medicina veterinária (Sala 5, minigames/vet.js): um modo por linha, bruto = pontuação da partida (até 1.000)
+    vet_pequenos: { curso: 'medvet', pontos: 150, tipo: 'minigame', duracao: 20, brutoMax: 1000 },
+    vet_grandes: { curso: 'medvet', pontos: 150, tipo: 'minigame', duracao: 20, brutoMax: 1000 },
     // contas
     integral: { curso: 'engenharias', pontos: 200 },
     algebra: { curso: 'engenharias', pontos: 200 },

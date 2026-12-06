@@ -1517,6 +1517,25 @@
     granitoEm(g, sc, x0 + 1, y0 + 1, x1 - 1, y1 - 1, Z - 2, Z);
     return caixaTela(x0, y0, x1, y1, 0, Z);
   }
+  // mesa cirúrgica (minigame de Medicina Veterinária): tampo inox sobre coluna, campo verde e um cãozinho de pelúcia
+  function desenharMesaCirurgicaVet(g, sc, e) {
+    const K = DL.isoKit, x0 = e.px + 2, x1 = e.px + e.tw * T - 2, y0 = e.py + 2, y1 = e.py + e.th * T - 2, Z = 20;
+    const inox = { s: '#8e989d', e: '#737c81', t: '#c9d0d3' };
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    K.isoT(g, sc);
+    K.box(g, cx - 6, cy - 3, cx + 6, cy + 3, 0, 2, { s: '#4c5559', e: '#3c4447', t: '#5f686c' });
+    K.box(g, cx - 2, cy - 2, cx + 2, cy + 2, 2, Z - 2, inox);
+    K.box(g, x0, y0, x1, y1, Z - 2, Z, inox);
+    K.box(g, x0 + 3, y0 + 1, x1 - 3, y1 - 1, Z, Z + 0.6, { s: '#24715c', e: '#1d5a4a', t: '#2d8a6f' });
+    // paciente (pelúcia) sobre o campo
+    K.box(g, cx - 7, cy - 3, cx + 5, cy + 3, Z + 0.6, Z + 4, { s: '#8c5d31', e: '#714a26', t: '#b07a45' });
+    K.box(g, cx + 5, cy - 2.5, cx + 10, cy + 2.5, Z + 1, Z + 6, { s: '#8c5d31', e: '#714a26', t: '#c08a55' });
+    K.box(g, cx - 1, cy - 1, cx + 2, cy + 1, Z + 4, Z + 4.3, '#f0c9b0');
+    // foco cirúrgico
+    K.line(g, [x1 - 4, y0 + 2, Z], [x1 - 4, y0 + 2, Z + 26], '#9aa3a7', 1.5);
+    K.box(g, cx - 4, cy - 4, cx + 4, cy + 4, Z + 24, Z + 26, { s: '#c7ced1', e: '#aab2b6', t: '#fffbe0' });
+    return caixaTela(x0, y0, x1, y1, 0, Z + 28);
+  }
   function desenharModeloVet(g, sc, e) {
     const K = DL.isoKit, x = e.px + 8, y = e.py + 8, Z = 26;
     const bone = { s: '#b8aa91', e: '#9e9078', t: '#f1e6d0' };
@@ -2070,6 +2089,13 @@
     // desafios de Medicina Veterinária: ao lado dos modelos, na metade direita das bancadas A e C
     out.push(folhaDesafio('VET-BANCADA-A', 'vet_dose', bancadas[0].tx + 1.3, 3.55, 26));
     out.push(folhaDesafio('VET-BANCADA-C', 'vet_hidratacao', bancadas[2].tx + 1.3, 3.55, 26));
+    // minigame "Clínica Veterinária" (minigames/vet.js): mesa cirúrgica no espaço livre perto da porta
+    const mgVet = DL.Minigames && DL.Minigames.vet_pequenos;
+    out.push(Object.assign({
+      id: 'VET-MESA-CIRURGICA', kind: 'minigame', minigameId: 'vet_pequenos', tx: 12, ty: 7, tw: 3, th: 1, solid: true,
+      drawIso: desenharMesaCirurgicaVet, isoH: 30,
+    }, ver('Jogar · ' + (mgVet ? mgVet.titulo : 'Clínica Veterinária'), 'Minigame de Medicina Veterinária: cirurgia em pequenos animais ou odontologia equina.'),
+    ponto(13.5 * T, 7 * T + 8)));
     out.push(Object.assign({
       id: 'VET-ARMARIO', kind: 'armario-vet', tx: 16, ty: 1, th: 5, solid: true,
       drawIso: desenharArmario, isoH: 26,

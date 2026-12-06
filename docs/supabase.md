@@ -59,11 +59,13 @@ Migration: `supabase/migrations/20261205010000_desafios_ranking.sql`. Front: `as
 2. A mesma linha em `public.desafios`, numa **migration nova** (versão diferente de todas as outras).
 3. No jogo: `DL.Desafios.iniciarMinigame(id)` no começo e `DL.Desafios.registrarMinigame(id, bruto, partida, tempo)` no fim. Vale o recorde (só a diferença soma). Quem usa a base `DL.Minigame` (`ui/minigame.js`) ou a base de engenharia `DL.MiniEng` (`minigames/comum.js`, desafio `eng_<id>`, bruto = total de estrelas) já faz isso sozinho.
 
-Regra de pontos: os minigames de um curso somam no máximo 300 no ranking geral (ranking até **3.300**: contas 2.700 + Agronomia 300 + Engenharias 3 × 100). Para a bolsa só conta a primeira partida de minigame (nota máxima de bolsa **3.000**); as faixas são absolutas, revise `bolsa_faixas` se esse máximo mudar.
+Regra de pontos: os minigames de um curso somam no máximo 300 no ranking geral (ranking até **3.600**: contas 2.700 + Agronomia 300 + Engenharias 3 × 100 + Medicina Veterinária 2 × 150). Para a bolsa só conta a primeira partida de minigame (nota máxima de bolsa **3.000**); as faixas são absolutas, revise `bolsa_faixas` se esse máximo mudar.
 
 `node tests/minigames-ranking.test.cjs` falha se um minigame do código não estiver no CATALOGO ou numa migration, se os números divergirem, se duas migrations tiverem a mesma versão ou se a nota máxima de bolsa mudar sem atualizar o teste.
 
-Testes: `node tests/desafios.test.cjs`, `node tests/perfil.test.cjs`, `node tests/agro-drone.test.cjs`, `node tests/minigames-ranking.test.cjs`.
+Medicina Veterinária (Sala 5, "Clínica Veterinária"): dois modos, `vet_pequenos` (cirurgia) e `vet_grandes` (odontologia equina), cada um com o seu ranking em `ranking_minigames`. O ranking geral da Veterinária (recorde em Pequenos + recorde em Grandes, desempate pela soma dos tempos) é montado no navegador a partir dessas duas listas. Casos clínicos e textos para o professor revisar: `assets/js/minigames/vet-casos.js`.
+
+Testes: `node tests/desafios.test.cjs`, `node tests/perfil.test.cjs`, `node tests/agro-drone.test.cjs`, `node tests/vet.test.cjs`, `node tests/minigames-ranking.test.cjs`.
 
 ## Chat global (app do celular)
 
