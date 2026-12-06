@@ -35,14 +35,14 @@
   // pelo menos o tempo da boca dela (17 letras/s) e com folga para ler; os planos de levantar, do corredor e da
   // porta mais curtos (a caminhada continua no mesmo passo, PASSO_S)
   const FALAS = [
-    { t: [0.8, 4.6], txt: () => 'Boa tarde! Bem-vindos ao voo ' + VOO() + ' para Canaã dos Carajás.', pose: 'wave' },
-    { t: [4.8, 8.4], txt: () => 'Se faltar ar, as máscaras de oxigênio caem sozinhas.', pose: 'talk', mostra: 'mascara' },
-    { t: [8.6, 13.0], txt: () => 'Se faltar Wi-Fi: mantenha a calma, desligue o roteador e ligue de novo.', pose: 'talk', mostra: 'roteador' },
-    { t: [13.4, 17.2], txt: () => 'O comandante quer conhecer você! Vem comigo até a cabine.', pose: 'wave', close: true },
+    { t: [0.8, 3.6], txt: () => 'Bem-vindos ao voo ' + VOO() + ' para Canaã!', pose: 'wave' },
+    { t: [3.8, 6.6], txt: () => 'Faltou ar? As máscaras caem sozinhas.', pose: 'talk', mostra: 'mascara' },
+    { t: [6.8, 10.2], txt: () => 'Faltou Wi-Fi? Desliga e liga o roteador.', pose: 'talk', mostra: 'roteador' },
+    { t: [10.6, 13.6], txt: () => 'O comandante quer te conhecer. Vem comigo!', pose: 'wave', close: true },
   ];
   // anda: o jogador levanta (levanta) e os dois seguem pelo corredor até a cabine de comando (para a direita)
   // c1..c4: o começo de cada plano da cutscene (1 o close, 2 levantando, 3 o corredor, 4 a porta); fim: vai para o cockpit
-  const TL = { cinto: 0.9, legenda: [0.3, 3.0], c1: 13.2, c2: 17.4, levanta: [17.6, 18.1], c3: 18.5, anda: 18.6, c4: 20.8, fim: 23.5 };
+  const TL = { cinto: 0.9, legenda: [0.3, 3.0], c1: 10.4, c2: 13.8, levanta: [14.0, 14.5], c3: 14.9, anda: 15.0, c4: 17.2, fim: 19.9 };
   // a porta da cabine de comando (segundos desde o começo do plano 4): o braço aperta o painel, os 3 bipes, o bip
   // duplo de destravado, o som da porta e a porta deslizando
   const PORTA_T = { aperta: [0.25, 1.0], bip: 0.35, bipCada: 0.18, destrava: 0.95, som: 1.1, abre: [1.15, 2.0] };
