@@ -134,12 +134,15 @@ function criarDom() {
   return { byId, body, document: doc };
 }
 
-function montarChat({ salaInicial = 'global:aeroporto', historicoInicial = [], enviarResp = null } = {}) {
+function montarChat({ salaInicial = 'global:aeroporto', enviarResp = null, suportaApagada = true } = {}) {
   const dom = criarDom();
   const chatListeners = new Map();
   const rtListeners = new Map();
+  const winListeners = new Map();
   const enviadas = [];
   const digitandoCalls = [];
+  let historicoChamado = 0;
+  let unsubCount = 0;
   let salaAtual = salaInicial;
   let keysCleared = 0;
 
@@ -169,7 +172,7 @@ function montarChat({ salaInicial = 'global:aeroporto', historicoInicial = [], e
     ChatSala: {
       LIMITE: 150,
       sala: () => salaAtual,
-      historico: async () => historicoInicial,
+      historico: async () => { historicoChamado++; return []; },
       digitando: (ativo) => { digitandoCalls.push(!!ativo); },
       enviar: async (texto) => {
         enviadas.push(texto);
@@ -177,9 +180,10 @@ function montarChat({ salaInicial = 'global:aeroporto', historicoInicial = [], e
         return { ok: true, msg: { id: 'm-' + enviadas.length, sala: salaAtual, userId: 'u-local', nickname: 'Eu', skin: 'player', texto, tipo: 'chat', minha: true } };
       },
       on(ev, fn) {
+        if (!suportaApagada && ev === 'apagada') throw new Error('evento nao suportado');
         if (!chatListeners.has(ev)) chatListeners.set(ev, []);
         chatListeners.get(ev).push(fn);
-        return () => {};
+        return () => { unsubCount++; };
       },
     },
   };
@@ -188,7 +192,16 @@ function montarChat({ salaInicial = 'global:aeroporto', historicoInicial = [], e
     DL,
     innerWidth: 1280,
     innerHeight: 720,
-    addEventListener() {},
+    addEventListener(ev, fn) {
+      if (!winListeners.has(ev)) winListeners.set(ev, []);
+      winListeners.get(ev).push(fn);
+    },
+    removeEventListener(ev, fn) {
+      const arr = winListeners.get(ev);
+      if (!arr) return;
+      const idx = arr.indexOf(fn);
+      if (idx >= 0) arr.splice(idx, 1);
+    },
   };
 
   vm.runInNewContext(uiCodigo, {
@@ -206,10 +219,15 @@ function montarChat({ salaInicial = 'global:aeroporto', historicoInicial = [], e
     DL,
     enviadas,
     digitandoCalls,
+    getHistoricoChamado: () => historicoChamado,
+    getUnsubCount: () => unsubCount,
     getKeysCleared: () => keysCleared,
     emitChat(ev, payload) {
       if (ev === 'sala') salaAtual = payload && payload.sala;
       for (const fn of (chatListeners.get(ev) || [])) fn(payload);
+    },
+    emitWindow(ev) {
+      for (const fn of (winListeners.get(ev) || [])) fn({});
     },
   };
 }
@@ -222,19 +240,21 @@ async function testar(nome, fn) {
 }
 
 (async () => {
-  await testar('carrega historico ao entrar na sala, limita a 50 e escapa XSS via textContent', async () => {
-    const hist = [];
-    for (let i = 1; i <= 55; i++) {
-      hist.push({ id: 'h' + i, sala: 'global:aeroporto', userId: 'u2', nickname: 'Ana', skin: 'marina', texto: 'msg ' + i, tipo: 'chat', minha: false });
-    }
-    hist.push({ id: 'hxss', sala: 'global:aeroporto', userId: 'u2', nickname: '<img src=x>', skin: 'marina', texto: '<script>alert(1)</script>', tipo: 'chat', minha: false });
-
-    const env = montarChat({ historicoInicial: hist });
+  await testar('chat efemero comeca limpo, limita a 50 e escapa XSS via textContent', async () => {
+    const env = montarChat({ suportaApagada: false });
     await new Promise((r) => setTimeout(r, 10));
 
+    assert.strictEqual(env.getHistoricoChamado(), 0, 'nao consulta historico do servidor');
     const root = env.dom.byId.get('chatSala');
     const lista = env.dom.byId.get('chatSalaLista');
     assert.strictEqual(root.hidden, false);
+    assert.ok(env.dom.byId.get('chatSalaVazio').textContent.includes('somem quando você sai'));
+
+    for (let i = 1; i <= 55; i++) {
+      env.emitChat('mensagem', { id: 'h' + i, sala: 'global:aeroporto', userId: 'u2', nickname: 'Ana', skin: 'marina', texto: 'msg ' + i, tipo: 'chat', minha: false });
+    }
+    env.emitChat('mensagem', { id: 'hxss', sala: 'global:aeroporto', userId: 'u2', nickname: '<img src=x>', skin: 'marina', texto: '<script>alert(1)</script>', tipo: 'chat', minha: false });
+
     const linhas = lista.querySelectorAll('.chat-sala__linha');
     assert.strictEqual(linhas.length, 50, 'limita historico visual a 50 linhas');
     const ultima = linhas[linhas.length - 1];
@@ -242,16 +262,32 @@ async function testar(nome, fn) {
     assert.strictEqual(ultima.children[1].textContent, '<script>alert(1)</script>');
   });
 
-  await testar('troca de sala para null esconde chat e limpa mensagens', async () => {
-    const env = montarChat({
-      historicoInicial: [{ id: 'm1', sala: 'global:aeroporto', userId: 'u2', nickname: 'Beto', texto: 'oi', tipo: 'chat' }],
-    });
+  await testar('troca de sala, pagehide e desmontar limpam lista, baloes e desinscrevem listeners', async () => {
+    const env = montarChat();
     await new Promise((r) => setTimeout(r, 10));
+    env.emitChat('mensagem', { id: 'm1', sala: 'global:aeroporto', userId: 'u-remoto', nickname: 'Beto', texto: 'oi', tipo: 'chat' });
     assert.strictEqual(env.dom.byId.get('chatSala').hidden, false);
+    assert.strictEqual(env.dom.byId.get('chatSalaLista').querySelectorAll('.chat-sala__linha').length, 1);
+    assert.strictEqual(env.dom.byId.get('chatBaloes').children.length, 1);
 
+    // Troca de sala -> comeca limpo
+    env.emitChat('sala', { sala: 'global:faculdade' });
+    assert.strictEqual(env.dom.byId.get('chatSalaLista').querySelectorAll('.chat-sala__linha').length, 0);
+    assert.strictEqual(env.dom.byId.get('chatBaloes').children.length, 0);
+
+    // pagehide -> limpa lista e baloes
+    env.emitChat('mensagem', { id: 'm2', sala: 'global:faculdade', userId: 'u-remoto', nickname: 'Beto', texto: 'voltei', tipo: 'chat' });
+    env.emitWindow('pagehide');
+    assert.strictEqual(env.dom.byId.get('chatSalaLista').querySelectorAll('.chat-sala__linha').length, 0);
+    assert.strictEqual(env.dom.byId.get('chatBaloes').children.length, 0);
+
+    // Sair para mapa sem chat -> oculta
     env.emitChat('sala', { sala: null });
     assert.strictEqual(env.dom.byId.get('chatSala').hidden, true);
-    assert.strictEqual(env.dom.byId.get('chatSalaLista').querySelectorAll('.chat-sala__linha').length, 0);
+
+    // Desmontar -> desinscreve todos os listeners
+    env.DL.ChatSalaUI.desmontar();
+    assert.ok(env.getUnsubCount() >= 4);
   });
 
   await testar('mensagem de sistema e baloes estilo Habbo para local e remoto + apagada', async () => {

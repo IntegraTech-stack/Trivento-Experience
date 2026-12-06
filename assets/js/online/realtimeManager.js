@@ -11,6 +11,7 @@
     (mapaId === 'aeroporto' || !(DL.Menu && DL.Menu.aberto));
   let generation = 0, channel = null, client = null, userId = null;
   let salaAtual = null;
+  let removendo = null;
   let members = new Map(), host = null, timer = null, ready = false;
   let lastPos = null, lastSent = -Infinity;
   let retrack = null;
@@ -21,6 +22,12 @@
   const idOK = (v) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(v);
   const timeOK = (v) => Number.isSafeInteger(v) && v >= 0;
   const numberOK = (v) => Number.isFinite(v) && Math.abs(v) <= 1000000;
+  function chatPayload(p) {
+    if (!p || typeof p.id !== 'string' || !/^([a-zA-Z0-9_-]{1,128}):[a-zA-Z0-9_-]{8,128}$/.test(p.id) ||
+        typeof p.texto !== 'string' || !p.texto.trim() || Array.from(p.texto).length > 150 ||
+        !timeOK(p.t) || p.t > 8640000000000000) return null;
+    return { id: p.id, texto: p.texto, t: p.t };
+  }
   function presence(id, p) {
     if (!idOK(id) || !p || typeof p.apelido !== 'string' || p.look !== 'player' ||
         !['jogador', 'polo'].includes(p.papel) || !timeOK(p.desde)) return null;
@@ -97,7 +104,14 @@
     for (const p of previous.values()) emit('saiu', Object.assign({}, p));
     userId = null;
     if (old && oldClient) {
-      try { Promise.resolve(oldClient.removeChannel(old)).catch(() => {}); } catch (_) { /* offline */ }
+      try {
+        const desmonta = () => { if (typeof old.teardown === 'function') old.teardown(); };
+        const tarefa = Promise.resolve(oldClient.removeChannel(old))
+          .then((status) => { if (status !== 'ok') desmonta(); }).catch(desmonta).catch(() => {});
+        const espera = removendo ? Promise.all([removendo, tarefa]) : tarefa;
+        removendo = espera;
+        espera.then(() => { if (removendo === espera) removendo = null; });
+      } catch (_) { /* offline */ }
     }
   }
   async function entrar(mapaId) {
@@ -105,10 +119,17 @@
     const token = generation;
     if (!permitido(mapaId)) return;
     try {
-      const s = DL.Supa && await DL.Supa.pronto;
+      let s = DL.Supa && await DL.Supa.pronto;
+      if (s && s.client.auth && s.client.auth.getSession) {
+        const { data, error } = await s.client.auth.getSession();
+        s = !error && data && data.session && data.session.user ? { client: s.client, user: data.session.user } : null;
+      }
       if (token !== generation || !permitido(mapaId) || !s || !s.client || !s.user || !idOK(s.user.id)) return;
       let polo = null;
       try { if (Online.PingCheck) polo = await Online.PingCheck.escolherPolo(); } catch (_) { /* global */ }
+      // supabase-js reutiliza canais pelo tópico enquanto removeChannel está em voo.
+      // Esperar evita reusar uma assinatura antiga em aeroporto -> rua -> aeroporto.
+      if (removendo) await removendo;
       if (token !== generation || !permitido(mapaId)) return;
       const sala = polo && typeof polo.polo === 'string' && polo.polo.length <= 128 &&
         polo.polo.trim() && !/[:\u0000-\u001f\u007f]/.test(polo.polo) ? polo.polo.trim() : 'global';
@@ -145,6 +166,15 @@
           ultimo: p.digitando ? agora : anterior.ultimo });
         emit('digitando', { userId: p.userId, digitando: p.digitando, minha: false });
       });
+      c.on('broadcast', { event: 'chat_mensagem' }, (pacote) => {
+        if (!active() || !ready) return;
+        const p = chatPayload(pacote && pacote.payload);
+        if (!p) return;
+        const autor = p.id.split(':')[0];
+        if (autor === userId || !members.has(autor)) return;
+        // Sem sender autenticado no SDK: só o membro indicado pelo id é usado.
+        emit('chat_mensagem', { ...p, userId: autor, sala: salaAtual });
+      });
       c.on('broadcast', { event: 'estado' }, ({ payload: p }) => {
         if (!active() || !p || p.id !== host || !timeOK(p.t) || !Array.isArray(p.jogadores) ||
             p.jogadores.length > 1000 || !p.jogadores.every((id) => idOK(id) && members.has(id))) return;
@@ -152,6 +182,7 @@
       });
       c.subscribe((status) => {
         if (!active()) return;
+        if (status === 'CLOSED') { sair(); return; }
         ready = status === 'SUBSCRIBED';
         if (ready) {
           retrack();
@@ -171,6 +202,12 @@
   Online.Realtime = {
     entrar, sair, permitido,
     publicarDigitando,
+    async publicarChat(payload) {
+      const p = chatPayload(payload), c = channel, token = generation;
+      if (!p || !ready || !c || !members.has(userId) || p.id.split(':')[0] !== userId) return false;
+      const status = await c.send({ type: 'broadcast', event: 'chat_mensagem', payload: p });
+      return token === generation && channel === c && status === 'ok';
+    },
     sala: () => salaAtual, // sem o prefixo de transporte "venti:"
     atualizarAvatar() { if (retrack) retrack(); },
     souAutoridade: () => !!userId && host === userId,
@@ -192,4 +229,12 @@
     },
   };
   window.addEventListener('pagehide', sair);
+  if (DL.Supa) Promise.resolve(DL.Supa.pronto).then((s) => {
+    if (!s || !s.client.auth || !s.client.auth.onAuthStateChange) return;
+    let conta = s.user && s.user.id;
+    s.client.auth.onAuthStateChange((_evento, sessao) => {
+      const id = sessao && sessao.user && sessao.user.id;
+      if (id !== conta) { conta = id; sair(); }
+    });
+  }).catch(() => {});
 })();

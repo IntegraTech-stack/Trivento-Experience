@@ -1,296 +1,200 @@
-// node --test tests/chat-sala.test.cjs
 'use strict';
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const { test } = require('node:test');
-const repo = path.resolve(__dirname, '..');
-const src = (p) => fs.readFileSync(path.join(repo, p), 'utf8');
+const assert = require('node:assert/strict'), { test } = require('node:test');
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const src = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const tick = () => new Promise(setImmediate);
 const defer = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
-const sala = 'polo-x:aeroporto';
-const linha = (id = 'm1', extra = {}) => ({ id, sala, user_id: 'outro', nickname: '<b>Nome</b>', skin: 'marina',
-  mensagem: '<script>texto</script>', tipo: 'chat', created_at: '2026-12-09T12:00:00.000Z', ...extra });
+const entry = (apelido = 'Outro', skin = 'marina') => ({ apelido, skin, look: 'player', papel: 'jogador', desde: 1 });
 
-function setup({ inicial = sala, offline = false, pronto, auth = false } = {}) {
-  const handlers = {}, canais = [], removidos = [], leituras = [], rpcs = [], avisos = [];
-  let atual = inicial;
-  let agora = 0, proximoTimer = 0;
-  const timers = new Map(), digitandoEnvios = [];
-  const f = { rows: [], erroSelect: false, erroRpc: false, motivo: null, esperaSelect: null, esperaRpc: null, userId: 'eu' };
+async function setup({ offline = false, semPerfil = false } = {}) {
+  let now = 1800000000000, counter = 0, authCallback;
+  const channels = [], removed = [], timers = new Map(), events = new Map(), intervals = new Set();
+  const f = { perfil: semPerfil ? null : { id: 'local', apelido: 'Nome do perfil' }, user: { id: 'local' },
+    sendStatus: 'ok', removeStatus: 'ok', waitSend: null, waitRemove: null, sendThrow: false };
+  class Clock extends Date { constructor(...args) { super(...(args.length ? args : [now])); } static now() { return now; } }
   const client = {
-    from(tabela) {
-      assert.equal(tabela, 'mensagens_sala');
-      return { select(colunas) { const q = { colunas, orders: [] };
-        const builder = { eq(campo, valor) { q.campo = campo; q.sala = valor; return builder; },
-          order(campo, opts) { q.orders.push({ campo, opts }); return builder; },
-          async limit(n) { q.limit = n; leituras.push(q); const rows = f.rows.slice();
-            if (f.esperaSelect) await f.esperaSelect.promise;
-            return { data: rows, error: f.erroSelect ? Error('banco secreto') : null };
-          } };
-        return builder;
-      } };
-    },
-    async rpc(nome, args) {
-      rpcs.push({ nome, args });
-      if (f.esperaRpc) await f.esperaRpc.promise;
-      if (f.erroRpc === 'throw') throw Error('segredo interno');
-      if (f.erroRpc) return { error: Error('segredo interno') };
-      return { data: f.motivo ? { ok: false, motivo: f.motivo } : { ok: true,
-        msg: linha('minha', { sala: args.p_sala, user_id: f.userId, nickname: 'Eu no servidor', mensagem: args.p_texto }) } };
-    },
-    channel(nome) {
-      const callbacks = [];
-      const c = { nome, callbacks, on(tipo, filtro, fn) { callbacks.push({ tipo, filtro, fn }); return c; },
+    from() { throw Error('Acesso ao banco proibido'); }, rpc() { throw Error('RPC proibida'); },
+    auth: { getSession: async () => ({ data: { session: f.user ? { user: f.user } : null } }),
+      onAuthStateChange(fn) { authCallback = fn; } },
+    channel(name, config) {
+      const existente = channels.find((c) => c.name === name && !c.removed);
+      if (existente) return existente;
+      const handlers = new Map();
+      const c = { name, config, state: {}, sent: [], tracks: [], handlers,
+        on(type, filter, fn) { handlers.set(type + ':' + filter.event, fn); return c; },
         subscribe(fn) { c.status = fn; return c; },
-        fire(evento, payload) { for (const h of callbacks) if (h.filtro.event === evento) h.fn(payload); } };
-      canais.push(c); return c;
+        track(p) { c.tracks.push(p); return Promise.resolve(); },
+        presenceState: () => c.state,
+        async send(p) { c.sent.push(p); if (f.waitSend) await f.waitSend.promise; if (f.sendThrow) throw Error('rede'); return f.sendStatus; },
+        fire(type, event, p) { handlers.get(type + ':' + event)?.(p); },
+        teardown() { c.removed = true; c.desmontado = true; handlers.clear(); },
+      };
+      channels.push(c); return c;
     },
-    removeChannel(c) { removidos.push(c); return Promise.resolve(); },
+    async removeChannel(c) { removed.push(c); if (f.waitRemove) await f.waitRemove.promise;
+      if (f.removeStatus === 'ok') c.removed = true; return f.removeStatus; },
   };
-  if (auth) client.auth = { getSession: async () => ({ data: { session: f.userId ? { user: { id: f.userId } } : null } }) };
-  const R = { sala: () => atual, on(evento, fn) { (handlers[evento] ||= []).push(fn); return () => {}; },
-    publicarDigitando(valor) {
-      digitandoEnvios.push(valor);
-      for (const fn of handlers.digitando || []) fn({ userId: f.userId, digitando: valor, minha: true });
-    } };
-  const DL = { Supa: { pronto: pronto || Promise.resolve(offline ? null : { client, user: { id: 'eu' } }) },
-    Online: { Realtime: R }, Avatar: { lista: () => [{ id: 'player' }, { id: 'marina' }] } };
-  vm.runInNewContext(src('assets/js/chat-sala.js'), { window: { DL }, console: { warn: (...p) => avisos.push(p) },
-    setTimeout(fn, ms) { const id = ++proximoTimer; timers.set(id, { fn, ate: agora + ms }); return id; },
-    clearTimeout(id) { timers.delete(id); } });
-  return Object.assign(f, { DL, S: DL.ChatSala, client, canais, removidos, leituras, rpcs,
-    digitandoEnvios, timers,
-    advance(ms) { agora += ms; for (const [id, t] of Array.from(timers)) if (t.ate <= agora) { timers.delete(id); t.fn(); } },
-    digitacao(p) { for (const fn of handlers.digitando || []) fn(p); },
-    sai(p) { for (const fn of handlers.saiu || []) fn(p); },
-    troca(nova) { atual = nova; for (const fn of handlers.sala || []) fn({ sala: nova }); },
-    entra(p) { for (const fn of handlers.entrou || []) fn(p); } });
+  const DL = { Supa: { pronto: Promise.resolve(offline ? null : { client, user: f.user }) },
+    Perfil: { atual: () => f.perfil }, Avatar: { atual: () => 'player', lista: () => [{ id: 'player' }, { id: 'marina' }] } };
+  const window = { DL, crypto: { randomUUID: () => 'nonce-' + String(++counter).padStart(8, '0') },
+    addEventListener(name, fn) { if (!events.has(name)) events.set(name, new Set()); events.get(name).add(fn); } };
+  const context = vm.createContext({ window, Date: Clock, console: { warn() {} },
+    setInterval() { const id = ++counter; intervals.add(id); return id; }, clearInterval(id) { intervals.delete(id); },
+    setTimeout(fn, ms) { const id = ++counter; timers.set(id, { fn, t: now + ms }); return id; }, clearTimeout(id) { timers.delete(id); } });
+  vm.runInContext(src('assets/js/online/realtimeManager.js'), context);
+  vm.runInContext(src('assets/js/chat-sala.js'), context);
+  async function connect(id = 'aeroporto') {
+    await DL.Online.Realtime.entrar(id);
+    const c = channels.at(-1);
+    if (!c || offline) return;
+    c.status('SUBSCRIBED');
+    c.state = { [f.user.id]: [entry('Eu no Presence', 'player')], outro: [entry('<b>Outro</b>')] };
+    c.fire('presence', 'sync'); return c;
+  }
+  const c = await connect(); await tick();
+  return Object.assign(f, { S: DL.ChatSala, R: DL.Online.Realtime, DL, channels, removed, timers, intervals, c, connect,
+    now: () => now,
+    advance(ms) { now += ms; for (const [id, t] of [...timers]) if (t.t <= now) { timers.delete(id); t.fn(); } },
+    packet(id = 'outro:nonce-00000000', texto = 'Oi', extra = {}) { return { id, texto, t: now, ...extra }; },
+    receive(p, canal = channels.at(-1)) { canal.fire('broadcast', 'chat_mensagem', { payload: p }); },
+    typing(id = 'outro') { channels.at(-1).fire('broadcast', 'digitando', { payload: { userId: id, digitando: true } }); },
+    pagehide() { for (const fn of events.get('pagehide') || []) fn(); },
+    logout() { f.user = null; authCallback('SIGNED_OUT', null); },
+  });
 }
+const chats = async (f) => (await f.S.historico()).filter((m) => m.tipo === 'chat');
 
-test('contrato, sala e fallback offline sem dependências de UI', async () => {
-  const f = setup({ offline: true, inicial: null });
-  assert.deepEqual(Object.keys(f.S).sort(), ['LIMITE', 'digitando', 'enviar', 'historico', 'on', 'sala']);
-  assert.equal(f.S.LIMITE, 150); assert.equal(f.S.sala(), null);
-  assert.equal((await f.S.historico()).length, 0);
-  assert.match((await f.S.enviar('oi')).erro, /mapa online/);
-  f.troca(sala); await tick();
-  assert.match((await f.S.enviar('oi')).erro, /conexão/);
-  assert.equal(f.canais.length, 0);
-  const DL = {};
-  vm.runInNewContext(src('assets/js/chat-sala.js'), { window: { DL } });
-  assert.equal(DL.ChatSala.sala(), null);
+test('contrato: um canal Broadcast, payload mínimo, eco local único e histórico só em memória', async () => {
+  const f = await setup(), recebidas = []; f.S.on('mensagem', (m) => recebidas.push(m));
+  assert.equal(f.channels.length, 1); assert.equal(f.c.config.config.broadcast.self, false);
+  assert.equal(f.S.LIMITE, 150); assert.equal(f.S.sala(), 'global:aeroporto');
+  const r = await f.S.enviar('Olá!'); assert.equal(r.ok, true); assert.equal(r.msg.minha, true);
+  assert.equal(r.msg.nickname, 'Eu no Presence', 'identidade vem do Presence, não do perfil/payload');
+  const enviado = f.c.sent.find((p) => p.event === 'chat_mensagem');
+  assert.equal(Object.keys(enviado.payload).sort().join(), 'id,t,texto'); assert.match(enviado.payload.id, /^local:/);
+  f.receive(enviado.payload); assert.equal(recebidas.length, 1, 'self:false e dedupe local');
+  const h = await f.S.historico(); h[0].nickname = 'alterado'; h.pop();
+  assert.notEqual((await f.S.historico())[0].nickname, 'alterado');
+  assert.equal((await chats(f)).length, 1);
 });
 
-test('histórico: 50, ordem, formato, texto puro, minha e filtro de sala', async () => {
-  const f = setup();
-  f.rows = [linha('b', { created_at: '2026-12-09T12:00:01Z', user_id: 'eu' }), linha('a'),
-    linha('outra', { sala: 'global:rua' }), linha('invalida', { mensagem: 'x'.repeat(151) })];
-  const mensagens = []; f.S.on('mensagem', (m) => mensagens.push(m));
-  const h = await f.S.historico();
-  assert.equal(h.map((m) => m.id).join(), 'a,b');
-  assert.equal(h[0].nickname, '<b>Nome</b>'); assert.equal(h[0].texto, '<script>texto</script>');
-  assert.equal(h[0].skin, 'marina'); assert.equal(h[1].minha, true); assert.equal(h[0].minha, false);
-  assert.equal(Object.keys(h[0]).sort().join(), 'criadoEm,id,minha,nickname,sala,skin,texto,tipo,userId');
-  assert.equal(mensagens.length, 0, 'histórico não dispara balões antigos');
-  const q = f.leituras[0];
-  assert.equal(q.campo, 'sala'); assert.equal(q.sala, sala); assert.equal(q.limit, 50);
-  assert.equal(q.orders[0].campo, 'created_at'); assert.equal(q.orders[0].opts.ascending, false);
-  h[0].texto = 'alterado'; assert.notEqual((await f.S.historico())[0].texto, 'alterado');
+test('recebimento resolve nickname/skin pelo Presence e ignora intrusos, payloads inválidos e IDs repetidos', async () => {
+  const f = await setup();
+  f.receive(f.packet('outro:nonce-00000001', '<script>texto</script>', { nickname: 'Falso', skin: 'evil', userId: 'local' }));
+  let h = await chats(f); assert.equal(h.length, 1); assert.equal(h[0].nickname, '<b>Outro</b>');
+  assert.equal(h[0].skin, 'marina'); assert.equal(h[0].texto, '<script>texto</script>'); assert.equal(h[0].minha, false);
+  f.advance(2000); f.receive(f.packet('outro:nonce-00000001'));
+  for (const p of [null, {}, f.packet('intruso:nonce-00000000'), f.packet('ruim'), f.packet('outro:nonce-00000002', ''),
+    f.packet('outro:nonce-00000002', 123), f.packet('outro:nonce-00000002', 'a'.repeat(151)),
+    f.packet('outro:nonce-00000002', 'oi', { t: NaN }), f.packet('outro:nonce-00000002', 'oi', { t: 1e17 })]) f.receive(p);
+  assert.equal((await chats(f)).length, 1);
+  delete f.c.state.outro; f.c.fire('presence', 'leave'); f.receive(f.packet('outro:nonce-00000002'));
+  assert.equal((await chats(f)).length, 1);
 });
 
-test('INSERT/RPC entregam uma só vez em qualquer ordem; sem nickname/skin enviados pelo cliente', async () => {
-  for (const primeiroRpc of [true, false]) {
-    const f = setup(); await tick(); const c = f.canais[0], recebidas = [];
-    f.S.on('mensagem', (m) => recebidas.push(m));
-    if (!primeiroRpc) c.fire('INSERT', { new: linha('minha', { user_id: 'eu' }) });
-    const resultado = await f.S.enviar('  Oi!  ');
-    c.fire('INSERT', { new: linha('minha', { user_id: 'eu' }) });
-    assert.equal(resultado.ok, true); assert.equal(resultado.msg.nickname, 'Eu no servidor');
-    assert.equal(resultado.msg.minha, true); assert.equal(recebidas.length, 1);
-    assert.equal(f.rpcs[0].nome, 'enviar_mensagem_sala');
-    assert.deepEqual(JSON.parse(JSON.stringify(f.rpcs[0].args)), { p_sala: sala, p_texto: 'Oi!' });
-    assert.equal(c.callbacks[0].filtro.filter, 'sala=eq.' + sala);
-    c.fire('INSERT', { new: linha('intrusa', { sala: 'global:rua' }) });
-    c.fire('INSERT', { new: linha('x', { skin: 'injetada' }) });
-    assert.equal(recebidas.length, 2); assert.equal(recebidas[1].skin, 'player');
+test('envio exige sessão, perfil da mesma conta, tamanho válido e canal ativo', async () => {
+  const f = await setup();
+  for (const t of [null, {}, '', '  ', 'a'.repeat(151)]) assert.equal((await f.S.enviar(t)).motivo, 'tamanho');
+  f.perfil = null; assert.equal((await f.S.enviar('oi')).motivo, 'sem_perfil');
+  f.perfil = { id: 'outra-conta' }; assert.equal((await f.S.enviar('oi')).motivo, 'sem_perfil');
+  f.perfil = { id: 'local' }; f.user = null; assert.equal((await f.S.enviar('oi')).motivo, 'sem_sessao');
+  const offline = await setup({ offline: true }); assert.equal((await offline.S.enviar('oi')).ok, false);
+});
+
+test('rate limit local e remoto: 2s e 15/min; não usa timestamp remoto como relógio', async () => {
+  const f = await setup();
+  for (let i = 0; i < 15; i++) {
+    const r = await f.S.enviar('mensagem ' + i); assert.equal(r.ok, true);
+    f.receive(f.packet('outro:nonce-' + String(i).padStart(8, '0'), 'remota ' + i, { t: 0 }));
+    if (i === 0) { assert.equal((await f.S.enviar('rápida')).motivo, 'rapido'); f.receive(f.packet('outro:nonce-99999999')); }
+    f.advance(2000);
   }
+  assert.equal((await f.S.enviar('limite minuto')).motivo, 'rapido');
+  f.receive(f.packet('outro:nonce-88888888')); assert.equal((await chats(f)).length, 30);
+  f.advance(30000); assert.equal((await f.S.enviar('liberada')).ok, true);
+  f.receive(f.packet('outro:nonce-77777777')); assert.equal((await chats(f)).length, 32);
 });
 
-test('histórico limita 50 e não remove INSERT recebido enquanto o SELECT aguarda', async () => {
-  const f = setup(); await tick();
-  f.rows = Array.from({ length: 60 }, (_, i) => linha('id-' + String(60 - i).padStart(2, '0')));
-  const h = await f.S.historico(); assert.equal(h.length, 50); assert.equal(h[0].id, 'id-11');
-  f.rows = []; f.esperaSelect = defer();
-  const carga = f.S.historico(); await tick();
-  f.canais[0].fire('INSERT', { new: linha('nova') });
-  f.esperaSelect.resolve();
-  assert.equal((await carga).map((m) => m.id).join(), 'nova');
-});
-
-test('validação Unicode e erros amigáveis, sem expor falha interna', async () => {
-  const f = setup();
-  for (const texto of ['', '  ', null, {}, 'a'.repeat(151)]) assert.equal((await f.S.enviar(texto)).ok, false);
-  assert.equal(f.rpcs.length, 0);
-  assert.equal((await f.S.enviar('😀'.repeat(150))).ok, true, 'conta caracteres como char_length do Postgres');
-  for (const motivo of ['sem_sessao', 'sem_perfil', 'sala_invalida', 'tamanho', 'rapido', 'repetida', 'bloqueada', 'desconhecido']) {
-    f.motivo = motivo;
-    const r = await f.S.enviar('oi'); assert.equal(r.ok, false); assert.equal(typeof r.erro, 'string');
+test('filtro reutiliza lista do chat global, com acentos, repetição, leet e palavra inteira', async () => {
+  const f = await setup();
+  const sql = src('supabase/migrations/20261206000000_chat_global.sql');
+  const trecho = sql.match(/insert into public.chat_palavras_bloqueadas[\s\S]*?;/)[0];
+  const palavras = [...trecho.matchAll(/\('([^']+)'\)/g)].map((m) => m[1]);
+  for (const palavra of [...palavras, 'PÓÓÓRRA!', 'm3rda', 'CUZÃO']) {
+    assert.equal((await f.S.enviar(palavra)).motivo, 'bloqueada');
+    f.receive(f.packet('outro:nonce-00000000', palavra));
   }
-  for (const erro of [true, 'throw']) { f.erroRpc = erro; assert.match((await f.S.enviar('oi')).erro, /Tente de novo/); }
-  f.erroSelect = true; await assert.rejects(f.S.historico(), /histórico da sala/);
+  assert.equal((await chats(f)).length, 0);
+  assert.equal((await f.S.enviar('computador e disputa')).ok, true, 'não bloqueia partes de palavras');
 });
 
-test('troca de sala limpa assinatura, ignora callbacks e histórico antigos', async () => {
-  const f = setup(); await tick(); const c = f.canais[0], eventos = [], recebidas = [];
-  f.S.on('sala', (p) => eventos.push(p.sala)); f.S.on('mensagem', (m) => recebidas.push(m));
-  f.rows = [linha()]; f.esperaSelect = defer();
-  const carga = f.S.historico(); await tick();
-  f.troca('global:rua'); await tick();
-  assert.equal(f.removidos[0], c); assert.equal(f.canais.length, 2);
-  c.fire('INSERT', { new: linha('antiga') });
-  f.esperaSelect.resolve(); assert.equal((await carga).length, 0);
-  assert.equal(recebidas.length, 0); assert.equal(f.S.sala(), 'global:rua');
-  f.troca('global:cockpit'); await tick();
-  assert.equal(f.S.sala(), null); assert.equal(f.removidos.length, 2);
-  assert.deepEqual(eventos, ['global:rua', null]);
-  f.troca('global:cockpit'); assert.equal(eventos.length, 2);
+test('memória mantém só 50 e zera em troca, saída, logout e pagehide; nenhum replay ao voltar', async () => {
+  const f = await setup(), antigo = f.c;
+  for (let i = 0; i < 60; i++) { f.receive(f.packet('outro:nonce-' + String(i).padStart(8, '0'))); f.advance(60000); }
+  const h = await f.S.historico(); assert.equal(h.length, 50); assert.equal(h[0].id, 'outro:nonce-00000010');
+  f.R.sair(); assert.equal((await f.S.historico()).length, 0);
+  await f.connect('rua'); f.receive(f.packet(), antigo); assert.equal((await chats(f)).length, 0);
+  await f.connect('aeroporto'); assert.equal((await chats(f)).length, 0);
+  f.receive(f.packet()); f.pagehide(); assert.equal((await f.S.historico()).length, 0); assert.equal(f.timers.size, 0); assert.equal(f.intervals.size, 0);
+  await f.connect('aeroporto'); f.receive(f.packet()); f.logout();
+  assert.equal(f.S.sala(), null); assert.equal((await f.S.historico()).length, 0);
 });
 
-test('sessão pendente não cria assinatura antiga; envio em voo não emite na sala nova', async () => {
-  const p = defer(), f = setup({ pronto: p.promise });
-  f.troca(null); p.resolve({ client: f.client, user: { id: 'eu' } }); await tick();
-  assert.equal(f.canais.length, 0);
-  f.troca(sala); await tick();
-  f.esperaRpc = defer(); const mensagens = []; f.S.on('mensagem', (m) => mensagens.push(m));
-  const envio = f.S.enviar('oi'); await tick(); f.troca('global:rua');
-  f.esperaRpc.resolve(); assert.equal((await envio).ok, true); assert.equal(mensagens.length, 0);
+test('trocas repetidas não duplicam listeners; callbacks/timers antigos não repovoam sala', async () => {
+  const f = await setup(), mensagens = [], digitacoes = [];
+  f.S.on('mensagem', (p) => mensagens.push(p)); f.S.on('digitando', (p) => digitacoes.push(p));
+  const canaisAntigos = [];
+  for (let i = 0; i < 8; i++) { canaisAntigos.push(f.channels.at(-1)); await f.connect(i % 2 ? 'rua' : 'aeroporto'); }
+  const n = mensagens.length; f.receive(f.packet()); assert.equal(mensagens.length, n + 1);
+  for (const c of canaisAntigos) f.receive(f.packet('outro:nonce-77777777'), c);
+  assert.equal(mensagens.length, n + 1); assert.equal(f.removed.length, 8);
+  f.typing(); assert.equal(f.timers.size, 1); f.R.sair();
+  assert.equal(digitacoes.at(-1).digitando, false); assert.equal(f.timers.size, 0);
+  f.advance(5000); assert.equal((await f.S.historico()).length, 0);
 });
 
-test('Presence gera sistema efêmero com nickname, skin e minha; listener pode cancelar', async () => {
-  const f = setup(), recebidas = []; const stop = f.S.on('mensagem', (m) => recebidas.push(m));
-  f.entra({ id: 'eu', apelido: 'Meu Nome', skin: 'marina', minha: true, papel: 'jogador' });
-  assert.equal(recebidas[0].tipo, 'sistema'); assert.equal(recebidas[0].texto, 'Meu Nome entrou na sala');
-  assert.equal(recebidas[0].userId, 'eu'); assert.equal(recebidas[0].skin, 'marina'); assert.equal(recebidas[0].minha, true);
-  f.entra({ id: 'polo', papel: 'polo' }); assert.equal(recebidas.length, 1);
-  assert.equal(f.rpcs.length, 0);
-  stop(); f.entra({ id: 'outro', apelido: 'Outro' }); assert.equal(recebidas.length, 1);
-  f.troca(null); f.entra({ id: 'outro' }); assert.equal(recebidas.length, 1);
+test('envio pendente não emite em outra sala; falhas retornam erro amigável', async () => {
+  const f = await setup(); f.waitSend = defer();
+  const envio = f.S.enviar('oi'); await tick(); await f.connect('rua');
+  f.waitSend.resolve(); assert.equal((await envio).ok, false); assert.equal((await chats(f)).length, 0);
+  f.waitSend = null; f.sendStatus = 'error'; assert.equal((await f.S.enviar('falha')).ok, false);
+  f.advance(2000); f.sendThrow = true; assert.match((await f.S.enviar('falha lançada')).erro, /Tente de novo/);
 });
 
-test('moderação: DELETE só emite para id da sala; tombstone impede SELECT atrasado', async () => {
-  const f = setup(); await tick(); const c = f.canais[0], apagadas = [];
-  f.S.on('apagada', (p) => apagadas.push(p.id));
-  f.rows = [linha()]; await f.S.historico();
-  c.fire('DELETE', { old: { id: 'de-outra-sala' } }); assert.equal(apagadas.length, 0);
-  c.fire('DELETE', { old: { id: 'm1' } }); assert.deepEqual(apagadas, ['m1']);
-  assert.equal((await f.S.historico()).length, 0);
-  f.rows = [linha('em-voo')]; f.esperaSelect = defer();
-  const carga = f.S.historico(); await tick();
-  c.fire('DELETE', { old: { id: 'em-voo' } }); f.esperaSelect.resolve();
-  assert.equal((await carga).length, 0);
+test('digitando continua local/remoto, expira com keep-alive e limpa antes de mensagem', async () => {
+  const f = await setup(), estados = [];
+  f.S.on('digitando', (p) => estados.push(p)); f.S.digitando(true); f.S.digitando(true);
+  assert.equal(estados.length, 1); assert.equal(estados[0].minha, true);
+  f.typing(); f.advance(1500); f.typing(); f.advance(3999); assert.equal(estados.length, 2);
+  f.advance(1); assert.equal(estados.at(-1).digitando, false);
+  f.typing(); f.receive(f.packet()); assert.equal(estados.at(-1).digitando, false);
+  await f.S.enviar('minha'); assert.equal(estados.at(-1).minha, true); assert.equal(estados.at(-1).digitando, false);
 });
 
-test('reconexão recupera lacuna entre histórico e assinatura sem duplicar mensagens', async () => {
-  const f = setup(); await tick(); const c = f.canais[0], recebidas = [];
-  f.rows = [linha('antiga')]; await f.S.historico();
-  f.S.on('mensagem', (m) => recebidas.push(m));
-  f.rows = [linha('perdida', { created_at: '2026-12-09T12:00:01Z' }), linha('antiga')];
-  c.status('SUBSCRIBED'); await tick();
-  assert.equal(recebidas.map((m) => m.id).join(), 'perdida');
-  c.status('SUBSCRIBED'); await tick(); assert.equal(recebidas.length, 1);
-  c.fire('INSERT', { new: linha('perdida') }); assert.equal(recebidas.length, 1);
-  const apagadas = []; f.S.on('apagada', (p) => apagadas.push(p.id));
-  f.rows = [linha('perdida')]; c.status('SUBSCRIBED'); await tick();
-  assert.deepEqual(apagadas, ['antiga'], 'reconexão recupera exclusão sem evento DELETE');
+test('sistema usa memória, on retorna off; apagada não tem origem nem listener', async () => {
+  const f = await setup(); const h = await f.S.historico();
+  assert(h.every((m) => m.tipo === 'sistema')); assert(h.some((m) => m.minha));
+  let n = 0; const off = f.S.on('mensagem', () => n++); f.receive(f.packet()); off();
+  f.advance(2000); f.receive(f.packet('outro:nonce-00000001')); assert.equal(n, 1);
+  assert.equal(typeof f.S.on('apagada', () => {}), 'function');
+  assert.doesNotMatch(src('assets/js/chat-sala.js'), /client\.(rpc|from)\(|postgres_changes|localStorage\.(get|set)|innerHTML/);
+  assert(!fs.existsSync(path.join(__dirname, '../supabase/migrations/20261209000000_mensagens_sala.sql')));
 });
 
-test('minha usa a conta atual do Auth, não a sessão inicial de Supa.pronto', async () => {
-  const f = setup({ auth: true }); f.userId = 'nova-conta';
-  f.rows = [linha('nova', { user_id: 'nova-conta' })];
-  assert.equal((await f.S.historico())[0].minha, true);
-  f.userId = null; assert.equal((await f.S.enviar('oi')).ok, false);
-});
-
-test('SQL: acesso só pela RPC, identidade do servidor, filtros e proteção contra concorrência', () => {
-  const sql = src('supabase/migrations/20261209000000_mensagens_sala.sql');
-  assert.match(sql, /enable row level security/i);
-  assert.match(sql, /for select to authenticated using \(true\)/i);
-  assert.match(sql, /revoke all on public.mensagens_sala from public, anon, authenticated/i);
-  assert.match(sql, /grant select on public.mensagens_sala to authenticated/i);
-  assert.doesNotMatch(sql, /grant (?:insert|update|delete)/i);
-  assert.match(sql, /security definer set search_path = public/i);
-  assert.match(sql, /revoke all on function public.enviar_mensagem_sala\(text, text\) from public, anon/i);
-  assert.match(sql, /p\.apelido, u\.raw_user_meta_data ->> 'skin'/);
-  assert.match(sql, /pg_advisory_xact_lock/);
-  assert.match(sql, /public\.chat_palavra_bloqueada\(t\)/);
-  assert.match(sql, /char_length\(t\) > 150/);
-  assert.match(sql, /interval '2 seconds'/); assert.match(sql, /interval '30 seconds'/);
-  assert.match(sql, /interval '30 days'/);
-  assert.match(sql, /\(sala, created_at desc\)/);
-  assert.match(sql, /p_sala, uid, meu_nick, minha_skin, t, 'chat', agora/);
-  assert.match(sql, /alter publication supabase_realtime add table public.mensagens_sala/i);
-  assert.doesNotMatch(src('assets/js/chat-sala.js'), /innerHTML/);
-});
-
-test('digitando local: síncrono, idempotente para a UI, boolean estrito e sem banco', () => {
-  const f = setup(), eventos = [];
-  const off = f.S.on('digitando', (p) => eventos.push(JSON.parse(JSON.stringify(p))));
-  assert.equal(f.S.digitando(true), undefined);
-  f.S.digitando(true);
-  assert.deepEqual(eventos, [{ userId: 'eu', digitando: true, minha: true }]);
-  assert.equal(f.timers.size, 0, 'expiração local fica com o debounce da interface');
-  for (const invalido of [null, 'true', 1, {}, undefined]) f.S.digitando(invalido);
-  assert.equal(f.digitandoEnvios.length, 2);
-  f.S.digitando(false); f.S.digitando(false);
-  assert.deepEqual(eventos.at(-1), { userId: 'eu', digitando: false, minha: true });
-  assert.equal(eventos.length, 2); assert.equal(f.rpcs.length, 0); assert.equal(f.leituras.length, 0);
-  off(); f.S.digitando(true); assert.equal(eventos.length, 2);
-  f.troca(null); const antes = f.digitandoEnvios.length;
-  f.S.digitando(true); assert.equal(f.digitandoEnvios.length, antes);
-});
-
-test('digitação remota expira em 4s, keep-alive renova sem evento repetido', () => {
-  const f = setup(), eventos = [];
-  f.S.on('digitando', (p) => eventos.push({ ...p }));
-  const p = { userId: 'outro', digitando: true, minha: false };
-  f.digitacao(p); f.advance(1500); f.digitacao(p); f.advance(3999);
-  assert.equal(eventos.length, 1); assert.equal(f.timers.size, 1);
-  f.advance(1);
-  assert.equal(eventos.length, 2); assert.equal(eventos[1].digitando, false);
-  assert.equal(eventos[1].minha, false); assert.equal(f.timers.size, 0);
-  f.digitacao({ ...p, digitando: false }); assert.equal(eventos.length, 2);
-});
-
-test('mensagem real, saída do Presence e troca de sala limpam digitação e timers', async () => {
-  const f = setup(), eventos = [];
-  await tick(); const c = f.canais[0];
-  f.S.on('digitando', (p) => eventos.push({ ...p }));
-  const p = { userId: 'outro', digitando: true, minha: false };
-  f.digitacao(p); c.fire('INSERT', { new: linha() });
-  assert.equal(eventos.at(-1).digitando, false); assert.equal(f.timers.size, 0);
-  f.digitacao(p); f.sai({ id: 'outro' });
-  assert.equal(eventos.at(-1).digitando, false); assert.equal(f.timers.size, 0);
-  f.digitacao(p); f.S.digitando(true); f.troca('global:rua');
-  assert.equal(eventos.at(-1).digitando, false); assert.equal(f.timers.size, 0);
-  assert(eventos.slice(-2).every((p) => p.digitando === false));
-  const n = eventos.length; f.advance(10000); assert.equal(eventos.length, n);
-  f.troca(sala); f.S.digitando(true);
-  await f.S.enviar('oi');
-  assert.equal(eventos.at(-1).digitando, false); assert.equal(eventos.at(-1).minha, true);
-  assert.equal(f.digitandoEnvios.at(-1), false, 'mensagem minha também publica parada');
-});
-
-test('histórico e avisos sistema não apagam digitação nova; payload inválido não cria timers', async () => {
-  const f = setup(), eventos = [];
-  f.S.on('digitando', (p) => eventos.push(p));
-  for (const p of [null, {}, { userId: 3, digitando: true, minha: false },
-    { userId: 'outro', digitando: 1, minha: false }, { userId: 'outro', digitando: true }]) f.digitacao(p);
-  assert.equal(eventos.length, 0); assert.equal(f.timers.size, 0);
-  f.digitacao({ userId: 'outro', digitando: true, minha: false });
-  f.rows = [linha()]; await f.S.historico();
-  f.entra({ id: 'outro', apelido: 'Outro' });
-  assert.equal(eventos.length, 1);
-  f.troca(null); assert.equal(f.timers.size, 0);
+test('remoção lenta não reutiliza tópico antigo e CLOSED encerra memória/timers', async () => {
+  const f = await setup(), antigo = f.c;
+  f.waitRemove = defer();
+  const rua = f.R.entrar('rua'); await tick();
+  const aeroporto = f.R.entrar('aeroporto'); await tick();
+  assert.equal(f.channels.length, 1, 'aguarda unsubscribe antes de abrir/reutilizar tópico');
+  f.waitRemove.resolve(); await Promise.all([rua, aeroporto]);
+  assert.equal(f.channels.length, 2); assert.notEqual(f.channels.at(-1), antigo);
+  const novo = f.channels.at(-1); novo.status('SUBSCRIBED');
+  novo.state = { local: [entry('Eu')], outro: [entry('Outro')] }; novo.fire('presence', 'sync');
+  f.receive(f.packet()); f.typing(); assert.equal(f.timers.size, 1);
+  novo.status('CLOSED'); assert.equal(f.S.sala(), null);
+  assert.equal((await f.S.historico()).length, 0); assert.equal(f.timers.size, 0);
+  await f.connect(); const falho = f.channels.at(-1); f.removeStatus = 'timed out';
+  await f.connect(); assert(falho.desmontado, 'teardown libera tópico mesmo se unsubscribe falhar');
+  assert.notEqual(f.channels.at(-1), falho);
 });
