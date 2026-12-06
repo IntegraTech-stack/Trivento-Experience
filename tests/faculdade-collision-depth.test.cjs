@@ -1,0 +1,72 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const root = path.resolve(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, 'assets/js', file), 'utf8');
+const DL = { T: 16, R() {}, shade: (c) => c, hash: () => 0.5, itemGeom() {},
+  makeSheet: () => ({}), drawItem() {} };
+const drawing = new Proxy({}, { get: () => () => {} });
+DL.mk = () => ({ getContext: () => drawing });
+const ctx = vm.createContext({ window: { DL }, document: {
+  getElementById: () => null, createElement: () => ({ getContext: () => drawing }),
+}, localStorage: { getItem: () => null }, console });
+for (const file of ['engine/world.js', 'engine/scene.js', 'maps/faculdade.js']) {
+  vm.runInContext(read(file), ctx, { filename: file });
+}
+
+// Fractional furniture used to write a non-integer index in a Uint8Array (no collision).
+const w = DL.buildMap({ id: 'test', tiles: ['....', '....', '....'], items: [
+  { id: 'fraction', tx: 1.25, ty: 1.25, tw: 1.5, th: 1 },
+  { id: 'overlap', tx: 2, ty: 1 },
+  { id: 'outside', tx: -1, ty: 0, tw: 2 },
+] });
+for (const [x, y] of [[1, 1], [2, 1], [1, 2], [2, 2], [0, 0]]) assert.equal(w.solid[y * w.W + x], 1);
+assert.equal(w.solid[3], 0, 'negative x must not wrap into the preceding row');
+w.remove(w.byId.fraction);
+assert.equal(w.solid[1 * w.W + 1], 0);
+assert.equal(w.solid[1 * w.W + 2], 1, 'removing overlapping furniture preserves the remaining collider');
+
+const world = DL.buildMap(DL.MAPS.faculdade);
+const scene = Object.create(DL.Scene.prototype);
+Object.assign(scene, { world, o: {} });
+DL.FacKit.prepararSalas({ world, scene });
+const wall = world.items.find((e) => e.kind === 'parede-corredor');
+assert.ok(wall.solid);
+assert.ok(scene.hits(wall.px + 8, wall.py + 10), 'corridor wall blocks the same hits() used by player and NPCs');
+assert.ok(!scene.hits(2 * 16 + 8, wall.py + 10), 'left corridor stays open');
+for (const side of [-1, 1]) {
+  const actor = { x: wall.px + 8, y: wall.py + (side < 0 ? -6 : 24), vx: 0, vy: 0 };
+  for (let f = 0; f < 200; f++) scene.moveActor(actor, 0, -side * 2);
+  assert.ok(!scene.hits(actor.x, actor.y));
+  assert.ok(side < 0 ? actor.y - 0.5 < wall.py : actor.y - 4 >= wall.py + 16,
+    'movement cannot cross the wall from either side');
+}
+for (let i = 0; i < world.tiles.length; i++) if (world.tiles[i] === 'x') assert.equal(world.solid[i], 1);
+world.remove(world.items.find((e) => e.kind === 'planta-alta'));
+for (let i = 0; i < world.tiles.length; i++) if (world.tiles[i] === 'x') assert.equal(world.solid[i], 1);
+assert.equal(scene.o.peopleThroughWalls, false);
+for (const e of world.items.filter((e) => ['parede-corredor', 'fachada', 'porta', 'logo-parede'].includes(e.kind))) {
+  assert.equal(e.isoWall, true, e.kind + ' sorts as a wall');
+}
+for (const id of ['PORTA-CITOLOGIA', 'PORTA-5', 'PORTA-7']) {
+  const door = world.byId[id];
+  assert.equal(door.isoRect[3] - door.isoRect[1], 16, id + ' has a local footprint');
+}
+
+// Exercise the real depth comparator without exposing test hooks in production.
+const iso = read('engine/iso.js').replace(/\}\)\(\);\s*$/, 'DL.depthTest = { order, entry, topo }; })();');
+vm.runInContext(iso, ctx);
+const { order, entry, topo } = DL.depthTest;
+const entries = [];
+const back = entry(entries, 'actor', {}, [79, 79, 85, 82], 36);
+const customWall = entry(entries, 'item', { isoWall: true, kind: 'parede-corredor' }, [16, 80, 240, 84], 46);
+const front = entry(entries, 'actor', {}, [79, 86, 85, 89], 36);
+assert.ok(order(back, customWall) < 0, 'wall covers feet overlapping its back edge');
+assert.ok(order(customWall, front) < 0, 'person in front covers the wall');
+const sorted = Array.from(topo(entries));
+assert.ok(sorted.indexOf(0) < sorted.indexOf(1) && sorted.indexOf(1) < sorted.indexOf(2));
+// Furniture still draws before its seated occupant.
+const chair = entry([], 'item', { kind: 'cadeira' }, [78, 78, 86, 86], 20);
+assert.ok(order(back, chair) > 0);
+console.log('Faculdade: fractional collisions, walls, door footprints and depth ordering OK');

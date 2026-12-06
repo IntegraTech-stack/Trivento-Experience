@@ -38,7 +38,7 @@ create view public.servidores_polos_online with (security_invoker = true) as
   select id, polo, nome, url_endpoint, ultima_atualizacao
   from public.servidores_polos
   where status = 'online' and url_endpoint is not null
-    and ultima_atualizacao > now() - interval '30 seconds';
+    and ultima_atualizacao > now() - interval '60 seconds';
 revoke all on public.servidores_polos_online from anon, authenticated;
 grant select on public.servidores_polos_online to anon, authenticated;
 

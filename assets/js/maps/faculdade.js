@@ -214,6 +214,11 @@
   }
   function prepararSalas(game) {
     const w = game.world, ra = new Int16Array(w.W * w.H).fill(-1);
+    game.scene.o.peopleThroughWalls = false;
+    // Paredes próprias seguem a mesma regra de profundidade das paredes do motor.
+    const paredes = new Set(['fachada', 'parede-corredor', 'parede-baixa', 'logo-parede',
+      'fundo-branca', 'ar-coord', 'raizes', 'porta', 'porta-vidro', 'sala-estudo', 'placa-branca']);
+    for (const e of w.items) if (paredes.has(e.kind)) e.isoWall = true;
     w.rooms.forEach((r, i) => { for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) ra[y * w.W + x] = i; });
     w.roomAt = ra;
   }
@@ -1874,7 +1879,7 @@
   add({ kind: 'fachada', opaca: true, branca: true, eixo: 'h', lin: 37 * T, a0: 1 * T, a1: 5 * T, tx: 1, ty: 36 - DY, tw: 4, solid: false, drawIso: desenharFachada, isoRect: [1 * T, 37 * T - 4 - DY * T, 5 * T, 37 * T - DY * T], isoH: 34 });
   // a parede comprida do lado de baixo do corredor de trás (linha 21, colunas 1 a 15): alta como as outras, no
   // lugar da borda baixa (o vão escuro entre o corredor e a parede dos avisos fica atrás dela)
-  add({ kind: 'parede-corredor', tx: 1, ty: 21 - DY, tw: 15, solid: false, drawIso: desenharParedeCorredor, isoRect: [1 * T, 21 * T - DY * T, 16 * T, 21 * T + 4 - DY * T], isoH: 46 });
+  add({ kind: 'parede-corredor', tx: 1, ty: 21 - DY, tw: 15, solid: true, drawIso: desenharParedeCorredor, isoRect: [1 * T, 21 * T - DY * T, 16 * T, 21 * T + 4 - DY * T], isoH: 46 });
   // a frente (linha 37), da esquerda para a direita: vidro, uma pilastra (x ≈ 14,8), vidro e um trecho de parede
   // cheia (colunas 19 e 20) até o canto
   fachada('h', 37 * T, 5 * T, 19 * T, [5 * T, 37 * T, 19 * T, 37 * T + 1]);       // corredor de estudo: vidro
@@ -2024,9 +2029,8 @@
     const aula = [4, 6, 8].indexOf(n) >= 0;
     const id = n === 3 ? 'PORTA-CITOLOGIA' : aula ? 'PORTA-AULA-' + n : 'PORTA-' + n;
     add({ id, kind: 'porta', lado, sala: n, tx: x, ty: y, solid: false, drawIso: desenharPortaLado,
-      // (lado 'o': retângulo fino e comprido até passar o fim da parede, para o motor sempre desenhar a
-      //  porta DEPOIS da parede — o mesmo truque que o logo usava)
-      isoRect: lado === 'l' ? [rx, y * T, rx + 4, y * T + T] : [rx, y * T, rx + 0.5, 17.2 * T],
+      // A porta ocupa apenas seu vão; estender até o fim do corredor altera a profundidade dos alunos.
+      isoRect: lado === 'l' ? [rx, y * T, rx + 4, y * T + T] : [rx, y * T, rx + 0.5, (y + 1) * T],
       isoH: 36,
       to: n === 1 ? 'faculdade-sala1' : n === 5 ? 'faculdade-sala5' :
         n === 3 ? 'faculdade-sala3-citologia' : n === 4 ? 'faculdade-sala4-aula' :
@@ -2132,6 +2136,7 @@
   const mapa = {
     id: 'faculdade',
     name: 'Faculdade Serra Dourada',
+    solidTiles: { x: 1 }, // A faixa externa transparente não é piso caminhável.
     tiles: TILES_FAC,
     items: itens,
     rooms: [

@@ -274,6 +274,7 @@
   const FLAT = {};
   const isRug = (e) => e.kind === 'rug' || !!e.rug || !!FLAT[e.kind] || (e.kind && e.kind.indexOf('rug_') === 0);
   const WALLISH = { wallseg: 1, door: 1, glass: 1, glassH: 1 };
+  const isWall = (e) => !!(e.isoWall || WALLISH[e.kind]);
 
   function surfTop(e) {
     if (!e) return 0;
@@ -809,8 +810,8 @@
     if (bFirst) return 1;
     if (A.host && A.host === B.o) return 1;
     if (B.host && B.host === A.o) return -1;
-    if (A.t === 'actor' && B.t === 'item' && !WALLISH[B.o.kind]) return 1;
-    if (B.t === 'actor' && A.t === 'item' && !WALLISH[A.o.kind]) return -1;
+    if (A.t === 'actor' && B.t === 'item' && !isWall(B.o)) return 1;
+    if (B.t === 'actor' && A.t === 'item' && !isWall(A.o)) return -1;
     return A.key - B.key || A.n - B.n;
   }
   function topo(list) {
@@ -1067,7 +1068,7 @@
       const en = vis[i];
       // someone drawn earlier and overlapped by a wall / tall box drawn now is hidden behind it
       if (en.t === 'actor') people.push(en);
-      else if (en.t === 'run' || (en.t === 'item' && (WALLISH[en.o.kind] || BOX[en.o.kind]))) {
+      else if (en.t === 'run' || (en.t === 'item' && (isWall(en.o) || BOX[en.o.kind]))) {
         for (const p of people) if (!p.hid && en.sx0 < p.gx1 - p.gy0 && en.sx1 > p.gx0 - p.gy1) p.hid = en.sy0 < (p.gy0 + p.gx0) / 2 && en.sy1 > (p.gy1 + p.gx1) / 2 - 30;
       }
       let h = null;
@@ -1088,7 +1089,7 @@
     sc._isoHits = hits;
 
     // people behind walls or racks still show through, faintly
-    for (const en of people) if (en.hid) drawActor(g, sc, en.o, true);
+    if (sc.o.peopleThroughWalls !== false) for (const en of people) if (en.hid) drawActor(g, sc, en.o, true);
     if (sc.overlay) { g.save(); groundT(g, sc); sc.overlay(g, sc); g.restore(); }
   }
 

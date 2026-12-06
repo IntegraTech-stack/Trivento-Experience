@@ -50,24 +50,32 @@
   // Transforma a definição do mapa (texto + lista de objetos) no "mundo" que a cena entende.
   DL.buildMap = function (def) {
     const rows = def.tiles;
+    const solidTiles = Object.assign({}, SOLID_TILES, def.solidTiles);
     const H = rows.length, W = Math.max(...rows.map((r) => r.length));
     const tiles = new Array(W * H), solid = new Uint8Array(W * H);
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const ch = rows[y][x] || '#';
         tiles[y * W + x] = ch;
-        if (SOLID_TILES[ch]) solid[y * W + x] = 1;
+        if (solidTiles[ch]) solid[y * W + x] = 1;
       }
     }
 
     const items = [], byId = {};
+    // Fractional tile positions still cover integer cells; typed arrays silently ignore fractional indices.
+    function blockItem(e) {
+      if (!e.solid) return;
+      const x0 = Math.max(0, Math.floor(e.tx)), y0 = Math.max(0, Math.floor(e.ty));
+      const x1 = Math.min(W, Math.ceil(e.tx + e.tw)), y1 = Math.min(H, Math.ceil(e.ty + e.th));
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) solid[y * W + x] = 1;
+    }
     // Igual ao add() do DataLab: posição em pixels, ordem de desenho e tiles bloqueados.
     function add(o) {
       const e = Object.assign({ tw: 1, th: 1, seed: items.length * 7 + 3, state: 'ok', solid: true }, o);
       e.px = e.tx * T;
       e.py = e.ty * T;
       e.sortY = e.py + e.th * T;
-      if (e.solid) for (let j = 0; j < e.th; j++) for (let i = 0; i < e.tw; i++) solid[(e.ty + j) * W + e.tx + i] = 1;
+      blockItem(e);
       DL.itemGeom(e);
       if (e.id) byId[e.id] = e;
       items.push(e);
@@ -96,7 +104,10 @@
         const i = items.indexOf(e);
         if (i >= 0) items.splice(i, 1);
         if (e.id) delete byId[e.id];
-        if (e.solid) for (let j = 0; j < e.th; j++) for (let k = 0; k < e.tw; k++) solid[(e.ty + j) * W + e.tx + k] = 0;
+        if (e.solid) {
+          for (let k = 0; k < solid.length; k++) solid[k] = solidTiles[tiles[k]] ? 1 : 0;
+          for (const item of items) blockItem(item);
+        }
       },
     };
   };
