@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="assets/css/minigame.css">
   <link rel="stylesheet" href="assets/css/agro-drone.css">
   <link rel="stylesheet" href="assets/css/celular.css?v=nav-pan-control-2">
+  <link rel="stylesheet" href="assets/css/celular-temas.css">
   <link rel="stylesheet" href="assets/css/minigames.css">
   <meta name="theme-color" content="#101b26">
   <meta name="mobile-web-app-capable" content="yes">
@@ -71,11 +72,21 @@
         <button class="touch-controls__action" type="button" data-action="zoom-out" aria-label="Afastar">−</button>
         <button class="touch-controls__action" type="button" data-action="zoom-in" aria-label="Aproximar">+</button>
       </div>
-      <button id="phoneToggle" class="touch-controls__action phone-toggle" type="button"
-        aria-controls="phoneOverlay" aria-expanded="false">Celular</button>
     </div>
   </nav>
   <button id="mobileClosePanel" class="mobile-close-panel" type="button" aria-label="Fechar janela de interação" hidden>Fechar <span aria-hidden="true">×</span></button>
+
+  <button id="phoneToggle" class="phone-widget" type="button" aria-controls="phoneOverlay" aria-expanded="false" aria-label="Abrir celular">
+    <span class="phone-widget__shell" aria-hidden="true">
+      <span class="phone-widget__screen">
+        <span class="phone-widget__notch"><i></i></span>
+        <span class="phone-widget__bar">
+          <span class="phone-widget__brand">Venti</span>
+          <span class="phone-widget__dot"></span>
+        </span>
+      </span>
+    </span>
+  </button>
 
   <div id="phoneOverlay" class="phone-overlay" role="dialog" aria-labelledby="phoneTitle" hidden>
     <section class="phone">
@@ -464,6 +475,7 @@
   <script src="assets/js/maps/datalab-som.js"></script>
   <script src="assets/js/maps/faculdade.js?v=camera-mobile-1"></script>
   <script src="assets/js/maps/faculdade-salas.js"></script>
+  <script src="assets/js/celular-temas.js"></script>
   <script src="assets/js/ui/celular-apps.js?v=nav-pan-control-3"></script>
   <!-- a rua da Faculdade Serra Dourada e do DataLab (depois da viagem) -->
   <script src="assets/js/maps/rua.js?v=baloes-1"></script>
