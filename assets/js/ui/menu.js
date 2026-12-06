@@ -316,9 +316,9 @@
     for (let s = Math.max(1, Math.round(vh / 360)); ; s--) {
       const w = Math.ceil(vw / s), h = Math.ceil(vh / s);
       const cabe = (cols, linhas) => Math.min(6, Math.floor((w * 0.8) / (cols * 6 - 1)), Math.floor((h * 0.3) / (8 * linhas)));
-      let m = cabe(15, 1), linhas = ['DATA EXPERIENCE'];
+      let m = cabe(19, 1), linhas = ['TRIVENTO EXPERIENCE'];
       const m2 = cabe(10, 2);
-      if (m < 2 || (h > w && m2 > m)) { m = m2; linhas = ['DATA', 'EXPERIENCE']; } // janela estreita: duas linhas
+      if (m < 2 || (h > w && m2 > m)) { m = m2; linhas = ['TRIVENTO', 'EXPERIENCE']; } // janela estreita: duas linhas
       if (m >= 2 || s === 1) return { s, w, h, m: Math.max(1, m), linhas };
     }
   }
@@ -452,7 +452,7 @@
       root.id = 'menu';
       root.className = 'menu';
       root.innerHTML = '<canvas class="menu__ceu" aria-hidden="true"></canvas>' +
-        '<div class="menu__ui"><h1 class="menu__titulo" aria-label="Bem-vindo(a) ao Data Experience"><canvas aria-hidden="true"></canvas></h1>' +
+        '<div class="menu__ui"><h1 class="menu__titulo" aria-label="Bem-vindo(a) ao Trivento Experience"><canvas aria-hidden="true"></canvas></h1>' +
         '<button class="menu__btn" type="button" disabled><canvas aria-hidden="true"></canvas></button></div>';
       document.body.appendChild(root);
       document.body.classList.add('menu-on');
