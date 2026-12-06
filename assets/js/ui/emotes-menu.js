@@ -138,6 +138,21 @@
     destacarAtivo();
   }
 
+  /* ----------------------------------------------- fundo de nuvens (tema) */
+  // o mesmo céu pixel art das telas de carregamento/instalação (venti-ceu.js), só enquanto o painel está aberto
+  let ceuAnim = null;
+  function ligarCeu() {
+    if (ceuAnim || !painel || !window.VentiCeu || typeof window.VentiCeu.ceu !== 'function') return;
+    const cv = painel.querySelector('.emotes-painel__ceu');
+    if (!cv) return;
+    try { ceuAnim = window.VentiCeu.ceu(cv); painel.classList.add('tem-ceu'); } catch (_) { ceuAnim = null; }
+  }
+  function desligarCeu() {
+    if (!ceuAnim) return;
+    try { ceuAnim.stop(); } catch (_) {}
+    ceuAnim = null;
+  }
+
   /* ---------------------------------------------------------------- DOM */
   function construirDom() {
     if (hud) return;
@@ -167,6 +182,7 @@
     painel.setAttribute('role', 'dialog');
     painel.setAttribute('aria-label', 'Seletor de emotes');
     painel.innerHTML =
+      '<canvas class="emotes-painel__ceu" aria-hidden="true"></canvas>' +
       '<header class="emotes-painel__head">' +
         '<span class="emotes-painel__marca">Emotes</span>' +
         '<div class="emotes-painel__abas" role="tablist">' +
@@ -288,6 +304,7 @@
     posicionar();
     painel.hidden = false;
     fundo.hidden = false;
+    ligarCeu();
     document.body.classList.add('emotes-on');
     hud.classList.add('is-aberto');
     hud.setAttribute('aria-expanded', 'true');
@@ -300,6 +317,7 @@
     clearTimeout(avisoTimer);
     if (painel) painel.hidden = true;
     if (fundo) fundo.hidden = true;
+    desligarCeu();
     document.body.classList.remove('emotes-on');
     if (hud) {
       hud.classList.remove('is-aberto');

@@ -1,6 +1,16 @@
 (function () {
   'use strict';
 
+  const SHOW_DURATION_MS = 6500;
+  const REAPPEAR_DELAY_MS = 22000;
+  const DISMISS_COOLDOWN_MS = 45000;
+  const AFTER_INSTALL_DELAY_MS = 1200;
+
+  let hideTimer = null;
+  let reappearTimer = null;
+  let ceuAnim = null;
+  let dismissedUntil = 0;
+
   const isTouchDevice = () =>
     window.matchMedia('(pointer: coarse)').matches ||
     'ontouchstart' in window ||
@@ -31,6 +41,14 @@
     return window.innerHeight > window.innerWidth;
   };
 
+  // CONTRATO de prioridade: nunca mostrar enquanto o modal PWA estiver aberto
+  const isInstallOpen = () => {
+    if (document.body && document.body.classList.contains('venti-install-open')) return true;
+    const installEl = document.getElementById('ventiInstall');
+    if (installEl && !installEl.hidden) return true;
+    return false;
+  };
+
   async function lockLandscape(tryFullscreen) {
     try {
       if (tryFullscreen && !document.fullscreenElement && document.documentElement.requestFullscreen) {
@@ -51,54 +69,148 @@
     return false;
   }
 
+  function clearTimers() {
+    if (hideTimer) {
+      clearTimeout(hideTimer);
+      hideTimer = null;
+    }
+    if (reappearTimer) {
+      clearTimeout(reappearTimer);
+      reappearTimer = null;
+    }
+  }
+
+  function stopCloudAnim() {
+    if (ceuAnim && typeof ceuAnim.stop === 'function') {
+      ceuAnim.stop();
+    }
+    ceuAnim = null;
+  }
+
   function ensureOverlay() {
     let overlay = document.getElementById('ventiRotateOverlay');
     if (overlay) return overlay;
 
-    overlay = document.createElement('section');
+    overlay = document.createElement('aside');
     overlay.id = 'ventiRotateOverlay';
     overlay.className = 'venti-rotate-overlay';
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('role', 'status');
+    overlay.setAttribute('aria-live', 'polite');
     overlay.setAttribute('aria-labelledby', 'ventiRotateTitle');
     overlay.hidden = true;
 
     overlay.innerHTML = [
       '<div class="venti-rotate-card">',
-      '  <span class="venti-rotate-brand">Trivento • Serra Dourada</span>',
-      '  <div class="venti-rotate-icon-wrap" aria-hidden="true">',
-      '    <svg class="venti-rotate-phone" viewBox="0 0 64 64" fill="none">',
-      '      <rect x="18" y="8" width="28" height="48" rx="6" stroke="currentColor" stroke-width="3.5" fill="rgba(11,90,60,0.65)"/>',
-      '      <line x1="27" y1="14" x2="37" y2="14" stroke="#7ee0a1" stroke-width="2.5" stroke-linecap="round"/>',
-      '      <circle cx="32" cy="49" r="2.2" fill="#7ee0a1"/>',
-      '      <path d="M51 22a18 18 0 0 1 2 14" stroke="#ec7a1c" stroke-width="3" stroke-linecap="round"/>',
-      '      <path d="M56 32l-3 5-4-3" stroke="#ec7a1c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
-      '    </svg>',
+      '  <canvas class="venti-rotate-ceu" aria-hidden="true"></canvas>',
+      '  <div class="venti-rotate-body">',
+      '    <div class="venti-rotate-icon-wrap" aria-hidden="true">',
+      '      <svg class="venti-rotate-phone" viewBox="0 0 16 16" shape-rendering="crispEdges">',
+      '        <path d="M5 1h6v1h1v12h-1v1H5v-1H4V2h1z" fill="#2B1429"/>',
+      '        <path d="M5 2h6v12H5z" fill="#0b5a3c"/>',
+      '        <path d="M6 3h4v9H6z" fill="#0f7a50"/>',
+      '        <path d="M7 2h2v1H7z M7 13h2v1H7z" fill="#7ee0a1"/>',
+      '        <path d="M13 4h1v2h1v2h-1v1h-1V6h1V5h-1z" fill="#ec7a1c"/>',
+      '      </svg>',
+      '    </div>',
+      '    <div class="venti-rotate-copy">',
+      '      <span class="venti-rotate-brand">Serra Dourada • Horizontal</span>',
+      '      <strong id="ventiRotateTitle">Gire o celular para a horizontal</strong>',
+      '      <p>Deite o aparelho para melhor visão do mapa e dos controles.</p>',
+      '    </div>',
+      '    <div class="venti-rotate-actions">',
+      '      <button type="button" id="ventiRotateLockBtn" class="venti-rotate-btn">Tela cheia</button>',
+      '      <button type="button" id="ventiRotateCloseBtn" class="venti-rotate-close" aria-label="Fechar aviso">×</button>',
+      '    </div>',
       '  </div>',
-      '  <h2 id="ventiRotateTitle">Gire o celular para a horizontal</h2>',
-      '  <p>Deite o aparelho para liberar a visão completa da faculdade, do DataLab e dos controles do jogo.</p>',
-      '  <button type="button" id="ventiRotateLockBtn" class="venti-rotate-btn">Ativar tela cheia horizontal</button>',
       '</div>'
     ].join('');
 
     document.body.appendChild(overlay);
 
-    const btn = overlay.querySelector('#ventiRotateLockBtn');
-    if (btn) {
-      btn.addEventListener('click', () => {
+    const lockBtn = overlay.querySelector('#ventiRotateLockBtn');
+    if (lockBtn) {
+      lockBtn.addEventListener('click', () => {
         lockLandscape(true);
+      });
+    }
+
+    const closeBtn = overlay.querySelector('#ventiRotateCloseBtn');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        dismissedUntil = Date.now() + DISMISS_COOLDOWN_MS;
+        hideOverlay(true);
       });
     }
 
     return overlay;
   }
 
-  function updateOverlay() {
+  function hideOverlay(scheduleReappear) {
+    const overlay = document.getElementById('ventiRotateOverlay');
+    if (hideTimer) {
+      clearTimeout(hideTimer);
+      hideTimer = null;
+    }
+    stopCloudAnim();
+    if (overlay) {
+      overlay.classList.remove('is-visible');
+      overlay.hidden = true;
+    }
+    document.documentElement.classList.remove('is-portrait-blocked');
+
+    if (scheduleReappear && isMobile() && isPortrait() && !isInstallOpen() && !isEditableFocused()) {
+      if (reappearTimer) clearTimeout(reappearTimer);
+      const wait = Math.max(REAPPEAR_DELAY_MS, dismissedUntil - Date.now());
+      reappearTimer = setTimeout(() => {
+        reappearTimer = null;
+        updateOverlay();
+      }, wait);
+    }
+  }
+
+  function showOverlay() {
     if (!document.body) return;
     const overlay = ensureOverlay();
-    const shouldShow = isMobile() && isPortrait() && !isEditableFocused();
-    overlay.hidden = !shouldShow;
-    document.documentElement.classList.toggle('is-portrait-blocked', shouldShow);
+    clearTimers();
+
+    overlay.hidden = false;
+    // Garante transição suave
+    requestAnimationFrame(() => {
+      overlay.classList.add('is-visible');
+    });
+
+    if (window.VentiCeu && typeof window.VentiCeu.ceu === 'function' && !ceuAnim) {
+      const canvas = overlay.querySelector('.venti-rotate-ceu');
+      if (canvas) {
+        ceuAnim = window.VentiCeu.ceu(canvas);
+      }
+    }
+
+    hideTimer = setTimeout(() => {
+      hideTimer = null;
+      hideOverlay(true);
+    }, SHOW_DURATION_MS);
+  }
+
+  function updateOverlay() {
+    if (!document.body) return;
+    const shouldShow =
+      isMobile() &&
+      isPortrait() &&
+      !isEditableFocused() &&
+      !isInstallOpen() &&
+      Date.now() >= dismissedUntil;
+
+    if (!shouldShow) {
+      clearTimers();
+      hideOverlay(false);
+      return;
+    }
+
+    const overlay = ensureOverlay();
+    if (overlay.hidden) {
+      showOverlay();
+    }
   }
 
   // Bloqueio extra de gestos de pinça no iOS Safari fora de campos de texto
@@ -123,6 +235,10 @@
 
     window.addEventListener('resize', updateOverlay, { passive: true });
     window.addEventListener('orientationchange', () => {
+      if (!isPortrait()) {
+        dismissedUntil = 0;
+        clearTimers();
+      }
       updateOverlay();
       setTimeout(updateOverlay, 180);
     });
@@ -136,6 +252,20 @@
       }
     }
 
+    // Contrato de prioridade com pwa-install.js
+    window.addEventListener('venti:install-shown', () => {
+      clearTimers();
+      hideOverlay(false);
+    });
+
+    window.addEventListener('venti:install-closed', () => {
+      clearTimers();
+      reappearTimer = setTimeout(() => {
+        reappearTimer = null;
+        updateOverlay();
+      }, AFTER_INSTALL_DELAY_MS);
+    });
+
     document.addEventListener('fullscreenchange', () => {
       if (document.fullscreenElement && isMobile()) {
         lockLandscape(false);
@@ -143,7 +273,6 @@
       updateOverlay();
     });
 
-    // Tenta travar em landscape automaticamente ao entrar em PWA ou no primeiro toque
     if (isMobile()) {
       if (isStandalone()) {
         lockLandscape(false);

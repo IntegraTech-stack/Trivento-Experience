@@ -515,3 +515,23 @@ body:has(.perfil-panel.is-open) .chat-baloes {
     opacity: 0.85;
   }
 }
+
+/* ---------- Mobile deitado (polimento): card compacto acima do joystick, sem invadir a missão ---------- */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse), (orientation: landscape) and (max-height: 500px) and (any-pointer: coarse) {
+  .chat-sala {
+    left: max(10px, env(safe-area-inset-left));
+    bottom: calc(116px + 22px + env(safe-area-inset-bottom)); /* joystick (116px em telas baixas) + folga */
+    width: min(248px, 34vw);
+    font-size: 11px;
+    box-shadow: inset 0 2px 0 #FFE8A3, 0 0 0 2px #F4A261, 0 0 0 4px #2B1429, 0 4px 0 3px rgba(43, 20, 41, 0.45);
+  }
+  .chat-sala__head { padding: 3px 6px; }
+  .chat-sala__lista { max-height: min(76px, 20dvh); min-height: 40px; padding: 5px 8px; gap: 3px; }
+  .chat-sala__toggle { min-width: 32px; min-height: 28px; }
+  .chat-sala__input, .chat-sala__enviar { height: 30px; }
+}
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 640px) {
+  .chat-sala__lista { scroll-behavior: smooth; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: #F4A261 #2B1429; }
+  /* janelas grandes por cima: o chat sai do caminho */
+  body.phone-open .chat-sala, body:has(.perfil-panel.is-open) .chat-sala, body:has(.perfil-publico.is-open) .chat-sala { visibility: hidden; pointer-events: none; }
+}

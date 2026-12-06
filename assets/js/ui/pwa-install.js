@@ -114,11 +114,16 @@
   if (tabIos) tabIos.addEventListener('click', () => setTab('ios'));
 
   function close() {
+    const wasOpen = !panel.hidden;
     panel.hidden = true;
+    if (document.body) document.body.classList.remove('venti-install-open');
     anima.forEach((a) => {
       if (a && typeof a.stop === 'function') a.stop();
     });
     anima = [];
+    if (wasOpen) {
+      window.dispatchEvent(new CustomEvent('venti:install-closed'));
+    }
     if (previousFocus && previousFocus.isConnected) previousFocus.focus();
   }
 
@@ -133,6 +138,8 @@
     if (panel.hidden) {
       previousFocus = document.activeElement;
       panel.hidden = false;
+      if (document.body) document.body.classList.add('venti-install-open');
+      window.dispatchEvent(new CustomEvent('venti:install-shown'));
       if (window.VentiCeu && !anima.length) {
         const ceu = panel.querySelector('.venti-ceu');
         const mascote = document.getElementById('ventiMascote');

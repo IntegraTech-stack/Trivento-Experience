@@ -553,3 +553,15 @@ canvas.is-pixel { image-rendering: pixelated; }
 .debug-ref { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0.38; pointer-events: none; z-index: 30; }
 .debug-ref[hidden] { display: none; }
 .debug-tip { position: fixed; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 31; padding: 3px 8px; background: rgba(0, 0, 0, 0.75); color: #ffe14a; font: 11px monospace; pointer-events: none; }
+
+
+/* ---------- Mobile deitado (polimento): card de missão compacto, sem cobrir o mapa ---------- */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse), (orientation: landscape) and (max-height: 500px) and (any-pointer: coarse) {
+  .mission { width: min(260px, 34vw); max-height: 24dvh; padding: 6px 10px; scroll-behavior: smooth; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scrollbar-width: thin; }
+  .mission h1 { font-size: 12px; margin-bottom: 4px; }
+  .mission p { margin-bottom: 4px; }
+  .mission p, .mission li { font-size: 11px; line-height: 1.35; }
+  .mission li { padding: 2px 0 2px 18px; }
+  .mission__toggle { min-width: 32px; min-height: 28px; }
+  .mission.is-collapsed { max-width: min(200px, 30vw); padding: 4px 8px; }
+}
