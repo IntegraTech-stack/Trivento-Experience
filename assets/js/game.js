@@ -23,6 +23,8 @@
   let touchMove = { x: 0, y: 0 };
   const phoneOpen = () => document.body.classList.contains('phone-open');
   const chatTyping = () => document.body.classList.contains('chat-typing');
+  // celular em pé: o aviso de girar (mobile-orientation.js) cobre a tela e o jogo não aceita movimento nem interação
+  const portraitBlocked = () => { const r = document.documentElement; return !!(r && r.classList && r.classList.contains('is-portrait-blocked')); };
 
   /* ------------------------------------------------------------------ */
   /* Som procedural (Web Audio, sem arquivos externos)                   */
@@ -494,8 +496,9 @@
       touchMove.y += (touchTarget.y - touchMove.y) * jl;
       if (!touchTarget.x && !touchTarget.y && Math.hypot(touchMove.x, touchMove.y) < 0.01) { touchMove.x = 0; touchMove.y = 0; }
       let ix = 0, iy = 0;
-      if (phoneOpen() || chatTyping()) p.vx = p.vy = 0;
-      if (!this.locked && !phoneOpen() && !chatTyping()) {
+      const bloqueado = portraitBlocked();
+      if (phoneOpen() || chatTyping() || bloqueado) p.vx = p.vy = 0;
+      if (!this.locked && !phoneOpen() && !chatTyping() && !bloqueado) {
         if (this.keys.has('left')) ix -= 1;
         if (this.keys.has('right')) ix += 1;
         if (this.keys.has('up')) iy -= 1;
@@ -661,7 +664,7 @@
     },
 
     use() {
-      if (this.locked || !this.near || !this.map.use) return;
+      if (this.locked || portraitBlocked() || !this.near || !this.map.use) return;
       const e = this.near;
       if (this.player.sitting && e === this.player.sitting) { this.stand(); sfx.blip(); return; }
       if (!this.player.sitting) this.player.dir = DL.dirOf(e.ix - this.player.x, e.py + 8 - this.player.y);
@@ -694,7 +697,7 @@
   }, { passive: false });
 
   window.addEventListener('keydown', (ev) => {
-    if (phoneOpen() || chatTyping()) return;
+    if (phoneOpen() || chatTyping() || portraitBlocked()) return;
     // um painel aberto (rack, terminal) fica com o teclado; ele mesmo decide o que bloquear
     if (game.map && game.map.key && game.map.key(game, ev)) return;
     const tag = ev.target && ev.target.tagName;
@@ -768,7 +771,7 @@
     if (joystick) {
       joystick.addEventListener('pointerdown', (ev) => {
         ev.preventDefault();
-        if ((ev.pointerType === 'mouse' && ev.button !== 0) || game.locked || chatTyping() || joystickPointer !== null) return;
+        if ((ev.pointerType === 'mouse' && ev.button !== 0) || game.locked || chatTyping() || portraitBlocked() || joystickPointer !== null) return;
         const rect = joystick.getBoundingClientRect();
         joystickPointer = ev.pointerId;
         joystickRadius = Math.max(24, Math.min(rect.width, rect.height) * 0.36);
@@ -784,6 +787,7 @@
     }
     touchControls.querySelectorAll('[data-action]').forEach((button) => {
       button.addEventListener('click', () => {
+        if (portraitBlocked()) return;
         if (button.dataset.action === 'use') game.use();
         else if (button.dataset.action === 'eat') game.eatSnack();
         else if (button.dataset.action === 'monitor') game.openMonitor();
@@ -794,10 +798,19 @@
     window.addEventListener('blur', clearInputs);
     window.addEventListener('pagehide', clearInputs);
     document.addEventListener('visibilitychange', () => { if (document.hidden) clearInputs(); });
+    // girou para retrato com o dedo no joystick (pointer capture): solta tudo na hora
+    if (window.MutationObserver && document.documentElement) {
+      let estavaBloqueado = portraitBlocked();
+      new window.MutationObserver(() => {
+        const agora = portraitBlocked();
+        if (agora && !estavaBloqueado) clearInputs();
+        estavaBloqueado = agora;
+      }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    }
 
     // helper para iniciar joystick flutuante na metade esquerda da tela
     game._startFloatingJoystick = (ev) => {
-      if (joystickPointer !== null || game.locked) return false;
+      if (joystickPointer !== null || game.locked || portraitBlocked()) return false;
       const rect = joystick ? joystick.getBoundingClientRect() : null;
       joystickPointer = ev.pointerId;
       joystickRadius = rect && rect.width ? Math.max(24, Math.min(rect.width, rect.height) * 0.36) : 44;

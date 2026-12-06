@@ -263,18 +263,18 @@ body:has(.perfil-publico.is-open) .perfil-hud-btn { visibility: hidden; pointer-
   .perfil-panel__head { position: sticky; top: 0; z-index: 1; }
 }
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse), (orientation: landscape) and (max-height: 500px) and (any-pointer: coarse) {
-  .perfil-hud-btn { min-height: 40px; max-width: min(180px, 30vw); gap: 6px; padding: 4px 8px 4px 4px; font-size: 11px; }
-  .perfil-hud-btn__ico { width: 26px; height: 24px; flex-basis: 26px; }
-  .perfil-panel { padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
-  .perfil-panel__box { width: min(720px, 100%); max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border-width: 3px; }
-  .perfil-panel__head { padding: 6px 10px; gap: 8px; }
-  .perfil-panel__title { font-size: 14px; line-height: 1.3; }
-  .perfil-panel__close { min-width: 40px; min-height: 40px; }
-  .perfil-panel__body { padding: 10px 12px; gap: 12px; }
-  .perfil-panel__main { gap: 10px; }
-  .perfil-panel__future { min-height: 96px; }
-  .perfil-publico { padding: max(8px, env(safe-area-inset-top)) 12px max(8px, env(safe-area-inset-bottom)); }
-  .perfil-publico__card { width: min(320px, 100%); max-height: calc(100dvh - 16px); gap: 10px; padding: 40px 16px 16px; }
-  .perfil-publico__avatar { width: 72px; height: 68px; }
-  .perfil-publico h2 { font-size: 15px; }
+  .perfil-hud-btn { top: max(6px, env(safe-area-inset-top)); right: max(6px, env(safe-area-inset-right)); min-height: 30px; max-width: min(150px, 22vw); gap: 4px; padding: 2px 6px 2px 2px; font-size: 9px; line-height: 1.2; border-width: 2px; box-shadow: inset 0 1px #FFE8A3, 0 0 0 1px #2B1429, 0 3px 0 #3D1C3A; }
+  .perfil-hud-btn__ico { width: 22px; height: 20px; flex-basis: 22px; }
+  .perfil-panel { padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+  .perfil-panel__box { width: min(600px, 100%); max-height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border-width: 2px; }
+  .perfil-panel__head { padding: 4px 8px; gap: 6px; }
+  .perfil-panel__title { font-size: 12px; line-height: 1.2; }
+  .perfil-panel__close { min-width: 36px; min-height: 36px; }
+  .perfil-panel__body { padding: 8px 10px; gap: 10px; font-size: 11px; }
+  .perfil-panel__main { gap: 8px; }
+  .perfil-panel__future { min-height: 72px; }
+  .perfil-publico { padding: max(6px, env(safe-area-inset-top)) 10px max(6px, env(safe-area-inset-bottom)); }
+  .perfil-publico__card { width: min(280px, 100%); max-height: calc(100dvh - 12px); gap: 8px; padding: 34px 12px 12px; font-size: 11px; }
+  .perfil-publico__avatar { width: 60px; height: 56px; }
+  .perfil-publico h2 { font-size: 13px; }
 }

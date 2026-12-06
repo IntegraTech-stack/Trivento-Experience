@@ -1,15 +1,7 @@
 (function () {
   'use strict';
 
-  const SHOW_DURATION_MS = 6500;
-  const REAPPEAR_DELAY_MS = 22000;
-  const DISMISS_COOLDOWN_MS = 45000;
-  const AFTER_INSTALL_DELAY_MS = 1200;
-
-  let hideTimer = null;
-  let reappearTimer = null;
   let ceuAnim = null;
-  let dismissedUntil = 0;
 
   const isTouchDevice = () =>
     window.matchMedia('(pointer: coarse)').matches ||
@@ -35,13 +27,20 @@
   };
 
   const isPortrait = () => {
+    if (screen.orientation && typeof screen.orientation.type === 'string') {
+      if (screen.orientation.type.startsWith('portrait')) return true;
+      if (screen.orientation.type.startsWith('landscape')) return false;
+    }
+    if (isEditableFocused() && screen && screen.width && screen.height) {
+      return screen.height > screen.width;
+    }
     if (window.matchMedia && window.matchMedia('(orientation: portrait)').matches) {
       return true;
     }
     return window.innerHeight > window.innerWidth;
   };
 
-  // CONTRATO de prioridade: nunca mostrar enquanto o modal PWA estiver aberto
+  // CONTRATO de prioridade: enquanto o modal PWA estiver aberto, ele fica por cima
   const isInstallOpen = () => {
     if (document.body && document.body.classList.contains('venti-install-open')) return true;
     const installEl = document.getElementById('ventiInstall');
@@ -69,17 +68,6 @@
     return false;
   }
 
-  function clearTimers() {
-    if (hideTimer) {
-      clearTimeout(hideTimer);
-      hideTimer = null;
-    }
-    if (reappearTimer) {
-      clearTimeout(reappearTimer);
-      reappearTimer = null;
-    }
-  }
-
   function stopCloudAnim() {
     if (ceuAnim && typeof ceuAnim.stop === 'function') {
       ceuAnim.stop();
@@ -91,37 +79,30 @@
     let overlay = document.getElementById('ventiRotateOverlay');
     if (overlay) return overlay;
 
-    overlay = document.createElement('aside');
+    overlay = document.createElement('section');
     overlay.id = 'ventiRotateOverlay';
     overlay.className = 'venti-rotate-overlay';
-    overlay.setAttribute('role', 'status');
-    overlay.setAttribute('aria-live', 'polite');
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-labelledby', 'ventiRotateTitle');
     overlay.hidden = true;
 
     overlay.innerHTML = [
+      '<canvas class="venti-rotate-ceu" aria-hidden="true"></canvas>',
       '<div class="venti-rotate-card">',
-      '  <canvas class="venti-rotate-ceu" aria-hidden="true"></canvas>',
-      '  <div class="venti-rotate-body">',
-      '    <div class="venti-rotate-icon-wrap" aria-hidden="true">',
-      '      <svg class="venti-rotate-phone" viewBox="0 0 16 16" shape-rendering="crispEdges">',
-      '        <path d="M5 1h6v1h1v12h-1v1H5v-1H4V2h1z" fill="#2B1429"/>',
-      '        <path d="M5 2h6v12H5z" fill="#0b5a3c"/>',
-      '        <path d="M6 3h4v9H6z" fill="#0f7a50"/>',
-      '        <path d="M7 2h2v1H7z M7 13h2v1H7z" fill="#7ee0a1"/>',
-      '        <path d="M13 4h1v2h1v2h-1v1h-1V6h1V5h-1z" fill="#ec7a1c"/>',
-      '      </svg>',
-      '    </div>',
-      '    <div class="venti-rotate-copy">',
-      '      <span class="venti-rotate-brand">Serra Dourada • Horizontal</span>',
-      '      <strong id="ventiRotateTitle">Gire o celular para a horizontal</strong>',
-      '      <p>Deite o aparelho para melhor visão do mapa e dos controles.</p>',
-      '    </div>',
-      '    <div class="venti-rotate-actions">',
-      '      <button type="button" id="ventiRotateLockBtn" class="venti-rotate-btn">Tela cheia</button>',
-      '      <button type="button" id="ventiRotateCloseBtn" class="venti-rotate-close" aria-label="Fechar aviso">×</button>',
-      '    </div>',
+      '  <span class="venti-rotate-brand">Trivento • Serra Dourada</span>',
+      '  <div class="venti-rotate-icon-wrap" aria-hidden="true">',
+      '    <svg class="venti-rotate-phone" viewBox="0 0 16 16" shape-rendering="crispEdges">',
+      '      <path d="M5 1h6v1h1v12h-1v1H5v-1H4V2h1z" fill="#2B1429"/>',
+      '      <path d="M5 2h6v12H5z" fill="#0b5a3c"/>',
+      '      <path d="M6 3h4v9H6z" fill="#0f7a50"/>',
+      '      <path d="M7 2h2v1H7z M7 13h2v1H7z" fill="#7ee0a1"/>',
+      '      <path d="M13 4h1v2h1v2h-1v1h-1V6h1V5h-1z" fill="#ec7a1c"/>',
+      '    </svg>',
       '  </div>',
+      '  <h2 id="ventiRotateTitle">Gire o celular para a horizontal</h2>',
+      '  <p>Este jogo funciona apenas na horizontal. Deite o aparelho para liberar a visão completa da faculdade e dos controles.</p>',
+      '  <button type="button" id="ventiRotateLockBtn" class="venti-rotate-btn">Ativar tela cheia horizontal</button>',
       '</div>'
     ].join('');
 
@@ -134,82 +115,29 @@
       });
     }
 
-    const closeBtn = overlay.querySelector('#ventiRotateCloseBtn');
-    if (closeBtn) {
-      closeBtn.addEventListener('click', () => {
-        dismissedUntil = Date.now() + DISMISS_COOLDOWN_MS;
-        hideOverlay(true);
-      });
-    }
-
     return overlay;
-  }
-
-  function hideOverlay(scheduleReappear) {
-    const overlay = document.getElementById('ventiRotateOverlay');
-    if (hideTimer) {
-      clearTimeout(hideTimer);
-      hideTimer = null;
-    }
-    stopCloudAnim();
-    if (overlay) {
-      overlay.classList.remove('is-visible');
-      overlay.hidden = true;
-    }
-    document.documentElement.classList.remove('is-portrait-blocked');
-
-    if (scheduleReappear && isMobile() && isPortrait() && !isInstallOpen() && !isEditableFocused()) {
-      if (reappearTimer) clearTimeout(reappearTimer);
-      const wait = Math.max(REAPPEAR_DELAY_MS, dismissedUntil - Date.now());
-      reappearTimer = setTimeout(() => {
-        reappearTimer = null;
-        updateOverlay();
-      }, wait);
-    }
-  }
-
-  function showOverlay() {
-    if (!document.body) return;
-    const overlay = ensureOverlay();
-    clearTimers();
-
-    overlay.hidden = false;
-    // Garante transição suave
-    requestAnimationFrame(() => {
-      overlay.classList.add('is-visible');
-    });
-
-    if (window.VentiCeu && typeof window.VentiCeu.ceu === 'function' && !ceuAnim) {
-      const canvas = overlay.querySelector('.venti-rotate-ceu');
-      if (canvas) {
-        ceuAnim = window.VentiCeu.ceu(canvas);
-      }
-    }
-
-    hideTimer = setTimeout(() => {
-      hideTimer = null;
-      hideOverlay(true);
-    }, SHOW_DURATION_MS);
   }
 
   function updateOverlay() {
     if (!document.body) return;
+    const overlay = ensureOverlay();
     const shouldShow =
       isMobile() &&
       isPortrait() &&
-      !isEditableFocused() &&
-      !isInstallOpen() &&
-      Date.now() >= dismissedUntil;
+      !isInstallOpen();
 
-    if (!shouldShow) {
-      clearTimers();
-      hideOverlay(false);
-      return;
-    }
+    overlay.hidden = !shouldShow;
+    document.documentElement.classList.toggle('is-portrait-blocked', shouldShow);
 
-    const overlay = ensureOverlay();
-    if (overlay.hidden) {
-      showOverlay();
+    if (shouldShow) {
+      if (window.VentiCeu && typeof window.VentiCeu.ceu === 'function' && !ceuAnim) {
+        const canvas = overlay.querySelector('.venti-rotate-ceu');
+        if (canvas) {
+          ceuAnim = window.VentiCeu.ceu(canvas);
+        }
+      }
+    } else {
+      stopCloudAnim();
     }
   }
 
@@ -235,10 +163,6 @@
 
     window.addEventListener('resize', updateOverlay, { passive: true });
     window.addEventListener('orientationchange', () => {
-      if (!isPortrait()) {
-        dismissedUntil = 0;
-        clearTimers();
-      }
       updateOverlay();
       setTimeout(updateOverlay, 180);
     });
@@ -253,18 +177,8 @@
     }
 
     // Contrato de prioridade com pwa-install.js
-    window.addEventListener('venti:install-shown', () => {
-      clearTimers();
-      hideOverlay(false);
-    });
-
-    window.addEventListener('venti:install-closed', () => {
-      clearTimers();
-      reappearTimer = setTimeout(() => {
-        reappearTimer = null;
-        updateOverlay();
-      }, AFTER_INSTALL_DELAY_MS);
-    });
+    window.addEventListener('venti:install-shown', updateOverlay);
+    window.addEventListener('venti:install-closed', updateOverlay);
 
     document.addEventListener('fullscreenchange', () => {
       if (document.fullscreenElement && isMobile()) {

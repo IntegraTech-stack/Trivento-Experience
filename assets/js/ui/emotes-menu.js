@@ -366,7 +366,9 @@
     if (chat && !chat.hidden) {
       const r = chat.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) {
-        if (mobile) { x = r.left; y = alt - r.top + 10; }          // celular: logo acima do chat
+        const deitado = mobile && window.innerWidth > window.innerHeight;
+        if (deitado) { x = r.right + 8; y = alt - r.bottom; }      // celular deitado: ao lado do chat (acima dele invadia a missão)
+        else if (mobile) { x = r.left; y = alt - r.top + 10; }     // celular em pé: logo acima do chat
         else { x = r.right + 12; y = alt - r.bottom; }             // PC: à direita do chat
       }
     }

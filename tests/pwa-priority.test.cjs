@@ -46,7 +46,8 @@ function setup({ standalone = false, mobile = true, dismissed = false } = {}) {
   const setTimeout = (fn, delay = 0) => { timers.set(++id, { fn, at: now + delay }); return id; };
   const clearTimeout = (key) => timers.delete(key);
   window.setTimeout = setTimeout; window.clearTimeout = clearTimeout;
-  const context = vm.createContext({ window, document, screen: { orientation: { lock: async () => {} } },
+  const screen = { orientation: { lock: async () => {} } };
+  const context = vm.createContext({ window, document, screen,
     navigator: { userAgent: mobile ? 'Android Chrome' : 'Desktop', platform: '', maxTouchPoints: mobile ? 1 : 0 },
     location: { search: '' }, URLSearchParams, Event, CustomEvent: class extends Event {},
     sessionStorage: { getItem: (k) => storage.get(k), setItem: (k, v) => storage.set(k, v) },
@@ -68,9 +69,17 @@ function setup({ standalone = false, mobile = true, dismissed = false } = {}) {
     }
     now = until;
   };
-  return { window, document, panel, emit, tick, storage, mqls,
+  return { window, document, screen, panel, emit, tick, storage, mqls,
+    loadGame() {
+      window.DL = {};
+      vm.runInContext(fs.readFileSync(path.join(root, 'assets/js/game.js'), 'utf8'), context, { filename: 'game.js' });
+      return window.DL.game;
+    },
     ready() { window.VentiPreload.complete = true; document.getElementById('ventiPreload').hidden = true; emit('venti:ready'); },
-    rotate() { window.innerWidth = 844; window.innerHeight = 390; window.matchMedia('(orientation: portrait)').matches = false; emit('resize'); }
+    rotate(portrait = false) {
+      window.innerWidth = portrait ? 390 : 844; window.innerHeight = portrait ? 844 : 390;
+      window.matchMedia('(orientation: portrait)').matches = portrait; emit('resize');
+    }
   };
 }
 
@@ -93,17 +102,48 @@ test('tutorial PWA tem prioridade em retrato e rotação nunca o sobrepõe', () 
   assert.equal(f.document.getElementById('ventiRotateOverlay').hidden, true);
 });
 
-test('após tutorial, aviso de rotação é secundário e some em landscape', () => {
+test('retrato fica bloqueado até girar, sem dispensa ou expiração automática', () => {
   const f = setup(); f.ready(); f.document.getElementById('ventiInstallSkip').dispatch('click');
-  f.tick(1300);
   const hint = f.document.getElementById('ventiRotateOverlay');
   assert.equal(hint.hidden, false);
-  assert.notEqual(hint.getAttribute('aria-modal'), 'true');
-  assert.notEqual(hint.getAttribute('role'), 'dialog');
-  assert.equal(f.document.documentElement.classList.contains('is-portrait-blocked'), false);
-  f.tick(6500); assert.equal(hint.hidden, true);
-  f.tick(22000); assert.equal(hint.hidden, false);
+  assert.equal(hint.getAttribute('aria-modal'), 'true');
+  assert.equal(hint.getAttribute('role'), 'dialog');
+  assert.equal(f.document.documentElement.classList.contains('is-portrait-blocked'), true);
+  assert.equal(f.document.getElementById('ventiRotateCloseBtn'), null);
+  f.tick(120000); assert.equal(hint.hidden, false);
   f.rotate(); f.tick(1000); assert.equal(hint.hidden, true);
+  assert.equal(f.document.documentElement.classList.contains('is-portrait-blocked'), false);
+  f.rotate(true); assert.equal(hint.hidden, false);
+  assert.equal(f.document.documentElement.classList.contains('is-portrait-blocked'), true);
+});
+
+test('campo focado não libera retrato e teclado em landscape não bloqueia a tela', () => {
+  const f = setup({ dismissed: true }); f.ready();
+  const input = f.document.createElement('input'); f.document.body.appendChild(input); input.focus();
+  f.emit('resize');
+  assert.equal(f.document.getElementById('ventiRotateOverlay').hidden, false);
+  f.rotate(); f.window.innerHeight = 180; f.emit('resize');
+  assert.equal(f.document.getElementById('ventiRotateOverlay').hidden, true);
+});
+
+test('orientação física prevalece sobre viewport alterado pelo teclado', () => {
+  const f = setup({ dismissed: true }); f.ready();
+  const input = f.document.createElement('input'); f.document.body.appendChild(input); input.focus();
+  f.screen.orientation.type = 'portrait-primary';
+  f.rotate(); // viewport parece landscape, aparelho permanece em retrato
+  assert.equal(f.document.getElementById('ventiRotateOverlay').hidden, false);
+  f.screen.orientation.type = 'landscape-primary'; f.emit('resize');
+  assert.equal(f.document.getElementById('ventiRotateOverlay').hidden, true);
+});
+
+test('bloqueio de retrato impede teclas e interação do jogo, liberando ao deitar', () => {
+  const f = setup({ dismissed: true }); f.ready();
+  const game = f.loadGame(); let uses = 0;
+  f.window.DL.dirOf = () => 'down';
+  game.player = { x: 0, y: 0 }; game.near = { ix: 1, py: 1 }; game.map = { use() { uses++; } };
+  const keydown = () => f.window.dispatchEvent({ type: 'keydown', code: 'KeyW', target: f.document.body, preventDefault() {} });
+  keydown(); assert.equal(game.keys.size, 0); game.use(); assert.equal(uses, 0);
+  f.rotate(); keydown(); assert.equal(game.keys.has('up'), true); game.use(); assert.equal(uses, 1);
 });
 
 test('instalação fecha modal e libera estado de prioridade', () => {

@@ -430,13 +430,16 @@ body:has(.loading:not([hidden])) .emotes-painel {
 
 /* celular deitado: janela mais baixa, 6 colunas para caber sem rolar muito */
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse), (orientation: landscape) and (max-height: 500px) and (any-pointer: coarse) {
-  .emotes-painel { max-width: 520px; max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
-  .emotes-painel__head { padding: 5px 6px calc(5px + var(--em-p) * 3); }
-  .emotes-aba { min-height: 32px; }
-  .emotes-painel__fechar { width: 34px; height: 34px; }
-  .emotes-grade { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; padding: 8px; }
-  .emotes-item { min-height: 52px; padding: 5px 3px; font-size: 10px; }
-  .emotes-item__icone { font-size: 20px; }
+  .emotes-hud { min-width: 32px; height: 30px; padding: 0 6px; }
+  .emotes-hud__icone { font-size: 15px; }
+  .emotes-painel { max-width: 480px; max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); bottom: max(8px, env(safe-area-inset-bottom)); }
+  .emotes-painel__head { padding: 4px 5px calc(4px + var(--em-p) * 3); }
+  .emotes-aba { min-height: 28px; font-size: 10px; }
+  .emotes-painel__fechar { width: 30px; height: 30px; }
+  .emotes-grade { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 7px; }
+  .emotes-item { min-height: 46px; padding: 4px 2px; font-size: 9px; }
+  .emotes-item__icone { font-size: 18px; }
+  .emotes-painel__pe { padding: 3px 8px; }
 }
 
 @media (max-width: 360px) {
