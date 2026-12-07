@@ -66,6 +66,21 @@ assert.ok(order(back, customWall) < 0, 'wall covers feet overlapping its back ed
 assert.ok(order(customWall, front) < 0, 'person in front covers the wall');
 const sorted = Array.from(topo(entries));
 assert.ok(sorted.indexOf(0) < sorted.indexOf(1) && sorted.indexOf(1) < sorted.indexOf(2));
+// Corner neighbours (one west, the other north) get no edge, so they cannot close a cycle:
+// actor in the corridor -> AC wall of the coordination -> round table -> actor drew the actor over the wall.
+{
+  const ar = world.items.find((e) => e.kind === 'ar-coord'), mesa = world.byId['MESA-COORD'];
+  for (const x of [292, 296, 300]) {
+    const l = [];
+    const a = entry(l, 'actor', {}, [x - 3, 334.3, x + 3, 337.3], 36);
+    entry(l, 'item', ar, ar.isoRect, 46);
+    const t2 = entry(l, 'item', mesa, mesa.isoRect, mesa.isoH);
+    assert.equal(order(a, t2), 0, 'table west + actor north: no forced order');
+    const o = Array.from(topo(l));
+    assert.ok(o.indexOf(0) < o.indexOf(1), 'actor behind the AC wall stays hidden at x=' + x);
+    assert.ok(o.indexOf(1) < o.indexOf(2), 'the table stays in front of the wall');
+  }
+}
 // Furniture still draws before its seated occupant.
 const chair = entry([], 'item', { kind: 'cadeira' }, [78, 78, 86, 86], 20);
 assert.ok(order(back, chair) > 0);

@@ -2166,7 +2166,7 @@
     //  minS 2: em telas menores nunca fica menor que antes)
     // lead: a câmera fica 3 tiles para a esquerda da tela em relação ao jogador (−x, +y no mapa), para o lado
     // esquerdo do prédio (a sala de vidro do fundo) não ficar cortado
-    camera: { tilesWide: 20, minTilesHigh: 9, pixelH: 480, minS: 2, noBase: true, lead: [-48, 48] }, // (noBase: a base fina é desenhada aqui, ver baseFina) // (antes: tilesWide 15, pixelH 360) (tela interna de 360 px ampliada com pixels nítidos: mesma aparência, 4× menos pixels)
+    camera: { tilesWide: 20, minTilesHigh: 9, pixelH: 480, minS: 2, noBase: true, lead: [-48, 48], mobileLead: [0, 0] }, // No celular, acompanha o personagem no centro desde a entrada.
 
     enter(game) {
       prepararSalas(game);

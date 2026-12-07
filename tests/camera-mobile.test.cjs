@@ -64,5 +64,30 @@ ok(Math.abs(j1.x - 1) < 1e-9 && j1.y === 0 && j1.kx === 50, 'além do raio: clam
 const j2 = CM.joystickVetor(30, -40, 50, 0.15);
 ok(Math.abs(Math.hypot(j2.x, j2.y) - 1) < 1e-9, 'diagonal no raio: magnitude unitária');
 
+console.log('6. faculdade no mobile: enquadramento central em todas as larguras, inclusive landscape');
+const vm = require('vm');
+const faculdade = fs.readFileSync(path.join(repo, 'assets/js/maps/faculdade.js'), 'utf8');
+const camera = vm.runInNewContext('(' + faculdade.match(/camera:\s*(\{[^\n}]*mobileLead[^\n}]*\})/)[1] + ')');
+const document = {
+  getElementById: () => null, querySelector: () => null, addEventListener() {},
+  body: { classList: { contains: () => false } },
+};
+const gameWindow = { DL: { CamMobile: CM }, addEventListener() {} };
+vm.runInNewContext(fs.readFileSync(path.join(repo, 'assets/js/game.js'), 'utf8'), { window: gameWindow, document, console });
+const game = gameWindow.DL.game;
+game.map = { camera };
+for (const [nome, w, h] of telas) {
+  const plano = CM.planoPixel(w, h, 2);
+  game.scene = { _camMobile: true, canvas: { width: plano.cw }, S: plano.S };
+  const lead = game.camLead();
+  ok(lead[0] === 0 && lead[1] === 0, `${nome}: sem deslocamento do personagem para o lado do prédio`);
+}
+game.scene._camMobile = false;
+ok(game.camLead().join() === '-48,48', 'faculdade no desktop preserva enquadramento original');
+game.scene._camMobile = true;
+game.map = { camera: { lead: [20, 10] } };
+const esperado = CM.lead(game.scene, [20, 10]);
+ok(game.camLead().join() === esperado.join(), 'outros mapas preservam adaptação anterior');
+
 console.log(`\n${passes} ok, ${fails} falhas`);
 process.exit(fails ? 1 : 0);

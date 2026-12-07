@@ -43,7 +43,8 @@ body:has(.panel.is-open) .perfil-hud-btn,
 body:has(.login.is-open) .perfil-hud-btn,
 body:has(.perfil-panel.is-open) .perfil-hud-btn,
 body:has(.loading:not([hidden])) .perfil-hud-btn,
-body:has(.phone-overlay:not([hidden])) .perfil-hud-btn {
+body:has(.phone-overlay:not([hidden])) .perfil-hud-btn,
+body:has(.arq-hud:not([hidden])) .perfil-hud-btn {
   opacity: 0; visibility: hidden; pointer-events: none;
 }
 .perfil-panel {

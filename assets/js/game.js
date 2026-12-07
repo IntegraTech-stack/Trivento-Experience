@@ -283,10 +283,11 @@
       this.player.anim = { kind: 'eat', t: total, total, nextBite: total - 0.35 };
     },
 
-    // camera.lead do mapa (px do mundo), menor quando a vista do celular é estreita (camera-mobile.js)
+    // O mapa pode centralizar no celular sem mudar o enquadramento do desktop.
     camLead() {
-      const lead = this.map && this.map.camera && this.map.camera.lead;
-      return DL.CamMobile ? DL.CamMobile.lead(this.scene, lead) : lead || [0, 0];
+      const camera = this.map && this.map.camera;
+      const lead = camera && camera.lead;
+      return DL.CamMobile ? DL.CamMobile.lead(this.scene, lead, camera && camera.mobileLead) : lead || [0, 0];
     },
     // olhar em volta arrastando a tela (celular): deslocamento em px CSS, volta sozinho ao soltar
     openMonitor() {

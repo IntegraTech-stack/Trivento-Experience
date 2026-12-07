@@ -82,7 +82,9 @@
       const strength = (mag - dz) / (1 - dz);
       return { x: (dx / dist) * strength, y: (dy / dist) * strength, kx, ky, mag: strength };
     },
-    lead(sc, lead) {
+    // mobileLead é o enquadramento explícito do mapa no toque; sem ele mantém a adaptação por largura.
+    lead(sc, lead, mobileLead) {
+      if (sc && sc._camMobile && mobileLead) return [mobileLead[0], mobileLead[1]];
       if (!lead) return [0, 0];
       const f = sc && sc._camMobile ? CM.fatorLead(sc.canvas.width / sc.S) : 1;
       return [lead[0] * f, lead[1] * f];
