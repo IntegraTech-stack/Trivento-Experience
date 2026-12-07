@@ -177,6 +177,15 @@ test('a quadra anima dez alunos em aquecimentos e alongamentos, e o professor ab
   assert.equal(aquecendo[0].pose, 'warmupA');
   assert.equal(jogo.scene.npcNavigation.options.canWalk(120, 120), true);
   assert.equal(jogo.scene.npcNavigation.options.canWalk(40, 120), false);
+  let desenhouExclamacao = false;
+  const contextoMarcador = new Proxy({}, {
+    get: (target, key) => key === 'fillText'
+      ? texto => { if (texto === '!') desenhouExclamacao = true; }
+      : target[key] || (() => {}),
+    set: (target, key, value) => { target[key] = value; return true; },
+  });
+  mapaVolei.overlay(contextoMarcador, { S: 1, ox: 0, oy: 0, t: 0 });
+  assert.equal(desenhouExclamacao, true);
   mapaVolei.update(jogo, 0.1);
   assert.ok(corredores.some(ator => ator.moving));
   for (let i = 0; i < 4; i++) mapaVolei.update(jogo, 0.1);

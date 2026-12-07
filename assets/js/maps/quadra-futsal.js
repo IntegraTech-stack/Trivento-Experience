@@ -280,6 +280,27 @@
     aquecimento = null;
   }
 
+  function desenharDestaqueProfessor(g, sc) {
+    K.isoT(g, sc);
+    const x = 13 * T + 8, y = 6 * T + 8;
+    const bx = Math.round(x - y - 5), by = Math.round((x + y) / 2 - 47 + Math.sin((sc.t || 0) * 4) * 1.5);
+    g.fillStyle = 'rgba(0,0,0,0.3)';
+    g.fillRect(bx + 1, by + 2, 11, 15);
+    g.fillStyle = '#ffd54a';
+    g.fillRect(bx, by, 11, 14);
+    g.fillStyle = '#754214';
+    g.fillRect(bx + 1, by + 1, 9, 12);
+    g.fillStyle = '#fff0a8';
+    g.fillRect(bx + 2, by + 2, 7, 10);
+    g.fillStyle = '#754214';
+    g.font = 'bold 12px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('!', bx + 5.5, by + 7);
+    g.fillStyle = '#ffd54a';
+    g.fillRect(bx + 4, by + 14, 3, 2);
+  }
+
   DL.registerMap({
     id: 'quadra-futsal',
     name: 'Quadra de futsal',
@@ -311,6 +332,9 @@
     update(game, dt) {
       vestirJogador(game);
       atualizarAquecimento(dt);
+    },
+    overlay(g, sc) {
+      desenharDestaqueProfessor(g, sc);
     },
     background(g) {
       g.fillStyle = '#5c6159';

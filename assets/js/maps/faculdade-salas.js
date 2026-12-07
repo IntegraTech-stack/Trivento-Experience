@@ -1362,9 +1362,14 @@
         solid: true, drawIso: desenharMesaProfessor, isoH: 22 },
     ];
     if (n === 4) {
-      out.push(sobre('AULA-4-MESA-PROF', 'bola-futsal', 9, 1, {
+      out.push({ id: 'AULA-4-MESA-QUADRA', kind: 'table', variant: 'small', tx: 1, ty: 1, tw: 2, th: 1,
+        solid: true });
+      out.push(sobre('AULA-4-MESA-QUADRA', 'placa-quadra', 1, 1, {
+        id: 'AULA-4-PLACA-QUADRA', drawIso: desenharPlacaQuadra, drawZ: 20, isoH: 35,
+      }));
+      out.push(sobre('AULA-4-MESA-QUADRA', 'bola-futsal', 2, 1, {
         id: 'AULA-4-BOLA-FUTSAL', drawIso: desenharBolaFutsal, drawZ: 20, isoH: 29,
-        useDist: 28, ponto: [9 * T + 8, T + 8],
+        useDist: 28, ponto: [2 * T + 8, T + 8],
       }));
     }
     let cadeira = 0;
@@ -2725,6 +2730,22 @@
     K.box(g, x0 + 8, y0 + 5, x0 + 17, y0 + 9, z, z + 1,
       { s: '#9ca4a7', e: '#777f83', t: '#d8dcdd' });
     return caixaTela(x0, y0, x1, y1, 0, z + 2);
+  }
+  function desenharPlacaQuadra(g, sc, e) {
+    const K = DL.isoKit, x = e.px + 8, y = e.py + 8, z = DL.isoSurfaceTop(e.host);
+    K.isoT(g, sc);
+    K.box(g, x - 5, y - 2, x - 4, y - 1, z, z + 5, { s: '#70502c', e: '#50391f', t: '#9c7139' });
+    K.box(g, x + 4, y - 2, x + 5, y - 1, z, z + 5, { s: '#70502c', e: '#50391f', t: '#9c7139' });
+    K.box(g, x - 8, y - 2, x + 8, y - 1, z + 5, z + 14,
+      { s: '#8a5a2c', e: '#624020', t: '#d8a34d' });
+    K.box(g, x - 7, y - 1.8, x + 7, y - 1.2, z + 6, z + 13,
+      { s: '#f1d89b', e: '#c4a66a', t: '#fff0bd' });
+    g.fillStyle = '#49331d';
+    g.font = 'bold 4px monospace';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('quadra', x - (y - 1.2), (x + y - 1.2) / 2 - z - 9.5, 14);
+    return caixaTela(x - 9, y - 3, x + 9, y, 0, z + 15);
   }
   function desenharBolaFutsal(g, sc, e) {
     const K = DL.isoKit, x = e.px + 8, y = e.py + 8, z = DL.isoSurfaceTop(e.host), r = 4;
