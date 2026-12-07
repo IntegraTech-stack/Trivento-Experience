@@ -96,6 +96,47 @@
     K.box(g, x - 2, y - 1, x + 2, y + 1, 19, 21, { s: '#29734a', e: '#1e5838', t: '#d9f3dd' });
   }
 
+  function desenharMesaXadrez(g, sc, e) {
+    K.isoT(g, sc);
+    const x0 = e.px + 2, y0 = e.py + 2, x1 = e.px + e.tw * T - 2, y1 = e.py + e.th * T - 2;
+    for (const [x, y] of [[x0 + 2, y0 + 2], [x1 - 5, y0 + 2], [x0 + 2, y1 - 5], [x1 - 5, y1 - 5]]) {
+      K.box(g, x, y, x + 3, y + 3, 0, 15, { s: '#513c2b', e: '#3e2d21', t: '#765638' });
+    }
+    K.box(g, x0, y0, x1, y1, 15, 18, { s: '#533a28', e: '#392719', t: '#8b6842' });
+    const bx = e.px + 4, by = e.py + 4, tamanho = 24, casa = tamanho / 8;
+    K.box(g, bx - 1, by - 1, bx + tamanho + 1, by + tamanho + 1, 18, 19,
+      { s: '#3f2b1d', e: '#2c1f16', t: '#4b321f' });
+    const pecas = ['rnbqkbnr', 'pppppppp', '........', '........', '........', '........', 'PPPPPPPP', 'RNBQKBNR'];
+    for (let linha = 0; linha < 8; linha++) {
+      for (let coluna = 0; coluna < 8; coluna++) {
+        const x = bx + coluna * casa, y = by + linha * casa;
+        const claro = (linha + coluna) % 2 === 0;
+        K.poly(g, [[x, y, 19], [x + casa, y, 19], [x + casa, y + casa, 19], [x, y + casa, 19]],
+          claro ? '#dfd0aa' : '#4b654f');
+        const peca = pecas[linha][coluna];
+        if (peca !== '.') {
+          const cx = x + casa / 2, cy = y + casa / 2, branca = peca === peca.toUpperCase();
+          K.box(g, cx - 0.7, cy - 0.7, cx + 0.7, cy + 0.7, 19, 21,
+            branca ? { s: '#f5ead0', e: '#c4ae80', t: '#fff8e8' } : { s: '#1e2923', e: '#121a16', t: '#33443a' });
+        }
+      }
+    }
+  }
+
+  function desenharCadeiraXadrez(g, sc, e) {
+    K.isoT(g, sc);
+    const x = e.px, y = e.py;
+    for (const [dx, dy] of [[3, 3], [11, 3], [3, 11], [11, 11]]) {
+      K.box(g, x + dx, y + dy, x + dx + 2, y + dy + 2, 0, 7,
+        { s: '#65472c', e: '#49331f', t: '#89623b' });
+    }
+    K.box(g, x + 2, y + 2, x + 14, y + 14, 7, 9,
+      { s: '#a2703d', e: '#80562f', t: '#c49155' });
+    const encostoY = e.face === 'S' ? y + 1 : y + 12;
+    K.box(g, x + 2, encostoY, x + 14, encostoY + 2, 9, 21,
+      { s: '#694728', e: '#53391f', t: '#a57441' });
+  }
+
   const items = [
     { id: 'TRAVE-ESQUERDA', kind: 'quadra-trave', tx: COURT.x, ty: 8, solid: false,
       isoRect: [COURT.x * T - 1, 8 * T - 1, COURT.x * T + 1, 10 * T + 1], isoH: 17, drawIso: desenharTraves },
@@ -107,6 +148,10 @@
     { id: 'CERCA-LATERAL', kind: 'quadra-cerca', tx: COURT.x + COURT.w, ty: COURT.y, tw: 1, th: COURT.h,
       axis: 'y', solid: false, isoRect: [(COURT.x + COURT.w) * T, COURT.y * T, (COURT.x + COURT.w) * T + 1, (COURT.y + COURT.h) * T],
       isoH: 19, drawIso: desenharCerca },
+    { id: 'XADREZ-MESA', kind: 'table', tx: 22, ty: 2, tw: 2, th: 2, solid: true,
+      ix: 23 * T + 8, iy: 3 * T + 8, useDist: 48, isoH: 21, drawIso: desenharMesaXadrez },
+    { id: 'XADREZ-CADEIRA-JOGADOR', kind: 'xadrez-cadeira', tx: 22, ty: 1, face: 'S', solid: false, isoH: 22, drawIso: desenharCadeiraXadrez },
+    { id: 'XADREZ-CADEIRA-NPC', kind: 'xadrez-cadeira', tx: 22, ty: 4, face: 'N', solid: false, isoH: 22, drawIso: desenharCadeiraXadrez },
     { id: 'PROFESSOR-VOLEI', kind: 'volei-interacao', tx: 13, ty: 6, solid: false, drawIso: () => null, useDist: 30 },
     { id: 'VOLTAR-SALA-4', kind: 'quadra-saida', tx: 2, ty: 8, solid: false, drawIso: desenharSaida, isoH: 23, useDist: 28 },
   ];
@@ -246,6 +291,14 @@
     };
     const interacao = game.world.byId['PROFESSOR-VOLEI'];
     if (interacao) { interacao.ix = 13 * T + 8; interacao.iy = 6 * T + 8; }
+    const jogadorDaMesa = new DL.Actor({
+      body: 'm', skin: '#bd805d', hair: '#2c211c', hairStyle: 'curly',
+      shirt: '#315f91', listras: '#edf2f4', pants: '#263747', shorts: '#263747', shoes: '#eceff3',
+    }, 22 * T + 8, 4 * T + 8, 'up');
+    jogadorDaMesa.pose = 'sitR';
+    jogadorDaMesa.z = 8;
+    jogadorDaMesa.navIgnore = true;
+    game.scene.drawables.push(jogadorDaMesa);
   }
 
   function atualizarAquecimento(dt) {
@@ -325,6 +378,7 @@
     },
     leave(game) {
       if (DL.Volei && DL.Volei.aberto()) DL.Volei.fechar();
+      if (DL.Xadrez && DL.Xadrez.aberto()) DL.Xadrez.fechar();
       pararAquecimento(game);
       restaurarUniformeJogador();
       DL.FacKit.esconderMissao(false);
@@ -341,10 +395,15 @@
       g.fillRect(0, 0, g.canvas.width, g.canvas.height);
     },
     useLabel(game, e) {
+      if (e.id === 'XADREZ-MESA') return 'Jogar xadrez com Rafa';
       if (e.id === 'PROFESSOR-VOLEI') return 'Desafiar o professor no vôlei';
       return e.id === 'VOLTAR-SALA-4' ? 'Voltar para a sala de Educação Física' : '';
     },
     use(game, e) {
+      if (e.id === 'XADREZ-MESA') {
+        if (!DL.Xadrez) throw new Error('O desafio de xadrez não carregou.');
+        return DL.Xadrez.abrir(game);
+      }
       if (e.id === 'PROFESSOR-VOLEI') {
         if (!DL.Volei) throw new Error('O desafio de vôlei não carregou.');
         return DL.Volei.abrir(game);
