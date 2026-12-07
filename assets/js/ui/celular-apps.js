@@ -9,7 +9,8 @@
   if (!DL || !game || !home || !view || !header || !title || !subtitle || !back || !screen || !close)
     throw new Error('Interface dos aplicativos do celular incompleta.');
 
-  const navViewport = { width: 480, height: 680 };
+  // Largura de celular em pé para o portal (layout mobile dele); a altura acompanha a tela do celular.
+  const navViewport = { width: 400, height: 680 };
   let navFrameObserver = null;
   let navFrameResizeHandler = null;
   const keys = { friends: 'venti-phone-friends-v1', reports: 'venti-phone-reports-v1' };
@@ -39,12 +40,16 @@
       navFrameResizeHandler = null;
     }
   }
-  function fitNavFrame(frame, pan) {
+  // Tela cheia: a página ocupa a largura inteira da tela do celular (sem cortes nas laterais) e a altura
+  // do iframe cresce até o fim da tela; o portal rola por dentro.
+  function fitNavFrame(frame) {
     const bounds = view.getBoundingClientRect();
-    const scale = Math.min(1, bounds.height / navViewport.height) * 0.94;
-    const maxPan = Math.max(0, navViewport.width * scale - bounds.width);
+    if (!bounds.width || !bounds.height) return;
+    const scale = Math.min(1, bounds.width / navViewport.width);
     frame.style.setProperty('--nav-scale', String(scale));
-    frame.style.left = `${-maxPan * Number(pan.value) / 100}px`;
+    frame.style.width = `${navViewport.width}px`;
+    frame.style.height = `${Math.ceil(bounds.height / scale)}px`;
+    frame.style.left = `${Math.max(0, (bounds.width - navViewport.width * scale) / 2)}px`;
   }
   function el(tag, cls, text) {
     const node = document.createElement(tag);
@@ -68,7 +73,7 @@
     if (!app) return;
     stopCurrentApp();
     stopNavFrameResize();
-    screen.querySelectorAll('.phone__nav-exit, .phone__nav-pan').forEach((control) => control.remove());
+    screen.querySelectorAll('.phone__nav-exit').forEach((control) => control.remove());
     home.hidden = true;
     view.hidden = false;
     view.replaceChildren();
@@ -80,11 +85,8 @@
     screen.classList.toggle('is-nav', id === 'nav');
     if (id === 'nav') {
       const frame = view.querySelector('.phone__nav-frame');
-      const pan = screen.querySelector('.phone__nav-pan');
-      if (!frame || !pan) throw new Error('A interface de navegação do NAV não foi criada.');
-      const fit = () => fitNavFrame(frame, pan);
-      pan.value = '100';
-      pan.addEventListener('input', fit);
+      if (!frame) throw new Error('A interface de navegação do NAV não foi criada.');
+      const fit = () => fitNavFrame(frame);
       fit();
       if (typeof ResizeObserver === 'function') {
         navFrameObserver = new ResizeObserver(fit);
@@ -101,7 +103,7 @@
     stopCurrentApp();
     stopNavFrameResize();
     screen.classList.remove('is-nav');
-    screen.querySelectorAll('.phone__nav-exit, .phone__nav-pan').forEach((control) => control.remove());
+    screen.querySelectorAll('.phone__nav-exit').forEach((control) => control.remove());
     view.hidden = true;
     home.hidden = false;
     view.replaceChildren();
@@ -358,16 +360,8 @@
     frame.src = 'https://aluno.triventoeducacao.com.br/login';
     frame.title = 'Portal NAV Aluno';
     frame.referrerPolicy = 'no-referrer'; frame.loading = 'lazy';
-    const pan = el('input', 'phone__nav-pan');
-    pan.type = 'range';
-    pan.min = '0';
-    pan.max = '100';
-    pan.step = '1';
-    pan.value = '100';
-    pan.setAttribute('aria-label', 'Mover o NAV para a esquerda ou direita');
-    pan.title = 'Arraste para ver as laterais do NAV';
     view.append(frame);
-    screen.append(exit, pan);
+    screen.append(exit);
   }
   function temas() {
     const T = DL.CelularTema;
