@@ -91,8 +91,8 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
   // Integracao real game -> Realtime -> Presence -> atores da Scene.
   {
     const t = setup(), { DL, R } = t;
-    const allowed = ['aeroporto', 'faculdade', 'rua', 'lago', 'datalab'];
-    const excluded = ['pista', 'cabine', 'cockpit', 'chegada', 'voo', 'abertura', 'faculdade-sala7', 'desconhecido'];
+    const allowed = ['aeroporto', 'faculdade', 'rua', 'lago', 'datalab', 'faculdade-sala7', 'faculdade-sala4-aula', 'faculdade-coordenacao', 'quadra-futsal'];
+    const excluded = ['pista', 'cabine', 'cockpit', 'chegada', 'voo', 'abertura', 'arq-reforma', 'desconhecido'];
     Object.assign(DL, { T: 16, LOOKS: { player: {} }, makeSheet: () => ({}), renderFloor: () => ({}),
       Menu: { aberto: false }, MAPS: {}, buildMap: () => ({ W: 20, H: 20, items: [], portals: [], spawn: { x: 5, y: 5 } }) });
     for (const id of allowed.concat(excluded)) DL.MAPS[id] = { id };

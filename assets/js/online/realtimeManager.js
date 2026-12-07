@@ -5,9 +5,13 @@
   const DL = window.DL || (window.DL = {});
   const Online = DL.Online || (DL.Online = {});
   const listeners = new Map();
-  const MAPAS_ONLINE = new Set(['aeroporto', 'faculdade', 'rua', 'lago', 'datalab']);
+  const MAPAS_ONLINE = new Set(['aeroporto', 'faculdade', 'rua', 'lago', 'datalab', 'quadra-futsal']);
+  // Salas da faculdade (faculdade-sala1..9, aulas, citologia, coordenação): cada uma vira o próprio canal,
+  // então só quem está na mesma sala se vê.
+  const mapaOnline = (mapaId) => typeof mapaId === 'string' &&
+    (MAPAS_ONLINE.has(mapaId) || /^faculdade-[a-z0-9-]+$/.test(mapaId));
   // O aeroporto é montado no boot, por trás do menu; já pode descobrir a sala.
-  const permitido = (mapaId) => MAPAS_ONLINE.has(mapaId) &&
+  const permitido = (mapaId) => mapaOnline(mapaId) &&
     (mapaId === 'aeroporto' || !(DL.Menu && DL.Menu.aberto));
   let generation = 0, channel = null, client = null, userId = null;
   let salaAtual = null;
