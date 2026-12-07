@@ -19,12 +19,9 @@
   const limitar = (n, min, max) => Math.max(min, Math.min(max, n));
 
   const HTML = `
-    <div id="voleiPanel" class="panel volei" role="dialog" aria-modal="true" aria-labelledby="voleiTitulo">
-      <section class="volei__box">
-        <header class="volei__head">
-          <div><span class="volei__eyebrow">Quadra da Faculdade Serra Dourada</span><h2 id="voleiTitulo">Desafio do vôlei</h2></div>
-          <button class="volei__close" type="button" data-volei-close aria-label="Fechar desafio">Fechar <kbd>Esc</kbd></button>
-        </header>
+    <div id="voleiPanel" class="panel volei mgp" role="dialog" aria-modal="true" aria-labelledby="voleiTitulo">
+      <section class="volei__box mgp-box">
+        ${DL.MgPadrao.cabecalho({ curso: 'Educação Física', titulo: 'Desafio do vôlei', tituloId: 'voleiTitulo', etapas: ['1 · Dificuldade', '2 · Partida', 'Resultado'], fechar: { attrs: 'data-volei-close' } })}
         <section class="volei__menu" data-volei-menu>
           <p>Enfrente o professor em uma partida rápida. Mova-se pelo seu lado da quadra e rebata a bola antes que ela toque o chão.</p>
           <h3>Escolha a dificuldade do professor</h3>
@@ -126,6 +123,7 @@
     painel.querySelector('[data-volei-match]').hidden = true;
     resultado.hidden = true;
     status.textContent = '';
+    DL.MgPadrao.etapa(painel, 1);
   }
 
   function iniciar(novoModo) {
@@ -142,6 +140,7 @@
     painel.querySelector('[data-volei-match]').hidden = false;
     resultado.hidden = true;
     status.textContent = 'Prepare-se para o saque!';
+    DL.MgPadrao.etapa(painel, 2);
     ultimoQuadro = performance.now();
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(quadro);
@@ -180,6 +179,7 @@
   function mostrarResultado(s) {
     fase = 'resultado';
     resultado.hidden = false;
+    DL.MgPadrao.etapa(painel, 3);
     tituloResultado.textContent = s.vencedor === 'jogador' ? 'Você venceu!' : 'O professor venceu!';
     painel.querySelector('[data-volei-result-score]').textContent =
       'Placar final: ' + s.pontosProfessor + ' × ' + s.pontosJogador + ' · ' + L.MODOS[modo].nome;
@@ -190,6 +190,7 @@
   function fechar() {
     if (fase === 'fechado') return;
     fase = 'fechado';
+    DL.MgPadrao.fecharIntro(painel.querySelector('.volei__box'));
     cancelAnimationFrame(raf);
     teclas.clear();
     soltarControles();
@@ -207,7 +208,19 @@
     }
     mostrarModos();
     painel.classList.add('is-open');
-    painel.querySelector('[data-mode="medio"]').focus({ preventScroll: true });
+    // a tela de início no padrão dos minigames (mg-padrao.js); por baixo fica a escolha da dificuldade
+    DL.MgPadrao.intro(painel.querySelector('.volei__box'), {
+      antes: painel.querySelector('[data-volei-menu]'), arte: 'volei',
+      titulo: 'Você vai enfrentar o professor na quadra.',
+      texto: 'Uma partida rápida de vôlei, 1 contra 1. Mova-se pelo seu lado da quadra e rebata a bola antes que ela toque o chão.',
+      fases: [
+        ['Fase 1 · Dificuldade', 'Escolha se o professor joga no fácil, no médio ou no difícil.'],
+        ['Fase 2 · Partida', 'Quem fizer 5 pontos primeiro vence. ←/→ ou A/D para andar e Espaço para rebater.'],
+      ],
+      dica: 'No celular, arraste no seu lado da quadra para andar e toque em REBATER quando a bola chegar perto.',
+      botao: 'Escolher a dificuldade',
+      comecar: () => painel.querySelector('[data-mode="medio"]').focus({ preventScroll: true }),
+    });
     if (DL.sfx) DL.sfx.blip();
   }
 

@@ -145,18 +145,9 @@
   }
 
   const HTML = `
-  <div id="adscrPanel" class="panel adscr" role="dialog" aria-modal="true" aria-labelledby="adscrTitulo">
-    <section class="adscr__box" id="adscrBox">
-      <header class="adscr__head">
-        <div class="adscr__titulo">
-          <span class="adscr__marca">Desafio · ADS · Serra Dourada</span>
-          <h2 id="adscrTitulo">${TITULO}</h2>
-        </div>
-        <div class="adscr__head-acoes">
-          <button id="adscrDicaBtn" class="adscr__dica-btn" type="button" aria-label="Dica" title="Pedir uma dica">? <span>Dica</span></button>
-          <button id="adscrFechar" class="adscr__fechar" type="button" aria-label="Fechar">Fechar <kbd>Esc</kbd></button>
-        </div>
-      </header>
+  <div id="adscrPanel" class="panel adscr mgp" role="dialog" aria-modal="true" aria-labelledby="adscrTitulo">
+    <section class="adscr__box mgp-box" id="adscrBox">
+      ${DL.MgPadrao.cabecalho({ curso: 'ADS', titulo: TITULO, tituloId: 'adscrTitulo', etapas: ['1 · Login', '2 · Desconto', '3 · Pedidos', 'Resultado'], dica: { id: 'adscrDicaBtn', attrs: 'aria-label="Dica"' }, fechar: { id: 'adscrFechar' } })}
       <div class="adscr__progresso" id="adscrProgresso">
         <div class="adscr__barra" aria-hidden="true"><div class="adscr__barra-fill" id="adscrBarraFill"></div></div>
         <span class="adscr__status-txt" id="adscrStatusTxt">0 / ${totalErros()} bugs</span>
@@ -210,6 +201,7 @@
     if (!painel || fase === 'fechado') return;
     fase = 'fechado';
     esconderDica();
+    DL.MgPadrao.fecharIntro($('adscrBox'));
     painel.classList.remove('is-open');
     if (game) game.locked = false;
   }
@@ -274,24 +266,25 @@
     esconderDica();
     atualizarProgresso();
 
-    conteudo.innerHTML = `
-      <div class="adscr__card">
-        <h3>Bem-vindo ao Code Review do Laboratório de ADS</h3>
-        <p>Antes de publicar o sistema acadêmico, você precisa revisar <strong>${ARQUIVOS.length} arquivos</strong> e corrigir <strong>${totalErros()} bugs</strong> escondidos no código.</p>
-        <ol class="adscr__passos">
-          <li><strong>Inspecione o editor:</strong> leia as linhas numeradas no painel estilo VS Code.</li>
-          <li><strong>Toque na linha suspeita:</strong> ao clicar em uma linha com erro, escolha a correção certa no menu rápido.</li>
-          <li><strong>Precisa de ajuda?</strong> clique no botão <strong>[ ? Dica ]</strong> no topo para iluminar a linha que merece atenção.</li>
-        </ol>
-        <div class="adscr__acoes">
-          <button type="button" class="adscr__btn" id="adscrComecar" data-primario>Iniciar Code Review <kbd>Enter</kbd></button>
-        </div>
-      </div>`;
-    $('adscrComecar').onclick = iniciarJogo;
-    $('adscrComecar').focus({ preventScroll: true });
+    conteudo.innerHTML = '';
+    $('adscrProgresso').style.display = 'none';
+    DL.MgPadrao.etapa(painel, 1);
+    DL.MgPadrao.intro($('adscrBox'), {
+      antes: conteudo, arte: 'codigo',
+      titulo: 'Você é o revisor de código do Laboratório de ADS.',
+      texto: `Antes de publicar o sistema acadêmico, revise ${ARQUIVOS.length} arquivos e corrija os ${totalErros()} bugs escondidos no código.`,
+      fases: [
+        ['Fase 1 · Inspecione', 'Leia as linhas numeradas do editor, como no VS Code, procurando o que está errado.'],
+        ['Fase 2 · Corrija', 'Toque na linha suspeita e escolha a correção certa no menu rápido. São 3 arquivos.'],
+      ],
+      dica: 'Ficou em dúvida? O botão "? Dica" no topo ilumina a linha que merece atenção.',
+      botao: 'Começar a revisão',
+      comecar: iniciarJogo,
+    });
   }
 
   function iniciarJogo() {
+    $('adscrProgresso').style.display = '';
     fase = 'jogo';
     inicioMs = Date.now();
     arquivoIdx = 0;
@@ -307,6 +300,7 @@
   }
 
   function renderEditor() {
+    DL.MgPadrao.etapa(painel, arquivoIdx + 1);
     const arq = ARQUIVOS[arquivoIdx];
     const pendentesArq = arq.linhas.filter((l, idx) => l.erro && !corrigidos.has(chaveLinha(arquivoIdx, idx))).length;
     const concluido = pendentesArq === 0;
@@ -457,6 +451,7 @@
   function telaFim() {
     fase = 'fim';
     esconderDica();
+    DL.MgPadrao.etapa(painel, ARQUIVOS.length + 1);
     const segs = Math.max(1, Math.round((Date.now() - inicioMs) / 1000));
     const precisao = tentativas > 0 ? Math.max(0, Math.round(((tentativas - errosTentativa) / tentativas) * 100)) : 100;
 

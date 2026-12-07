@@ -212,15 +212,9 @@
   const umaLinha = (t) => t.replace(/\n/g, ' ');
 
   const HTML = `
-  <div id="flxPanel" class="panel flx" role="dialog" aria-modal="true" aria-labelledby="flxTitulo">
-    <section class="flx__box">
-      <header class="flx__head">
-        <div class="flx__titulo"><span class="flx__marca">Desafio · ADS</span><h2 id="flxTitulo">${TITULO}</h2></div>
-        <div class="flx__topo">
-          <button id="flxDica" class="flx__dicaBtn" type="button" aria-expanded="false" aria-controls="flxBalao" title="Dica"><b aria-hidden="true">?</b><span>Dica</span></button>
-          <button id="flxFechar" class="flx__fechar" type="button">Fechar <kbd>Esc</kbd></button>
-        </div>
-      </header>
+  <div id="flxPanel" class="panel flx mgp" role="dialog" aria-modal="true" aria-labelledby="flxTitulo">
+    <section class="flx__box mgp-box">
+      ${DL.MgPadrao.cabecalho({ curso: 'ADS', titulo: TITULO, tituloId: 'flxTitulo', etapas: ['1 · Catraca', '2 · Lanchonete', '3 · Login'], dica: { id: 'flxDica', attrs: 'aria-expanded="false" aria-controls="flxBalao"' }, fechar: { id: 'flxFechar' } })}
       <div class="flx__progresso" aria-hidden="true"><i id="flxBarra"></i></div>
       <div id="flxConteudo" class="flx__conteudo"></div>
     </section>
@@ -244,11 +238,22 @@
     if (game) { game.locked = true; if (game.keys) game.keys.clear(); }
     painel.classList.add('is-open');
     telaFases();
+    // a tela de início no padrão dos minigames (mg-padrao.js); por baixo fica a lista das fases
+    DL.MgPadrao.intro(painel.querySelector('.flx__box'), {
+      antes: conteudo, arte: 'fluxo',
+      titulo: 'Você vai montar os fluxogramas da faculdade.',
+      texto: 'Um fluxograma é o mapa de uma rotina: cada bloco é um passo e as setas mostram a ordem. Arraste os blocos para os espaços vazios e aperte Executar.',
+      fases: FASES.map((f, i) => ['Fase ' + (i + 1) + ' · ' + f.titulo, i === 0 ? 'A energia sai do Início e precisa chegar ao Fim em todos os testes.' : 'Libera quando você vence a fase anterior.']),
+      dica: 'No celular, toque no bloco e depois no espaço. O botão "? Dica" mostra o próximo passo (mas custa estrela).',
+      botao: 'Ver as fases',
+      comecar: primario,
+    });
   }
   function fechar() {
     if (!painel || tela === 'fechado') return;
     execucao++; soltaArraste();
     tela = 'fechado';
+    DL.MgPadrao.fecharIntro(painel.querySelector('.flx__box'));
     painel.classList.remove('is-open');
     if (game) game.locked = false;
   }
@@ -260,6 +265,7 @@
   function telaFases() {
     tela = 'fases'; P = null;
     $('flxDica').hidden = true;
+    DL.MgPadrao.etapa(painel, 0);
     const prog = leProgresso(), feitas = Object.keys(prog).length;
     barra(feitas / FASES.length);
     const proxima = Math.min(FASES.length - 1, FASES.findIndex((f, i) => !prog[i]) < 0 ? 0 : FASES.findIndex((f, i) => !prog[i]));
@@ -291,6 +297,7 @@
     P = { i, fase, ordem, colocados: {}, sel: null, dicas: new Set(), erros: 0, rodando: false, aceso: null, falhou: null, testes: fase.cenarios.map(() => '') };
     tela = 'jogo';
     $('flxDica').hidden = false;
+    DL.MgPadrao.etapa(painel, i + 1);
     conteudo.innerHTML = `
       <div class="flx__jogo">
         <div class="flx__missao">
@@ -663,6 +670,7 @@
       return fechar();
     }
     if ((ev.key === '?' || ev.key === 'h' || ev.key === 'H') && tela === 'jogo') { ev.preventDefault(); return dica(); }
+    if (ev.key === 'Enter' && !ev.repeat && DL.MgPadrao.temIntro(painel.querySelector('.flx__box'))) { ev.preventDefault(); DL.MgPadrao.enter(painel.querySelector('.flx__box')); return; }
     if (ev.key === 'Enter' && !ev.repeat) {
       const t = ev.target;
       if (t && (t.tagName === 'BUTTON' || (t.closest && t.closest('[data-slot]')))) return;

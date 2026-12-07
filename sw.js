@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-06-trivento-quadra-aquecimento-1-landscape-cards-3-teacher-marker-1-ball-table-1';
+const RELEASE = '2026-12-06-trivento-quadra-aquecimento-1-landscape-cards-3-teacher-marker-1-ball-table-1-online-salas-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -55,6 +55,8 @@ const PRECACHE = [
     "/assets/css/trivento.css",
     "/assets/css/minigame.css",
     "/assets/css/agro-drone.css",
+    "/assets/css/mg-padrao.css",
+    "/assets/js/ui/mg-padrao.js",
     "/assets/css/ads-codereview.css",
     "/assets/img/icons/apple-touch-icon.png",
     "/assets/img/icons/favicon-32.png",
