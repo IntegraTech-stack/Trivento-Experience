@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-06-trivento-quadra-aquecimento-1-landscape-cards-3-teacher-marker-1-ball-table-1-online-salas-1-xadrez-1-merge-nav-porta-ads-1-quadra-collision-1-xadrez-seat-1';
+const RELEASE = '2026-12-07-biomedicina-10';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -150,6 +150,27 @@ const PRECACHE = [
     "/assets/js/ui/minigame.js",
     "/assets/js/minigames/agro-drone-logica.js",
     "/assets/js/minigames/agro-drone.js",
+    "/assets/js/minigames/biomedicina/molde.js",
+    "/assets/js/minigames/biomedicina/pixel.js",
+    "/assets/js/minigames/biomedicina/arte.js",
+    "/assets/js/minigames/biomedicina/dados-emergencias.js",
+    "/assets/js/minigames/biomedicina/dados-laminas.js",
+    "/assets/js/minigames/biomedicina/album.js",
+    "/assets/js/minigames/biomedicina/jogo.js",
+    "/assets/js/minigames/biomedicina/emergencia-arte.js",
+    "/assets/js/minigames/biomedicina/emergencia.js",
+    "/assets/js/minigames/biomedicina/sala.js",
+    "/assets/js/minigames/biomedicina/dados-cenas.js",
+    "/assets/js/minigames/biomedicina/rig.js",
+    "/assets/js/minigames/biomedicina/cine.js",
+    "/assets/js/minigames/biomedicina/cenas-arte.js",
+    "/assets/js/minigames/biomedicina/cenas.js",
+    "/assets/js/minigames/biomedicina/dados-antidoto.js",
+    "/assets/js/minigames/biomedicina/antidoto.js",
+    "/assets/js/minigames/biomedicina/microscopio-arte.js",
+    "/assets/js/minigames/biomedicina/microscopio.js",
+    "/assets/js/minigames/biomedicina/entradas.js",
+    "/assets/css/biomedicina.css",
     "/assets/js/minigames/ads-codereview.js",
     "/assets/js/minigames/ads-fluxograma.js",
     "/assets/css/ads-fluxograma.css",
