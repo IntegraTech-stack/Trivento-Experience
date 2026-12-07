@@ -60,12 +60,29 @@ vm.runInContext(iso, ctx);
 const { order, entry, topo } = DL.depthTest;
 const entries = [];
 const back = entry(entries, 'actor', {}, [79, 79, 85, 82], 36);
+const backRight = entry(entries, 'actor', {}, [210, 79, 216, 82], 36);
 const customWall = entry(entries, 'item', { isoWall: true, kind: 'parede-corredor' }, [16, 80, 240, 84], 46);
 const front = entry(entries, 'actor', {}, [79, 86, 85, 89], 36);
 assert.ok(order(back, customWall) < 0, 'wall covers feet overlapping its back edge');
+assert.ok(order(backRight, customWall) < 0, 'wide wall also covers actor behind its right half');
 assert.ok(order(customWall, front) < 0, 'person in front covers the wall');
 const sorted = Array.from(topo(entries));
-assert.ok(sorted.indexOf(0) < sorted.indexOf(1) && sorted.indexOf(1) < sorted.indexOf(2));
+assert.ok(sorted.indexOf(0) < sorted.indexOf(2) && sorted.indexOf(1) < sorted.indexOf(2) && sorted.indexOf(2) < sorted.indexOf(3));
+// Corner neighbours (one west, the other north) get no edge, so they cannot close a cycle:
+// actor in the corridor -> AC wall of the coordination -> round table -> actor drew the actor over the wall.
+{
+  const ar = world.items.find((e) => e.kind === 'ar-coord'), mesa = world.byId['MESA-COORD'];
+  for (const x of [292, 296, 300]) {
+    const l = [];
+    const a = entry(l, 'actor', {}, [x - 3, 334.3, x + 3, 337.3], 36);
+    entry(l, 'item', ar, ar.isoRect, 46);
+    const t2 = entry(l, 'item', mesa, mesa.isoRect, mesa.isoH);
+    assert.equal(order(a, t2), 0, 'table west + actor north: no forced order');
+    const o = Array.from(topo(l));
+    assert.ok(o.indexOf(0) < o.indexOf(1), 'actor behind the AC wall stays hidden at x=' + x);
+    assert.ok(o.indexOf(1) < o.indexOf(2), 'the table stays in front of the wall');
+  }
+}
 // Furniture still draws before its seated occupant.
 const chair = entry([], 'item', { kind: 'cadeira' }, [78, 78, 86, 86], 20);
 assert.ok(order(back, chair) > 0);

@@ -1,0 +1,78 @@
+/* Trivento Experience — o PADRÃO das janelas dos minigames das salas (ui/mg-padrao.js).
+   O modelo é o da Agronomia (agro-drone.css): cabeçalho verde com o curso em laranja claro, etapas em pílulas,
+   botão Fechar, e a tela de início com o desenho à esquerda, as fases em cartões, a dica e o botão laranja.
+   Cores da faculdade: verde #044C34, laranja #ED721B, verde claro #E9F2EE. */
+.mgp {
+  --mgp-verde: #044C34; --mgp-verde-2: #0b6447; --mgp-laranja: #ED721B; --mgp-laranja-2: #c95c0d; --mgp-claro: #E9F2EE;
+  --mgp-texto: #13281f; --mgp-suave: #4d6359; --mgp-linha: #c9dbd2; --mgp-branco: #fbfdfc;
+  --mgp-fonte: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* a caixa: mesma borda, canto e sombra em todos */
+.mgp-box { border: 0 !important; border-radius: 14px !important; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45) !important; overflow: hidden; }
+
+/* cabeçalho */
+.mgp .mgp-head { display: flex; align-items: center; gap: 16px; padding: 12px 18px; margin: 0; border: 0; background: var(--mgp-verde); color: #fff;
+  font-family: var(--mgp-fonte); flex: 0 0 auto; }
+.mgp .mgp-head__titulo { min-width: 0; }
+.mgp .mgp-head__marca { display: block; color: #ffc896; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.mgp .mgp-head h2, .mgp .mgp-head__titulo b { display: block; margin: 2px 0 0; color: #fff; font: 700 20px/1.1 var(--mgp-fonte); letter-spacing: 0; text-transform: none; }
+.mgp .mgp-head__etapas { display: flex; gap: 6px; margin: 0 0 0 auto; padding: 0; list-style: none; }
+.mgp .mgp-head__etapas li { padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.7); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.mgp .mgp-head__etapas li.is-feita { color: #bfe7d3; }
+.mgp .mgp-head__etapas li.is-feita::before { content: "✓ "; }
+.mgp .mgp-head__etapas li.is-on { background: var(--mgp-laranja); color: #fff; }
+.mgp .mgp-head__acoes { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.mgp .mgp-head__etapas + .mgp-head__acoes { margin-left: 0; }
+.mgp .mgp-head__fechar, .mgp .mgp-head__dica { flex: 0 0 auto; white-space: nowrap; min-height: 0; padding: 7px 12px; border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 8px; background: transparent; color: #fff;
+  font: 600 13px var(--mgp-fonte); letter-spacing: 0; text-transform: none; cursor: pointer; box-shadow: none; }
+.mgp .mgp-head__dica { border-color: var(--mgp-laranja); background: var(--mgp-laranja); }
+.mgp .mgp-head__fechar:hover { background: rgba(255, 255, 255, 0.12); }
+.mgp .mgp-head__dica:hover { filter: brightness(1.08); }
+.mgp .mgp-head__dica.is-ativo, .mgp .mgp-head__dica[aria-expanded="true"] { background: #fff; color: var(--mgp-laranja-2); }
+.mgp .mgp-head__fechar:focus-visible, .mgp .mgp-head__dica:focus-visible, .mgp .mgp-btn:focus-visible { outline: 3px solid #ffb877; outline-offset: 2px; }
+.mgp .mgp-head kbd { padding: 1px 5px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 4px; background: rgba(255, 255, 255, 0.18); color: inherit; font: 600 11px var(--mgp-fonte); }
+
+/* a tela de início (fica por cima do conteúdo do jogo, com o fundo claro da Agronomia) */
+.mgp .mgp-intro { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 18px; background: var(--mgp-claro); color: var(--mgp-texto); font-family: var(--mgp-fonte); text-align: left; }
+.mgp .mgp-intro__tela { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; align-items: center; }
+.mgp .mgp-intro__arte canvas { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 6px 20px rgba(4, 76, 52, 0.25); image-rendering: pixelated; }
+.mgp .mgp-intro h3 { margin: 0 0 8px; color: var(--mgp-verde); font: 700 22px/1.2 var(--mgp-fonte); letter-spacing: 0; text-transform: none; }
+.mgp .mgp-intro__texto > p { margin: 0 0 12px; color: var(--mgp-suave); font-size: 15px; line-height: 1.5; }
+.mgp .mgp-intro__fases { display: grid; gap: 8px; margin: 0 0 4px; padding: 0; list-style: none; counter-reset: mgpfase; }
+.mgp .mgp-intro__fases li { display: grid; gap: 2px; padding: 10px 12px 10px 46px; border-radius: 10px; background: var(--mgp-branco); position: relative; box-shadow: 0 1px 0 var(--mgp-linha); }
+.mgp .mgp-intro__fases li::before { counter-increment: mgpfase; content: counter(mgpfase); position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--mgp-verde); color: #fff; font-weight: 700; font-size: 13px; }
+.mgp .mgp-intro__fases b { color: var(--mgp-verde); font-size: 15px; }
+.mgp .mgp-intro__fases span { color: var(--mgp-suave); font-size: 14px; line-height: 1.45; }
+.mgp .mgp-intro__dica { margin: 12px 0; padding: 10px 12px; border-radius: 10px; background: #fff3e8; color: #7a3e10; font-size: 14px; line-height: 1.5; }
+.mgp .mgp-intro__acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.mgp .mgp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 18px; border: 0; border-radius: 10px;
+  background: var(--mgp-laranja); color: #fff; font: 700 15px var(--mgp-fonte); letter-spacing: 0; text-transform: none; cursor: pointer; box-shadow: 0 3px 0 var(--mgp-laranja-2); }
+.mgp .mgp-btn:hover { filter: brightness(1.06); }
+.mgp .mgp-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--mgp-laranja-2); }
+.mgp .mgp-btn kbd { padding: 1px 5px; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 4px; background: rgba(255, 255, 255, 0.18); color: inherit; font: 600 11px var(--mgp-fonte); }
+.mgp .mgp-btn--ghost { background: transparent; color: var(--mgp-verde); box-shadow: inset 0 0 0 2px var(--mgp-verde); }
+
+/* ajustes de encaixe em janelas que já tinham margem interna */
+.volei__box.mgp-box { padding: 0; }
+.volei__box.mgp-box > section { padding: 14px 18px 18px; }
+
+/* no celular o jogo põe um "Fechar ×" flutuante por cima de qualquer janela: aqui o cabeçalho já tem o Fechar */
+body:has(.mgp.is-open) .mobile-close-panel, body:has(dialog.mgp[open]) .mobile-close-panel { display: none !important; }
+
+/* telas menores e toque */
+@media (max-width: 860px) {
+  .mgp .mgp-intro__tela { grid-template-columns: 1fr; }
+  .mgp .mgp-head__etapas { display: none; }
+}
+@media (max-width: 520px) {
+  .mgp .mgp-intro { padding: 12px; }
+  .mgp .mgp-head { gap: 10px; padding: 10px 12px; }
+  .mgp .mgp-head kbd { display: none; }
+  .mgp .mgp-head h2, .mgp .mgp-head__titulo b { font-size: 17px; }
+  .mgp .mgp-intro h3 { font-size: 19px; }
+}
+@media (pointer: coarse) {
+  .mgp .mgp-head kbd, .mgp .mgp-btn kbd { display: none; }
+}

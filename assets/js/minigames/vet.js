@@ -39,8 +39,8 @@
 
   /* ================================================================ janela */
   const HTML = `
-  <div id="vetPanel" class="panel vet" role="dialog" aria-modal="true" aria-labelledby="vetTitulo">
-    <section class="vet__box" id="vetBox">
+  <div id="vetPanel" class="panel vet mgp" role="dialog" aria-modal="true" aria-labelledby="vetTitulo">
+    <section class="vet__box mgp-box" id="vetBox">
       <header class="vet__head">
         <button id="vetVoltar" class="vet__voltar" type="button">← Voltar</button>
         <div class="vet__titulo"><span class="vet__marca">Desafio · Medicina Veterinária</span><h2 id="vetTitulo">${TITULO}</h2></div>
@@ -90,6 +90,19 @@
     if (game) { game.locked = true; if (game.keys) game.keys.clear(); }
     painel.classList.add('is-open');
     telaInicio();
+    // a tela de início no padrão dos minigames (mg-padrao.js); por baixo já fica a escolha do atendimento
+    DL.MgPadrao.intro($('vetBox'), {
+      antes: conteudo, arte: 'vet',
+      titulo: 'Você é o veterinário de plantão.',
+      texto: 'Os pacientes do Hospital Veterinário precisam de você no centro cirúrgico. Siga cada etapa do procedimento com cuidado e no tempo certo.',
+      fases: [
+        ['Fase 1 · Escolha o atendimento', 'Pequenos animais (cirurgia em cão ou gato) ou grandes animais (dentes de um cavalo).'],
+        ['Fase 2 · Procedimento', 'Faça as 5 etapas do procedimento na ordem, antes de o tempo acabar. Cada etapa libera a próxima.'],
+      ],
+      dica: 'Não precisa saber veterinária: cada etapa explica o que fazer e avisa quando algo sai errado.',
+      botao: 'Escolher o atendimento',
+      comecar: () => { const p = conteudo.querySelector('[data-primario]'); if (p) p.focus({ preventScroll: true }); },
+    });
   }
   function pararSessao() {
     cancelAnimationFrame(raf);
@@ -100,6 +113,7 @@
     if (!painel || tela === 'fechado') return;
     pararSessao();
     tela = 'fechado';
+    DL.MgPadrao.fecharIntro($('vetBox'));
     painel.classList.remove('is-open');
     $('vetBox').classList.remove('is-jogo');
     if (game) game.locked = false;
@@ -517,6 +531,7 @@
     if (tela === 'fechado') return;
     ev.stopImmediatePropagation();
     if (ev.type !== 'keydown') return;
+    if (ev.key === 'Enter' && !ev.repeat && DL.MgPadrao.temIntro($('vetBox'))) { ev.preventDefault(); DL.MgPadrao.enter($('vetBox')); return; }
     if (ev.key === 'Escape') {
       if (!$('vetConfirma').hidden) $('vetConfirma').hidden = true;
       else if (tela === 'jogo') voltar();

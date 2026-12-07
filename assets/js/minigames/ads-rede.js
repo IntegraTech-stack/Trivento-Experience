@@ -11,9 +11,9 @@
   function criarPainel() {
     if (painel) return;
     painel = document.createElement('dialog');
-    painel.id = 'adsRedePanel'; painel.className = 'ads-rede';
+    painel.id = 'adsRedePanel'; painel.className = 'ads-rede mgp mgp-box';
     painel.setAttribute('aria-labelledby', 'adsRedeTitulo');
-    painel.innerHTML = '<header class="ads-rede__head"><div><p>Serra Dourada · Laboratório de ADS</p><h2 id="adsRedeTitulo">Cabos e Ping</h2></div><div class="ads-rede__actions"><button type="button" class="ads-rede__hint-button" data-action="dica" aria-label="Dica contextual" aria-controls="adsRedeDica" aria-expanded="false">? Dica</button><button type="button" data-action="fechar" aria-label="Fechar Cabos e Ping">✕</button></div></header>' +
+    painel.innerHTML = DL.MgPadrao.cabecalho({ curso: 'ADS', titulo: 'Cabos e Ping', tituloId: 'adsRedeTitulo', dica: { attrs: 'data-action="dica" aria-label="Dica contextual" aria-controls="adsRedeDica" aria-expanded="false"' }, fechar: { attrs: 'data-action="fechar"' } }) +
       '<div class="ads-rede__body"><ol class="ads-rede__steps"><li>01 · Conectar o rack</li><li>02 · Rotear o pacote</li><li>03 · Rede online</li></ol><aside id="adsRedeDica" class="ads-rede__hint" role="status" hidden></aside><div data-content></div><div class="ads-rede__footer"><p data-status class="ads-rede__status" role="status" aria-live="polite"></p><button type="button" data-action="reiniciar">Recomeçar</button><button type="button" class="ads-rede__primary" data-action="avancar"></button></div></div>';
     document.body.append(painel);
     painel.addEventListener('cancel', (ev) => { ev.preventDefault(); fechar(); });
@@ -211,11 +211,25 @@
     if (g.player) { g.player.moving = false; g.player.vx = g.player.vy = 0; }
     estado = L.criar(); etapa = 0; dicas = testes = 0; ocupado = false;
     painel.showModal(); render(); $('[data-action=dica]').focus();
+    // a tela de início no padrão dos minigames (mg-padrao.js); por baixo já fica a primeira etapa
+    DL.MgPadrao.intro(painel, {
+      antes: $('.ads-rede__body'), arte: 'rede',
+      titulo: 'O Wi-Fi do laboratório caiu.',
+      texto: 'Você é o técnico de redes de plantão. Religue os cabos do rack e leve o pacote até a internet para a turma voltar a estudar.',
+      fases: [
+        ['Fase 1 · Conectar o rack', 'Ligue cada saída do switch na entrada do mesmo número. Arraste o cabo ou toque nas duas pontas.'],
+        ['Fase 2 · Rotear o pacote', 'Gire os nós para abrir um caminho do PC até a nuvem, desviando dos firewalls, e envie o ping.'],
+      ],
+      dica: 'Os números e os nomes identificam cada par de portas. O botão "? Dica" mostra o próximo passo.',
+      botao: 'Começar a Fase 1',
+      comecar: () => { $('[data-action=dica]').focus(); if (frame == null) frame = requestAnimationFrame(desenharCabos); },
+    });
     observer = new ResizeObserver(() => { if (frame == null) frame = requestAnimationFrame(desenharCabos); }); observer.observe(painel);
   }
   function fechar() {
     if (!game) return;
     const g = game; game = null;
+    DL.MgPadrao.fecharIntro(painel);
     clearTimeout(timer); cancelAnimationFrame(frame); timer = frame = null;
     observer?.disconnect(); observer = null; arrasto = null; selecionado = null; ocupado = false;
     if (painel.open) painel.close();

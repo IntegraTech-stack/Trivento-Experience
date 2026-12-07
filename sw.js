@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-07-biomedicina-8';
+const RELEASE = '2026-12-07-biomedicina-merge-2';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -55,6 +55,8 @@ const PRECACHE = [
     "/assets/css/trivento.css",
     "/assets/css/minigame.css",
     "/assets/css/agro-drone.css",
+    "/assets/css/mg-padrao.css",
+    "/assets/js/ui/mg-padrao.js",
     "/assets/css/ads-codereview.css",
     "/assets/img/icons/apple-touch-icon.png",
     "/assets/img/icons/favicon-32.png",
@@ -118,6 +120,9 @@ const PRECACHE = [
     "/assets/css/volei.css",
     "/assets/js/minigames/volei-logica.js",
     "/assets/js/minigames/volei.js",
+    "/assets/css/xadrez.css",
+    "/assets/js/minigames/xadrez-logica.js",
+    "/assets/js/minigames/xadrez.js",
     "/assets/js/maps/lago.js",
     "/assets/js/maps/lago-cenario.js",
     "/assets/js/maps/lago-ceu.js",

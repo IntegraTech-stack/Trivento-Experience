@@ -160,13 +160,27 @@ test('a quadra anima dez alunos em aquecimentos e alongamentos, e o professor ab
   const volei = mapaContexto.window.DL.Volei;
   mapaContexto.window.DL.Volei = { abrir() { desafioAberto = true; return 'aberto'; }, aberto: volei.aberto, fechar: volei.fechar };
 
+  const mesaXadrez = mapaVolei.items.find(item => item.id === 'XADREZ-MESA');
+  assert.deepEqual([mesaXadrez.tx, mesaXadrez.ty, mesaXadrez.tw, mesaXadrez.th], [22, 2, 2, 2]);
+  assert.equal(mapaVolei.items.find(item => item.id === 'XADREZ-CADEIRA-JOGADOR').face, 'S');
+  assert.equal(mapaVolei.items.find(item => item.id === 'XADREZ-CADEIRA-NPC').face, 'N');
+  let xadrezAberto = false;
+  const xadrez = mapaContexto.window.DL.Xadrez;
+  mapaContexto.window.DL.Xadrez = { abrir() { xadrezAberto = true; return 'xadrez'; } };
+  assert.equal(mapaVolei.useLabel(jogo, mesaXadrez), 'Jogar xadrez com Rafa');
+  assert.equal(mapaVolei.use(jogo, mesaXadrez), 'xadrez');
+  assert.equal(xadrezAberto, true);
+  mapaContexto.window.DL.Xadrez = xadrez;
+
   mapaVolei.enter(jogo);
-  assert.equal(jogo.scene.drawables.length, 11);
+  assert.equal(jogo.scene.drawables.length, 12);
   assert.equal(jogo.scene.drawables[0].x, 13 * 16 + 8);
   assert.equal(jogo.scene.drawables[0].y, 6 * 16 + 8);
   assert.ok(jogo.scene.drawables.every(ator => ator.look.shorts));
+  assert.equal(jogo.scene.drawables.filter(ator => ator.pose === 'sitR').length, 1);
+  assert.equal(jogo.scene.drawables[11].x, 22 * 16 + 8);
   assert.equal(jogo.player.look.shorts, '#e8e4d7');
-  const alunos = jogo.scene.drawables.slice(1);
+  const alunos = jogo.scene.drawables.slice(1, 11);
   const corredores = alunos.filter(ator => ator.atividadeQuadra === 'corrida');
   const alongando = alunos.filter(ator => ator.atividadeQuadra === 'alongamento');
   const aquecendo = alunos.filter(ator => ator.atividadeQuadra === 'aquecimento');
@@ -177,6 +191,15 @@ test('a quadra anima dez alunos em aquecimentos e alongamentos, e o professor ab
   assert.equal(aquecendo[0].pose, 'warmupA');
   assert.equal(jogo.scene.npcNavigation.options.canWalk(120, 120), true);
   assert.equal(jogo.scene.npcNavigation.options.canWalk(40, 120), false);
+  let desenhouExclamacao = false;
+  const contextoMarcador = new Proxy({}, {
+    get: (target, key) => key === 'fillText'
+      ? texto => { if (texto === '!') desenhouExclamacao = true; }
+      : target[key] || (() => {}),
+    set: (target, key, value) => { target[key] = value; return true; },
+  });
+  mapaVolei.overlay(contextoMarcador, { S: 1, ox: 0, oy: 0, t: 0 });
+  assert.equal(desenhouExclamacao, true);
   mapaVolei.update(jogo, 0.1);
   assert.ok(corredores.some(ator => ator.moving));
   for (let i = 0; i < 4; i++) mapaVolei.update(jogo, 0.1);

@@ -101,6 +101,13 @@
     id: 'ponte', curso: 'Engenharia Civil', curto: 'CIVIL', cor: '#f29a2e', acao: 'Construir a ponte', titulo: 'Ponte',
     conceito: 'Aço aguenta mais, mas custa mais: o engenheiro usa cada material onde ele é necessário, em triângulos (treliças), que não se deformam.',
     ajuda: 'Escolha o material e arraste de um ponto a outro. Toque numa viga para trocar pelo material escolhido (ou para tirar, se já for dele).',
+    intro: {
+      titulo: 'Você é o engenheiro da obra.',
+      texto: 'O carro precisa atravessar o vão do rio. Monte uma ponte que aguente o peso, gastando o mínimo do orçamento.',
+      monte: 'Escolha madeira, aço ou estrada e arraste de um ponto a outro para pôr cada viga.',
+      teste: 'Aperte Testar: o carro passa por cima e a ponte não pode quebrar. São 3 níveis: fácil, médio e difícil.',
+      dica: 'Triângulos não se deformam: monte treliças. Se travar, o botão Dica mostra a solução aos poucos.',
+    },
     fases: FASES,
     criar,
   });

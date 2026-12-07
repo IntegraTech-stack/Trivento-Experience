@@ -251,14 +251,15 @@
     if (P) return P;
     const el = document.createElement('div');
     el.id = 'mgPanel';
-    el.className = 'panel mg';
+    el.className = 'panel mg mgp';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-modal', 'true');
     el.setAttribute('aria-labelledby', 'mgTitulo');
     el.innerHTML =
-      '<div class="panel__box mg__box">' +
-      '<header class="panel__head"><div class="mg__topo"><span class="mg__curso"></span><b id="mgTitulo" class="mg__titulo"></b></div>' +
-      '<button id="mgFechar" data-a="fechar" class="btn btn--ghost" type="button">Fechar <kbd>Esc</kbd></button></header>' +
+      '<div class="panel__box mg__box mgp-box">' +
+      // o cabeçalho no padrão dos minigames (mg-padrao.js); curso e título entram ao abrir
+      DL.MgPadrao.cabecalho({ curso: '', titulo: '', tituloId: 'mgTitulo', fechar: { id: 'mgFechar', attrs: 'data-a="fechar"' } }).replace('<header class="mgp-head">', '<header class="mgp-head panel__head">') +
+      '<div class="mg__corpo">' +
       '<nav class="mg__fases" aria-label="Fases"></nav>' +
       '<div class="mg__status"><div class="mg__medidor" hidden><span class="mg__medrot"></span><b class="mg__medval"></b><i class="mg__medbarra"><i></i></i></div>' +
       '<div class="mg__crono" aria-label="Tempo"><span class="mg__relogio">00:00</span><small class="mg__rec"></small></div></div>' +
@@ -272,10 +273,10 @@
       '<button class="btn btn--ghost mg__recomecar" type="button">Recomeçar</button>' +
       '<button class="btn mg__proxima" type="button" hidden>Próxima fase</button>' +
       '<button class="btn mg__testar" type="button">Testar</button></div></footer>' +
-      '</div>';
+      '</div></div>';
     document.body.appendChild(el);
     const q = (s) => el.querySelector(s);
-    P = { el, box: q('.mg__box'), curso: q('.mg__curso'), titulo: q('.mg__titulo'), fases: q('.mg__fases'), tela: q('.mg__tela'),
+    P = { el, box: q('.mg__box'), corpo: q('.mg__corpo'), curso: q('.mgp-head__marca'), titulo: q('#mgTitulo'), fases: q('.mg__fases'), tela: q('.mg__tela'),
       barra: q('.mg__barra'), material: q('.mg__material'), ajuda: q('.mg__ajuda'), resultado: q('.mg__resultado'),
       estrelas: q('.mg__estrelas'), conceito: q('.mg__conceito'), msg: q('.mg__msg'), testar: q('.mg__testar'),
       recomecar: q('.mg__recomecar'), proxima: q('.mg__proxima'), fechar: q('#mgFechar'),
@@ -324,6 +325,7 @@
   function tecla(ev) {
     if (!A0) return;
     ev.stopImmediatePropagation();
+    if (ev.key === 'Enter' && !ev.repeat && DL.MgPadrao.temIntro(P.box)) { ev.preventDefault(); DL.MgPadrao.enter(P.box); return; }
     if (ev.code === 'Escape') { ev.preventDefault(); fechar(); }
   }
   /* O cronômetro da fase (performance.now: o relógio do jogo, que o jogador não muda mexendo no relógio do
@@ -578,7 +580,7 @@
     const mem = MEMORIA[id];
     A0 = mem ? { def, jogo: mem.jogo, fase: mem.fase, estado: 'edita', game, dicas: mem.dicas, crono: mem.crono } : { def, jogo: def.criar(api), fase: 0, estado: 'edita', game };
     P.box.style.setProperty('--mg-cor', def.cor);
-    P.curso.textContent = def.curso;
+    P.curso.textContent = 'Desafio · ' + def.curso;
     P.titulo.textContent = def.titulo;
     if (game) game.locked = true;
     P.el.classList.add('is-open');
@@ -593,7 +595,16 @@
     ant = performance.now();
     raf = requestAnimationFrame(quadro);
     pontuar(id, game); // estrelas de antes do cadastro (ou que não subiram sem rede) entram no ranking agora
-    setTimeout(() => { if (P && P.el.classList.contains('is-open')) P.testar.focus({ preventScroll: true }); }, 0);
+    // a tela de início no padrão dos minigames (mg-padrao.js): por baixo já fica a fase montada
+    const I = def.intro || {};
+    DL.MgPadrao.intro(P.box, {
+      antes: P.corpo, arte: def.id,
+      titulo: I.titulo || def.acao, texto: I.texto || def.ajuda,
+      fases: [['Fase 1 · Monte', I.monte || def.ajuda], ['Fase 2 · Teste', I.teste || 'Aperte Testar para ver se funciona. São 3 níveis: fácil, médio e difícil.']],
+      dica: I.dica || def.conceito,
+      botao: mem ? 'Continuar de onde parou' : 'Começar',
+      comecar: () => P.testar.focus({ preventScroll: true }),
+    });
   }
   function fechar() {
     if (!A0) return;
@@ -605,6 +616,7 @@
     A0 = null;
     cancelAnimationFrame(raf);
     window.removeEventListener('keydown', tecla, true);
+    DL.MgPadrao.fecharIntro(P.box);
     P.el.classList.remove('is-open');
     if (game) game.locked = false;
   }
