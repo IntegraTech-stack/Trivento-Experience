@@ -18,6 +18,7 @@ const mapaContexto = {
     DL: {
       T: 16,
       isoKit: { box() {}, line() {}, isoT() {} },
+      itemGeom() {},
       FacKit: { prepararSalas() {}, esconderMissao() {} },
       Actor: class Actor {
         constructor(look, x, y, dir) { Object.assign(this, { look, x, y, dir }); }
@@ -62,6 +63,11 @@ vm.runInNewContext(
   { filename: 'quadra-futsal.js' }
 );
 const mapaVolei = mapaContexto.window.DL.mapaVolei;
+vm.runInNewContext(
+  fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'engine', 'world.js'), 'utf8'),
+  mapaContexto,
+  { filename: 'world.js' }
+);
 
 test('dificuldades válidas ajustam reação e alcance do professor', () => {
   const facil = Volei.criar('facil').estado();
@@ -164,6 +170,13 @@ test('a quadra anima dez alunos em aquecimentos e alongamentos, e o professor ab
   assert.deepEqual([mesaXadrez.tx, mesaXadrez.ty, mesaXadrez.tw, mesaXadrez.th], [22, 2, 2, 2]);
   assert.equal(mapaVolei.items.find(item => item.id === 'XADREZ-CADEIRA-JOGADOR').face, 'S');
   assert.equal(mapaVolei.items.find(item => item.id === 'XADREZ-CADEIRA-NPC').face, 'N');
+  for (const id of ['TRAVE-ESQUERDA', 'TRAVE-DIREITA', 'CERCA-FRENTE', 'CERCA-LATERAL']) {
+    assert.equal(mapaVolei.items.find(item => item.id === id).solid, true);
+  }
+  assert.deepEqual(
+    [mapaVolei.items.find(item => item.id === 'TRAVE-ESQUERDA').tw, mapaVolei.items.find(item => item.id === 'TRAVE-ESQUERDA').th],
+    [1, 2]
+  );
   let xadrezAberto = false;
   const xadrez = mapaContexto.window.DL.Xadrez;
   mapaContexto.window.DL.Xadrez = { abrir() { xadrezAberto = true; return 'xadrez'; } };
@@ -219,4 +232,17 @@ test('a quadra anima dez alunos em aquecimentos e alongamentos, e o professor ab
   assert.equal(jogo.player._poseCache, poseOriginal);
   assert.equal(jogo.scene.npcNavigation, null);
   assert.equal(navigation.forgets, alunos.length);
+});
+
+test('traves e cercas da quadra bloqueiam os tiles que ocupam', () => {
+  const world = mapaContexto.window.DL.buildMap(mapaVolei);
+  const bloqueado = (x, y) => world.solid[y * world.W + x] === 1;
+
+  assert.equal(bloqueado(5, 8), true);
+  assert.equal(bloqueado(5, 9), true);
+  assert.equal(bloqueado(4, 8), false);
+  assert.equal(bloqueado(5, 10), false);
+  for (let x = 5; x < 21; x++) assert.equal(bloqueado(x, 13), true);
+  for (let y = 5; y < 13; y++) assert.equal(bloqueado(21, y), true);
+  assert.equal(bloqueado(22, 1), false);
 });

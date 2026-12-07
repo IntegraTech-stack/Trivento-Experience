@@ -138,15 +138,15 @@
   }
 
   const items = [
-    { id: 'TRAVE-ESQUERDA', kind: 'quadra-trave', tx: COURT.x, ty: 8, solid: false,
+    { id: 'TRAVE-ESQUERDA', kind: 'quadra-trave', tx: COURT.x, ty: 8, tw: 1, th: 2, solid: true,
       isoRect: [COURT.x * T - 1, 8 * T - 1, COURT.x * T + 1, 10 * T + 1], isoH: 17, drawIso: desenharTraves },
-    { id: 'TRAVE-DIREITA', kind: 'quadra-trave', tx: COURT.x + COURT.w, ty: 8, solid: false,
+    { id: 'TRAVE-DIREITA', kind: 'quadra-trave', tx: COURT.x + COURT.w, ty: 8, tw: 1, th: 2, solid: true,
       isoRect: [(COURT.x + COURT.w) * T - 1, 8 * T - 1, (COURT.x + COURT.w) * T + 1, 10 * T + 1], isoH: 17, drawIso: desenharTraves },
     { id: 'CERCA-FRENTE', kind: 'quadra-cerca', tx: COURT.x, ty: COURT.y + COURT.h, tw: COURT.w, th: 1,
-      axis: 'x', solid: false, isoRect: [COURT.x * T, (COURT.y + COURT.h) * T, (COURT.x + COURT.w) * T, (COURT.y + COURT.h) * T + 1],
+      axis: 'x', solid: true, isoRect: [COURT.x * T, (COURT.y + COURT.h) * T, (COURT.x + COURT.w) * T, (COURT.y + COURT.h) * T + 1],
       isoH: 19, drawIso: desenharCerca },
     { id: 'CERCA-LATERAL', kind: 'quadra-cerca', tx: COURT.x + COURT.w, ty: COURT.y, tw: 1, th: COURT.h,
-      axis: 'y', solid: false, isoRect: [(COURT.x + COURT.w) * T, COURT.y * T, (COURT.x + COURT.w) * T + 1, (COURT.y + COURT.h) * T],
+      axis: 'y', solid: true, isoRect: [(COURT.x + COURT.w) * T, COURT.y * T, (COURT.x + COURT.w) * T + 1, (COURT.y + COURT.h) * T],
       isoH: 19, drawIso: desenharCerca },
     { id: 'XADREZ-MESA', kind: 'table', tx: 22, ty: 2, tw: 2, th: 2, solid: true,
       ix: 23 * T + 8, iy: 3 * T + 8, useDist: 48, isoH: 21, drawIso: desenharMesaXadrez },

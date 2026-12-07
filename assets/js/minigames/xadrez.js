@@ -148,27 +148,26 @@
 
   function abrir(game) {
     if (!L) throw new Error('A lógica do xadrez não carregou.');
-    montar();
     if (fase !== 'fechado') return;
     jogo = game || DL.game || null;
+    if (!jogo) throw new Error('O jogo não está disponível para sentar na cadeira.');
+    montar();
     focoAnterior = document.activeElement;
-    if (jogo) {
-      bloqueioAnterior = !!jogo.locked;
-      jogo.locked = true;
-      if (jogo.keys) jogo.keys.clear();
-      const cadeira = jogo.world && jogo.world.byId && jogo.world.byId['XADREZ-CADEIRA-JOGADOR'];
-      if (!cadeira || typeof jogo.sit !== 'function') {
-        jogo.locked = bloqueioAnterior;
-        jogo = null;
-        throw new Error('A cadeira do jogador não está disponível na quadra.');
-      }
-      if (jogo.player && jogo.player.sitting) jogo.stand();
-      jogo.sit(cadeira);
-      if (!jogo.player || jogo.player.sitting !== cadeira) {
-        jogo.locked = bloqueioAnterior;
-        jogo = null;
-        throw new Error('Não foi possível sentar na cadeira do tabuleiro.');
-      }
+    bloqueioAnterior = !!jogo.locked;
+    jogo.locked = true;
+    if (jogo.keys) jogo.keys.clear();
+    const cadeira = jogo.world && jogo.world.byId && jogo.world.byId['XADREZ-CADEIRA-JOGADOR'];
+    if (!cadeira || typeof jogo.sit !== 'function') {
+      jogo.locked = bloqueioAnterior;
+      jogo = null;
+      throw new Error('A cadeira do jogador não está disponível na quadra.');
+    }
+    if (jogo.player && jogo.player.sitting) jogo.stand();
+    jogo.sit(cadeira);
+    if (!jogo.player || jogo.player.sitting !== cadeira) {
+      jogo.locked = bloqueioAnterior;
+      jogo = null;
+      throw new Error('Não foi possível sentar na cadeira do tabuleiro.');
     }
     painel.classList.add('is-open');
     novaPartida();
