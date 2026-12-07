@@ -154,11 +154,15 @@ test('a quadra anima dez alunos em aquecimentos e alongamentos, e o professor ab
   let desafioAberto = false;
   const professor = { id: 'PROFESSOR-VOLEI' };
   const saida = { id: 'VOLTAR-SALA-4' };
+  const cadeiraXadrez = mapaVolei.items.find(item => item.id === 'XADREZ-CADEIRA-JOGADOR');
+  const mesaXadrez = mapaVolei.items.find(item => item.id === 'XADREZ-MESA');
+  let aviso = '';
   const jogo = {
     scene: { floor: { getContext: () => contextoCanvas }, drawables: [] },
-    world: { byId: { 'PROFESSOR-VOLEI': professor, 'VOLTAR-SALA-4': saida } },
-    player: { look: { shirt: '#123456' }, sheet: { original: true }, _poseCache: { original: true } },
-    toast() {},
+    world: { byId: { 'PROFESSOR-VOLEI': professor, 'VOLTAR-SALA-4': saida, 'XADREZ-CADEIRA-JOGADOR': cadeiraXadrez } },
+    player: { look: { shirt: '#123456' }, sheet: { original: true }, _poseCache: { original: true }, sitting: null },
+    sit(cadeira) { this.player.sitting = cadeira; },
+    toast(text) { aviso = text; },
   };
   const lookOriginal = jogo.player.look;
   const sheetOriginal = jogo.player.sheet;
@@ -166,10 +170,10 @@ test('a quadra anima dez alunos em aquecimentos e alongamentos, e o professor ab
   const volei = mapaContexto.window.DL.Volei;
   mapaContexto.window.DL.Volei = { abrir() { desafioAberto = true; return 'aberto'; }, aberto: volei.aberto, fechar: volei.fechar };
 
-  const mesaXadrez = mapaVolei.items.find(item => item.id === 'XADREZ-MESA');
   assert.deepEqual([mesaXadrez.tx, mesaXadrez.ty, mesaXadrez.tw, mesaXadrez.th], [22, 2, 2, 2]);
-  assert.equal(mapaVolei.items.find(item => item.id === 'XADREZ-CADEIRA-JOGADOR').face, 'S');
+  assert.equal(cadeiraXadrez.face, 'S');
   assert.equal(mapaVolei.items.find(item => item.id === 'XADREZ-CADEIRA-NPC').face, 'N');
+  assert.equal(mesaXadrez.useWhenSeated, true);
   for (const id of ['TRAVE-ESQUERDA', 'TRAVE-DIREITA', 'CERCA-FRENTE', 'CERCA-LATERAL']) {
     assert.equal(mapaVolei.items.find(item => item.id === id).solid, true);
   }
@@ -180,6 +184,13 @@ test('a quadra anima dez alunos em aquecimentos e alongamentos, e o professor ab
   let xadrezAberto = false;
   const xadrez = mapaContexto.window.DL.Xadrez;
   mapaContexto.window.DL.Xadrez = { abrir() { xadrezAberto = true; return 'xadrez'; } };
+  assert.equal(mapaVolei.useLabel(jogo, cadeiraXadrez), 'Sentar para jogar xadrez');
+  assert.equal(mapaVolei.useLabel(jogo, mesaXadrez), '');
+  mapaVolei.use(jogo, mesaXadrez);
+  assert.match(aviso, /Sente-se na cadeira/);
+  assert.equal(xadrezAberto, false);
+  mapaVolei.use(jogo, cadeiraXadrez);
+  assert.equal(jogo.player.sitting, cadeiraXadrez);
   assert.equal(mapaVolei.useLabel(jogo, mesaXadrez), 'Jogar xadrez com Rafa');
   assert.equal(mapaVolei.use(jogo, mesaXadrez), 'xadrez');
   assert.equal(xadrezAberto, true);

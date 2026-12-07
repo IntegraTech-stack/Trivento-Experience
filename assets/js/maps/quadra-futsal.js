@@ -148,8 +148,8 @@
     { id: 'CERCA-LATERAL', kind: 'quadra-cerca', tx: COURT.x + COURT.w, ty: COURT.y, tw: 1, th: COURT.h,
       axis: 'y', solid: true, isoRect: [(COURT.x + COURT.w) * T, COURT.y * T, (COURT.x + COURT.w) * T + 1, (COURT.y + COURT.h) * T],
       isoH: 19, drawIso: desenharCerca },
-    { id: 'XADREZ-MESA', kind: 'table', tx: 22, ty: 2, tw: 2, th: 2, solid: true,
-      ix: 23 * T + 8, iy: 3 * T + 8, useDist: 48, isoH: 21, drawIso: desenharMesaXadrez },
+    { id: 'XADREZ-MESA', kind: 'table', tx: 22, ty: 2, tw: 2, th: 2, solid: true, useWhenSeated: true,
+      ix: 23 * T + 8, iy: 3 * T + 8, useDist: 64, isoH: 21, drawIso: desenharMesaXadrez },
     { id: 'XADREZ-CADEIRA-JOGADOR', kind: 'xadrez-cadeira', tx: 22, ty: 1, face: 'S', solid: false, isoH: 22, drawIso: desenharCadeiraXadrez },
     { id: 'XADREZ-CADEIRA-NPC', kind: 'xadrez-cadeira', tx: 22, ty: 4, face: 'N', solid: false, isoH: 22, drawIso: desenharCadeiraXadrez },
     { id: 'PROFESSOR-VOLEI', kind: 'volei-interacao', tx: 13, ty: 6, solid: false, drawIso: () => null, useDist: 30 },
@@ -395,12 +395,23 @@
       g.fillRect(0, 0, g.canvas.width, g.canvas.height);
     },
     useLabel(game, e) {
-      if (e.id === 'XADREZ-MESA') return 'Jogar xadrez com Rafa';
+      const cadeiraJogador = game.world.byId['XADREZ-CADEIRA-JOGADOR'];
+      if (e.id === 'XADREZ-CADEIRA-JOGADOR') return game.player && game.player.sitting === cadeiraJogador ? '' : 'Sentar para jogar xadrez';
+      if (e.id === 'XADREZ-MESA') return game.player && game.player.sitting === cadeiraJogador ? 'Jogar xadrez com Rafa' : '';
       if (e.id === 'PROFESSOR-VOLEI') return 'Desafiar o professor no vôlei';
       return e.id === 'VOLTAR-SALA-4' ? 'Voltar para a sala de Educação Física' : '';
     },
     use(game, e) {
+      if (e.id === 'XADREZ-CADEIRA-JOGADOR') {
+        game.sit(e);
+        return;
+      }
       if (e.id === 'XADREZ-MESA') {
+        const cadeiraJogador = game.world.byId['XADREZ-CADEIRA-JOGADOR'];
+        if (!game.player || game.player.sitting !== cadeiraJogador) {
+          game.toast('Sente-se na cadeira para jogar xadrez.');
+          return;
+        }
         if (!DL.Xadrez) throw new Error('O desafio de xadrez não carregou.');
         return DL.Xadrez.abrir(game);
       }

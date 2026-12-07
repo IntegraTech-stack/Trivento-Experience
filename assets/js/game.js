@@ -417,7 +417,7 @@
       if (p.sitting) {
         let target = null, targetDist = 1e9;
         for (const e of this.world.items) {
-          if (e === p.sitting || (!e.host && e.kind !== 'notebook' && e.kind !== 'notebook-ads') ||
+          if (e === p.sitting || (!e.host && e.kind !== 'notebook' && e.kind !== 'notebook-ads' && !e.useWhenSeated) ||
             e.ix == null || !def.useLabel(this, e)) continue;
           const d = Math.hypot(e.ix - p.x, e.iy - p.y);
           const lim = e.useDist || (e.host ? 36 : 28);
