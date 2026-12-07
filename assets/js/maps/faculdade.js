@@ -1760,6 +1760,27 @@
     sc.resize();
   }
 
+  // portas na parede do corredor marcadas com encosta: true (a de ADS) abrem sozinhas, como as portas do chão
+  // (portals): basta andar contra elas. A porta fica na coluna tx (parede, lado 'l'), então o jogador nunca pisa
+  // nela; o motor zera a velocidade quando bate na parede, por isso guardamos o passo que ele TENTOU dar
+  // (moveActor da cena deste mapa) e entramos quando ele está na frente da porta, colado nela e indo para +x.
+  let tentou = null, desde = 0;
+  function vigiarEncosto(game) {
+    const sc = game.scene, mover = sc.moveActor;
+    tentou = null; desde = performance.now();
+    sc.moveActor = function (a, dx, dy) { if (a === game.player) tentou = { dx, dy }; return mover.call(this, a, dx, dy); };
+  }
+  function entrarEncostando(game) {
+    const p = game.player, t = tentou;
+    tentou = null;
+    if (!p || !t || !(t.dx > 0) || game.locked || (game.fade && game.fade.id) || performance.now() - desde < 600) return;
+    for (const d of game.world.items) {
+      if (!d.encosta || d.kind !== 'porta' || !d.to) continue;
+      const naFrente = p.y >= d.ty * T + 2 && p.y <= (d.ty + 1) * T - 2, colado = p.x >= d.tx * T - 7;
+      if (naFrente && colado) { if (DL.sfx) DL.sfx.door(); game.loadMap(d.to, d.toSpawn); return; }
+    }
+  }
+
   // as salas escondem o painel de missão do DataLab (ele volta quando o jogador sai)
   const esconderMissao = (sim) => { const m = $('mission'); if (m) m.hidden = sim; };
 
@@ -2038,7 +2059,8 @@
             n === 8 ? 'faculdade-sala8-aula' : null,
       toSpawn: n === 3 ? [2, 3] : n === 5 ? [8, 7] : aula ? [15, 3] : n === 7 ? [2, 3] : undefined,
       dica: n === 3 ? 'Entrar na Sala 3 · aula prática de Citologia Clínica' :
-        aula ? 'Entrar na Sala ' + n + ' · aula' : undefined });
+        aula ? 'Entrar na Sala ' + n + ' · aula' : undefined,
+      encosta: n === 1 }); // a porta de ADS também abre sozinha quando o jogador anda contra ela (ver entrarEncostando)
   }
   // Corredor da Sala 2: o quadro e o bebedouro ficam mais afastados das portas para alongar a passagem.
   naParede({ id: 'QUADRO-GIZ', kind: 'quadro-giz', tx: 7, ty: 17, tw: 5, dica: 'Desenhar no quadro de giz', texto: 'Quadro preto cheio de assinaturas, nomes e desenhos feitos com giz.' });
@@ -2166,12 +2188,13 @@
     //  minS 2: em telas menores nunca fica menor que antes)
     // lead: a câmera fica 3 tiles para a esquerda da tela em relação ao jogador (−x, +y no mapa), para o lado
     // esquerdo do prédio (a sala de vidro do fundo) não ficar cortado
-    camera: { tilesWide: 20, minTilesHigh: 9, pixelH: 480, minS: 2, noBase: true, lead: [-48, 48] }, // (noBase: a base fina é desenhada aqui, ver baseFina) // (antes: tilesWide 15, pixelH 360) (tela interna de 360 px ampliada com pixels nítidos: mesma aparência, 4× menos pixels)
+    camera: { tilesWide: 20, minTilesHigh: 9, pixelH: 480, minS: 2, noBase: true, lead: [-48, 48], mobileLead: [0, 0] }, // No celular, acompanha o personagem no centro desde a entrada.
 
     enter(game) {
       prepararSalas(game);
       esconderMissao(true);
       afastarCamera(game.scene);
+      vigiarEncosto(game);
       { const L = game.camLead(); game.scene.cam.x += L[0]; game.scene.cam.y += L[1]; } // já começa no lugar (camera.lead; menor no celular), sem deslizar ao entrar
       // o lado de fora da vidraça vazio e a base fina do prédio (ver ajustarFachada e baseFina)
       game.scene.underlay = (g, sc) => { ajustarFachada(sc); baseFina(g, sc); };
@@ -2224,6 +2247,7 @@
       return false;
     },
     update(game, dt) {
+      entrarEncostando(game);
       ajustarFachada(game.scene);
       alunos.atualizar(game, dt);
       animarPortas(game, dt);

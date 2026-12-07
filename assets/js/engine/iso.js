@@ -805,14 +805,27 @@
   function order(A, B) {
     // (Venti) dois retângulos que só se tocam na quina (um a oeste, o outro ao norte) davam "A antes" e
     // "B antes" ao mesmo tempo: isso criava um ciclo e a bancada do DataLab saía atrás da parede do fundo.
+    // Nesse caso as bases ficam lado a lado na tela e a ordem entre os dois não importa: 0 = nenhuma aresta.
+    // Forçar pela profundidade também fechava ciclos (boneco -> parede -> mesa -> boneco): quem estava no
+    // corredor atrás da parede do ar-condicionado da coordenação aparecia por cima dela.
     const aFirst = A.gx1 <= B.gx0 || A.gy1 <= B.gy0, bFirst = B.gx1 <= A.gx0 || B.gy1 <= A.gy0;
-    if (aFirst && bFirst) return A.key - B.key || A.n - B.n;
+    if (aFirst && bFirst) return 0;
     if (aFirst) return -1;
     if (bFirst) return 1;
     if (A.host && A.host === B.o) return 1;
     if (B.host && B.host === A.o) return -1;
     if (A.t === 'actor' && B.t === 'item' && !isWall(B.o)) return 1;
     if (B.t === 'actor' && A.t === 'item' && !isWall(A.o)) return -1;
+    // Actor overlapping a wide wall: compare against the wall's thin axis instead of its midpoint (x+y),
+    // otherwise someone behind the right/bottom half of a long wall gets drawn on top of it.
+    if (A.t === 'actor' && (B.t === 'run' || isWall(B.o))) {
+      const horiz = (B.gx1 - B.gx0) >= (B.gy1 - B.gy0);
+      return horiz ? (A.gy0 + A.gy1) - (B.gy0 + B.gy1) : (A.gx0 + A.gx1) - (B.gx0 + B.gx1);
+    }
+    if (B.t === 'actor' && (A.t === 'run' || isWall(A.o))) {
+      const horiz = (A.gx1 - A.gx0) >= (A.gy1 - A.gy0);
+      return horiz ? (A.gy0 + A.gy1) - (B.gy0 + B.gy1) : (A.gx0 + A.gx1) - (B.gx0 + B.gx1);
+    }
     return A.key - B.key || A.n - B.n;
   }
   function topo(list) {
@@ -827,7 +840,8 @@
         const j = idx[q], B = list[j];
         if (B.sx0 >= A.sx1) break;
         if (B.sy1 <= A.sy0 || B.sy0 >= A.sy1) continue;
-        if (order(A, B) < 0) { adj[i].push(j); deg[j]++; } else { adj[j].push(i); deg[i]++; }
+        const o = order(A, B);
+        if (o < 0) { adj[i].push(j); deg[j]++; } else if (o > 0) { adj[j].push(i); deg[i]++; }
       }
     }
     // Kahn's algorithm, nearest-first among the free ones (a min-heap on depth)

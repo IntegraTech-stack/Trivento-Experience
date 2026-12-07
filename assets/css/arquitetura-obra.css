@@ -19,7 +19,7 @@
 
   position: fixed;
   inset: 0;
-  z-index: 8;
+  z-index: 47;
   pointer-events: none;
   font-family: var(--arq-fonte);
   color: var(--arq-texto);
@@ -132,15 +132,18 @@ body.arq-obra-on #gameQr {
 }
 
 .arq-btn--entregar {
-  border-color: var(--arq-verde-claro);
-  background: var(--arq-verde-2);
+  border: 2px solid #e2b23a;
+  background: linear-gradient(135deg, var(--arq-verde-2), var(--arq-verde));
   color: #fff;
+  font-weight: 800;
+  box-shadow: 0 0 0 2px rgba(43, 20, 41, 0.45), 0 6px 18px rgba(15, 122, 80, 0.55);
 }
 
 .arq-btn--entregar.is-pronto {
-  background: linear-gradient(135deg, var(--arq-verde-2), var(--arq-laranja));
-  border-color: #ffe2c4;
-  box-shadow: 0 0 18px rgba(126, 224, 161, 0.45);
+  background: linear-gradient(135deg, #e2b23a, var(--arq-laranja));
+  border-color: #fff3c0;
+  color: #1d1208;
+  box-shadow: 0 0 0 2px rgba(43, 20, 41, 0.55), 0 0 22px rgba(236, 122, 28, 0.65);
 }
 
 .arq-btn--primario {
