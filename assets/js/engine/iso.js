@@ -816,6 +816,16 @@
     if (B.host && B.host === A.o) return -1;
     if (A.t === 'actor' && B.t === 'item' && !isWall(B.o)) return 1;
     if (B.t === 'actor' && A.t === 'item' && !isWall(A.o)) return -1;
+    // Actor overlapping a wide wall: compare against the wall's thin axis instead of its midpoint (x+y),
+    // otherwise someone behind the right/bottom half of a long wall gets drawn on top of it.
+    if (A.t === 'actor' && (B.t === 'run' || isWall(B.o))) {
+      const horiz = (B.gx1 - B.gx0) >= (B.gy1 - B.gy0);
+      return horiz ? (A.gy0 + A.gy1) - (B.gy0 + B.gy1) : (A.gx0 + A.gx1) - (B.gx0 + B.gx1);
+    }
+    if (B.t === 'actor' && (A.t === 'run' || isWall(A.o))) {
+      const horiz = (A.gx1 - A.gx0) >= (A.gy1 - A.gy0);
+      return horiz ? (A.gy0 + A.gy1) - (B.gy0 + B.gy1) : (A.gx0 + A.gx1) - (B.gx0 + B.gx1);
+    }
     return A.key - B.key || A.n - B.n;
   }
   function topo(list) {
