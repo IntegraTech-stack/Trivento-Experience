@@ -22,8 +22,17 @@
   const NO_MAPA = { 'MESA-01': 'MESA-02', 'MESA-02': 'MESA-03', 'MESA-03': 'MESA-04', 'MESA-04': 'MESA-05' };
   const ler = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const gravar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* modo privado */ } };
+  const apagar = (k) => { try { localStorage.removeItem(k); } catch (e) { /* ok */ } };
   const lerSessao = (k) => { try { return sessionStorage.getItem(k) === '1'; } catch (e) { return false; } };
   const gravarSessao = (k, on) => { try { if (on) sessionStorage.setItem(k, '1'); else sessionStorage.removeItem(k); } catch (e) { /* ok */ } };
+  let veioMem = lerSessao(KEY_VEIO) || ler(KEY_VEIO) === '1';
+  let voltandoSala = false;
+  const marcarVeio = (on) => {
+    veioMem = !!on;
+    gravarSessao(KEY_VEIO, !!on);
+    if (on) gravar(KEY_VEIO, '1'); else apagar(KEY_VEIO);
+  };
+  const veio = () => veioMem || lerSessao(KEY_VEIO) || ler(KEY_VEIO) === '1';
 
   /* ------------------------------------------------------------------ */
   /* As tasks                                                            */
@@ -84,7 +93,15 @@
     if (veio()) setTimeout(() => g.toast('DataLab · Tasks de ADS: vá até as mesas com monitores (E).', 'ok'), 700);
     return r;
   };
-  lab.leave = function () { tirarLista(); return leave ? leave.apply(this, arguments) : undefined; };
+  lab.leave = function () {
+    tirarLista();
+    const r = leave ? leave.apply(this, arguments) : undefined;
+    if (voltandoSala) {
+      voltandoSala = false;
+      if (DL.Rua && DL.Rua.st) DL.Rua.st.doLab = false;
+    }
+    return r;
+  };
   lab.update = function (g, dt) {
     const r = upd ? upd.apply(this, arguments) : undefined;
     // a missão do rack não avisa ninguém quando termina: confere de vez em quando
@@ -106,14 +123,19 @@
   // datalab-saida.js troca a ida para a rua pelo site do DataLab; quem veio da Sala 1 volta para ela
   const goTo = game.goTo;
   game.goTo = function (id, spawn) {
+    if (id === 'datalab' && this.map === (DL.MAPS && DL.MAPS.rua)) {
+      marcarVeio(false);
+    }
     if (this.map === lab && id === 'rua' && veio()) {
-      gravarSessao(KEY_VEIO, false);
+      if (this.fade && this.fade.id) return;
+      voltandoSala = true;
+      marcarVeio(false);
+      if (DL.Rua && DL.Rua.st) DL.Rua.st.doLab = false;
       if (DL.sfx) DL.sfx.door();
       return goTo.call(this, 'faculdade-sala1', VOLTA);
     }
     return goTo.call(this, id, spawn);
   };
-  const veio = () => lerSessao(KEY_VEIO);
 
   /* ------------------------------------------------------------------ */
   /* Sala 1 (ADS): o portal no chão                                       */
@@ -147,7 +169,7 @@
     sala.use = function (g, e) {
       if (!e || e.id !== 'ADS-PORTAL-DATALAB') return sUse.call(this, g, e);
       if (g.fade && g.fade.id) return;
-      gravarSessao(KEY_VEIO, true);
+      marcarVeio(true);
       if (DL.sfx) DL.sfx.door();
       g.toast('Teletransportando para o DataLab…', 'ok');
       return g.goTo('datalab');
