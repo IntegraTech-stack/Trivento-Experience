@@ -23,7 +23,7 @@
     get paramedico() { return Object.assign({}, Px.LOOKS.paramedico, { manga: 'longa' }); },
     get paramedica() { return Object.assign({}, Px.LOOKS.paramedica, { manga: 'longa' }); },
   };
-  function lookPaciente(cen, extra) { return Object.assign({}, Px.LOOKS.paciente, (cen.sala && cen.sala.paciente) || {}, extra || {}); }
+  function lookPaciente(cen, extra) { return Object.assign({}, Px.LOOKS.paciente, (cen.sala && cen.sala.paciente) || {}, Bio.Jogo.variacao || {}, extra || {}); }
   Bio.Cenas = { LOOK, lookPaciente };
 
   // monta a definição do filme a partir dos dados (tempos) e dos desenhos de cada plano

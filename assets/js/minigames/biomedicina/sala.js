@@ -206,14 +206,78 @@
       g.globalAlpha = pisca; R(g, x + 3 * e, y, 2 * e, e, '#e8746a'); g.globalAlpha = 1;
       R(g, x + 4 * e, y + e, e, e, Px.c('w')); R(g, x + 6 * e, y + e, e, e, Px.c('w'));
     } else if (m === 'braco') {
-      const x = Math.round(cx + 1 * e), y = Math.round(cy + 6 * e);
+      // (no braço de baixo do boneco deitado: coluna 4..6 do quadro → y + 4..7)
+      const x = Math.round(cx + 3 * e), y = Math.round(cy + 4 * e);
       g.globalAlpha = pisca; R(g, x - e, y - e, 4 * e, 3 * e, '#f08a7a'); g.globalAlpha = 1; R(g, x, y, e, e, Px.c('w'));
     } else if (m === 'roxo') {
-      const x = Math.round(cx + 1 * e), y = Math.round(cy + 6 * e);
+      const x = Math.round(cx + 3 * e), y = Math.round(cy + 4 * e);
       R(g, x - e, y - e, 4 * e, 3 * e, '#7b4bc4'); R(g, x, y, 2 * e, e, '#a37be0');
     }
   }
   S.paciente = paciente; S.machucado = machucado;
+
+  /* ================================================================ A MACA DE PERTO (o paciente deitado, grande)
+     Vista de cima: piso, maca com rodas e grades, colchão, travesseiro sob a cabeça, manta dobrada nos pés,
+     suporte de soro pingando e o monitor (o batimento segue a saúde). O paciente (cabeça à esquerda) fica no maior
+     tamanho que couber em r. o: { look, t, saude, dor (suor), alivio (corações), monitor } → onde ficou o paciente */
+  S.macaPerto = function (g, r, o) {
+    const [x, y, w, h] = r, t = o.t || 0, K = Px.K;
+    // o boneco (22×31): corpo nas linhas 3..29 (cabeça 3..15, pés 29), 14 px de largura. Deitado, a linha vira o x.
+    const COMP = 27, LARG = 14;
+    // o piso (lajotas) da área
+    R(g, x - 1, y - 1, w + 2, h + 2, K); R(g, x, y, w, h, '#e3e9ee');
+    for (let yy = 0; yy < h; yy += 14) for (let xx = (yy / 14) % 2 ? 0 : 14; xx < w; xx += 28) R(g, x + xx, y + yy, Math.min(14, w - xx), Math.min(14, h - yy), '#d6dee6');
+    // o tamanho: maca = travesseiro (3) + corpo (27) + manta (8); grossura = corpo + 3 de cada lado
+    const e = Bio.clamp(Math.floor(Math.min((w - 22) / (COMP + 11), (h - 30) / (LARG + 6))), 2, 4);
+    const mw = (COMP + 11) * e, mh = (LARG + 6) * e, mx = Math.round(x + (w - mw) / 2) + 4, my = Math.round(y + (h - mh) / 2) + 2;
+    const cx = Math.round(mx + 3 * e + 12.5 * e), cy = Math.round(my + mh / 2);
+    const cabX = Math.round(cx - 6.5 * e), pesX = Math.round(cx + 14 * e);
+    // a sombra, as rodas e a armação
+    g.globalAlpha = 0.16; R(g, mx + 2, my + mh + 5, mw - 2, 5, '#000000'); g.globalAlpha = 1;
+    [[mx + 5, my + mh + 7], [mx + mw - 6, my + mh + 7]].forEach(([rx, ry]) => { Bio.disco(g, rx, ry, 3, K); Bio.disco(g, rx, ry, 2, '#3b4250'); R(g, rx - 1, ry - 1, 1, 1, '#7d89a6'); });
+    R(g, mx - 4, my - 4, mw + 8, mh + 10, K); R(g, mx - 3, my - 3, mw + 6, mh + 8, '#9ca6b8'); R(g, mx - 3, my - 3, mw + 6, 1, '#dbe1ea'); R(g, mx - 3, my + mh + 3, mw + 6, 2, '#6f7a8e');
+    // a cabeceira (mais alta, do lado da cabeça)
+    R(g, mx - 5, my - 6, 4, mh + 12, K); R(g, mx - 4, my - 5, 2, mh + 10, '#c7ccd6');
+    // o colchão (com costuras)
+    R(g, mx - 1, my - 1, mw + 2, mh + 2, K); R(g, mx, my, mw, mh, '#5aa9e6'); R(g, mx, my, mw, 2, '#9fd6f6'); R(g, mx, my + mh - 2, mw, 2, '#3d86c2');
+    for (let xx = mx + 12; xx < mx + mw - 4; xx += 14) R(g, xx, my + 3, 1, mh - 6, '#4c98d4');
+    // o travesseiro: aparece em volta da cabeça
+    const px0 = mx + 2, pw = Math.round(cabX + 4 * e - px0), ph = Math.round(mh - 2 * e), py0 = Math.round(cy - ph / 2);
+    R(g, px0 - 1, py0 - 1, pw + 2, ph + 2, K); R(g, px0, py0, pw, ph, '#ffffff'); R(g, px0, py0 + ph - 2, pw, 2, '#d3dbe6'); R(g, px0, py0, 2, ph, '#eef2f7');
+    R(g, px0 + 3, py0 + 2, 1, 2, '#dbe3ec'); R(g, px0 + 3, py0 + ph - 5, 1, 2, '#dbe3ec');
+    // a manta dobrada nos pés
+    const mtx = pesX + e, mtw = mx + mw - 2 - mtx;
+    if (mtw > 6) {
+      R(g, mtx - 1, my + 1, mtw + 1, mh - 2, K); R(g, mtx, my + 2, mtw, mh - 4, '#e07a5f'); R(g, mtx, my + 2, 2, mh - 4, '#f29a80');
+      for (let yy = my + 6; yy < my + mh - 4; yy += 6) R(g, mtx + 3, yy, mtw - 4, 2, '#c4604a');
+    }
+    // o paciente
+    Px.deitado(g, o.look, cx, cy, { esc: e, t });
+    // as grades dos lados (na borda do colchão, ao lado do corpo)
+    const gx0 = Math.round(cx - 2 * e), gx1 = Math.round(cx + 11 * e);
+    [my - 4, my + mh + 1].forEach((gy) => { R(g, gx0 - 1, gy - 1, gx1 - gx0 + 2, 4, K); R(g, gx0, gy, gx1 - gx0, 2, '#dbe1ea'); for (let xx = gx0 + 6; xx < gx1 - 3; xx += 10) R(g, xx, gy, 1, 2, '#9ca6b8'); });
+    // o suporte de soro (ao lado da cabeceira, embaixo: o retrato da enfermeira fica no canto de cima)
+    // o tubo desce do frasco, passa por baixo da grade e chega no braço
+    const sx = Math.max(x + 7, mx - 13), bagY = my + Math.round(mh * 0.35), baseY = Math.min(y + h - 4, my + mh + 16);
+    const bx = Math.round(cx + 7 * e), by = Math.round(cy + 6 * e), ty = Math.min(baseY - 3, my + mh + 11);
+    R(g, sx, bagY - 6, 1, baseY - bagY + 6, '#6f7a8e'); R(g, sx - 4, baseY, 9, 2, '#3b4250'); R(g, sx - 3, bagY - 7, 7, 1, '#6f7a8e');
+    R(g, sx - 5, bagY - 6, 11, 14, K); R(g, sx - 4, bagY - 5, 9, 12, '#eef8fc'); R(g, sx - 3, bagY - 1, 7, 7, '#bfe6f5'); R(g, sx - 1, bagY + 7, 3, 4, K);
+    const gota = (t * 1.3) % 1; R(g, sx, Math.round(bagY + 11 + gota * 3), 1, 2, '#7fd4e8');
+    R(g, sx + 1, bagY + 14, 1, ty - bagY - 14, '#a9c6d6'); R(g, sx + 1, ty, bx - sx, 1, '#a9c6d6'); R(g, bx, by, 1, ty - by, '#a9c6d6'); R(g, bx - 1, by, 3, 2, '#eef4f6');
+    // o monitor (canto de baixo, à direita): a linha do coração segue a saúde
+    const mw2 = 40, mh2 = 22, mxm = x + w - mw2 - 5, mym = y + h - mh2 - 5;
+    if (o.monitor !== false && w > 120 && mym >= my + mh + 10) {
+      const v = o.saude == null ? 0.6 : o.saude;
+      R(g, mxm - 1, mym - 1, mw2 + 2, mh2 + 2, K); R(g, mxm, mym, mw2, mh2, '#3b4250'); R(g, mxm + 2, mym + 2, mw2 - 4, mh2 - 4, '#0f2a1e');
+      ecg(g, mxm + 3, mym + 3, mw2 - 6, mh2 - 11, t, v);
+      const bpm = Math.round(70 + (1 - v) * 70); Bio.escreve(g, bpm + '', mxm + mw2 - 4, mym + mh2 - 9, v < 0.35 ? '#e04a3f' : '#3fae5a', { alinha: 'd' });
+      if (Math.floor(t * bpm / 60 * 2) % 2) R(g, mxm + 4, mym + mh2 - 7, 3, 3, '#e04a3f');
+    }
+    // como ele está: suor na testa (com dor) ou um coraçãozinho subindo (aliviado)
+    if (o.dor) for (let i = 0; i < 2; i++) { const k = (t * 0.9 + i * 0.5) % 1, dx = Math.round(cabX - 4 * e + i * 3 * e), dy = Math.round(cy - 7 * e + k * 5); g.globalAlpha = 1 - k; R(g, dx, dy, 2, 3, '#7fd4e8'); R(g, dx, dy - 1, 1, 1, '#c8f2fb'); g.globalAlpha = 1; }
+    if (o.alivio) { const k = (t * 0.7) % 1, hx = Math.round(cabX), hy = Math.round(cy - 8 * e - k * 10); g.globalAlpha = 1 - k; R(g, hx, hy, 2, 2, '#e04a3f'); R(g, hx + 3, hy, 2, 2, '#e04a3f'); R(g, hx, hy + 1, 5, 2, '#e04a3f'); R(g, hx + 1, hy + 3, 3, 1, '#e04a3f'); R(g, hx + 2, hy + 4, 1, 1, '#e04a3f'); g.globalAlpha = 1; }
+    return { cx, cy, e, cab: [cabX, cy], pes: pesX, maca: [mx, my, mw, mh] };
+  };
 
   /* ================================================================ A TELA DA SALA */
   // cen.sala: { tipo, estacoes: [...], rotuloSaude } · fim(): quando estabiliza
@@ -221,7 +285,7 @@
     const def = cen.sala, tipo = def.tipo || 'hospital', ests = def.estacoes;
     const sala = {
       etapa: 0, sentou: false, lugar: {}, machucado: def.machucado || (cen.id === 'cobra' ? 'tornozelo' : cen.id === 'roxo' ? 'roxo' : 'braco'),
-      lookPaciente: Object.assign({}, Px.LOOKS.paciente, def.paciente || {}),
+      lookPaciente: Object.assign({}, Px.LOOKS.paciente, def.paciente || {}, J.variacao || {}),
       saude: { v: def.saude0 == null ? 0.45 : def.saude0, alvo: 0 },
     };
     ests.forEach((e) => { sala.lugar[e.onde] = e.objeto || e.onde; });
@@ -232,6 +296,48 @@
     const lista = moveis(sala, tipo);
     let t = 0, fimT = -1, abrindo = false, cam = [0, 0];
     const atual = () => ests[sala.etapa];
+    // rodada 3 (Fase 5): o relógio "piora em" e os EVENTOS da sala, conforme o nível (D.NIVEIS / D.EVENTOS)
+    J.relogio();
+    const NV = J.nivel(), EVS = (DL.BioDados.EVENTOS || []).filter((x) => LUGAR[x.onde]);
+    const sorteiaEv = () => (NV.eventos && tipo === 'hospital' ? NV.eventos[0] + Math.random() * (NV.eventos[1] - NV.eventos[0]) : Infinity);
+    let ev = null, proxEv = sorteiaEv();
+    function eventoUpdate(dt) {
+      if (Bio.telaAtual() !== tela || fimT >= 0 || abrindo || Bio.cartaoAberto()) return;
+      if (!ev) {
+        proxEv -= dt;
+        if (proxEv > 0) return;
+        const ok = EVS.filter((x) => x.onde !== atual().onde);
+        if (!ok.length) { proxEv = sorteiaEv(); return; }
+        ev = Object.assign({ t: 0 }, ok[Math.floor(Math.random() * ok.length)]);
+        ui.guia.fala(ev.aviso, 'preocupada'); Bio.som('bip');
+        return;
+      }
+      ev.t += dt;
+      if (ev.t > (NV.prazoEvento || 10)) {
+        const v = vista(), l = LUGAR[ev.onde];
+        sala.saude.v = Math.max(0.12, sala.saude.v - (ev.dano || 0.08));
+        J.erro(v.ox + l.seta[0], v.oy + l.seta[1] + 10, ev.perdeu);
+        ui.guia.fala(ev.perdeu, 'preocupada');
+        ev = null; proxEv = sorteiaEv();
+      }
+    }
+    function eventoDraw(g, v) {
+      if (!ev) return;
+      const l = LUGAR[ev.onde], x = Math.round(v.ox + l.seta[0]), y = Math.round(v.oy + l.seta[1] - 6 + Math.sin(t * 8) * 2), k = 1 - ev.t / (NV.prazoEvento || 10);
+      R(g, x - 11, y - 11, 22, 22, Px.K); R(g, x - 10, y - 10, 20, 20, Math.floor(t * 4) % 2 ? '#e04a3f' : '#f2766a');
+      Bio.Arte.icone(g, ev.icone, x - 6, y - 6, 1);
+      Bio.escreve(g, '!', x + 8, y - 16, '#ffffff', { contorno: Px.K, esc: 2 });
+      R(g, x - 10, y + 12, 20, 3, Px.K); R(g, x - 9, y + 13, Math.max(0, Math.round(18 * k)), 1, k > 0.35 ? '#f6c443' : '#e04a3f');
+    }
+    function eventoToque(wx, wy, v) {
+      if (!ev) return false;
+      const l = LUGAR[ev.onde], bx = l.seta[0], by = l.seta[1] - 6;
+      if (!Bio.dentro(wx, wy, l.r) && Math.hypot(wx - bx, wy - by) > 16) return false;
+      J.acerto(v.ox + bx, v.oy + by, { base: 50 });
+      ui.guia.fala(ev.ok, 'feliz', 1.8);
+      ev = null; proxEv = sorteiaEv();
+      return true;
+    }
 
     function vista() {
       const top = J.topo(), W = Bio.W, H = Bio.H, vh = H - top;
@@ -247,6 +353,7 @@
       const volta = () => {
         abrindo = false; sala.etapa++;
         sala.saude.v = Math.min(1, sala.saude.v + 0.2);
+        J.relogio(); // estação concluída: o relógio da piora recomeça
         ui.missao.etapa(sala.etapa);
         if (sala.etapa >= ests.length) { estabiliza(); }
         else { ui.missao.set(atual().icone, atual().ir); enfVaiPara(atual()); ui.guia.fala(atual().falaIr || 'Muito bem! Agora: ' + atual().nome.toLowerCase() + '.', 'comemora'); }
@@ -258,7 +365,7 @@
       if (prox) { if (e.fala) ui.guia.fala(e.fala, 'fala'); Bio.ir(prox); } else volta();
     }
     function estabiliza() {
-      fimT = 0; sala.sentou = true; sala.saude.parada = true; ui.missao.set('coracao', def.estabiliza || 'Paciente estável!');
+      fimT = 0; sala.sentou = true; sala.saude.parada = true; J.ui.relogio = null; ev = null; ui.missao.set('coracao', def.estabiliza || 'Paciente estável!');
       ui.guia.fala(def.agradece ? 'Conseguimos! Ele está estável.' : 'Conseguimos!', 'comemora');
     }
     const tela = {
@@ -276,7 +383,7 @@
       update(dt) {
         // a missão da sala é sempre o 'ir' da próxima estação (uma tela que fechou pode ter deixado o texto dela)
         if (fimT < 0 && !abrindo && sala.etapa < ests.length && Bio.telaAtual() === tela && ui.missao.texto !== atual().ir) ui.missao.set(atual().icone, atual().ir);
-        t += dt; eu.update(dt); enf.update(dt);
+        t += dt; eu.update(dt); enf.update(dt); eventoUpdate(dt);
         // a saúde piora devagar (nunca chega a zero) e melhora no fim
         const s = sala.saude;
         if (fimT >= 0) {
@@ -308,6 +415,7 @@
           // fora da tela: uma seta na borda mostrando o lado
           if (sx < 4 || sx > W - 4) { const dir = sx < 4 ? -1 : 1, bx = dir < 0 ? 6 : W - 7, by = v.oy + 90, p = Math.round(Math.sin(t * 6) * 2) * dir; for (let i = 0; i < 6; i++) R(g, bx + p - dir * i, by - 5 + i, 1, 11 - 2 * i, Px.K); for (let i = 1; i < 5; i++) R(g, bx + p - dir * i, by - 4 + i, 1, 9 - 2 * i, Px.c('d')); }
         }
+        eventoDraw(g, v);
         // os balões: a enfermeira e (no fim) o paciente
         ui.guia.draw(g, [v.ox + enf.x, v.oy + enf.y - 32]);
         if (fimT > 0.8) Px.balao(g, def.agradece || 'Obrigado!', v.ox + 52, v.oy + 50, { maxW: 110, k: Math.min(1, (fimT - 0.8) / 0.2) });
@@ -317,15 +425,20 @@
         if (tipo2 !== 'down' || fimT >= 0 || abrindo) return;
         const v = vista(), wx = x - v.ox, wy = y - v.oy;
         if (y < v.top) return;
+        if (eventoToque(wx, wy, v)) return;
         // tocou na enfermeira: ela repete a missão
         if (Math.abs(wx - enf.x) < 9 && wy > enf.y - 30 && wy < enf.y + 2) { ui.guia.fala(atual().dica || atual().ir, 'fala'); return; }
-        // tocou numa estação?
-        for (const k in LUGAR) {
+        // tocou numa estação? (o lugar da estação ATUAL tem prioridade: os retângulos da maca e do LAB se encostam)
+        const ordem = Object.keys(LUGAR).sort((a, b) => (b === atual().onde) - (a === atual().onde));
+        for (const k of ordem) {
           const l = LUGAR[k];
           if (!Bio.dentro(wx, wy, l.r)) continue;
-          const e = ests.find((s) => s.onde === k);
-          if (!e) continue;
-          const i = ests.indexOf(e);
+          // o mesmo lugar pode ter mais de uma estação (a maca: "Arraste" no começo e "Aplique o antídoto" no fim):
+          // vale a estação atual; senão a próxima ainda não feita; senão a primeira
+          const i0 = ests.findIndex((s, j) => s.onde === k && j === sala.etapa), i1 = ests.findIndex((s, j) => s.onde === k && j > sala.etapa);
+          const i = i0 >= 0 ? i0 : i1 >= 0 ? i1 : ests.findIndex((s) => s.onde === k);
+          if (i < 0) continue;
+          const e = ests[i];
           eu.vai(l.p[0], l.p[1], () => {
             eu.dir = l.olha;
             if (i === sala.etapa) abre(e);
@@ -338,7 +451,7 @@
         eu.vai(wx, wy);
         Bio.estoura(x, y, [Px.c(8)], 4, { forma: 'poeira', v: 20 });
       },
-      _teste: { eu, enf, sala, abre: () => abre(atual()), lugar: (k) => { const v = vista(), l = LUGAR[k]; return [v.ox + l.r[0] + l.r[2] / 2, v.oy + l.r[1] + l.r[3] / 2]; } },
+      _teste: { eu, enf, sala, abre: () => abre(atual()), evento: () => { proxEv = 0; }, temEvento: () => !!ev, lugar: (k) => { const v = vista(), l = LUGAR[k]; return [v.ox + l.r[0] + l.r[2] / 2, v.oy + l.r[1] + l.r[3] / 2]; } },
     };
     return tela;
   };
@@ -362,7 +475,7 @@
       const lix = Px.tam('lixeira', e3);
       const cw = Math.floor((emPe ? W - 20 : W * 0.5 - 18) / 2), ch = 42;
       if (emPe) {
-        const mr = [10, top + 34, W - 20 - lix[0] - 8, 90];
+        const topoFichas = H - 2 * (ch + 4) - 6, mr = [10, top + 34, W - 20 - lix[0] - 8, Math.max(90, Math.min(150, topoFichas - 22 - (top + 34)))];
         return { e3: 2, pac: [mr[0] + mr[2] / 2, mr[1] + mr[3] / 2], mrect: mr, lix: [W - lix[0] - 8, top + 40, lix[0], lix[1]], cel: (i) => [8 + (i % 2) * (cw + 4), H - 2 * (ch + 4) - 6 + Math.floor(i / 2) * (ch + 4), cw, ch] };
       }
       const mx = 8, my = top + 6, mw = Math.round(W * 0.5) - 14, mh = H - my - 8, rx = mx + mw + 10;
@@ -400,18 +513,22 @@
         Px.dither(g, 0, top, W, H - top, '#d8e0e7', '#d2dae2');
         // a maca de perto
         const [mx, my, mw, mh] = l.mrect;
-        R(g, mx - 1, my - 1, mw + 2, mh + 2, Px.K); R(g, mx, my, mw, mh, '#4ea2e3'); R(g, mx, my, mw, 3, '#aee3f7');
-        R(g, mx + 6, my + mh / 2 - 14, 22, 28, Px.c(8));
-        const e3 = l.e3;
-        Px.deitado(g, sala.lookPaciente, l.pac[0], l.pac[1], { esc: e3, t });
-        machucado(g, sala, l.pac[0], l.pac[1], e3, t, false);
-        // o que já foi aplicado (ícones em volta do paciente)
-        aplicados.forEach((it, i) => { const x = mx + 8 + i * 18, y = my + mh - 18; R(g, x - 1, y - 1, 16, 16, Px.K); R(g, x, y, 14, 14, Px.c(8)); if (Bio.Arte.temIcone(it.icone)) Bio.Arte.icone(g, it.icone, x + 1, y + 1, 1); });
+        const P = S.macaPerto(g, l.mrect, { look: sala.lookPaciente, t, saude: sala.saude.v, dor: fimT < 0, alivio: fimT >= 0 });
+        const tornozelo = sala.machucado === 'tornozelo';
+        machucado(g, sala, tornozelo ? P.cx - 4 * P.e : P.cx, P.cy, P.e, t, false);
+        // o machucado ganha um anel que pulsa (é ali que dói)
+        if (fimT < 0) { const mo = tornozelo ? [P.cx + 11.5 * P.e, P.cy - 2 * P.e] : [P.cx + 4 * P.e, P.cy + 4.5 * P.e]; g.globalAlpha = 0.35 + 0.3 * Math.sin(t * 5); Bio.anel(g, Math.round(mo[0]), Math.round(mo[1]), 4 * P.e + Math.round(Math.sin(t * 5)), '#f6c443', 1); g.globalAlpha = 1; }
+        // o que já foi aplicado (fichinhas com ✓ embaixo, à esquerda)
+        aplicados.forEach((it, i) => {
+          const x = mx + 5 + i * 19, y = my + mh - 20;
+          R(g, x - 1, y - 1, 17, 17, Px.K); R(g, x, y, 15, 15, Px.c(8)); if (Bio.Arte.temIcone(it.icone)) Bio.Arte.icone(g, it.icone, x + 1, y + 1, 1);
+          R(g, x + 10, y - 3, 7, 7, Px.K); R(g, x + 11, y - 2, 5, 5, '#3fae5a'); R(g, x + 12, y, 1, 1, '#ffffff'); R(g, x + 13, y + 1, 1, 1, '#ffffff'); R(g, x + 14, y - 1, 1, 2, '#ffffff');
+        });
         // a cara do paciente: aflito → aliviado
         if (naoT > 0) { const k = Math.floor(naoT * 10) % 2; Bio.escreve(g, 'NÃO!', l.pac[0], my + 6, k ? Px.c('w') : Px.c(8), { alinha: 'c', esc: 3, contorno: Px.K }); }
         // a lixeira dos mitos
         const [lx, ly] = l.lix;
-        Px.draw(g, 'lixeira', lx + l.lix[2] / 2, ly + l.lix[3], { esc: e3, quadro: chomp > 0 ? 1 : 0 });
+        Px.draw(g, 'lixeira', lx + l.lix[2] / 2, ly + l.lix[3], { esc: l.e3, quadro: chomp > 0 ? 1 : 0 });
         Bio.escreve(g, 'MITOS', lx + l.lix[2] / 2, ly + l.lix[3] + 2, Px.c('w'), { alinha: 'c', contorno: Px.K });
         // a bandeja
         const c0 = l.cel(0); R(g, c0[0] - 2, c0[1] - 5, W - c0[0] - 4, 1, '#9ca6b8');
@@ -491,5 +608,13 @@
     R(g, x, y + 2, w - 2, 5, '#141826');
     R(g, x, y + 2, Math.round((w - 2) * s.v), 5, baixa ? Px.c(8) : s.v < 0.35 ? Px.c('r') : s.v < 0.7 ? Px.c('d') : Px.c('c'));
     R(g, x, y + 2, Math.round((w - 2) * s.v), 1, 'rgba(255,255,255,0.4)');
+    // o relógio "piora em" (logo abaixo): pisca em vermelho nos últimos 10 s
+    const rl = J.ui.relogio;
+    if (rl && !s.parada) {
+      const seg = Math.max(0, Math.ceil(rl.t)), txt = (Bio.W >= 300 ? 'PIORA EM ' : '') + Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
+      const alerta = rl.t < 10, cor = alerta && Math.floor(t * 4) % 2 ? Px.c('r') : alerta ? '#ffffff' : '#c7d0e6';
+      R(g, x - 13, y + 10, w + 15, 11, Px.K); R(g, x - 12, y + 11, w + 13, 9, alerta ? '#4a1f2a' : '#2c3550');
+      Bio.escreve(g, txt, x - 6 + Math.round((w + 1) / 2), y + 12, cor, { alinha: 'c' });
+    }
   };
 })();

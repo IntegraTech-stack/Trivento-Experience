@@ -10,7 +10,7 @@ Se a conversa reiniciar: leia esta tabela e siga da primeira fase não concluíd
 | 2 | Base de cutscene: rig (personagem por articulações) + linha do tempo + depuração | concluída |
 | 3 | Pixel art + cutscenes novas (cobra, abelha, roxo, ambulância) | concluída |
 | 4 | Laboratório do Antídoto (cobra e abelha) | concluída |
-| 5 | Dificuldade, tempo, eventos, pontuação, microscópio mais difícil | pendente |
+| 5 | Dificuldade, tempo, eventos, pontuação, microscópio mais difícil | concluída (falta parte do microscópio) |
 | 6 | Sala de emergência e interface | pendente |
 | 7 | Testes e revisão final (sem commit) | pendente |
 
@@ -46,6 +46,30 @@ Como ver: `http://127.0.0.1:8765/?biomed=emergencia` (servidor local) → Cobra 
 começam abaixo do retrato da enfermeira e da barra de saúde (a barra de ritmo do Produzir ficava escondida); nomes das
 cobras quebram linha; seringa na bandeja; a missão da sala volta a mostrar a próxima estação. Cutscenes: o rig usa as
 proporções "cabeçudas" dos bonecos do jogo (Rig.MC); os closes de perna/pé/braço usam as longas (o.real → Rig.MR).
+
+**Fase 5 — feito.** Níveis Fácil/Normal/Difícil/Plantão por dados (`D.NIVEIS`; Plantão abre com medalha no Normal,
+com banner "PLANTÃO LIBERADO!"); botão "Nível" nos dois menus; estrelas e medalhas POR NÍVEL; relógio "PIORA EM" ao lado
+da saúde (recomeça a cada estação; acabou = COMPLICAÇÃO: tela pisca, saúde cai, conta erro); eventos na sala
+(`D.EVENTOS`: alarme do monitor, paciente agitado, faltou gaze); "?" limitado a 1 no Difícil/Plantão; dica automática só
+no Fácil/Normal; erro custa tempo; pontos × nível; paciente com pele/cabelo sorteados (`D.VARIACOES`); ranking local
+(5 melhores por desafio e nível, "RECORDE!" no resultado); lendárias só no Difícil+; conquistas novas (Chave certa,
+Imparável, Tudo sob controle, Plantão completo). Microscópio: mais iscas, relógio e foco mais exigente por nível, erro
+custa tempo. Valores: docs/biomedicina-balanceamento.md.
+**Fase 5 — ficou para depois (microscópio):** lâmina que "seca", sujeira na lâmina, pedidos do médico em ordem, o
+desafio "Laudo" e o Plantão de lâminas em sequência.
+
+**Correção (2026-12-07) — a última etapa da emergência não abria.** Na sala, clicar na maca procurava a PRIMEIRA
+estação da maca; na cobra e na abelha a maca tem duas ("Arraste" no começo e "Aplique o antídoto" no fim), então a
+última respondia "Já cuidamos disso!" e nunca abria. Agora vale a estação atual (e o lugar dela tem prioridade quando
+os retângulos da maca e do LAB se encostam). Na etapa de aplicar: soltar a seringa vale pela agulha OU pelo corpo
+perto do círculo (errou = aviso "No círculo verde!"), a animação do sangue ficou ~2× mais rápida e o relógio
+"PIORA EM"/saúde param enquanto o jogador só assiste (`tela.semRelogio`).
+**Tela da maca de perto refeita** (`Bio.Sala.macaPerto`): piso, maca com armação/rodas/grades, colchão, travesseiro
+sob a cabeça, manta nos pés, soro pingando com o tubo até o braço, monitor com o batimento da saúde; paciente maior
+(até 4×), suor com dor e coração no fim; anel no machucado; fichas aplicadas com ✓. Usada também nos "Sinais de
+alerta" (abelha). A picada no tornozelo e o roxo/braço estavam desenhados fora do corpo: posições corrigidas.
+**Tela da injeção:** a mão era um "cotoco" (uma elipse); agora tem palma, 4 dedos com nós e unhas, polegar, tendões,
+antebraço que afina até o pulso (desenhado coluna a coluna, sem serrilhado) e a manga do avental; usa a pele sorteada.
 
 ## RODADA 2 (prompt-melhoria.md) — qualidade, clareza e diversão
 

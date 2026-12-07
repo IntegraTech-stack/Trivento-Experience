@@ -38,7 +38,7 @@
       if (k < 0.05) return;
       const yy = y + d + Math.round((1 - k) * 20), hh = h - d;
       Bio.caixa(g, x, yy, w, hh, cen.ativo ? C.cremeC : '#b7aebf', { sombra: !b.apertado });
-      const est = Bio.salvo.estrelas('emerg', cen.id);
+      const est = Bio.salvo.estrelasNivel('emerg', cen.id, Bio.Jogo.dificuldade);
       // a ilustração (em cima; em pé: à esquerda)
       const [ix, iy, iw, ih] = emPe ? [x + 3, yy + 3, 58, hh - 6] : [x + 3, yy + 3, w - 6, Math.round(hh * 0.5)];
       R(g, ix - 1, iy - 1, iw + 2, ih + 2, Px ? Px.K : C.contorno);
@@ -77,6 +77,8 @@
         Bio.escreve(g, 'Escolha a emergência', W / 2, Bio.emPe() ? 58 : 56, C.amarelo, { alinha: 'c', sombra: C.contorno });
       },
       botoes: botoes.concat([
+        // o nível (Fácil › Normal › Difícil › Plantão): as estrelas dos cartões são as deste nível
+        Bio.Jogo.seletorNivel(() => (Bio.emPe() ? [Math.round(Bio.W / 2 - 66), Bio.H - 52, 132, 20] : [Math.round(Bio.W / 2 - 150), Bio.H - 28, 104, 20])),
         new Bio.Botao({ rotulo: 'Álbum', icone: 'livro', cor: C.amarelo, r: () => [Math.round(Bio.W / 2 - 40), Bio.H - 28, 80, 20],
           acao: () => Bio.ir(Bio.telaAlbum({ titulo: 'Álbum de Biomedicina', voltar: () => Bio.ir(E.menu()) })) }),
       ]),
@@ -139,7 +141,11 @@
   E.comecar = function (cen) {
     Bio.Jogo.desligaUI();
     Bio.Jogo.comecar({ grupo: 'emerg', id: cen.id, tempoAlvo: cen.tempoAlvo });
-    if (Bio.Px) Bio.Jogo.ui.lookAbertura = Object.assign({}, Bio.Px.LOOKS.paciente, (cen.sala && cen.sala.paciente) || {});
+    // a variação desta partida (o mesmo paciente na cutscene e na sala)
+    const V = DL.BioDados.VARIACOES, sorteia = (l) => l[Math.floor(Math.random() * l.length)];
+    Bio.Jogo.variacao = V ? { skin: sorteia(V.pele), hair: sorteia(V.cabelo) } : null;
+    if (Bio.Cenas && Bio.Cenas.LOOK && Bio.Cenas.LOOK.pescador && Bio.Jogo.variacao) Object.assign(Bio.Cenas.LOOK.pescador, Bio.Jogo.variacao);
+    if (Bio.Px) Bio.Jogo.ui.lookAbertura = Object.assign({}, Bio.Px.LOOKS.paciente, (cen.sala && cen.sala.paciente) || {}, Bio.Jogo.variacao || {});
     // rodada 2: abertura → (ambulância) → a SALA jogável → resultado
     if (cen.sala && Bio.Sala) {
       const sala = () => Bio.Sala.tela(cen, () => Bio.ir(E.resultado(cen)));
@@ -391,13 +397,16 @@
     function layout() {
       const W = Bio.W, H = Bio.H, emPe = Bio.emPe(), y0 = topo + 4;
       if (emPe) {
-        const u = Math.max(1, Math.min(3, Math.floor((W - 16) / 70))), mw = 64 * u, mh = 24 * u;
-        const pac = [Math.round((W - mw) / 2), y0 + 4, u, mw, mh];
-        const gy = y0 + mh + 14, cw = Math.min(90, Math.floor((W - 18) / 2)), ch = Math.min(70, Math.floor((H - gy - 8) / 2) - 4);
+        const u = Math.max(1, Math.min(3, Math.floor((W - 16) / 70))), mw = f.cena === 'corpo' ? W - 16 : 64 * u, mh = (f.cena === 'corpo' ? 30 : 24) * u;
+        // (a maca de perto desce para baixo do retrato da enfermeira)
+        const py = f.cena === 'corpo' ? y0 + 38 : y0 + 4, pac = [Math.round((W - mw) / 2), py, u, mw, mh];
+        const gy = py + mh + (f.cena === 'corpo' ? 10 : 14), cw = Math.min(90, Math.floor((W - 18) / 2)), ch = Math.min(70, Math.floor((H - gy - 8) / 2) - 4);
         const gx = Math.round((W - (2 * cw + 6)) / 2);
         return { pac, cel: (i) => [gx + (i % 2) * (cw + 6), gy + Math.floor(i / 2) * (ch + 6), cw, ch] };
       }
-      const areaP = Math.round(W * 0.42), u = Math.max(1, Math.min(3, Math.floor((areaP - 10) / 64))), mw = 64 * u, mh = 24 * u;
+      const areaP = Math.round(W * 0.42), u = Math.max(1, Math.min(3, Math.floor((areaP - 10) / 64))), mw = f.cena === 'corpo' ? areaP - 12 : 64 * u;
+      // a maca de perto (sinais de alerta) usa uma área mais alta: o paciente fica grande
+      const mh = f.cena === 'corpo' ? Math.max(24 * u, Math.min(H - y0 - 40, Math.round(mw * 0.7))) : 24 * u;
       const pac = [Math.round((areaP - mw) / 2) + 2, Math.round(y0 + (H - y0 - mh) / 2) - 4, u, mw, mh];
       const gw = W - areaP - 8, cw = Math.min(100, Math.floor((gw - 6) / 2)), ch = Math.min(78, Math.floor((H - y0 - 10) / 2) - 3);
       const gx = areaP + Math.round((gw - (2 * cw + 6)) / 2), gy = Math.round(y0 + (H - y0 - (2 * ch + 6)) / 2);
@@ -458,14 +467,22 @@
     const Px = Bio.Px, L = (Bio.Jogo.ui && Bio.Jogo.ui.lookPaciente) || (Px && Px.LOOKS.paciente);
     if (!Px || !L) { EA().maca(g, pac[0], pac[1], pac[2], { braco: 1, rosto: 0.55 + Math.sin(t * 3) * 0.15, manchas: true, ar: true }, t); return; }
     // rodada 2: o boneco padrão deitado na maca, com o rosto inchado, manchas e falta de ar
-    const [x, y, u, mw, mh] = pac, e = Math.max(2, u + 1), cx = x + mw / 2, cy = y + mh / 2;
-    R(g, x - 1, y - 1, mw + 2, mh + 2, Px.K); R(g, x, y, mw, mh, '#4ea2e3'); R(g, x, y, mw, 2, '#aee3f7');
-    Px.deitado(g, L, cx, cy, { esc: e, t });
+    const [x, y, u, mw, mh] = pac;
+    let cx, cy, e, cab;
+    if (Bio.Sala && Bio.Sala.macaPerto) {
+      // a mesma maca de perto da sala (colchão, travesseiro, soro), sem o monitor
+      const P = Bio.Sala.macaPerto(g, [x, y, mw, mh], { look: L, t, dor: true, monitor: false });
+      cx = P.cx; cy = P.cy; e = P.e; cab = P.cab[0];
+    } else {
+      e = Math.max(2, u + 1); cx = x + mw / 2; cy = y + mh / 2; cab = cx - 6.5 * e;
+      R(g, x - 1, y - 1, mw + 2, mh + 2, Px.K); R(g, x, y, mw, mh, '#4ea2e3'); R(g, x, y, mw, 2, '#aee3f7');
+      Px.deitado(g, L, cx, cy, { esc: e, t });
+    }
     // inchaço no rosto (pulsando) e manchas vermelhas no corpo
-    g.globalAlpha = 0.35 + 0.15 * Math.sin(t * 4); Bio.disco(g, cx - 10 * e, cy, 5 * e, '#e8574e'); g.globalAlpha = 1;
-    [[-2, -4], [3, 3], [6, -3], [1, 5], [-4, 2]].forEach(([dx, dy]) => R(g, Math.round(cx + dx * e), Math.round(cy + dy * e), e, e, '#d8433b'));
-    // falta de ar: tracinhos saindo da boca
-    if (Math.floor(t * 3) % 2) for (let i = 0; i < 3; i++) R(g, Math.round(cx - 15 * e - i * 3), Math.round(cy - 6 + i * 4), 2, 1, '#9ca6b8');
+    g.globalAlpha = 0.3 + 0.15 * Math.sin(t * 4); Bio.disco(g, Math.round(cab), cy, Math.round(5.5 * e), '#e8574e'); g.globalAlpha = 1;
+    [[2, -4], [5, 3], [8, -2], [3, 5], [10, 2]].forEach(([dx, dy]) => R(g, Math.round(cx + dx * e), Math.round(cy + dy * e), e, e, '#d8433b'));
+    // falta de ar: tracinhos saindo da boca (o rosto olha para cima)
+    if (Math.floor(t * 3) % 2) for (let i = 0; i < 3; i++) R(g, Math.round(cab - 2 * e - i * 3), Math.round(cy - 8 * e + i * 3), 3, 1, '#7d89a6');
   };
 
   /* ================================================================ FASE: CAPILARES (tocar nos que estouraram) */

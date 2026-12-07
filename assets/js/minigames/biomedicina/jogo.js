@@ -18,11 +18,46 @@
   const REG = () => D().REGRAS;
   const A = () => Bio.Arte;
 
+  /* ================================================================ OS NÍVEIS (rodada 3, Fase 5; dados em D.NIVEIS) */
+  // J.dificuldade: 'facil' | 'normal' | 'dificil' | 'plantao' (fica salvo). J.nivel(): a linha de D.NIVEIS
+  Object.defineProperty(J, 'dificuldade', { get: () => Bio.salvo.nivel(), set: (v) => Bio.salvo.escolheNivel(v), enumerable: true });
+  J.nivel = (id) => { const L = D().NIVEIS || []; return L.find((n) => n.id === (id || J.dificuldade)) || L[1] || {}; };
+  // um nível com "libera" só abre com medalha naquele nível (ou num mais difícil)
+  J.liberado = function (n) {
+    if (!n || !n.libera) return true;
+    const L = D().NIVEIS, i = L.findIndex((x) => x.id === n.libera);
+    return L.slice(i).some((x) => x.id !== n.id && Bio.salvo.medalhaEm(x.id));
+  };
+  // o botão do nível (para os menus): toca para trocar (Fácil › Normal › Difícil › Plantão)
+  J.seletorNivel = function (r) {
+    const b = new Bio.Botao({ rotulo: '', r, acao: () => {
+      const L = D().NIVEIS, i = L.findIndex((n) => n.id === J.dificuldade);
+      for (let k = 1; k <= L.length; k++) {
+        const n = L[(i + k) % L.length];
+        if (J.liberado(n)) { J.dificuldade = n.id; Bio.som('cartao'); return; }
+        const rr = r(), dono = J.nivel(n.libera);
+        Bio.flutua(n.nome + ': ganhe medalha no ' + dono.nome, rr[0] + rr[2] / 2, rr[1] - 6, C.vermelhoC);
+      }
+    } });
+    b.draw = function (g, t) {
+      const [x, y, w, h] = this.rect(), d = this.apertado ? 1 : 0, N = J.nivel(), cy = y + d + Math.round(h / 2);
+      Bio.caixa(g, x, y + d, w, h - d, C.creme, { sombra: !this.apertado });
+      Bio.disco(g, x + 9, cy, 5, Px.K); Bio.disco(g, x + 9, cy, 4, N.cor);
+      Bio.escreve(g, 'Nível: ' + N.nome, x + 17, cy - 4, C.tinta);
+      // a setinha (toque para trocar)
+      const ax = x + w - 9; for (let i2 = 0; i2 < 4; i2++) R(g, ax + i2, cy - 3 + i2, 1, 7 - 2 * i2, C.tinta);
+      const pl = D().NIVEIS.find((n) => n.libera);
+      if (pl && !J.liberado(pl) && w > 120) A().icone(g, 'cadeado', ax - 16, cy - 6, 1);
+    };
+    return b;
+  };
+
   /* ================================================================ A PARTIDA (pontos, combo, tempo) */
   let P = null;
   J.comecar = function (o) {
     Bio.pontos.zera();
-    P = Object.assign({ t: 0, combo: 0, maxCombo: 0, acertos: 0, erros: 0, errosMito: 0, ativo: true, comboT: 0 }, o);
+    P = Object.assign({ t: 0, combo: 0, maxCombo: 0, acertos: 0, erros: 0, errosMito: 0, ativo: true, comboT: 0, nivel: J.dificuldade, complicacoes: 0, ajudas: 0 }, o);
+    J.ui.relogio = null; J.ui.flash = 0;
     return P;
   };
   J.partida = () => P;
@@ -33,7 +68,7 @@
     o = o || {};
     if (!P) J.comecar({});
     P.combo++; P.acertos++; P.maxCombo = Math.max(P.maxCombo, P.combo); P.comboT = 1.2;
-    const m = J.mult(), n = (o.base || REG().acerto) * m;
+    const m = J.mult(), n = Math.round(((o.base || REG().acerto) * m * (J.nivel(P.nivel).mult || 1)) / 10) * 10;
     Bio.pontos.soma(n, x, y - 8);
     if (m > 1) Bio.flutua('COMBO x' + m, x, y + 4, m >= 3 ? Px.c('e') : Px.c('d'));
     Bio.estoura(x, y, [Px.c('d'), Px.c('f'), Px.c(8)], 12, { forma: 'faisca', v: 70 });
@@ -49,6 +84,9 @@
     const tinha = P.combo;
     P.combo = 0; P.erros++; if (o.mito) P.errosMito++;
     Bio.pontos.erros++;
+    // no Normal pra cima, errar custa TEMPO (nunca pontos): soma no cronômetro e tira do relógio da piora
+    const custo = J.nivel(P.nivel).custoErro || 0;
+    if (custo && !o.semCusto) { P.t += custo; if (J.ui.relogio) J.ui.relogio.t = Math.max(0.5, J.ui.relogio.t - custo); Bio.flutua('+' + custo + 's', x + 18, y + 12, Px.c(7)); }
     if (texto) Bio.flutua(texto, x, y, Px.c('r'), o.grande ? 2 : 1);
     if (tinha >= 2) Bio.flutua('combo perdido', x, y + 12, Px.c(7));
     Bio.tremer(0.18);
@@ -111,16 +149,23 @@
   // missão no lugar da sua instrução (E.instrucao chama J.instrucao); a guia fica no canto.
   J.ui = { ativo: false, missao: null, guia: null, ocioso: 0 };
   J.ligaUI = function (o) {
-    J.ui.missao = new J.Missao(Object.assign({ ajuda: () => J.pedeAjuda() }, o && o.missao));
+    J.ui.missao = new J.Missao(Object.assign({ ajuda: () => J.pedeAjuda(true) }, o && o.missao));
     J.ui.guia = new J.Guia(o && o.guia);
     J.ui.ativo = true; J.ui.ocioso = 0; J.ui.saude = null;
     return J.ui;
   };
   J.desligaUI = () => { J.ui.ativo = false; };
   // a ajuda da tela atual (o botão "?" e a dica automática chamam isto)
-  J.pedeAjuda = function () {
+  J.pedeAjuda = function (manual) {
     const tela = Bio.telaAtual && Bio.telaAtual();
     J.ui.ocioso = 0;
+    // no Difícil e no Plantão o "?" tem uso limitado (um único pedido de ajuda)
+    const N = J.nivel(P && P.nivel);
+    if (manual && P && N.ajudas != null) {
+      if (P.ajudas >= N.ajudas) { if (J.ui.guia) J.ui.guia.fala('Sem mais ajuda no ' + N.nome + '. Você consegue!', 'preocupada'); Bio.som('errado'); return; }
+      P.ajudas++;
+      Bio.flutua('Ajuda usada (' + (N.ajudas - P.ajudas) + ' restante)', Bio.W - 60, J.topo() + 4, Px.c(7));
+    }
     if (tela && tela.ajuda) tela.ajuda(true);
     else if (J.ui.guia) J.ui.guia.fala(J.ui.missao ? J.ui.missao.texto : 'Você consegue!', 'fala');
   };
@@ -131,11 +176,28 @@
     if (J.ui.missao) J.ui.missao.update(dt);
     if (J.ui.guia) J.ui.guia.update(dt);
     // a saúde do paciente piora devagar (nunca chega a zero: não existe game over)
-    const s = J.ui.saude;
-    if (s && !s.parada && !Bio.cartaoAberto()) s.v = Math.max(0.12, s.v - REG().pioraPorSegundo * dt);
+    const s = J.ui.saude, N = J.nivel(P && P.nivel);
+    if (s && !s.parada && !Bio.cartaoAberto() && !(tela && tela.semRelogio)) s.v = Math.max(0.12, s.v - (N.piora != null ? N.piora : REG().pioraPorSegundo) * dt);
+    // o relógio "piora em": acabou = COMPLICAÇÃO (sem game over: a saúde cai, conta como erro, o relógio volta)
+    const rl = J.ui.relogio;
+    if (rl && s && !s.parada && !Bio.cartaoAberto() && !(tela && tela.semRelogio)) { rl.t -= dt; if (rl.t <= 0) J.complicacao(); }
+    J.ui.flash = Math.max(0, (J.ui.flash || 0) - dt);
     if (Bio.cartaoAberto() || (tela && tela.semAjuda)) { J.ui.ocioso = 0; return; }
     J.ui.ocioso += dt;
-    if (J.ui.ocioso > REG().ocioso) J.pedeAjuda();
+    const ocioso = N.ocioso !== undefined ? N.ocioso : REG().ocioso;
+    if (ocioso != null && J.ui.ocioso > ocioso) J.pedeAjuda(false);
+  };
+  // liga o relógio da piora (a sala chama no começo e a cada estação concluída)
+  J.relogio = function () { const N = J.nivel(P && P.nivel); if (!N.tempoPiora) { J.ui.relogio = null; return; } J.ui.relogio = { t: N.tempoPiora, max: N.tempoPiora }; };
+  J.complicacao = function (motivo) {
+    const N = J.nivel(P && P.nivel), s = J.ui.saude, rl = J.ui.relogio;
+    if (P) P.complicacoes++;
+    if (s) s.v = Math.max(0.12, s.v - (N.complicacao || 0.15));
+    if (rl) rl.t = Math.round(rl.max * 0.75);
+    J.ui.flash = 0.7;
+    Bio.banner('COMPLICAÇÃO!', C.vermelho, 1.6); Bio.tremer(0.3);
+    J.erro(Bio.W / 2, J.topo() + 46, null, { semCusto: true });
+    if (J.ui.guia) J.ui.guia.fala(motivo || 'Ele piorou! Precisamos ser mais rápidos.', 'preocupada');
   };
   // a faixa da missão no lugar da instrução das telas antigas: devolve onde o conteúdo começa
   J.instrucao = function (g, texto) {
@@ -146,6 +208,8 @@
   };
   J.desenhaUI = function (g, t, tela) {
     if (!J.ui.ativo || !tela || tela.semUI) return;
+    // a tela pisca em vermelho na complicação
+    if (J.ui.flash > 0 && Math.floor(J.ui.flash * 8) % 2) { g.globalAlpha = 0.25; R(g, 0, 0, Bio.W, Bio.H, '#e04a3f'); g.globalAlpha = 1; }
     // a guia: no canto (as telas com a sala desenham a guia elas mesmas e marcam tela.guiaNaCena)
     if (J.ui.guia && !tela.guiaNaCena) J.ui.guia.draw(g);
     if (J.desenhaSaude && J.ui.missao && performance.now() - (J.ui.missao._quadro || 0) < 250) J.desenhaSaude(g, t);
@@ -215,7 +279,7 @@
     update(dt) {
       if (!this.ligada || Bio.cartaoAberto()) return;
       this.ocioso += dt;
-      if (this.ocioso > REG().ocioso) { this.mostra(); }
+      const oc = J.nivel(P && P.nivel).ocioso; if (oc !== null && this.ocioso > (oc || REG().ocioso)) { this.mostra(); }
     }
     draw(g, t) {
       if (!this.ligada || !this.alvo) return;
@@ -261,6 +325,10 @@
     if (ctx.maxCombo >= 3) ganha('combo_x3');
     if (ctx.rapido) ganha('relampago');
     if (D().album.every((it) => Bio.salvo.tem(it.id))) ganha('colecionador');
+    if (ctx.maxCombo >= 5) ganha('combo_x5');
+    if (ctx.chavePrimeira) ganha('chave_primeira');
+    if (ctx.grupo === 'emerg' && (ctx.nivel === 'dificil' || ctx.nivel === 'plantao') && !ctx.complicacoes) ganha('sem_complicacao');
+    if (ctx.nivel === 'plantao') ganha('plantao_completo');
     return novas.filter(Boolean);
   };
 
@@ -302,19 +370,30 @@
     J.desligaUI();
     const r = REG(), p = P || J.comecar({});
     p.ativo = false;
-    const alvo = o.tempoAlvo || 120, rapido = p.t <= alvo, semErros = p.erros === 0;
+    const N = J.nivel(p.nivel), alvo = Math.round((o.tempoAlvo || 120) * (o.tempoFixo ? 1 : N.tempoAlvo || 1)), rapido = p.t <= alvo, semErros = p.erros === 0;
     const estrelas = 1 + (rapido ? 1 : 0) + (semErros ? 1 : 0);
     const antes = J.rank();
+    const plantao = D().NIVEIS.find((n) => n.libera), plantaoAntes = plantao ? J.liberado(plantao) : true;
     Bio.salvo.vence(o.grupo, o.id, estrelas);
-    const novosItens = (o.itens || []).filter((id) => Bio.salvo.ganha(id));
-    const conquistas = J.verifica({ grupo: o.grupo, id: o.id, erros: p.erros, errosMito: p.errosMito, rapido, maxCombo: p.maxCombo });
+    Bio.salvo.venceNivel(o.grupo, o.id, N.id, estrelas);
+    // figurinhas LENDÁRIAS só no Difícil e no Plantão
+    const lendaria = (id) => { const it = D().album.find((x) => x.id === id); return it && it.raridade === 'lendaria'; };
+    const itens = (o.itens || []).filter((id) => N.raras || !lendaria(id));
+    const rarasFora = (o.itens || []).filter((id) => !N.raras && lendaria(id) && !Bio.salvo.tem(id)).length;
+    const novosItens = itens.filter((id) => Bio.salvo.ganha(id));
+    const complicacoes = (p.complicacoes || 0) + (p.semComplicacao === false ? 1 : 0);
+    const conquistas = J.verifica({ grupo: o.grupo, id: o.id, erros: p.erros, errosMito: p.errosMito, rapido, maxCombo: p.maxCombo, nivel: N.id, chavePrimeira: !!p.chavePrimeira, complicacoes });
+    const liberouPlantao = plantao && !plantaoAntes && J.liberado(plantao);
     const depois = J.rank();
     const linhas = [
       { icone: 'estrela', nome: 'Acertos', valor: p.acertos + '', ok: true, bonus: 0 },
       { icone: 'play', nome: 'Velocidade', valor: tempoTxt(p.t), ok: rapido, bonus: rapido ? r.bonusRapido : 0 },
       { icone: 'coracao', nome: 'Sem erros', valor: p.erros ? p.erros + (p.erros === 1 ? ' erro' : ' erros') : 'perfeito!', ok: semErros, bonus: semErros ? r.bonusSemErros : 0 },
     ];
-    const ctx = { o, p, estrelas, linhas, novosItens, conquistas, antes, depois };
+    // o ranking local (5 melhores) deste desafio neste nível, com os bônus que a tela vai somar
+    const total = Bio.pontos.valor + linhas.reduce((a, L) => a + L.bonus, 0);
+    const posicao = Bio.salvo.placar(o.grupo + ':' + o.id + ':' + N.id, total);
+    const ctx = { o, p, estrelas, linhas, novosItens, conquistas, antes, depois, N, total, posicao, rarasFora, liberouPlantao };
     return telaResultado(ctx);
   };
   const tempoTxt = (s) => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -343,6 +422,7 @@
         }
         if (t > 1.9 && t - dt <= 1.9) { const [x, y, w] = caixa(); Bio.estoura(x + w - 34, y + 40, [Px.c('d'), Px.c(8)], 24, { v: 90 }); Bio.som('fase'); }
         if (t > 2.3 && t - dt <= 2.3 && ctx.depois.i > ctx.antes.i) Bio.banner('SUBIU: ' + ctx.depois.nome.toUpperCase() + '!', Px.c('h'), 2);
+        if (t > 3.2 && t - dt <= 3.2 && ctx.liberouPlantao) { Bio.banner('PLANTÃO LIBERADO!', C.vermelho, 2.4); const [x, y, w] = caixa(); Bio.estoura(x + w / 2, y + 30, [C.vermelho, Px.c('d'), Px.c(8)], 40, { v: 130 }); }
       },
       draw(g) {
         fundoFim(g, t);
@@ -376,6 +456,12 @@
             A().icone(g, c.icone, x + 10, cy, 1);
             Bio.escreve(g, 'Conquista: ' + c.nome, x + 26, cy + 3, Px.c('h'));
           });
+          // o nível, o ranking local e o aviso das lendárias
+          const N = ctx.N, ny = y + h - 40;
+          Bio.disco(g, x + 15, ny + 3, 4, Px.K); Bio.disco(g, x + 15, ny + 3, 3, N.cor);
+          const pos = ctx.posicao === 1 ? 'RECORDE!' : ctx.posicao ? ctx.posicao + 'º no ranking' : 'fora do top 5';
+          Bio.escreve(g, N.nome + ' · ' + Math.round(ctx.total) + ' pts · ' + pos, x + 23, ny, ctx.posicao === 1 ? Px.c('h') : C.tinta);
+          if (ctx.rarasFora && Bio.W >= 260) Bio.escreve(g, 'Figurinha LENDÁRIA: só no Difícil!', x + w - 8, ny - 12, Px.c('e'), { alinha: 'd' });
         }
       },
     };

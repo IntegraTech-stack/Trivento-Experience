@@ -42,7 +42,7 @@
       Bio.escreve(g, 'Lâmina ' + lam.id, x + 30, y + d + 5, C.tinta);
       Bio.escreve(g, lam.nome, x + 30, y + d + 14, livre ? C.cinzaE : '#5b5366');
       if (!livre) Bio.Arte.icone(g, 'cadeado', x + w - 16, y + d + Math.round(h / 2 - 6));
-      else { const est = Bio.salvo.estrelas('laminas', lam.id); if (est > 0 && Bio.Px) Bio.Px.draw(g, ['medalha_bronze', 'medalha_prata', 'medalha_ouro'][Math.min(3, est) - 1], x + w - 11, y + d + h / 2, { sombra: false }); }
+      else { const est = Bio.salvo.estrelasNivel('laminas', lam.id, Bio.Jogo.dificuldade); if (est > 0 && Bio.Px) Bio.Px.draw(g, ['medalha_bronze', 'medalha_prata', 'medalha_ouro'][Math.min(3, est) - 1], x + w - 11, y + d + h / 2, { sombra: false }); }
     }
     const olhar = new Bio.Botao({ rotulo: 'Olhar no microscópio', icone: 'lupa', cor: C.verdeC, principal: true, pulsa: true, esc: 1,
       r: () => { const W = Bio.W, H = Bio.H, emPe = Bio.emPe(), w = emPe ? Math.min(W - 24, 200) : Math.min(150, Math.round(W * 0.45) - 8); return emPe ? [Math.round((W - w) / 2), H - 54, w, 24] : [Math.round(W * 0.55) + 2, H - 56, w, 24]; },
@@ -51,12 +51,14 @@
       r: () => { const W = Bio.W, H = Bio.H, emPe = Bio.emPe(), w = emPe ? Math.min(W - 24, 200) : Math.min(150, Math.round(W * 0.45) - 8); return emPe ? [Math.round((W - w) / 2), H - 27, w, 22] : [Math.round(W * 0.55) + 2, H - 28, w, 22]; },
       acao: () => Bio.ir(Bio.telaAlbum({ grupo: 'microscopio', titulo: 'Livro de descobertas', voltar: () => Bio.ir(M.bancada(sel)) })) });
 
+    // o nível (vale para a lâmina: mais iscas, relógio, foco mais exigente, erro custa tempo)
+    const nivel = Bio.Jogo.seletorNivel(() => { const W = Bio.W, emPe = Bio.emPe(); if (emPe) return [Math.round(W / 2 - 66), Bio.ALT_BARRA + 6, 132, 18]; const r = rectLamina(0); return [r[0], r[1] - 23, r[2], 18]; });
     return {
       titulo: 'CAÇA NO MICROSCÓPIO · Biomedicina',
       entrar() { if (Bio.Jogo) Bio.Jogo.desligaUI(); Bio.dica(() => { const r = olhar.rect(); return r[0] + r[2] / 2; }, () => { const r = olhar.rect(); return r[1] + 14; }, 'olhar'); },
       update() {},
       draw(g, t) { M.desenhaBancada(g, t, L[sel]); },
-      botoes: botoesLam.concat([olhar, livro]),
+      botoes: botoesLam.concat([olhar, livro, nivel]),
     };
   };
 
@@ -89,7 +91,7 @@
   // está embaixo do dedo. Alvo: anel verde, +100 e o cartão técnico. Normal: anel cinza, a frase e −25.
   const Dd = () => DL.BioDados, AR = () => Bio.Arte;
   // espalha os elementos na lâmina: os alvos longe da beirada e longe uns dos outros; os normais em volta
-  function monta(lam) {
+  function monta(lam, multNormais) {
     const [lw, lh] = lam.tamanho, els = [], alvos = [];
     const livre = (x, y, r, dMin) => els.every((e) => Math.hypot(e.x - x, e.y - y) >= (e.alvo || dMin > 20 ? Math.max(dMin, e.r + r + 4) : dMin));
     let sem = 1;
@@ -99,7 +101,7 @@
       const e = { tipo: a.tipo, x, y, r: AR().raioCel(a.tipo), alvo: true, v: sem++, achado: false };
       els.push(e); alvos.push(e);
     } });
-    lam.normais.forEach((n) => { for (let i = 0; i < n.qtd; i++) {
+    lam.normais.forEach((n) => { const qtd = Math.round(n.qtd * (multNormais || 1)); for (let i = 0; i < qtd; i++) {
       const r = AR().raioCel(n.tipo);
       let x = 0, y = 0;
       for (let k = 0; k < 60; k++) { x = 8 + Math.random() * (lw - 16); y = 8 + Math.random() * (lh - 16); if (livre(x, y, r, r * 2 + 1)) break; }
@@ -120,15 +122,17 @@
 
   M.visao = function (lam) {
     const J = Bio.Jogo, Px = Bio.Px, EL = Dd().elementos, [lw, lh] = lam.tamanho;
-    const { els, alvos } = monta(lam);
+    // o nível: mais iscas, relógio (se a lâmina não tiver), foco mais exigente
+    const NV = J.nivel(), LN = NV.lamina || {}, lamT = lam.tempo || LN.tempo || 0, tolFoco = LN.foco || 0.07;
+    const { els, alvos } = monta(lam, LN.normais);
     const tipos = []; alvos.forEach((a) => { if (!tipos.includes(a.tipo)) tipos.push(a.tipo); });
-    let t = 0, camX = lw / 2, camY = lh / 2, toque = null, fim = 0, acabou = false, tempo = lam.tempo || 0, esgotou = false;
+    let t = 0, camX = lw / 2, camY = lh / 2, toque = null, fim = 0, acabou = false, tempo = lamT, esgotou = false;
     let vx = 0, vy = 0;                       // a inércia do arrasto
     let lente = 10, foco = 0.08, alvoFoco = 0.5 + Math.random() * 0.3, nitidoAntes = false, girando = null, fezFoco = false;
     const marcas = []; // anéis: { e, cor, t, fica }
     const L = DL.BioDados.laminas;
     const ui = J.ligaUI({ missao: { etapas: tipos.map(() => ({})), icone: 'lupa', texto: 'Gire o FOCO até ficar nítido' } });
-    const nitido = () => Math.abs(foco - alvoFoco) < 0.07;
+    const nitido = () => Math.abs(foco - alvoFoco) < tolFoco;
     // o desenho: o círculo à esquerda (foco e lente na beirada) e o painel dos PROCURADOS
     function lay() {
       const W = Bio.W, H = Bio.H, emPe = Bio.emPe(), topo = J.topo();
@@ -186,6 +190,7 @@
       } else {
         marcas.push({ e, cor: '#c8c8d0', t: 0, fica: false });
         J.erro(ex, ey - 12, null);
+        if (lamT && !esgotou && NV.custoErro) tempo = Math.max(0.5, tempo - NV.custoErro); // errar custa TEMPO
         ui.guia.fala(info.normal || 'Essa é normal. Procure o diferente!', 'fala');
       }
     }
@@ -195,7 +200,7 @@
       const i = L.indexOf(lam), itens = [];
       alvos.forEach((a) => { const it = (EL[a.tipo] || {}).item; if (it && !itens.includes(it)) itens.push(it); });
       return J.fim({
-        titulo: 'Lâmina ' + lam.id + ' · ' + lam.nome, grupo: 'laminas', id: lam.id, tempoAlvo: lam.tempo || lam.tempoAlvo || 120,
+        titulo: 'Lâmina ' + lam.id + ' · ' + lam.nome, grupo: 'laminas', id: lam.id, tempoAlvo: lamT || lam.tempoAlvo || 120, tempoFixo: !!lamT,
         aprendeu: (lam.aprendeu || tipos).slice(0, 3).map((tp) => ({ celula: tp, titulo: (EL[tp] || {}).nome || tp, texto: (EL[tp] || {}).texto || '' })),
         itens, deNovo: () => Bio.ir(M.visao(lam)), voltarRotulo: 'Voltar à bancada',
         voltar: () => Bio.ir(M.bancada(L[i + 1] ? i + 1 : i)),
@@ -248,7 +253,7 @@
         if (n !== nitidoAntes) missao();
         nitidoAntes = n;
         // o tempo (só na lâmina com tempo; para enquanto o cartão está aberto). Sem game over: só perde a estrela.
-        if (lam.tempo && !acabou && !Bio.cartaoAberto() && !espera && !esgotou) {
+        if (lamT && !acabou && !Bio.cartaoAberto() && !espera && !esgotou) {
           tempo -= dt;
           if (tempo <= 0) { tempo = 0; esgotou = true; Bio.banner('TEMPO ESGOTADO! Continue!', C.laranja || C.vermelho, 1.8); ui.guia.fala('O tempo acabou, mas dá para terminar!', 'preocupada'); }
         }
@@ -370,8 +375,8 @@
       Bio.escreve(g, 'PROCURADOS', px, y, Px.c('e'), { contorno: Px.K });
       Bio.escreve(g, n + '/' + N, px + pw - 2, y, n === N ? Px.c('c') : Px.c(8), { alinha: 'd' });
       y += 11;
-      if (lam.tempo) {
-        const k = tempo / lam.tempo, cor = esgotou ? '#5b5366' : k > 0.35 ? C.verdeC : k > 0.15 ? C.amarelo : (Math.floor(t * 4) % 2 ? C.vermelho : C.vermelhoC);
+      if (lamT) {
+        const k = tempo / lamT, cor = esgotou ? '#5b5366' : k > 0.35 ? C.verdeC : k > 0.15 ? C.amarelo : (Math.floor(t * 4) % 2 ? C.vermelho : C.vermelhoC);
         R(g, px, y, pw, 5, '#0b0a10'); R(g, px + 1, y + 1, Math.max(0, Math.round((pw - 2) * k)), 3, cor);
         y += 8;
       }

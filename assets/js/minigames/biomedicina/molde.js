@@ -491,7 +491,12 @@
       let v = {};
       try { v = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { v = {}; }
       if (typeof v !== 'object' || Array.isArray(v)) v = {};
-      SALVO = { album: obj(v.album), emerg: obj(v.emerg), laminas: obj(v.laminas), conquistas: obj(v.conquistas) };
+      SALVO = { album: obj(v.album), emerg: obj(v.emerg), laminas: obj(v.laminas), conquistas: obj(v.conquistas),
+        nivel: typeof v.nivel === 'string' ? v.nivel : 'normal', porNivel: {}, placar: {} };
+      // rodada 3: estrelas por nível ('emerg:cobra' → { normal: 3 }) e o ranking local (5 melhores pontos)
+      if (v.porNivel && typeof v.porNivel === 'object') for (const k in v.porNivel) SALVO.porNivel[k] = obj(v.porNivel[k]);
+      else { for (const k in SALVO.emerg) SALVO.porNivel['emerg:' + k] = { normal: SALVO.emerg[k] }; for (const k in SALVO.laminas) SALVO.porNivel['laminas:' + k] = { normal: SALVO.laminas[k] }; }
+      if (v.placar && typeof v.placar === 'object') for (const k in v.placar) { const l = Array.isArray(v.placar[k]) ? v.placar[k].map(Number).filter((n) => n >= 0 && isFinite(n)) : []; SALVO.placar[k] = l.slice(0, 5); }
       return SALVO;
     },
     grava() { try { localStorage.setItem(KEY, JSON.stringify(SALVO)); } catch (e) { /* sem localStorage: vale só nesta visita */ } },
@@ -500,6 +505,19 @@
     estrelas(grupo, id) { const s = this.le(); return +(s[grupo] && s[grupo][id]) || 0; },
     conquista(id) { const s = this.le(); if (s.conquistas[id]) return false; s.conquistas[id] = 1; this.grava(); return true; },
     temConquista(id) { return !!this.le().conquistas[id]; },
+    nivel() { return this.le().nivel; },
+    escolheNivel(id) { const s = this.le(); if (s.nivel !== id) { s.nivel = id; this.grava(); } },
+    estrelasNivel(grupo, id, nivel) { const s = this.le(), o = s.porNivel[grupo + ':' + id]; return (o && +o[nivel]) || 0; },
+    venceNivel(grupo, id, nivel, est) { const s = this.le(), k = grupo + ':' + id; if (!s.porNivel[k]) s.porNivel[k] = {}; if ((+s.porNivel[k][nivel] || 0) < est) { s.porNivel[k][nivel] = est; this.grava(); } },
+    medalhaEm(nivel) { const s = this.le(); for (const k in s.porNivel) if (+s.porNivel[k][nivel] > 0) return true; return false; },
+    // o ranking local: guarda os 5 melhores; devolve a posição (1..5) ou 0 se não entrou
+    placar(chave, pontos) {
+      const s = this.le(), l = (s.placar[chave] = s.placar[chave] || []);
+      l.push(Math.round(pontos)); l.sort((a, b) => b - a); l.length = Math.min(5, l.length);
+      this.grava();
+      const i = l.indexOf(Math.round(pontos)); return i >= 0 ? i + 1 : 0;
+    },
+    ranking(chave) { return (this.le().placar[chave] || []).slice(); },
     vence(grupo, id, est) { const s = this.le(); if (!s[grupo]) s[grupo] = {}; if ((+s[grupo][id] || 0) < est) { s[grupo][id] = est; this.grava(); } },
   };
   function obj(v) { const o = {}; if (v && typeof v === 'object') for (const k in v) { const n = +v[k]; if (n > 0 && n <= 3) o[k] = n; } return o; }

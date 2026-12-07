@@ -499,9 +499,9 @@
     const st = sala.antidoto || (sala.antidoto = (() => { const s = AD.prepara(e.veneno || 'jararaca'); s.achadas = s.ids.slice(); s.anticorpos = s.ids.slice(); return s; })());
     const ui = J.ui, d = D(), ro = d.rotulos;
     let t = 0, fase = 'braco', seringa = null, pega = false, off = [0, 0], inj = -1, sim = null, fimT = -1, comp = -1;
-    const pele = Object.assign({}, Px.LOOKS.paciente, (cen.sala && cen.sala.paciente) || {}).skin;
+    const lookPac = Object.assign({}, Px.LOOKS.paciente, (cen.sala && cen.sala.paciente) || {}, J.variacao || {}), pele = lookPac.skin;
     function L() {
-      const W = Bio.W, H = Bio.H, top = J.topo(), cy = Math.round(top + (H - top) * 0.42), rr = Math.round(Math.min((H - top) * 0.2, 40));
+      const W = Bio.W, H = Bio.H, top = J.topo(), cy = Math.round(top + (H - top) * 0.42), rr = Math.round(Math.min((H - top) * 0.2, 40, W * 0.13));
       return { W, H, top, cy, rr, alvo: [Math.round(W * 0.42), cy + Math.round(rr * 0.15)], casa: [Math.round(W - 70), H - 46], vaso: [top + Math.round((H - top) * 0.3), top + Math.round((H - top) * 0.74)] };
     }
     function casa() { const l = L(); if (!pega && inj < 0) seringa = [l.casa[0], l.casa[1]]; }
@@ -521,8 +521,8 @@
       const l = L(), [v0, v1] = l.vaso, W = l.W;
       const old = sim;
       const toxs = old ? old.toxs : st.ids.map((id, k) => ({ id, x: Math.round(W * (0.38 + 0.5 * (k + 0.5) / st.ids.length)), y: Math.round(v0 + (v1 - v0) * (0.3 + 0.4 * ((k * 7) % 5) / 4)), ph: k * 1.3, preso: false, comido: 0, foi: false }));
-      const ys = (extra || st.anticorpos).map((id, k) => ({ id, x: -30 - k * 44, y: Math.round(v0 + (v1 - v0) * (0.25 + 0.5 * ((k * 3) % 4) / 3)), alvo: null, preso: false }));
-      return { toxs, ys, cel: old ? old.cel : { x: -30, y: Math.round((v0 + v1) / 2), alvo: null, come: 0 }, t: 0, hem: old ? old.hem : Array.from({ length: 22 }, (_, k) => ({ x: (k * 53) % W, y: v0 + 6 + ((k * 29) % Math.max(1, v1 - v0 - 12)), s: 0.6 + (k % 3) * 0.2 })), fim: false };
+      const ys = (extra || st.anticorpos).map((id, k) => ({ id, x: -14 - k * 26, y: Math.round(v0 + (v1 - v0) * (0.25 + 0.5 * ((k * 3) % 4) / 3)), alvo: null, preso: false }));
+      return { toxs, ys, cel: old ? old.cel : { x: -16, y: Math.round((v0 + v1) / 2), alvo: null, come: 0 }, t: 0, hem: old ? old.hem : Array.from({ length: 22 }, (_, k) => ({ x: (k * 53) % W, y: v0 + 6 + ((k * 29) % Math.max(1, v1 - v0 - 12)), s: 0.6 + (k % 3) * 0.2 })), fim: false };
     }
     function efeitos() { return st.ids.map((id) => ({ id, ok: sim ? sim.toxs.some((x) => x.id === id && x.foi) : false })); }
     function complicacao(faltam) {
@@ -543,6 +543,8 @@
       entrar() { if (fase === 'braco' && t === 0) { casa(); ui.missao.set('seringa', e.missao || 'Aplique o antídoto'); ui.guia.fala(d.falas.aplicar, 'fala'); } },
       ajuda() { if (fase === 'braco') { const l = L(); Bio.dica(l.alvo[0], l.alvo[1] + 12); } ui.guia.fala(fase === 'braco' ? d.falas.aplicar : d.falas.sangue, 'fala'); },
       get semAjuda() { return fase !== 'braco'; },
+      // assistindo o sangue (ou já estável): o relógio da piora e a saúde param
+      get semRelogio() { return fase !== 'braco' || inj >= 0; },
       _teste: { resolve() { const l = L(); seringa = [l.alvo[0] + 26, l.alvo[1] - 5]; pega = true; tela.toque('up', 0, 0); }, fase: () => fase, sim: () => sim },
       update(dt) {
         t += dt; casa();
@@ -569,21 +571,64 @@
         else if (tipo === 'move' && pega) seringa = [x - off[0], y - off[1]];
         else if ((tipo === 'up' || tipo === 'cancel') && pega) {
           pega = false;
-          const ponta = [seringa[0] - 26, seringa[1] + 5];
-          if (tipo === 'up' && Math.hypot(ponta[0] - l.alvo[0], ponta[1] - l.alvo[1]) < Math.max(22, l.rr * 0.8)) { seringa = [l.alvo[0] + 26, l.alvo[1] - 5]; inj = 0; J.acerto(l.alvo[0], l.alvo[1] - 10); Bio.som('certo'); }
+          const ponta = [seringa[0] - 26, seringa[1] + 5], meio = [seringa[0] + 10, seringa[1] + 5], tol = Math.max(26, l.rr);
+          const perto = (p) => Math.hypot(p[0] - l.alvo[0], p[1] - l.alvo[1]) < tol;
+          if (tipo === 'up' && (perto(ponta) || perto(meio))) { seringa = [l.alvo[0] + 26, l.alvo[1] - 5]; inj = 0; J.acerto(l.alvo[0], l.alvo[1] - 10); Bio.som('certo'); }
+          else if (tipo === 'up') { Bio.flutua('No círculo verde!', l.alvo[0], l.alvo[1] - 22, '#e04a3f'); Bio.dica(l.alvo[0], l.alvo[1] + 12); ui.guia.fala(d.falas.aplicar, 'preocupada'); Bio.som('errado'); }
         }
       },
     };
+    // o antebraço deitado (cotovelo à esquerda) e a MÃO de costas: palma, 4 dedos com unhas e nós, polegar em cima.
+    // Tudo com o mesmo rasterizador do rig: primeiro o contorno (raio + 1), depois a cor com luz.
+    function maoEBraco(g, l, t3) {
+      const { W, cy, rr } = l, cap = RG().capsula, eli = RG().elipse, cor = (u, n) => RG().tom(t3, n);
+      const pulso = [Math.round(W * 0.62), cy - 1];
+      const pc = [pulso[0] + rr * 0.62, cy - 1], prx = rr * 0.72, pry = rr * 0.86; // a palma
+      const kx = pc[0] + prx * 0.62;
+      // os dedos: [dy do nó, comprimento, raio, quanto dobra para baixo]
+      const dedos = [[-0.56, 0.78, 0.165, 0.10], [-0.19, 0.96, 0.18, 0.06], [0.18, 0.9, 0.175, 0.08], [0.53, 0.68, 0.155, 0.14]].map(([dy, c, r, d]) => {
+        const A = [kx - rr * 0.05, pc[1] + dy * pry], M = [A[0] + c * rr * 0.55, A[1] + d * rr * 0.3 + dy * rr * 0.08], B = [A[0] + c * rr, A[1] + d * rr + dy * rr * 0.12];
+        return { A, M, B, r: Math.max(2, r * rr) };
+      });
+      const pol = { A: [pc[0] - prx * 0.35, pc[1] - pry * 0.62], M: [pc[0] + prx * 0.15, pc[1] - pry * 1.02], B: [pc[0] + prx * 0.62, pc[1] - pry * 1.18], r: Math.max(2, rr * 0.2) };
+      // o antebraço: coluna por coluna (afina até o pulso; a luz segue a linha do braço, sem serrilhado)
+      const x0b = 0, x1b = pulso[0] + Math.round(rr * 0.3);
+      const eixo = (x) => { const k = Bio.clamp((x - W * 0.3) / (pulso[0] - W * 0.3), 0, 1); return [cy + 3 - 4 * k, rr * (1 - 0.2 * k * k)]; };
+      const antebraco = (contorno) => {
+        for (let x = x0b; x <= x1b; x++) {
+          const [yc, r] = eixo(x), a = Math.round(yc - r), b = Math.round(yc + r);
+          if (contorno) { R(g, x, a - 1, 1, b - a + 3, K); continue; }
+          const l1 = Math.round(yc - r * 0.5), d1 = Math.round(yc + r * 0.4);
+          R(g, x, a, 1, l1 - a, t3[2]); R(g, x, l1, 1, d1 - l1, t3[1]); R(g, x, d1, 1, b - d1 + 1, t3[0]);
+        }
+      };
+      const pecas = [['e', pc, prx, pry], ['c', pol.A, pol.M, pol.r * 1.15], ['c', pol.M, pol.B, pol.r]];
+      dedos.forEach((d) => { pecas.push(['c', d.A, d.M, d.r]); pecas.push(['c', d.M, d.B, d.r * 0.92]); });
+      // 1) o contorno de tudo  2) a cor (o polegar e o dedo de cima por último: ficam por cima da palma)
+      antebraco(true);
+      pecas.forEach((p) => (p[0] === 'c' ? cap(g, p[1], p[2], p[3] + 1, null, K) : eli(g, p[1], p[2] + 1, p[3] + 1, 1, null, K)));
+      antebraco(false);
+      pecas.forEach((p) => (p[0] === 'c' ? cap(g, p[1], p[2], p[3], cor) : eli(g, p[1], p[2], p[3], 1, (lx, ly, n) => RG().tom(t3, n))));
+      // os vãos entre os dedos (uma linha escura curta perto do nó) e os nós (dobrinhas)
+      for (let i = 0; i < 3; i++) { const a = dedos[i], b = dedos[i + 1], my = Math.round((a.A[1] + b.A[1]) / 2), mx = Math.round(Math.max(a.A[0], b.A[0]) + rr * 0.12); R(g, mx, my, Math.round(rr * 0.5), 1, t3[0]); }
+      dedos.forEach((d) => { const nx = Math.round(d.M[0]), ny = Math.round(d.M[1]); R(g, nx, ny - 1, 1, 3, t3[0]); R(g, Math.round(d.A[0] + 1), Math.round(d.A[1] - 1), 2, 2, t3[2]); });
+      // as unhas (claras, com a ponta branca)
+      dedos.concat([pol]).forEach((d) => { const w = Math.max(2, Math.round(d.r * 1.1)), h = Math.max(2, Math.round(d.r * 1.1)), nx = Math.round(d.B[0] - w * 0.4), ny = Math.round(d.B[1] - h / 2); R(g, nx, ny, w, h, RG().mix(t3[1], '#ffffff', 0.45)); R(g, nx + w - 1, ny, 1, h, '#ffffff'); R(g, nx, ny + h - 1, w, 1, RG().mix(t3[0], t3[1], 0.5)); });
+      // os tendões nas costas da mão e a dobra do pulso
+      for (let i = 0; i < 3; i++) { const y = Math.round(pc[1] - pry * 0.35 + i * pry * 0.35); R(g, Math.round(pc[0] - prx * 0.3), y, Math.round(prx * 0.6), 1, t3[2]); }
+      // a manga do avental (no começo do braço)
+      const camisa = RG().tons(lookPac.shirt || '#9fd6f6');
+      cap(g, [-30, cy + 4], [W * 0.1, cy + 3], rr * 1.12 + 1, null, K);
+      cap(g, [-30, cy + 4], [W * 0.1, cy + 3], rr * 1.12, (u, n) => RG().tom(camisa, n));
+      R(g, Math.round(W * 0.1 + rr * 0.6), Math.round(cy - rr * 0.6), 1, Math.round(rr * 1.2), camisa[0]);
+    }
     function drawBraco(g, l) {
       casa(); // (a seringa fica na bandeja mesmo se a tela mudou de tamanho)
       const { W, H, top, cy, rr } = l, t3 = RG().tons(pele);
       Px.dither(g, 0, top, W, H - top, '#d8e0e7', '#cfd8e0');
       // o antebraço do paciente (cotovelo à esquerda, mão à direita) com a veia
-      RG().capsula(g, [-20, cy + 4], [W * 0.82, cy - 2], rr + 1, null, K);
-      RG().capsula(g, [-20, cy + 4], [W * 0.82, cy - 2], rr, (u, n) => RG().tom(t3, n));
-      RG().elipse(g, [W * 0.9, cy - 3], rr * 0.9 + 1, rr * 0.75 + 1, 1, null, K);
-      RG().elipse(g, [W * 0.9, cy - 3], rr * 0.9, rr * 0.75, 1, (lx, ly, n) => RG().tom(t3, n));
-      for (let x = 0; x < W * 0.8; x++) R(g, x, Math.round(cy + rr * 0.15 + Math.sin(x * 0.05) * 2), 1, 2, '#6f86c4');
+      maoEBraco(g, l, t3);
+      for (let x = Math.round(W * 0.1 + rr * 1.3); x < W * 0.6; x++) R(g, x, Math.round(cy + rr * 0.15 + Math.sin(x * 0.05) * 2), 1, 2, '#6f86c4');
       // o alvo (pulsa)
       const pul = 0.5 + 0.5 * Math.sin(t * 5); g.globalAlpha = 0.4 + pul * 0.5; Bio.anel(g, l.alvo[0], l.alvo[1], 7 + Math.round(pul * 3), '#3fae5a', 2); g.globalAlpha = 1;
       // a bandeja com a seringa
@@ -598,20 +643,20 @@
       s.ys.forEach((y) => {
         if (y.preso) return;
         if (!y.alvo || y.alvo.preso) y.alvo = s.toxs.find((x) => x.id === y.id && !x.preso && !x.foi) || null;
-        const ax = y.alvo ? y.alvo.x : l.W + 40, ay = y.alvo ? y.alvo.y + 12 : y.y, dx = ax - y.x, dy = ay - y.y, dd = Math.hypot(dx, dy) || 1, v = 42;
-        y.x += (dx / dd) * v * dt; y.y += (dy / dd) * v * dt * 0.8;
-        if (y.alvo && dd < 4) { y.preso = true; y.alvo.preso = true; y.alvo.y0 = y.alvo.y; Bio.som('certo'); Bio.estoura(y.alvo.x, y.alvo.y, ['#ffffff', tox(y.id).cor], 8, { forma: 'faisca', v: 40 }); Bio.flutua(D().rotulos.encaixe, y.alvo.x, y.alvo.y - 10, '#ffffff'); }
+        const ax = y.alvo ? y.alvo.x : l.W + 40, ay = y.alvo ? y.alvo.y + 12 : y.y, dx = ax - y.x, dy = ay - y.y, dd = Math.hypot(dx, dy) || 1, v = 95;
+        y.x += (dx / dd) * Math.min(dd, v * dt); y.y += (dy / dd) * Math.min(dd, v * dt) * 0.8;
+        if (y.alvo && dd < 5) { y.preso = true; y.alvo.preso = true; y.alvo.y0 = y.alvo.y; Bio.som('certo'); Bio.estoura(y.alvo.x, y.alvo.y, ['#ffffff', tox(y.id).cor], 8, { forma: 'faisca', v: 40 }); Bio.flutua(D().rotulos.encaixe, y.alvo.x, y.alvo.y - 10, '#ffffff'); }
       });
       // a célula de defesa vai até o próximo par (toxina + anticorpo) e "come"
       const c = s.cel;
       if (!c.alvo) c.alvo = s.toxs.find((x) => x.preso && !x.foi) || null;
       if (c.alvo) {
         const dx = c.alvo.x - c.x, dy = c.alvo.y - c.y, dd = Math.hypot(dx, dy) || 1;
-        if (dd > 3) { c.x += (dx / dd) * 46 * dt; c.y += (dy / dd) * 46 * dt; }
-        else { c.come += dt; c.alvo.comido = c.come / 1.0; if (c.come > 1.0) { c.alvo.foi = true; c.come = 0; Bio.estoura(c.x, c.y, ['#3fae5a', '#9fdc78'], 8, { forma: 'mais', cima: true, v: 40 }); Bio.flutua(tox(c.alvo.id).efeito + ' ✓', c.x, c.y - 16, '#9fdc78'); c.alvo = null; } }
+        if (dd > 3) { const pa = Math.min(dd, 110 * dt); c.x += (dx / dd) * pa; c.y += (dy / dd) * pa; }
+        else { c.come += dt; c.alvo.comido = c.come / 0.55; if (c.come > 0.55) { c.alvo.foi = true; c.come = 0; Bio.estoura(c.x, c.y, ['#3fae5a', '#9fdc78'], 8, { forma: 'mais', cima: true, v: 40 }); Bio.flutua(tox(c.alvo.id).efeito + ' ✓', c.x, c.y - 16, '#9fdc78'); c.alvo = null; } }
       } else if (s.toxs.every((x) => x.foi)) { if (fimT < 0) sucesso(); }
       // os anticorpos acabaram e sobrou toxina solta: COMPLICAÇÃO
-      if (comp < 0 && fimT < 0 && s.ys.every((y) => y.preso || y.x > l.W) && !c.alvo && s.t > 2) {
+      if (comp < 0 && fimT < 0 && s.ys.every((y) => y.preso || y.x > l.W) && !c.alvo && s.t > 1.2) {
         const faltam = s.toxs.filter((x) => !x.preso && !x.foi).map((x) => x.id);
         if (faltam.length) complicacao(faltam);
       }

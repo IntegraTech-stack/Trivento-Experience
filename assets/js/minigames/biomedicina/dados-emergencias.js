@@ -57,6 +57,41 @@
     { nome: 'Biomédico', estrelas: 9 },
     { nome: 'Doutor(a)', estrelas: 15 },
   ];
+  /* ---------------------------------------------------------------- NÍVEIS (rodada 3, Fase 5): valem para os 2 minigames
+     tempoPiora  segundos do relógio "piora em" na emergência (zera a cada estação concluída); acabou = COMPLICAÇÃO
+     piora       quanto a saúde cai por segundo · complicacao: quanto a saúde cai quando o relógio acaba
+     ocioso      segundos parado até a dica automática (null = sem dica automática)
+     ajudas      quantas vezes o botão "?" funciona (null = sem limite)
+     eventos     [mín, máx] segundos entre eventos na sala (null = sem eventos) · prazoEvento: segundos para resolver
+     custoErro   segundos somados ao tempo a cada erro (erro nunca tira pontos)
+     mult        multiplicador dos pontos · tempoAlvo: multiplica o tempo-alvo da estrela de Velocidade
+     lamina      no microscópio: normais (multiplica as "iscas"), tempo (relógio da lâmina se ela não tiver), foco
+                 (largura da faixa nítida: menor = mais difícil)
+     raras       ganha as figurinhas LENDÁRIAS · libera: o nível só abre com uma medalha no nível indicado
+     Valores finais e o porquê: docs/biomedicina-balanceamento.md */
+  D.NIVEIS = [
+    { id: 'facil', nome: 'Fácil', cor: '#3fae5a', tempoPiora: 120, piora: 0.006, complicacao: 0.12, ocioso: 6, ajudas: null,
+      eventos: null, prazoEvento: 12, custoErro: 0, mult: 1, tempoAlvo: 1.4, lamina: { normais: 0.7, tempo: null, foco: 0.1 }, raras: false },
+    { id: 'normal', nome: 'Normal', cor: '#4ea2e3', tempoPiora: 80, piora: 0.012, complicacao: 0.18, ocioso: 9, ajudas: null,
+      eventos: [45, 70], prazoEvento: 10, custoErro: 2, mult: 1.5, tempoAlvo: 1, lamina: { normais: 1, tempo: null, foco: 0.07 }, raras: false },
+    { id: 'dificil', nome: 'Difícil', cor: '#e0a33a', tempoPiora: 55, piora: 0.018, complicacao: 0.22, ocioso: null, ajudas: 1,
+      eventos: [28, 45], prazoEvento: 8, custoErro: 5, mult: 2, tempoAlvo: 0.85, lamina: { normais: 1.4, tempo: 150, foco: 0.05 }, raras: true },
+    { id: 'plantao', nome: 'Plantão', cor: '#e04a3f', tempoPiora: 40, piora: 0.024, complicacao: 0.26, ocioso: null, ajudas: 1,
+      eventos: [18, 30], prazoEvento: 6, custoErro: 8, mult: 3, tempoAlvo: 0.75, lamina: { normais: 1.8, tempo: 110, foco: 0.04 }, raras: true, libera: 'normal' },
+  ];
+  // VARIAÇÃO a cada partida: o paciente sorteia um tom de pele e uma cor de cabelo (cutscene e sala iguais)
+  D.VARIACOES = {
+    pele: ['#f3d2b3', '#efbf94', '#d9a06b', '#b07a4f', '#8a5a3a', '#6a4028'],
+    cabelo: ['#2a1c16', '#141018', '#5a3a22', '#8a5a2a', '#c9a24a', '#6b6b74'],
+  };
+  // EVENTOS da sala (sorteados conforme o nível): aparece um "!" sobre o lugar; tocar resolve (+pontos);
+  // se passar o prazo, o paciente piora um pouco (sem game over). CONFERIR COM O PROFESSOR (as falas)
+  D.EVENTOS = [
+    { id: 'alarme', onde: 'monitor', icone: 'sirene', aviso: 'O monitor apitou! Toque nele.', ok: 'Alarme checado!', perdeu: 'O alarme ficou tocando...', dano: 0.08 },
+    { id: 'agitado', onde: 'maca', icone: 'coracao', aviso: 'O paciente quer levantar! Acalme-o.', ok: 'Fique deitado e calmo.', perdeu: 'Ele se mexeu: o veneno espalha.', dano: 0.1 },
+    { id: 'pedido', onde: 'armario', icone: 'pasta', aviso: 'Faltou gaze! Pegue no armário.', ok: 'Gaze reposta!', perdeu: 'Ficou sem material...', dano: 0.06 },
+  ];
+
   // CONQUISTAS (o "quando" está em jogo.js, Bio.Jogo.verifica)
   D.CONQUISTAS = [
     { id: 'sem_mitos', nome: 'Sem mitos', icone: 'xis', desc: 'Não caiu em nenhum mito.' },
@@ -66,6 +101,10 @@
     { id: 'combo_x3', nome: 'Em chamas', icone: 'sirene', desc: 'Fez um combo x3.' },
     { id: 'relampago', nome: 'Relâmpago', icone: 'play', desc: 'Terminou dentro do tempo.' },
     { id: 'colecionador', nome: 'Colecionador', icone: 'livro', desc: 'Juntou todas as figurinhas.' },
+    { id: 'chave_primeira', nome: 'Chave certa', icone: 'anticorpo', desc: 'Montou todos os anticorpos de primeira.' },
+    { id: 'combo_x5', nome: 'Imparável', icone: 'estrela', desc: 'Fez 5 acertos seguidos.' },
+    { id: 'sem_complicacao', nome: 'Tudo sob controle', icone: 'coracao', desc: 'Terminou no Difícil sem complicação.' },
+    { id: 'plantao_completo', nome: 'Plantão completo', icone: 'sirene', desc: 'Concluiu um desafio no Plantão.' },
   ];
 
 

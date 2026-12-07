@@ -91,6 +91,12 @@ EPIDERME, DERME, CAPILAR; a sequência de cores do roxo (vermelho → roxo escur
 adrenalina; existe soro aprovado contra abelha? Confirmar como apresentar. (Hoje o laboratório da abelha aparece com a
 faixa "MODO EDUCATIVO", depois da estação da adrenalina, que continua.)
 
+## Rodada 3 — Fase 5 (eventos da sala, dados-emergencias.js D.EVENTOS)
+- "O monitor apitou! Toque nele." / "Alarme checado!" / "O alarme ficou tocando..."
+- "O paciente quer levantar! Acalme-o." / "Fique deitado e calmo." / "Ele se mexeu: o veneno espalha."
+- "Faltou gaze! Pegue no armário." / "Gaze reposta!" / "Ficou sem material..."
+- Pergunta: "se mexer espalha o veneno" está correto para apresentar assim (picada de cobra)?
+
 ## Dúvidas para o professor
 
 1. A ordem "vermelho → roxo → verde → amarelo" está boa para crianças/ensino médio, ou prefere "vermelho → roxo/azul → verde → amarelo/marrom"?
