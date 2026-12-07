@@ -1,0 +1,547 @@
+/* Venti Experience — Chat da Sala (canto inferior esquerdo) e Balões estilo Habbo.
+   Card do Chat reestilizado em Sunset Pixel Art (vinho #4A2545 / #5D2E46, contorno #2B1429,
+   detalhes dourados #FFD166 / #F4A261 / #FFE8A3 e botão enviar laranja chanfrado #F28430 / #9E4716). */
+
+.chat-sala {
+  position: fixed;
+  z-index: 44;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(340px, calc(100vw - 32px));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border: 2px solid #2B1429;
+  border-radius: 0;
+  background: linear-gradient(180deg, rgba(74, 37, 69, 0.92) 0%, rgba(56, 20, 50, 0.94) 55%, rgba(43, 20, 41, 0.96) 100%);
+  color: #FFF3DC;
+  font: 12px/1.4 var(--font, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  box-shadow:
+    inset 0 2px 0 #FFE8A3,
+    0 0 0 2px #F4A261,
+    0 0 0 4px #2B1429,
+    0 6px 0 4px rgba(43, 20, 41, 0.45);
+  overflow: hidden;
+  transition: width 0.16s ease, opacity 0.16s ease;
+}
+
+.chat-sala[hidden] {
+  display: none !important;
+}
+
+.chat-sala.is-minimized {
+  width: auto;
+  max-width: min(240px, calc(100vw - 32px));
+}
+
+.chat-sala.is-minimized .chat-sala__lista,
+.chat-sala.is-minimized .chat-sala__form,
+.chat-sala.is-minimized .chat-sala__erro {
+  display: none;
+}
+
+.chat-sala__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 2px solid #2B1429;
+  background: linear-gradient(180deg, rgba(93, 46, 70, 0.95) 0%, rgba(74, 37, 69, 0.95) 100%);
+  box-shadow: inset 0 -1px 0 rgba(255, 209, 102, 0.35);
+}
+
+.chat-sala.is-minimized .chat-sala__head {
+  border-bottom: 0;
+  box-shadow: none;
+}
+
+.chat-sala__titulo-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.chat-sala__dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 0;
+  border: 1px solid #2B1429;
+  background: #FFD166;
+  box-shadow: 0 0 6px rgba(255, 209, 102, 0.7);
+}
+
+.chat-sala__titulo {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #FFE8A3 0%, #FFD166 55%, #F4A261 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(2px 2px 0 #2B1429);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-sala__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid #2B1429;
+  border-radius: 0;
+  background: #F28430;
+  color: #FFF3C0;
+  font-size: 10px;
+  font-weight: 800;
+  text-shadow: 1px 1px 0 #2B1429;
+  box-shadow: inset 0 1px 0 #FFE8A3;
+}
+
+.chat-sala__badge[hidden] {
+  display: none !important;
+}
+
+.chat-sala__toggle {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 2px solid #2B1429;
+  border-radius: 0;
+  background: #4A2545;
+  color: #FFE8A3;
+  font: 800 12px/1 var(--font, monospace);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 163, 0.25), inset 0 -2px 0 #2B1429;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.chat-sala__toggle:hover,
+.chat-sala__toggle:focus-visible {
+  border-color: #FFD166;
+  background: #5D2E46;
+  color: #FFF3C0;
+  outline: none;
+}
+
+.chat-sala__lista {
+  max-height: 152px;
+  min-height: 68px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #F4A261 #2B1429;
+}
+
+.chat-sala__lista::-webkit-scrollbar {
+  width: 8px;
+}
+
+.chat-sala__lista::-webkit-scrollbar-track {
+  background: #2B1429;
+  border-left: 1px solid #3D1C3A;
+}
+
+.chat-sala__lista::-webkit-scrollbar-thumb {
+  background: #F4A261;
+  border: 1px solid #2B1429;
+  box-shadow: inset 0 1px 0 #FFE8A3, inset 0 -1px 0 #9E4716;
+}
+
+.chat-sala__lista::-webkit-scrollbar-thumb:hover {
+  background: #FFD166;
+}
+
+.chat-sala__vazio {
+  color: #D8B4C8;
+  font-size: 11px;
+  font-style: italic;
+}
+
+.chat-sala__linha {
+  font-size: 12px;
+  line-height: 1.35;
+  word-break: break-word;
+  color: #FFF3DC;
+  text-shadow: 1px 1px 0 rgba(43, 20, 41, 0.75);
+}
+
+.chat-sala__linha--sistema {
+  color: #F4A261;
+  font-size: 11px;
+  font-style: italic;
+}
+
+.chat-sala__nick {
+  font-weight: 700;
+  color: #FFD166;
+}
+
+.chat-sala__linha--minha .chat-sala__nick {
+  color: #FFE8A3;
+}
+
+.chat-sala__erro {
+  padding: 3px 10px 4px;
+  font-size: 11px;
+  color: #FFB3A7;
+  background: rgba(158, 42, 43, 0.35);
+  border-top: 1px solid #9E2A2B;
+}
+
+.chat-sala__erro[hidden] {
+  display: none !important;
+}
+
+.chat-sala__form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-top: 2px solid #2B1429;
+  background: rgba(43, 20, 41, 0.92);
+}
+
+.chat-sala__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 4px 8px;
+  border: 2px solid #5D2E46;
+  border-radius: 0;
+  background: #1E0B1D;
+  color: #FFF3C0;
+  font: 12px/1.2 var(--font, monospace);
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.chat-sala__input::placeholder {
+  color: #A97A94;
+}
+
+.chat-sala__input:focus {
+  border-color: #FFD166;
+  outline: none;
+  box-shadow: 0 0 0 1px #2B1429, inset 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.chat-sala__cont {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: #D8B4C8;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-sala__cont.is-near {
+  color: #FFD166;
+}
+
+.chat-sala__enviar {
+  flex: 0 0 auto;
+  height: 30px;
+  padding: 0 11px;
+  border: 2px solid #2B1429;
+  border-radius: 0;
+  background: linear-gradient(180deg, #F4A261 0 35%, #F28430 35% 100%);
+  color: #FFF3C0;
+  font: 800 11px/1 var(--font, monospace);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: 1px 1px 0 #2B1429;
+  box-shadow:
+    inset 0 2px 0 #FFE8A3,
+    inset 0 -3px 0 #9E4716,
+    0 2px 0 #2B1429;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: filter 0.12s ease, transform 0.06s ease;
+}
+
+.chat-sala__enviar:hover:not(:disabled),
+.chat-sala__enviar:focus-visible {
+  filter: brightness(1.1);
+  outline: none;
+}
+
+.chat-sala__enviar:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 0 #FFE8A3,
+    inset 0 -1px 0 #9E4716,
+    0 0 0 #2B1429;
+}
+
+.chat-sala__enviar:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Oculta chat e balões durante menu, cutscene, transição ou modais abertos */
+.menu-on .chat-sala,
+.in-cutscene .chat-sala,
+.map-fade .chat-sala,
+.phone-open .chat-sala,
+body:has(.panel.is-open) .chat-sala,
+body:has(.login.is-open) .chat-sala,
+body:has(.perfil-panel.is-open) .chat-sala,
+body:has(.loading:not([hidden])) .chat-sala {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.menu-on .chat-baloes,
+.in-cutscene .chat-baloes,
+.map-fade .chat-baloes,
+.phone-open .chat-baloes,
+body:has(.panel.is-open) .chat-baloes,
+body:has(.login.is-open) .chat-baloes,
+body:has(.perfil-panel.is-open) .chat-baloes {
+  visibility: hidden;
+}
+
+/* Mobile: posicionado acima do joystick virtual (canto inferior esquerdo) */
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 640px) {
+  .chat-sala {
+    left: max(12px, env(safe-area-inset-left));
+    bottom: calc(clamp(104px, 30vw, 136px) + 22px + env(safe-area-inset-bottom));
+    width: min(280px, calc(100vw - 24px));
+  }
+
+  .chat-sala__lista {
+    max-height: 112px;
+    min-height: 52px;
+  }
+
+  .chat-sala__toggle {
+    min-width: 34px;
+    min-height: 30px;
+  }
+
+  .chat-sala__input,
+  .chat-sala__enviar {
+    height: 34px;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Balões de fala estilo Habbo sobre a cabeça dos personagens         */
+/* ------------------------------------------------------------------ */
+.chat-baloes {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.chat-baloes__ator {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  transform: translate3d(-9999px, -9999px, 0);
+  will-change: transform;
+}
+
+.chat-balao {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  padding: 4px 9px 4px 5px;
+  border: 1.5px solid #29313b;
+  border-radius: 12px;
+  background: #fffdf6;
+  color: #1c222b;
+  font: 500 12px/1.3 var(--font, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+  transform: translate3d(-50%, -100%, 0);
+  animation: chatBalaoEntra 0.18s ease-out;
+  transition: opacity 0.55s ease, transform 0.18s ease-out;
+}
+
+.chat-balao.is-fading {
+  opacity: 0;
+}
+
+.chat-balao:last-child::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top-color: #29313b;
+}
+
+.chat-balao:last-child::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(100% - 1.5px);
+  z-index: 1;
+  transform: translateX(-50%);
+  border: 4px solid transparent;
+  border-top-color: #fffdf6;
+}
+
+.chat-balao__avatar {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1px solid rgba(41, 49, 59, 0.3);
+  background: #e9eef5;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.chat-balao__corpo {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.chat-balao__nick {
+  font-weight: 700;
+  color: #16202c;
+}
+
+.chat-balao__texto {
+  color: #242b35;
+}
+
+@keyframes chatBalaoEntra {
+  from {
+    opacity: 0;
+    transform: translate3d(-50%, calc(-100% + 6px), 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(-50%, -100%, 0);
+  }
+}
+
+.chat-balao-digitando {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 34px;
+  height: 20px;
+  padding: 0 8px;
+  border: 1.5px solid #29313b;
+  border-radius: 10px;
+  background: #fffdf6;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+  transform: translate3d(-50%, -100%, 0);
+  animation: chatBalaoEntra 0.14s ease-out;
+}
+
+.chat-balao-digitando::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  border: 4px solid transparent;
+  border-top-color: #29313b;
+}
+
+.chat-balao-digitando::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(100% - 1.5px);
+  z-index: 1;
+  transform: translateX(-50%);
+  border: 3px solid transparent;
+  border-top-color: #fffdf6;
+}
+
+.chat-balao-digitando__dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #29313b;
+  animation: chatDigitandoDot 1.1s infinite ease-in-out;
+}
+
+.chat-balao-digitando__dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.chat-balao-digitando__dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes chatDigitandoDot {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  30% {
+    transform: translateY(-2px);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-balao,
+  .chat-balao-digitando {
+    animation: none;
+    transition: none;
+  }
+
+  .chat-balao-digitando__dot {
+    animation: none;
+    opacity: 0.85;
+  }
+}
+
+/* ---------- Mobile deitado (polimento): card compacto acima do joystick, sem invadir a missão ---------- */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse), (orientation: landscape) and (max-height: 500px) and (any-pointer: coarse) {
+  .chat-sala {
+    left: max(8px, env(safe-area-inset-left));
+    bottom: calc(104px + 18px + env(safe-area-inset-bottom)); /* joystick (104px) + folga */
+    width: min(196px, 26vw);
+    font-size: 10px;
+    line-height: 1.3;
+    box-shadow: inset 0 1px 0 #FFE8A3, 0 0 0 1px #F4A261, 0 0 0 3px #2B1429, 0 3px 0 2px rgba(43, 20, 41, 0.45);
+    opacity: 0.94;
+  }
+  .chat-sala__head { padding: 2px 5px; gap: 4px; }
+  .chat-sala__titulo { font-size: 9px; letter-spacing: 0.04em; }
+  .chat-sala__dot { width: 5px; height: 5px; }
+  .chat-sala__badge { min-width: 14px; height: 14px; padding: 0 3px; font-size: 8px; }
+  .chat-sala__toggle { min-width: 26px; min-height: 22px; font-size: 10px; }
+  .chat-sala__lista { max-height: min(40px, 11dvh); min-height: 24px; padding: 3px 6px; gap: 1px; }
+  .chat-sala__erro { padding: 2px 6px; font-size: 9px; }
+  .chat-sala__form { gap: 4px; padding: 3px 5px; }
+  .chat-sala__input { height: 24px; padding: 2px 6px; font-size: 10px; }
+  .chat-sala__cont { display: none; }
+  .chat-sala__enviar { height: 24px; padding: 0 7px; font-size: 9px; }
+  .chat-sala.is-minimized { max-width: min(150px, 22vw); }
+}
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 640px) {
+  .chat-sala__lista { scroll-behavior: smooth; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: #F4A261 #2B1429; }
+  /* janelas grandes por cima: o chat sai do caminho */
+  body.phone-open .chat-sala, body:has(.perfil-panel.is-open) .chat-sala, body:has(.perfil-publico.is-open) .chat-sala { visibility: hidden; pointer-events: none; }
+}

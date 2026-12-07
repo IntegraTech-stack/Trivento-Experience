@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <!-- segurança: só scripts deste site; rede só para o Supabase -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:54321 ws://127.0.0.1:54321; frame-src 'self' https://aluno.triventoeducacao.com.br; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <!-- segurança: só scripts deste site; rede para Supabase e túneis dos polos -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:54321 ws://127.0.0.1:54321 https://*.trycloudflare.com wss://*.trycloudflare.com https://*.ngrok-free.app wss://*.ngrok-free.app; frame-src 'self' https://aluno.triventoeducacao.com.br; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Venti Experience</title>
   <link rel="stylesheet" href="assets/css/game.css?v=baloes-2">
@@ -14,23 +14,40 @@
   <link rel="stylesheet" href="assets/css/microscope.css">
   <link rel="stylesheet" href="assets/css/atividade.css">
   <link rel="stylesheet" href="assets/css/notebook.css">
+  <link rel="stylesheet" href="assets/css/ads-rede.css">
   <link rel="stylesheet" href="assets/css/aeroporto.css">
   <link rel="stylesheet" href="assets/css/cockpit.css">
   <link rel="stylesheet" href="assets/css/trivento.css">
   <link rel="stylesheet" href="assets/css/minigame.css">
   <link rel="stylesheet" href="assets/css/agro-drone.css">
-  <link rel="stylesheet" href="assets/css/celular.css?v=chat-global-1">
+  <link rel="stylesheet" href="assets/css/ads-codereview.css">
+  <link rel="stylesheet" href="assets/css/ads-fluxograma.css">
+  <link rel="stylesheet" href="assets/css/datalab-ads.css">
+  <link rel="stylesheet" href="assets/css/datalab-codigo.css">
+  <link rel="stylesheet" href="assets/css/datalab-console.css">
+  <link rel="stylesheet" href="assets/css/datalab-netlab.css">
+  <link rel="stylesheet" href="assets/css/celular.css?v=nav-pan-control-2">
+  <link rel="stylesheet" href="assets/css/celular-temas.css">
+  <link rel="stylesheet" href="assets/css/vet.css">
+  <link rel="stylesheet" href="assets/css/arquitetura-obra.css">
   <link rel="stylesheet" href="assets/css/minigames.css">
   <link rel="stylesheet" href="assets/css/biomedicina.css">
+  <link rel="stylesheet" href="assets/css/volei.css">
   <meta name="theme-color" content="#101b26">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Venti">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="/assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/svg+xml" href="/assets/img/icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/icons/favicon-32.png">
+  <link rel="icon" href="/assets/img/icons/favicon.ico" sizes="any">
   <link rel="stylesheet" href="assets/css/pwa.css">
+  <link rel="stylesheet" href="assets/css/pwa-notifications.css">
+  <link rel="stylesheet" href="assets/css/perfil-painel.css">
+  <link rel="stylesheet" href="assets/css/chat-sala.css">
+  <link rel="stylesheet" href="assets/css/emotes.css">
   <script src="assets/js/ui/venti-ceu.js"></script>
   <script src="assets/js/ui/preload.js"></script>
   <script src="assets/js/engine/audio-unlock.js"></script>
@@ -70,11 +87,21 @@
         <button class="touch-controls__action" type="button" data-action="zoom-out" aria-label="Afastar">−</button>
         <button class="touch-controls__action" type="button" data-action="zoom-in" aria-label="Aproximar">+</button>
       </div>
-      <button id="phoneToggle" class="touch-controls__action phone-toggle" type="button"
-        aria-controls="phoneOverlay" aria-expanded="false">Celular</button>
     </div>
   </nav>
   <button id="mobileClosePanel" class="mobile-close-panel" type="button" aria-label="Fechar janela de interação" hidden>Fechar <span aria-hidden="true">×</span></button>
+
+  <button id="phoneToggle" class="phone-widget" type="button" aria-controls="phoneOverlay" aria-expanded="false" aria-label="Abrir celular">
+    <span class="phone-widget__shell" aria-hidden="true">
+      <span class="phone-widget__screen">
+        <span class="phone-widget__notch"><i></i></span>
+        <span class="phone-widget__bar">
+          <span class="phone-widget__brand">Venti</span>
+          <span class="phone-widget__dot"></span>
+        </span>
+      </span>
+    </span>
+  </button>
 
   <div id="phoneOverlay" class="phone-overlay" role="dialog" aria-labelledby="phoneTitle" hidden>
     <section class="phone">
@@ -376,7 +403,7 @@
   <section id="ventiPreload" class="venti-overlay venti-overlay--ceu" aria-label="Carregando Venti Experience">
     <canvas class="venti-ceu" aria-hidden="true"></canvas>
     <div class="venti-load">
-      <h2 class="venti-titulo"><span class="venti-titulo__a">Venti</span><span class="venti-titulo__b">Experience</span></h2>
+      <h2 class="venti-titulo"><span class="venti-titulo__a">Trivento</span><span class="venti-titulo__b">Experience</span></h2>
       <div id="ventiPreloadProgress" class="venti-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="ventiPreloadStatus">
         <span class="venti-barra__fill"></span>
       </div>
@@ -403,9 +430,10 @@
     </div>
   </section>
   <script src="assets/js/ui/pwa-install.js"></script>
+  <script src="assets/js/ui/mobile-orientation.js"></script>
   <script src="assets/js/engine/sprites.js"></script>
   <script src="assets/js/engine/moveis.js"></script>
-  <script src="assets/js/engine/scene.js?v=npc-navigation-1"></script>
+  <script src="assets/js/engine/scene.js?v=online-1"></script>
   <script src="assets/js/engine/npc-navigation.js?v=npc-contact-stable-3"></script>
   <script src="assets/js/engine/iso.js?v=camera-mobile-1"></script>
   <script src="assets/js/engine/baloes.js?v=baloes-2"></script>
@@ -413,7 +441,7 @@
   <!-- as nuvens que fecham na chegada e abrem no lago (as mesmas nos dois) -->
   <script src="assets/js/engine/nuvens.js"></script>
   <script src="assets/js/engine/world.js"></script>
-  <script src="assets/js/game.js?v=baloes-1"></script>
+  <script src="assets/js/game.js?v=online-1"></script>
   <!-- Supabase: biblioteca (versão fixa, assets/vendor/VERSOES.md), config pública e cliente (sessão anônima) -->
   <script src="assets/vendor/supabase.js"></script>
   <script src="/api/supabase-config"></script>
@@ -421,13 +449,32 @@
   <script src="assets/js/ui/celular.js"></script>
   <!-- o progresso do jogador (unidades liberadas): cache no localStorage, sincronizado com o Supabase -->
   <script src="assets/js/progresso.js"></script>
+  <script src="assets/js/save.js"></script>
   <script src="assets/js/desafios.js"></script>
   <script src="assets/js/perfil.js"></script>
   <script src="assets/js/chat.js"></script>
+  <script src="assets/js/online/pingCheck.js"></script>
+  <script src="assets/js/academico.js"></script>
+  <script src="assets/js/online/realtimeManager.js"></script>
+  <script src="assets/js/online/jogadores-remotos.js"></script>
+  <!-- emotes e danças: lógica (catálogo, cooldown, broadcast player_emote) -> desenho no sprite -> menu da HUD -->
+  <script src="assets/js/emotes/emotes-logica.js"></script>
+  <script src="assets/js/emotes/emotes-render.js"></script>
+  <script src="assets/js/ui/emotes-menu.js"></script>
+  <script src="assets/js/avatar.js"></script>
+  <script src="assets/js/chat-sala.js"></script>
+  <script src="assets/js/ui/chat-sala-ui.js"></script>
   <script src="assets/js/ui/ranking.js"></script>
   <script src="assets/js/ui/minigame.js"></script>
   <script src="assets/js/minigames/agro-drone-logica.js"></script>
   <script src="assets/js/minigames/agro-drone.js"></script>
+  <script src="assets/js/minigames/ads-codereview.js"></script>
+  <script src="assets/js/minigames/ads-fluxograma.js"></script>
+  <script src="assets/js/minigames/vet-casos.js"></script>
+  <script src="assets/js/minigames/vet-logica.js"></script>
+  <script src="assets/js/minigames/vet.js"></script>
+  <script src="assets/js/minigames/vet-pequenos.js"></script>
+  <script src="assets/js/minigames/vet-grandes.js"></script>
   <script src="assets/js/ui/rack-panel.js"></script>
   <script src="assets/js/ui/terminal.js"></script>
   <script src="assets/js/ui/monitor.js"></script>
@@ -456,10 +503,29 @@
   <script src="assets/js/maps/datalab-som.js"></script>
   <script src="assets/js/maps/faculdade.js?v=camera-mobile-1"></script>
   <script src="assets/js/maps/faculdade-salas.js"></script>
-  <script src="assets/js/ui/celular-apps.js?v=chat-global-1"></script>
+  <!-- Arquitetura (Sala 8): Casa em Reforma — lógica, mapa/cena e HUD -->
+  <script src="assets/js/minigames/arquitetura-logica.js"></script>
+  <script src="assets/js/maps/arquitetura-reforma.js"></script>
+  <script src="assets/js/minigames/arquitetura-ui.js"></script>
+  <script src="assets/js/minigames/ads-rede-logica.js"></script>
+  <script src="assets/js/minigames/ads-rede.js"></script>
+  <script src="assets/js/minigames/volei-logica.js"></script>
+  <script src="assets/js/minigames/volei.js"></script>
+  <script src="assets/js/maps/quadra-futsal.js"></script>
+  <script src="assets/js/ui/pwa-notifications.js"></script>
+  <script src="assets/js/celular-temas.js"></script>
+  <script src="assets/js/ui/celular-apps.js?v=nav-pan-control-3"></script>
   <!-- a rua da Faculdade Serra Dourada e do DataLab (depois da viagem) -->
   <script src="assets/js/maps/rua.js?v=baloes-1"></script>
   <script src="assets/js/maps/datalab-saida.js?v=dominio-2"></script>
+  <script src="assets/js/maps/datalab-ads.js"></script>
+  <script src="assets/js/minigames/datalab-console-data.js"></script>
+  <script src="assets/js/minigames/datalab-console-core.js"></script>
+  <script src="assets/js/minigames/datalab-console.js"></script>
+  <script src="assets/js/minigames/datalab-codigo-desafios.js"></script>
+  <script src="assets/js/minigames/datalab-codigo-banco.js"></script>
+  <script src="assets/js/minigames/datalab-codigo.js"></script>
+  <script src="assets/js/minigames/datalab-netlab.js"></script>
   <script src="assets/js/maps/faculdade-natal.js"></script>
   <!-- os minigames de engenharia, nas mesas redondas da Sala 7 (um arquivo comum + um por minigame) -->
   <script src="assets/js/minigames/comum.js"></script>
@@ -507,6 +573,8 @@
   <script src="assets/js/minigames/biomedicina/entradas.js"></script>
   <!-- o menu inicial e a tela de login (depois do voo: usa o céu e as nuvens do menu) -->
   <script src="assets/js/ui/login.js"></script>
+  <script src="assets/js/ui/perfil-painel.js"></script>
+  <script src="assets/js/ui/perfil-publico.js"></script>
   <script src="assets/js/ui/menu.js"></script>
   <script src="assets/js/main.js"></script>
 </body>

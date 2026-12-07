@@ -517,8 +517,20 @@
     // desafios de ADS nos lugares vagos da 3ª fileira
     out.push(folhaDesafio('ADS-2', 'ads_binario', 4, FILEIRAS[2], 18, 4 * T + 8, FILEIRAS[2] * T + 28));
     out.push(folhaDesafio('ADS-2', 'ads_laco', 6, FILEIRAS[2], 18, 6 * T + 8, FILEIRAS[2] * T + 28));
+    // Task 1 ADS (Code Review Rápido) no notebook vago: fileira 0, coluna 5
+    out.push(sobre('ADS-0', 'minigame', 5, FILEIRAS[0], Object.assign(
+      { id: 'ADS-0-CODEREVIEW', minigameId: 'ads_codereview', tela: '#7ee0a1', costas: false, drawIso: desenharNotebook, isoH: 24, glow: 'rgba(126,224,161,0.08)' },
+      ver('Jogar · Code Review Rápido', 'Task de ADS: encontre e corrija os erros escondidos no código.'),
+      ponto(5 * T + 8, FILEIRAS[0] * T + 28),
+    )));
     out.push(sobre('ADS-2', 'caixa-ads', 4, FILEIRAS[2], ponto(4 * T - 8, FILEIRAS[2] * T + 8)));
     out.push(sobre('ADS-4', 'copo', 6, FILEIRAS[4]));
+    // Task 3 ADS (Fluxograma lógico, minigames/ads-fluxograma.js) no notebook vago: fileira 3, coluna 4 (tela laranja)
+    out.push(sobre('ADS-3', 'minigame', 4, FILEIRAS[3], Object.assign(
+      { id: 'ADS-3-FLUXOGRAMA', minigameId: 'ads_fluxograma', tela: '#ec7a1c', costas: false, drawIso: desenharNotebook, isoH: 24, glow: 'rgba(236,122,28,0.08)' },
+      ver('Jogar · Fluxograma lógico', 'Task de ADS: monte o fluxograma arrastando os blocos e faça a energia chegar ao fim.'),
+      ponto(4 * T + 8, FILEIRAS[3] * T + 28),
+    )));
     out.push({ kind: 'ponto', solid: false, wall: true, tx: 1, ty: 4, drawIso: () => null, dica: 'Ler os avisos', texto: 'Quadro de avisos da sala de ADS.', ponto: [T + 10, 4.5 * T] });
     out.push({ id: 'PORTA', kind: 'porta', sala: 1, tx: S1.porta, ty: 1, solid: false, drawIso: desenharPortaAds, isoRect: [S1.porta * T, T + 12, S1.porta * T + T, 2 * T], isoH: 48, to: 'faculdade', toSpawn: F.VOLTA[1], ponto: [S1.porta * T + 8, 2 * T + 8] });
     return out;
@@ -1349,6 +1361,12 @@
       { id: 'AULA-' + n + '-MESA-PROF', kind: 'table', tx: 8, ty: 1, tw: 2, th: 1,
         solid: true, drawIso: desenharMesaProfessor, isoH: 22 },
     ];
+    if (n === 4) {
+      out.push(sobre('AULA-4-MESA-PROF', 'bola-futsal', 9, 1, {
+        id: 'AULA-4-BOLA-FUTSAL', drawIso: desenharBolaFutsal, drawZ: 20, isoH: 29,
+        useDist: 28, ponto: [9 * T + 8, T + 8],
+      }));
+    }
     let cadeira = 0;
     for (const y of [3, 5, 7]) for (const x of [3, 5, 7, 11, 13]) {
       const indice = cadeira++;
@@ -1498,6 +1516,23 @@
     K.box(g, x0 + 1, y0 + 1, x1 - 1, y1 - 1, Z - 2, Z, { s: '#aeb4b6', e: '#91999c', t: '#d8dcdd' });
     granitoEm(g, sc, x0 + 1, y0 + 1, x1 - 1, y1 - 1, Z - 2, Z);
     return caixaTela(x0, y0, x1, y1, 0, Z);
+  }
+  // mesa cirúrgica (minigame de Medicina Veterinária): tampo inox sobre coluna, campo verde e um cãozinho de pelúcia
+  function desenharMesaCirurgicaVet(g, sc, e) {
+    const K = DL.isoKit, x0 = e.px + 2, x1 = e.px + e.tw * T - 2, y0 = e.py + 2, y1 = e.py + e.th * T - 2, Z = 20;
+    const inox = { s: '#8e989d', e: '#737c81', t: '#c9d0d3' };
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    K.isoT(g, sc);
+    K.box(g, cx - 6, cy - 3, cx + 6, cy + 3, 0, 2, { s: '#4c5559', e: '#3c4447', t: '#5f686c' });
+    K.box(g, cx - 2, cy - 2, cx + 2, cy + 2, 2, Z - 2, inox);
+    K.box(g, x0, y0, x1, y1, Z - 2, Z, inox);
+    K.box(g, x0 + 3, y0 + 1, x1 - 3, y1 - 1, Z, Z + 0.6, { s: '#24715c', e: '#1d5a4a', t: '#2d8a6f' });
+    // paciente (pelúcia) sobre o campo
+    K.box(g, cx - 7, cy - 3, cx + 5, cy + 3, Z + 0.6, Z + 4, { s: '#8c5d31', e: '#714a26', t: '#b07a45' });
+    K.box(g, cx + 5, cy - 2.5, cx + 10, cy + 2.5, Z + 1, Z + 6, { s: '#8c5d31', e: '#714a26', t: '#c08a55' });
+    K.box(g, cx - 1, cy - 1, cx + 2, cy + 1, Z + 4, Z + 4.3, '#f0c9b0');
+    // sem foco cirúrgico suspenso: desenhado junto da mesa, ele ficava por cima de quem senta no banco atrás
+    return caixaTela(x0, y0, x1, y1, 0, Z + 7);
   }
   function desenharModeloVet(g, sc, e) {
     const K = DL.isoKit, x = e.px + 8, y = e.py + 8, Z = 26;
@@ -2052,6 +2087,13 @@
     // desafios de Medicina Veterinária: ao lado dos modelos, na metade direita das bancadas A e C
     out.push(folhaDesafio('VET-BANCADA-A', 'vet_dose', bancadas[0].tx + 1.3, 3.55, 26));
     out.push(folhaDesafio('VET-BANCADA-C', 'vet_hidratacao', bancadas[2].tx + 1.3, 3.55, 26));
+    // minigame "Clínica Veterinária" (minigames/vet.js): mesa cirúrgica no espaço livre perto da porta
+    const mgVet = DL.Minigames && DL.Minigames.vet_pequenos;
+    out.push(Object.assign({
+      id: 'VET-MESA-CIRURGICA', kind: 'minigame', minigameId: 'vet_pequenos', tx: 12, ty: 7, tw: 3, th: 1, solid: true,
+      drawIso: desenharMesaCirurgicaVet, isoH: 26,
+    }, ver('Jogar · ' + (mgVet ? mgVet.titulo : 'Clínica Veterinária'), 'Minigame de Medicina Veterinária: cirurgia em pequenos animais ou odontologia equina.'),
+    ponto(13.5 * T, 7 * T + 8)));
     out.push(Object.assign({
       id: 'VET-ARMARIO', kind: 'armario-vet', tx: 16, ty: 1, th: 5, solid: true,
       drawIso: desenharArmario, isoH: 26,
@@ -2684,6 +2726,32 @@
       { s: '#9ca4a7', e: '#777f83', t: '#d8dcdd' });
     return caixaTela(x0, y0, x1, y1, 0, z + 2);
   }
+  function desenharBolaFutsal(g, sc, e) {
+    const K = DL.isoKit, x = e.px + 8, y = e.py + 8, z = DL.isoSurfaceTop(e.host), r = 4;
+    const sx = x - y, sy = (x + y) / 2 - z - r;
+    K.isoT(g, sc);
+    g.beginPath();
+    g.ellipse(sx, sy, r, r, 0, 0, Math.PI * 2);
+    const luz = g.createRadialGradient(sx - 1.5, sy - 1.5, 0.5, sx, sy, r);
+    luz.addColorStop(0, '#ffffff');
+    luz.addColorStop(0.7, '#e8e9e7');
+    luz.addColorStop(1, '#aeb3b4');
+    g.fillStyle = luz;
+    g.fill();
+    g.strokeStyle = '#303438';
+    g.lineWidth = 0.7;
+    g.stroke();
+    g.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+      const px = sx + Math.cos(a) * 1.3, py = sy + Math.sin(a) * 1.3;
+      if (i) g.lineTo(px, py); else g.moveTo(px, py);
+    }
+    g.closePath();
+    g.fillStyle = '#303438';
+    g.fill();
+    return caixaTela(x - r, y - r, x + r, y + r, z, z + r * 2);
+  }
   // drone agrícola sobre a mesa do professor (minigame de Agronomia): corpo, tanque, 4 braços com hélices
   function desenharDroneMesa(g, sc, e) {
     const K = DL.isoKit, cx = e.px + 8, cy = e.py + 8, z = e.drawZ || 20;
@@ -3222,6 +3290,7 @@
       },
       useLabel: (game, e) => {
         if (e.id === 'ADS-PROJECAO') return 'Assistir à apresentação do DataLab';
+        if (e.id === 'AULA-4-BOLA-FUTSAL') return 'Entrar na quadra de futsal';
         if (e.id === 'PORTA') return o.rotuloSaida || 'Voltar ao corredor';
         if (e.id && (e.id.indexOf('COORD-NOTEBOOK-') === 0 || e.id.indexOf('COORD-DESKTOP-') === 0)) return 'Acessar NAV Aluno';
         if (e.kind === 'cafeteira-coord') return 'Tomar um cafezinho';
@@ -3235,6 +3304,10 @@
       },
       use(game, e) {
         if (e.id === 'ADS-PROJECAO') return abrirProjecaoDataLab(game);
+        if (e.id === 'AULA-4-BOLA-FUTSAL') {
+          if (DL.sfx) DL.sfx.blip();
+          return game.goTo('quadra-futsal', [4, 9]);
+        }
         if (e.id && (e.id.indexOf('COORD-NOTEBOOK-') === 0 || e.id.indexOf('COORD-DESKTOP-') === 0)) {
           if (DL.sfx) DL.sfx.blip();
           return abrirComputadorCoordenacao(game);

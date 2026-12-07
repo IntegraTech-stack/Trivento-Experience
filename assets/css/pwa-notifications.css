@@ -1,0 +1,6 @@
+.phone-reminders { display: grid; gap: 12px; padding: 12px; color: #fff; font-size: 13px; line-height: 1.5; }
+.phone-reminders p { margin: 0; }
+.phone-reminders .phone__small-button { min-height: 44px; padding: 9px; background: #0b5a3c; border: 1px solid #ec7a1c; color: #fff; white-space: normal; }
+.phone-reminders .phone__small-button:focus-visible { outline: 2px solid #ec7a1c; outline-offset: 2px; }
+.phone-reminders .phone__small-button:disabled { opacity: .6; }
+.phone__app-icon--reminders { background: #0b5a3c; color: #ec7a1c; }

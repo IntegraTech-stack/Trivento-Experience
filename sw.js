@@ -1,18 +1,45 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-06-biomedicina-7';
+const RELEASE = '2026-12-07-biomedicina-merge-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
+    "/assets/js/ui/mobile-orientation.js",
+    "/assets/js/ui/pwa-notifications.js",
+    "/assets/css/pwa-notifications.css",
+    "/assets/js/academico.js",
+    "/assets/js/ui/perfil-publico.js",
+    "/assets/css/datalab-console.css",
+    "/assets/js/minigames/datalab-console-data.js",
+    "/assets/js/minigames/datalab-console-core.js",
+    "/assets/js/minigames/datalab-console.js",
+    "/assets/css/ads-rede.css",
+    "/assets/js/minigames/ads-rede-logica.js",
+    "/assets/js/minigames/ads-rede.js",
+    "/assets/js/online/pingCheck.js",
+    "/assets/js/online/realtimeManager.js",
+    "/assets/js/online/jogadores-remotos.js",
+    "/assets/js/emotes/emotes-logica.js",
+    "/assets/js/emotes/emotes-render.js",
+    "/assets/js/ui/emotes-menu.js",
+    "/assets/css/emotes.css",
+    "/assets/js/avatar.js",
+    "/assets/js/ui/perfil-painel.js",
+    "/assets/css/perfil-painel.css",
     "/assets/css/celular.css",
-    "/assets/css/celular.css?v=chat-global-1",
+    "/assets/css/celular.css?v=nav-pan-control-2",
+    "/assets/css/celular-temas.css",
     "/assets/img/nav-logo.png",
     "/assets/img/nav-logo.png?v=1",
     "/assets/js/ui/celular.js",
+    "/assets/js/celular-temas.js",
     "/assets/js/ui/celular-apps.js",
-    "/assets/js/ui/celular-apps.js?v=chat-global-1",
+    "/assets/js/ui/celular-apps.js?v=nav-pan-control-3",
     "/assets/js/chat.js",
+    "/assets/js/chat-sala.js",
+    "/assets/js/ui/chat-sala-ui.js",
+    "/assets/css/chat-sala.css",
     "/assets/css/aeroporto.css",
     "/assets/css/atividade.css",
     "/assets/css/cockpit.css",
@@ -28,10 +55,16 @@ const PRECACHE = [
     "/assets/css/trivento.css",
     "/assets/css/minigame.css",
     "/assets/css/agro-drone.css",
-    "/assets/icons/apple-touch-icon.png",
-    "/assets/icons/icon-192.png",
-    "/assets/icons/icon-512.png",
-    "/assets/icons/icon-maskable-512.png",
+    "/assets/css/ads-codereview.css",
+    "/assets/img/icons/apple-touch-icon.png",
+    "/assets/img/icons/favicon-32.png",
+    "/assets/img/icons/favicon.ico",
+    "/assets/img/icons/icon.svg",
+    "/assets/img/icons/icon-192.png",
+    "/assets/img/icons/icon-512.png",
+    "/assets/img/icons/icon-maskable-512.png",
+    "/assets/css/vet.css",
+    "/assets/css/arquitetura-obra.css",
     "/assets/img/datalab-landing.png",
     "/assets/img/qr-venti-experience.svg",
     "/assets/js/api/supabase.js",
@@ -47,11 +80,11 @@ const PRECACHE = [
     "/assets/js/engine/npc-navigation.js?v=npc-contact-stable-3",
     "/assets/js/engine/nuvens.js",
     "/assets/js/engine/scene.js",
-    "/assets/js/engine/scene.js?v=npc-navigation-1",
+    "/assets/js/engine/scene.js?v=online-1",
     "/assets/js/engine/sprites.js",
     "/assets/js/engine/world.js",
     "/assets/js/game.js",
-    "/assets/js/game.js?v=baloes-1",
+    "/assets/js/game.js?v=online-1",
     "/assets/js/main.js",
     "/assets/js/maps/abertura.js",
     "/assets/js/maps/abertura-pecas.js",
@@ -81,6 +114,10 @@ const PRECACHE = [
     "/assets/js/maps/faculdade-alunos.js?v=baloes-1",
     "/assets/js/maps/faculdade-natal.js",
     "/assets/js/maps/faculdade-salas.js",
+    "/assets/js/maps/quadra-futsal.js",
+    "/assets/css/volei.css",
+    "/assets/js/minigames/volei-logica.js",
+    "/assets/js/minigames/volei.js",
     "/assets/js/maps/lago.js",
     "/assets/js/maps/lago-cenario.js",
     "/assets/js/maps/lago-ceu.js",
@@ -101,6 +138,7 @@ const PRECACHE = [
     "/assets/js/minigames/engrenagens.js",
     "/assets/js/minigames/ponte.js",
     "/assets/js/progresso.js",
+    "/assets/js/save.js",
     "/assets/js/desafios.js",
     "/assets/js/perfil.js",
     "/assets/js/ui/ranking.js",
@@ -128,6 +166,25 @@ const PRECACHE = [
     "/assets/js/minigames/biomedicina/microscopio.js",
     "/assets/js/minigames/biomedicina/entradas.js",
     "/assets/css/biomedicina.css",
+    "/assets/js/minigames/ads-codereview.js",
+    "/assets/js/minigames/ads-fluxograma.js",
+    "/assets/css/ads-fluxograma.css",
+    "/assets/js/maps/datalab-ads.js",
+    "/assets/css/datalab-ads.css",
+    "/assets/js/minigames/datalab-codigo-desafios.js",
+    "/assets/js/minigames/datalab-codigo-banco.js",
+    "/assets/js/minigames/datalab-codigo.js",
+    "/assets/css/datalab-codigo.css",
+    "/assets/css/datalab-netlab.css",
+    "/assets/js/minigames/datalab-netlab.js",
+    "/assets/js/minigames/vet-casos.js",
+    "/assets/js/minigames/vet-logica.js",
+    "/assets/js/minigames/vet.js",
+    "/assets/js/minigames/vet-pequenos.js",
+    "/assets/js/minigames/vet-grandes.js",
+    "/assets/js/minigames/arquitetura-logica.js",
+    "/assets/js/maps/arquitetura-reforma.js",
+    "/assets/js/minigames/arquitetura-ui.js",
     "/assets/js/ui/login.js",
     "/assets/js/ui/menu.js",
     "/assets/js/ui/monitor.js",
@@ -144,6 +201,19 @@ const PRECACHE = [
     "/referencia/13-lago-detalhe.png"
 ];
 const STATIC_PATHS = new Set(PRECACHE.map((path) => new URL(path, self.location.origin).pathname));
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  // Destino fixo do próprio jogo: dados de notificações não podem abrir URLs externas.
+  event.waitUntil((async () => {
+    const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const tab = tabs.find((client) => {
+      const url = new URL(client.url);
+      return url.origin === self.location.origin && (url.pathname === '/' || url.pathname === '/index.html');
+    });
+    if (tab) return tab.focus();
+    return self.clients.openWindow('/');
+  })());
+});
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
 });

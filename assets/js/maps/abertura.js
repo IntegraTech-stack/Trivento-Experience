@@ -36,7 +36,7 @@
   const PS = 0.68;                             // as pessoas: ~20 px de altura (o carro tem 52 px de comprimento)
 
   // linha do tempo (segundos)
-  const TL = { walk0: 2.2, walk1: 5.6, inCar: 6.2, go: 7.0, vira: 30.4, fundo: 35.4, para: 44.8, fim: 46.6 };
+  const TL = { walk0: 2.2, walk1: 5.6, inCar: 6.2, go: 7.0, vira: 30.4, fundo: 35.4, para: 41.8, fim: 43.6 }; // para: a chegada na faculdade (quanto menor, mais perto)
   const X_START = 250, X_VIRA = ROT_X - 80, ACC = 2.5, DEC = 3, V_FIM = 46, MIX = 0.8;
 
   // o carro no plano de lado: arranca, anda constante e reduz para fazer a curva

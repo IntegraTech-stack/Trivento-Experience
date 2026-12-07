@@ -1,0 +1,289 @@
+/* Supabase Presence + Broadcast. Sem sessão, o jogo continua solo.
+   Presence/broadcast são dados de clientes, não autorização para ações no banco. */
+(function () {
+  'use strict';
+  const DL = window.DL || (window.DL = {});
+  const Online = DL.Online || (DL.Online = {});
+  const listeners = new Map();
+  const MAPAS_ONLINE = new Set(['aeroporto', 'faculdade', 'rua', 'lago', 'datalab']);
+  // O aeroporto é montado no boot, por trás do menu; já pode descobrir a sala.
+  const permitido = (mapaId) => MAPAS_ONLINE.has(mapaId) &&
+    (mapaId === 'aeroporto' || !(DL.Menu && DL.Menu.aberto));
+  let generation = 0, channel = null, client = null, userId = null;
+  let salaAtual = null;
+  let removendo = null;
+  let members = new Map(), host = null, timer = null, ready = false;
+  let lastPos = null, lastSent = -Infinity;
+  let retrack = null;
+  let localDigitando = false, digitandoEnviado = false, ultimoDigitando = -Infinity;
+  const digitacoesRecebidas = new Map();
+  const INTERVALO_DIGITANDO = 1500;
+  const emotesRecebidos = new Map();
+  const INTERVALO_EMOTE = 1000;
+  let ultimoEmote = -Infinity, emoteEnviado = false;
+  const skinValida = (id) => DL.Avatar && DL.Avatar.lista().some((s) => s.id === id) ? id : 'player';
+  const idOK = (v) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(v);
+  const timeOK = (v) => Number.isSafeInteger(v) && v >= 0;
+  const numberOK = (v) => Number.isFinite(v) && Math.abs(v) <= 1000000;
+  function emotePayload(p) {
+    if (!p || !idOK(p.id) || !timeOK(p.t) || p.t > 8640000000000000 ||
+        p.t > Date.now() + 5000 || Date.now() - p.t > 30000) return null;
+    const catalogo = DL.Emotes && DL.Emotes.CATALOGO;
+    if (p.emote !== null && (typeof p.emote !== 'string' || !Array.isArray(catalogo) ||
+        !catalogo.some((e) => e.id === p.emote))) return null;
+    return { id: p.id, emote: p.emote, t: p.t };
+  }
+  function limparEmote(id) {
+    emotesRecebidos.delete(id);
+    if (id !== userId && DL.Emotes) DL.Emotes.cancelar(id);
+  }
+  function chatPayload(p) {
+    if (!p || typeof p.id !== 'string' || !/^([a-zA-Z0-9_-]{1,128}):[a-zA-Z0-9_-]{8,128}$/.test(p.id) ||
+        typeof p.texto !== 'string' || !p.texto.trim() || Array.from(p.texto).length > 150 ||
+        !timeOK(p.t) || p.t > 8640000000000000) return null;
+    return { id: p.id, texto: p.texto, t: p.t };
+  }
+  function presence(id, p) {
+    if (!idOK(id) || !p || typeof p.apelido !== 'string' || p.look !== 'player' ||
+        !['jogador', 'polo'].includes(p.papel) || !timeOK(p.desde)) return null;
+    const tag = DL.Academico ? DL.Academico.normalizar(p) : { curso: null, periodo: null };
+    return { id, apelido: p.apelido.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 18) || 'Visitante',
+      look: 'player', skin: skinValida(p.skin), papel: p.papel, desde: p.desde, ...tag };
+  }
+  function position(p) {
+    if (!p || !idOK(p.id) || !numberOK(p.x) || !numberOK(p.y) ||
+        !['up', 'down', 'left', 'right'].includes(p.dir) || typeof p.moving !== 'boolean' || !timeOK(p.t)) return null;
+    return { id: p.id, x: p.x, y: p.y, dir: p.dir, moving: p.moving, t: p.t };
+  }
+  function emit(event, value) {
+    for (const fn of listeners.get(event) || []) {
+      try { fn(value); } catch (e) { console.warn('[Realtime] listener:', e); }
+    }
+  }
+  function elect() {
+    const sorted = Array.from(members.values()).sort((a, b) =>
+      Number(b.papel === 'polo') - Number(a.papel === 'polo') || a.desde - b.desde || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const next = sorted.length ? sorted[0].id : null;
+    if (next !== host) { host = next; emit('autoridade', host); }
+  }
+  function sync(c) {
+    const next = new Map();
+    for (const [id, entries] of Object.entries(c.presenceState())) {
+      if (!Array.isArray(entries)) continue;
+      // Várias abas da mesma conta contam como um jogador; a entrada mais antiga permanece.
+      const valid = entries.map((p) => presence(id, p)).filter(Boolean).sort((a, b) => a.desde - b.desde);
+      if (valid.length) next.set(id, valid[0]);
+    }
+    const previous = members;
+    members = next;
+    elect();
+    for (const [id, p] of previous) if (!next.has(id)) {
+      digitacoesRecebidas.delete(id);
+      limparEmote(id);
+      emit('saiu', Object.assign({}, p));
+    }
+    for (const [id, p] of next) if (!previous.has(id)) emit('entrou', Object.assign({}, p, { minha: id === userId }));
+    for (const [id, p] of next) {
+      const old = previous.get(id);
+      if (old && (old.skin !== p.skin || old.apelido !== p.apelido || old.curso !== p.curso || old.periodo !== p.periodo)) emit('atualizou', Object.assign({}, p, { minha: id === userId }));
+    }
+  }
+  function send(event, payload) {
+    if (!channel || !ready) return;
+    try { Promise.resolve(channel.send({ type: 'broadcast', event, payload })).catch(() => {}); } catch (_) { /* offline */ }
+  }
+  function publicarDigitando(valor) {
+    if (typeof valor !== 'boolean' || !channel || !userId) return;
+    if (localDigitando !== valor) {
+      localDigitando = valor;
+      emit('digitando', { userId, digitando: valor, minha: true });
+    }
+    if (!ready) return;
+    const agora = Date.now();
+    if (valor && agora - ultimoDigitando >= INTERVALO_DIGITANDO) {
+      send('digitando', { userId, digitando: true });
+      ultimoDigitando = agora; digitandoEnviado = true;
+    } else if (!valor && digitandoEnviado) {
+      // Parar é imediato; alternar true/false não contorna o limite dos true.
+      send('digitando', { userId, digitando: false }); digitandoEnviado = false;
+    }
+  }
+  function sair() {
+    publicarDigitando(false); // best-effort no canal antigo, antes de removê-lo
+    localDigitando = digitandoEnviado = false; ultimoDigitando = -Infinity;
+    digitacoesRecebidas.clear();
+    for (const id of emotesRecebidos.keys()) limparEmote(id);
+    ultimoEmote = -Infinity; emoteEnviado = false;
+    generation++;
+    clearInterval(timer); timer = null;
+    const old = channel, oldClient = client;
+    channel = client = null; retrack = null; ready = false; lastPos = null; lastSent = -Infinity;
+    if (salaAtual !== null) { salaAtual = null; emit('sala', { sala: null }); }
+    const previous = members; members = new Map(); elect();
+    for (const p of previous.values()) emit('saiu', Object.assign({}, p));
+    userId = null;
+    if (old && oldClient) {
+      try {
+        const desmonta = () => { if (typeof old.teardown === 'function') old.teardown(); };
+        const tarefa = Promise.resolve(oldClient.removeChannel(old))
+          .then((status) => { if (status !== 'ok') desmonta(); }).catch(desmonta).catch(() => {});
+        const espera = removendo ? Promise.all([removendo, tarefa]) : tarefa;
+        removendo = espera;
+        espera.then(() => { if (removendo === espera) removendo = null; });
+      } catch (_) { /* offline */ }
+    }
+  }
+  async function entrar(mapaId) {
+    sair();
+    const token = generation;
+    if (!permitido(mapaId)) return;
+    try {
+      let s = DL.Supa && await DL.Supa.pronto;
+      if (DL.Academico) await DL.Academico.pronto;
+      if (s && s.client.auth && s.client.auth.getSession) {
+        const { data, error } = await s.client.auth.getSession();
+        s = !error && data && data.session && data.session.user ? { client: s.client, user: data.session.user } : null;
+      }
+      if (token !== generation || !permitido(mapaId) || !s || !s.client || !s.user || !idOK(s.user.id)) return;
+      let polo = null;
+      try { if (Online.PingCheck) polo = await Online.PingCheck.escolherPolo(); } catch (_) { /* global */ }
+      // supabase-js reutiliza canais pelo tópico enquanto removeChannel está em voo.
+      // Esperar evita reusar uma assinatura antiga em aeroporto -> rua -> aeroporto.
+      if (removendo) await removendo;
+      if (token !== generation || !permitido(mapaId)) return;
+      const sala = polo && typeof polo.polo === 'string' && polo.polo.length <= 128 &&
+        polo.polo.trim() && !/[:\u0000-\u001f\u007f]/.test(polo.polo) ? polo.polo.trim() : 'global';
+      client = s.client; userId = s.user.id;
+      const desde = Date.now();
+      const c = channel = client.channel('venti:' + sala + ':' + mapaId,
+        { config: { presence: { key: userId }, broadcast: { self: false } } });
+      salaAtual = sala + ':' + mapaId;
+      emit('sala', { sala: salaAtual });
+      const active = () => token === generation && channel === c;
+      retrack = () => {
+        if (!active() || !ready) return;
+        const perfil = DL.Perfil && DL.Perfil.atual();
+        const tag = DL.Academico ? DL.Academico.atual() : {};
+        const p = presence(userId, { apelido: perfil && perfil.apelido || 'Visitante', look: 'player',
+          skin: DL.Avatar && DL.Avatar.atual(), papel: 'jogador', desde, ...tag });
+        try { Promise.resolve(c.track({ apelido: p.apelido, look: p.look, skin: p.skin, papel: p.papel, desde, curso: p.curso, periodo: p.periodo })).catch(() => {}); } catch (_) { /* offline */ }
+      };
+      for (const event of ['sync', 'join', 'leave']) c.on('presence', { event }, () => { if (active()) sync(c); });
+      c.on('broadcast', { event: 'pos' }, ({ payload }) => {
+        if (!active()) return;
+        const p = position(payload);
+        if (p && p.id !== userId && members.has(p.id)) emit('pos', p);
+      });
+      c.on('broadcast', { event: 'digitando' }, (pacote) => {
+        if (!active() || !ready) return;
+        const p = pacote && pacote.payload;
+        if (!p || !idOK(p.userId) || typeof p.digitando !== 'boolean' ||
+            p.userId === userId || !members.has(p.userId)) return;
+        const anterior = digitacoesRecebidas.get(p.userId);
+        const agora = Date.now();
+        if (p.digitando && anterior && agora - anterior.ultimo < INTERVALO_DIGITANDO) return;
+        if (!p.digitando && (!anterior || !anterior.digitando)) return;
+        digitacoesRecebidas.set(p.userId, { digitando: p.digitando,
+          ultimo: p.digitando ? agora : anterior.ultimo });
+        emit('digitando', { userId: p.userId, digitando: p.digitando, minha: false });
+      });
+      c.on('broadcast', { event: 'player_emote' }, (pacote) => {
+        if (!active() || !ready) return;
+        const p = emotePayload(pacote && pacote.payload);
+        if (!p || p.id === userId || !members.has(p.id) || !DL.Emotes ||
+            typeof DL.Emotes.receber !== 'function') return;
+        const anterior = emotesRecebidos.get(p.id), agora = Date.now();
+        if (anterior && (p.t < anterior.t || (p.t === anterior.t && p.emote !== null))) return;
+        // Cancelamento é imediato, mas não reinicia o cooldown dos disparos.
+        if (p.emote === null) {
+          if (!anterior || !anterior.ativo) return;
+        } else if (anterior && agora - anterior.ultimo < INTERVALO_EMOTE) return;
+        if (!DL.Emotes.receber(p.id, p.emote, p.t)) return;
+        emotesRecebidos.set(p.id, { t: p.t, ativo: p.emote !== null,
+          ultimo: p.emote === null ? anterior.ultimo : agora });
+        emit('player_emote', p);
+      });
+      c.on('broadcast', { event: 'chat_mensagem' }, (pacote) => {
+        if (!active() || !ready) return;
+        const p = chatPayload(pacote && pacote.payload);
+        if (!p) return;
+        const autor = p.id.split(':')[0];
+        if (autor === userId || !members.has(autor)) return;
+        // Sem sender autenticado no SDK: só o membro indicado pelo id é usado.
+        emit('chat_mensagem', { ...p, userId: autor, sala: salaAtual });
+      });
+      c.on('broadcast', { event: 'estado' }, ({ payload: p }) => {
+        if (!active() || !p || p.id !== host || !timeOK(p.t) || !Array.isArray(p.jogadores) ||
+            p.jogadores.length > 1000 || !p.jogadores.every((id) => idOK(id) && members.has(id))) return;
+        emit('estado', { jogadores: p.jogadores.slice(), t: p.t });
+      });
+      c.subscribe((status) => {
+        if (!active()) return;
+        if (status === 'CLOSED') { sair(); return; }
+        ready = status === 'SUBSCRIBED';
+        if (ready) {
+          retrack();
+          lastPos = null; lastSent = -Infinity;
+          ultimoDigitando = -Infinity; digitandoEnviado = false;
+          if (localDigitando) publicarDigitando(true);
+        }
+      });
+      timer = setInterval(() => {
+        if (active() && ready && host === userId) {
+          const p = { jogadores: Array.from(members.keys()).sort(), t: Date.now() };
+          send('estado', Object.assign({ id: userId }, p)); emit('estado', p);
+        }
+      }, 2000);
+    } catch (_) { if (token === generation) sair(); }
+  }
+  Online.Realtime = {
+    entrar, sair, permitido,
+    publicarDigitando,
+    publicarEmote(emote, t = Date.now()) {
+      const p = emotePayload({ id: userId, emote, t }), agora = Date.now();
+      if (!p || !ready || !channel) return false;
+      if (emote === null) {
+        if (!emoteEnviado) return false;
+        emoteEnviado = false;
+      } else {
+        if (agora - ultimoEmote < INTERVALO_EMOTE) return false;
+        ultimoEmote = agora; emoteEnviado = true;
+      }
+      send('player_emote', p); return true;
+    },
+    async publicarChat(payload) {
+      const p = chatPayload(payload), c = channel, token = generation;
+      if (!p || !ready || !c || !members.has(userId) || p.id.split(':')[0] !== userId) return false;
+      const status = await c.send({ type: 'broadcast', event: 'chat_mensagem', payload: p });
+      return token === generation && channel === c && status === 'ok';
+    },
+    sala: () => salaAtual, // sem o prefixo de transporte "venti:"
+    atualizarAvatar() { if (retrack) retrack(); },
+    souAutoridade: () => !!userId && host === userId,
+    autoridade: () => host,
+    jogadores: () => Array.from(members.values(), (p) => Object.assign({}, p, { minha: p.id === userId })),
+    on(event, fn) {
+      if (typeof fn !== 'function') return () => {};
+      if (!listeners.has(event)) listeners.set(event, new Set());
+      listeners.get(event).add(fn);
+      return () => listeners.get(event).delete(fn);
+    },
+    publicarPosicao(actor) {
+      if (!ready || !actor || actor.hidden || (DL.Menu && DL.Menu.aberto)) return;
+      const now = Date.now(), p = position({ id: userId, x: actor.x, y: actor.y, dir: actor.dir, moving: actor.moving, t: now });
+      if (!p || now - lastSent < 100) return;
+      const changed = !lastPos || ['x', 'y', 'dir', 'moving'].some((k) => lastPos[k] !== p[k]);
+      if (!changed && now - lastSent < 2000) return;
+      send('pos', p); lastPos = p; lastSent = now;
+    },
+  };
+  window.addEventListener('pagehide', sair);
+  if (DL.Supa) Promise.resolve(DL.Supa.pronto).then((s) => {
+    if (!s || !s.client.auth || !s.client.auth.onAuthStateChange) return;
+    let conta = s.user && s.user.id;
+    s.client.auth.onAuthStateChange((_evento, sessao) => {
+      const id = sessao && sessao.user && sessao.user.id;
+      if (id !== conta) { conta = id; sair(); }
+    });
+  }).catch(() => {});
+})();

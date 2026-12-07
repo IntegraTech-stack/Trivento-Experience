@@ -1,99 +1,685 @@
-/* Venti Experience — telas de fora do jogo: carregamento (#ventiPreload) e instalação do app (#ventiInstall).
-   Mesma temática do menu: céu de pôr do sol em pixel art, nuvens douradas/rosadas, contorno vinho #2a0f2e,
-   botão dourado. O céu, as nuvens e o bonequinho são desenhados por assets/js/ui/venti-ceu.js.
-   --px = 1 "pixel" do desenho em pixels da página. */
-.venti-overlay[hidden], .venti-overlay [hidden] { display: none !important; }
-.venti-overlay {
-  --px: 3px; --contorno: #2a0f2e; --creme: #fff3c0; --ouro: #fdd46a; --vinho: #682a52; --roxo: #3a1e48;
-  position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; box-sizing: border-box; overflow: auto;
-  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  background: #1e1630; color: var(--creme); font: 15px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  overscroll-behavior: contain; touch-action: manipulation; user-select: none; -webkit-user-select: none;
-}
-#ventiPreload { z-index: 100001; transition: opacity 0.6s ease; }
-#ventiPreload.is-saindo { opacity: 0; pointer-events: none; }
-.venti-ceu { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; z-index: 0; }
+/* ==========================================================================
+   TRIVENTO / SERRA DOURADA — Mobile UX, Proteção de Toque, Orientação & PWA
+   Tema oficial: nuvens pixel art (venti-ceu.js) + blocos pixel art + paleta
+   Serra Dourada / Trivento:
+     - Verde escuro: #0b5a3c
+     - Verde médio:  #0f7a50
+     - Verde claro:  #7ee0a1
+     - Laranja:      #ec7a1c
+     - Dourado:      #e2b23a
+     - Contorno:     #2B1429 / #2a0f2e
+   ========================================================================== */
 
-/* ---------- carregamento ---------- */
-.venti-load { position: relative; z-index: 1; display: grid; justify-items: center; gap: calc(var(--px) * 5); width: min(100%, 460px); margin-top: -6vh; }
-.venti-titulo { margin: 0; display: grid; justify-items: center; line-height: 0.95; text-transform: uppercase; animation: venti-flutua 4.5s ease-in-out infinite; }
+/* ---------- 1. Bloqueio global de zoom acidental & seleção azul no mobile ---------- */
+html,
+body {
+  touch-action: manipulation;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+body,
+body * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Libera seleção de texto apenas em campos editáveis (chat, login, formulários) */
+input,
+textarea,
+[contenteditable="true"],
+.allow-select {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+}
+
+/* Bloqueia gestos de pinça/duplo-toque no canvas e controles do jogo */
+canvas#game,
+.touch-controls,
+.touch-controls__joystick,
+.touch-controls__action {
+  touch-action: none;
+}
+
+/* ---------- 2. Base dos overlays Venti (Preload & PWA) ---------- */
+.venti-overlay[hidden],
+.venti-overlay [hidden] {
+  display: none !important;
+}
+
+.venti-overlay {
+  --px: 3px;
+  --contorno: #2B1429;
+  --creme: #fff3c0;
+  --ouro: #e2b23a;
+  --vinho: #682a52;
+  --roxo: #3a1e48;
+  /* Paleta Serra Dourada / Trivento */
+  --sd-verde-escuro: #0b5a3c;
+  --sd-verde-medio: #0f7a50;
+  --sd-verde-fundo: #063423;
+  --sd-verde-claro: #7ee0a1;
+  --sd-laranja: #ec7a1c;
+  --sd-dourado: #e2b23a;
+  --sd-contorno: #2B1429;
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: #1e1630;
+  color: var(--creme);
+  font: 15px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  overscroll-behavior: contain;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#ventiPreload {
+  z-index: 100001;
+  transition: opacity 0.6s ease;
+}
+
+#ventiPreload.is-saindo {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.venti-ceu {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  z-index: 0;
+}
+
+/* ---------- Carregamento (#ventiPreload) ---------- */
+.venti-load {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--px) * 5);
+  width: min(100%, 460px);
+  margin-top: -6vh;
+}
+
+.venti-titulo {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  line-height: 0.95;
+  text-transform: uppercase;
+  animation: venti-flutua 4.5s ease-in-out infinite;
+}
+
 .venti-titulo span {
-  font-weight: 900; letter-spacing: 0.06em; color: var(--ouro);
-  background: linear-gradient(#fff3c0 0 30%, #fdd46a 30% 62%, #f9a83a 62%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-  /* contorno vinho em pixel + a "altura" do letreiro */
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--ouro);
+  background: linear-gradient(#fff3c0 0 30%, #fdd46a 30% 62%, #f9a83a 62%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
   filter: drop-shadow(var(--px) 0 0 var(--contorno)) drop-shadow(calc(var(--px) * -1) 0 0 var(--contorno)) drop-shadow(0 calc(var(--px) * -1) 0 var(--contorno)) drop-shadow(0 calc(var(--px) * 2) 0 #a8323e) drop-shadow(0 var(--px) 0 var(--contorno));
 }
-.venti-titulo__a { font-size: clamp(44px, 13vw, 76px); }
-.venti-titulo__b { font-size: clamp(16px, 4.6vw, 26px); letter-spacing: 0.32em !important; margin-top: calc(var(--px) * 2); }
+
+.venti-titulo__a {
+  font-size: clamp(44px, 13vw, 76px);
+}
+
+.venti-titulo__b {
+  font-size: clamp(16px, 4.6vw, 26px);
+  letter-spacing: 0.32em !important;
+  margin-top: calc(var(--px) * 2);
+}
 
 .venti-barra {
-  --p: 0%; position: relative; width: 100%; height: calc(var(--px) * 7); background: var(--roxo); overflow: hidden;
+  --p: 0%;
+  position: relative;
+  width: 100%;
+  height: calc(var(--px) * 7);
+  background: var(--roxo);
+  overflow: hidden;
   box-shadow: 0 0 0 var(--px) var(--contorno), inset 0 var(--px) 0 #1e1630, 0 calc(var(--px) * 2) 0 var(--px) var(--contorno);
 }
+
 .venti-barra__fill {
-  position: absolute; inset: 0 auto 0 0; width: var(--p); overflow: hidden; transition: width 0.25s steps(6, end);
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--p);
+  overflow: hidden;
+  transition: width 0.25s steps(6, end);
   background: linear-gradient(#fff3c0 0 calc(var(--px) * 2), #fdd46a calc(var(--px) * 2) 60%, #f48f30 60%);
   box-shadow: inset calc(var(--px) * -1) 0 0 #d8602a;
 }
-/* o brilho que corre por dentro da barra */
-.venti-barra__fill::after { content: ""; position: absolute; top: var(--px); bottom: calc(var(--px) * 3); width: calc(var(--px) * 4); background: #fff; opacity: 0.6; animation: venti-brilho 1.6s steps(12) infinite; }
-.venti-load__status { margin: 0; font-weight: 700; letter-spacing: 0.04em; text-shadow: var(--px) var(--px) 0 var(--contorno), calc(var(--px) * -1) 0 0 var(--contorno), 0 calc(var(--px) * -1) 0 var(--contorno); }
 
-/* ---------- instalação ---------- */
-.venti-install { position: relative; z-index: 1; display: grid; justify-items: center; gap: calc(var(--px) * 3); width: min(100%, 440px); margin: auto; }
-.venti-install__palco { position: relative; display: grid; justify-items: center; }
-.venti-mascote { width: calc(56px * 3.4); height: calc(52px * 3.4); image-rendering: pixelated; image-rendering: crisp-edges; animation: venti-flutua 3.6s ease-in-out infinite; }
-.venti-balao {
-  position: relative; margin: 0 0 calc(var(--px) * 2); padding: calc(var(--px) * 2) calc(var(--px) * 4); background: var(--creme); color: var(--contorno); font-weight: 800; font-size: 14px;
-  box-shadow: 0 0 0 var(--px) var(--contorno), 0 calc(var(--px) * 2) 0 var(--px) #a8323e; animation: venti-balao 6s ease-in-out infinite;
+.venti-barra__fill::after {
+  content: "";
+  position: absolute;
+  top: var(--px);
+  bottom: calc(var(--px) * 3);
+  width: calc(var(--px) * 4);
+  background: #fff;
+  opacity: 0.6;
+  animation: venti-brilho 1.6s steps(12) infinite;
 }
-.venti-balao::after { content: ""; position: absolute; left: 50%; bottom: calc(var(--px) * -3); width: calc(var(--px) * 3); height: calc(var(--px) * 3); margin-left: calc(var(--px) * -1.5); background: var(--creme); box-shadow: var(--px) var(--px) 0 var(--contorno); }
+
+.venti-load__status {
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-shadow: var(--px) var(--px) 0 var(--contorno), calc(var(--px) * -1) 0 0 var(--contorno), 0 calc(var(--px) * -1) 0 var(--contorno);
+}
+
+/* ---------- 3. Modal / Tutorial PWA (Tema Nuvens Pixel Art + Serra Dourada) ---------- */
+#ventiInstall {
+  background: #0b5a3c;
+  font: 14px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+#ventiInstall .venti-ceu {
+  opacity: 1;
+}
+
+.venti-install {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--px) * 3);
+  width: min(100%, 500px);
+  margin: auto;
+}
+
+.venti-install__palco {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+
+.venti-mascote {
+  width: calc(56px * 2.8);
+  height: calc(52px * 2.8);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  animation: venti-flutua 3.6s ease-in-out infinite;
+}
+
+.venti-balao {
+  position: relative;
+  margin: 0 0 calc(var(--px) * 2);
+  padding: calc(var(--px) * 2) calc(var(--px) * 4);
+  border-radius: 0;
+  background: var(--creme);
+  color: var(--sd-contorno);
+  font-weight: 800;
+  font-size: 13px;
+  box-shadow: 0 0 0 var(--px) var(--sd-contorno), 0 calc(var(--px) * 2) 0 var(--px) var(--sd-laranja);
+  animation: venti-balao 6s ease-in-out infinite;
+}
+
+.venti-balao::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--px) * -3);
+  width: calc(var(--px) * 3);
+  height: calc(var(--px) * 3);
+  margin-left: calc(var(--px) * -1.5);
+  background: var(--creme);
+  box-shadow: var(--px) var(--px) 0 var(--sd-contorno);
+}
 
 .venti-painel {
-  box-sizing: border-box; width: 100%; padding: calc(var(--px) * 6);
-  background: linear-gradient(#682a52 0 var(--px), #3a1e48 var(--px));
-  box-shadow: 0 0 0 var(--px) var(--contorno), inset 0 0 0 var(--px) #74305c, 0 calc(var(--px) * 3) 0 var(--px) var(--contorno), calc(var(--px) * 3) calc(var(--px) * 6) 0 rgba(30, 22, 48, 0.45);
+  box-sizing: border-box;
+  width: 100%;
+  padding: calc(var(--px) * 5);
+  border-radius: 0;
+  background: linear-gradient(var(--sd-verde-medio) 0 calc(var(--px) * 2), var(--sd-verde-escuro) calc(var(--px) * 2));
+  box-shadow:
+    0 0 0 var(--px) var(--sd-contorno),
+    inset 0 0 0 var(--px) var(--sd-verde-claro),
+    0 calc(var(--px) * 3) 0 var(--px) var(--sd-contorno),
+    calc(var(--px) * 3) calc(var(--px) * 6) 0 rgba(43, 20, 41, 0.45);
+  color: #f3fff7;
 }
-.venti-painel h2 { margin: 0 0 8px; font-size: clamp(19px, 5vw, 24px); line-height: 1.2; color: var(--ouro); text-shadow: 0 var(--px) 0 var(--contorno); }
-.venti-painel p { margin: 0 0 12px; color: #f8d8a8; }
-.venti-passos { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; }
-.venti-passos li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; }
-.venti-passos b { color: var(--ouro); }
-.venti-passos strong { color: #fff; }
-.venti-icone { display: grid; place-items: center; width: 38px; height: 38px; background: var(--creme); color: #fe0178; box-shadow: 0 0 0 var(--px) var(--contorno), 0 var(--px) 0 var(--px) #a8323e; }
-.venti-icone svg { width: 24px; height: 24px; }
 
-/* o botão dourado do menu ("Jogar") */
+.venti-pwa-badge {
+  display: inline-block;
+  margin-bottom: 8px;
+  padding: 3px 8px;
+  border-radius: 0;
+  background: var(--sd-laranja);
+  color: #fff3c0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: 0 0 0 var(--px) var(--sd-contorno), inset 0 var(--px) 0 var(--sd-dourado);
+}
+
+.venti-painel h2 {
+  margin: 0 0 6px;
+  font-size: clamp(18px, 4.6vw, 22px);
+  line-height: 1.2;
+  color: var(--sd-dourado);
+  text-shadow: 0 var(--px) 0 var(--sd-contorno), var(--px) 0 0 var(--sd-contorno);
+}
+
+.venti-painel p {
+  margin: 0 0 10px;
+  color: #e8ffef;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.venti-pwa-benefits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.venti-pwa-benefits li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 0;
+  background: var(--sd-verde-fundo);
+  color: var(--sd-verde-claro);
+  font-size: 11.5px;
+  font-weight: 800;
+  box-shadow: 0 0 0 2px var(--sd-contorno), inset 0 2px 0 rgba(126, 224, 161, 0.28);
+}
+
+/* Abas Android / iOS em blocos pixel art */
+.venti-pwa-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+
+.venti-pwa-tab {
+  appearance: none;
+  border: 0;
+  border-radius: 0;
+  padding: 9px 10px;
+  background: var(--sd-verde-fundo);
+  color: var(--sd-verde-claro);
+  font: 800 12.5px/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: 0 0 0 var(--px) var(--sd-contorno), inset 0 var(--px) 0 rgba(126, 224, 161, 0.25);
+  transition: transform 0.07s, filter 0.12s;
+}
+
+.venti-pwa-tab[aria-selected="true"] {
+  background: linear-gradient(#f3cb55 0 calc(var(--px) * 2), var(--sd-dourado) calc(var(--px) * 2) 65%, var(--sd-laranja) 65%);
+  color: var(--sd-contorno);
+  box-shadow:
+    0 0 0 var(--px) var(--sd-contorno),
+    inset 0 var(--px) 0 var(--creme),
+    0 calc(var(--px) * 2) 0 var(--sd-contorno);
+}
+
+.venti-pwa-tab:active {
+  transform: translateY(var(--px));
+}
+
+.venti-pwa-alert {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 0;
+  background: #6c3308;
+  color: var(--creme);
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: 0 0 0 var(--px) var(--sd-contorno), inset 0 0 0 2px var(--sd-laranja);
+}
+
+.venti-pwa-alert strong {
+  color: var(--sd-dourado);
+}
+
+/* Passos do tutorial em blocos pixel art */
+.venti-passos {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+}
+
+.venti-passos li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 9px;
+  border-radius: 0;
+  background: var(--sd-verde-fundo);
+  box-shadow: 0 0 0 2px var(--sd-contorno), inset 0 2px 0 rgba(126, 224, 161, 0.2);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.venti-passos b {
+  color: var(--sd-dourado);
+}
+
+.venti-passos strong {
+  color: #ffffff;
+}
+
+.venti-icone {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 0;
+  background: var(--creme);
+  color: var(--sd-verde-escuro);
+  box-shadow: 0 0 0 var(--px) var(--sd-contorno), 0 var(--px) 0 var(--px) var(--sd-laranja);
+  flex-shrink: 0;
+}
+
+.venti-icone svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Botões pixel art Serra Dourada */
 .venti-btn {
-  --p: var(--px); position: relative; display: block; width: 100%; min-height: 48px; margin: 0; padding: 12px 16px; border: 0; border-radius: 0; cursor: pointer;
-  font: 800 15px/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--contorno); letter-spacing: 0.02em; touch-action: manipulation;
-  background: linear-gradient(#fde28a 0 calc(var(--p) * 3), #f9a83a calc(var(--p) * 3) 60%, #f48f30 60%);
-  box-shadow: inset 0 var(--p) 0 #fff3c0, inset 0 calc(var(--p) * -1) 0 #d8602a, 0 0 0 var(--p) var(--contorno), 0 calc(var(--p) * 3) 0 #a8323e, 0 calc(var(--p) * 3) 0 var(--p) var(--contorno);
+  --p: var(--px);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  margin: 0;
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  font: 800 14px/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: var(--sd-contorno);
+  letter-spacing: 0.02em;
+  touch-action: manipulation;
+  background: linear-gradient(#f3cb55 0 calc(var(--p) * 3), var(--sd-dourado) calc(var(--p) * 3) 62%, var(--sd-laranja) 62%);
+  box-shadow:
+    inset 0 var(--p) 0 var(--creme),
+    inset 0 calc(var(--p) * -1) 0 #b8520b,
+    0 0 0 var(--p) var(--sd-contorno),
+    0 calc(var(--p) * 3) 0 #8a3a05,
+    0 calc(var(--p) * 3) 0 var(--p) var(--sd-contorno);
   transition: transform 0.07s, filter 0.15s;
 }
-.venti-btn + .venti-btn { margin-top: 16px; }
-.venti-btn:hover:not(:disabled), .venti-btn:focus-visible { filter: brightness(1.12) drop-shadow(0 0 6px rgba(255, 228, 140, 0.8)); outline: none; }
-.venti-btn:active:not(:disabled) { transform: translateY(var(--p)) scale(0.98); }
-.venti-btn:disabled { opacity: 0.6; cursor: wait; }
-.venti-btn--fantasma { color: var(--creme); background: transparent; box-shadow: 0 0 0 var(--p) #a8546e; font-weight: 700; }
-.venti-btn--fantasma:focus-visible { box-shadow: 0 0 0 var(--p) var(--creme); }
 
-@keyframes venti-flutua { 0%, 100% { transform: translateY(calc(var(--px) * -2)); } 50% { transform: translateY(calc(var(--px) * 2)); } }
-@keyframes venti-brilho { from { left: -10%; } to { left: 105%; } }
-@keyframes venti-balao { 0%, 40% { transform: rotate(-2deg); } 45%, 100% { transform: rotate(2deg); } }
-
-/* paisagem baixa (celular deitado): bonequinho à esquerda, painel à direita */
-@media (max-height: 520px) and (orientation: landscape) {
-  .venti-overlay { --px: 2px; }
-  .venti-install { grid-template-columns: auto 1fr; align-items: center; width: min(100%, 720px); gap: 20px; }
-  .venti-mascote { width: calc(56px * 2.2); height: calc(52px * 2.2); }
-  .venti-painel { padding: 14px 18px; }
-  .venti-painel p { margin-bottom: 8px; }
-  .venti-passos { gap: 6px; margin-bottom: 10px; }
-  .venti-btn + .venti-btn { margin-top: 12px; }
-  .venti-load { margin-top: 0; }
+.venti-btn + .venti-btn {
+  margin-top: 14px;
 }
-@media (max-width: 360px) { .venti-overlay { --px: 2px; } .venti-painel { padding: 14px; } }
+
+.venti-btn:hover:not(:disabled),
+.venti-btn:focus-visible {
+  filter: brightness(1.08) drop-shadow(0 0 6px rgba(226, 178, 58, 0.75));
+  outline: none;
+}
+
+.venti-btn:active:not(:disabled) {
+  transform: translateY(var(--p)) scale(0.99);
+}
+
+.venti-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.venti-btn--fantasma {
+  color: var(--creme);
+  background: var(--sd-verde-fundo);
+  box-shadow: 0 0 0 var(--p) var(--sd-contorno), inset 0 0 0 2px var(--sd-verde-claro);
+  font-weight: 700;
+}
+
+.venti-btn--fantasma:focus-visible {
+  box-shadow: 0 0 0 var(--p) var(--sd-dourado);
+}
+
+/* ---------- 4. Overlay Bloqueante de Rotação (Full Horizontal + Tema Nuvens Pixel Art) ---------- */
+.venti-rotate-overlay[hidden] {
+  display: none !important;
+}
+
+.venti-rotate-overlay {
+  --px: 3px;
+  position: fixed;
+  inset: 0;
+  z-index: 99990; /* Abaixo de #ventiInstall (100000): modal PWA fica por cima */
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  background: #0b5a3c;
+  color: #fff3c0;
+  font: 14px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  text-align: center;
+  touch-action: none;
+}
+
+.venti-rotate-ceu {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  z-index: 0;
+}
+
+.venti-rotate-card {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 360px);
+  padding: 22px 20px;
+  border-radius: 0;
+  background: linear-gradient(#0f7a50 0 6px, #0b5a3c 6px);
+  color: #f3fff7;
+  box-shadow:
+    0 0 0 3px #2B1429,
+    inset 0 0 0 3px #7ee0a1,
+    0 9px 0 3px #2B1429,
+    9px 18px 0 rgba(43, 20, 41, 0.45);
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+
+.venti-rotate-brand {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 0;
+  background: #ec7a1c;
+  color: #fff3c0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: 0 0 0 3px #2B1429, inset 0 3px 0 #e2b23a;
+}
+
+.venti-rotate-icon-wrap {
+  width: 84px;
+  height: 84px;
+  display: grid;
+  place-items: center;
+  border-radius: 0;
+  background: #063423;
+  box-shadow: 0 0 0 3px #2B1429, inset 0 0 0 3px #7ee0a1, 0 6px 0 #2B1429;
+}
+
+.venti-rotate-phone {
+  width: 54px;
+  height: 54px;
+  image-rendering: pixelated;
+  animation: venti-girar-celular 2.2s steps(6, end) infinite;
+  transform-origin: center;
+}
+
+.venti-rotate-card h2 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.2;
+  color: #e2b23a;
+  text-shadow: 0 3px 0 #2B1429, 3px 0 0 #2B1429;
+}
+
+.venti-rotate-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #e8ffef;
+}
+
+.venti-rotate-btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(#f3cb55 0 9px, #e2b23a 9px 62%, #ec7a1c 62%);
+  color: #2B1429;
+  font: 800 13.5px/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  cursor: pointer;
+  box-shadow:
+    inset 0 3px 0 #fff3c0,
+    inset 0 -3px 0 #b8520b,
+    0 0 0 3px #2B1429,
+    0 9px 0 #8a3a05,
+    0 9px 0 3px #2B1429;
+  touch-action: manipulation;
+  transition: transform 0.07s, filter 0.15s;
+}
+
+.venti-rotate-btn:active {
+  transform: translateY(3px);
+}
+
+/* ---------- Animações ---------- */
+@keyframes venti-flutua {
+  0%, 100% { transform: translateY(calc(var(--px) * -2)); }
+  50% { transform: translateY(calc(var(--px) * 2)); }
+}
+
+@keyframes venti-brilho {
+  from { left: -10%; }
+  to { left: 105%; }
+}
+
+@keyframes venti-balao {
+  0%, 40% { transform: rotate(-2deg); }
+  45%, 100% { transform: rotate(2deg); }
+}
+
+@keyframes venti-girar-celular {
+  0%, 20% { transform: rotate(0deg); }
+  50%, 75% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+/* ---------- Responsivo em paisagem baixa (celular deitado) ---------- */
+@media (max-height: 520px) and (orientation: landscape) {
+  .venti-overlay {
+    --px: 2px;
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  .venti-install {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    width: min(100%, 760px);
+    gap: 14px;
+  }
+  .venti-mascote {
+    width: calc(56px * 2.0);
+    height: calc(52px * 2.0);
+  }
+  .venti-painel {
+    padding: 12px 14px;
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+  .venti-painel h2 {
+    font-size: 17px;
+  }
+  .venti-painel p {
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+  .venti-pwa-benefits {
+    margin-bottom: 8px;
+  }
+  .venti-pwa-tabs {
+    margin-bottom: 8px;
+  }
+  .venti-passos {
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .venti-passos li {
+    padding: 5px 7px;
+    font-size: 11.5px;
+  }
+  .venti-icone {
+    width: 28px;
+    height: 28px;
+  }
+  .venti-btn {
+    min-height: 38px;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .venti-btn + .venti-btn {
+    margin-top: 10px;
+  }
+  .venti-load {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .venti-overlay {
+    --px: 2px;
+  }
+  .venti-painel {
+    padding: 12px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .venti-titulo, .venti-mascote, .venti-balao, .venti-barra__fill::after { animation: none; }
+  .venti-titulo,
+  .venti-mascote,
+  .venti-balao,
+  .venti-barra__fill::after,
+  .venti-rotate-phone {
+    animation: none;
+  }
 }

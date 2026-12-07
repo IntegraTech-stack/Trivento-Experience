@@ -371,15 +371,18 @@
   /* ------------------------------------------------------------------ */
   /* A linha do tempo                                                    */
   /* ------------------------------------------------------------------ */
-  // plano 1 (táxi): 0 → CORTE; plano 2 (decolagem): CORTE → FIM
-  const TL = { corte: 7.6, segura: 1.0, acel: 42, solta: 4.6, para: 0.7, sai: 3.2, fim: 0 };
+  // plano 1 (táxi): 0 → CORTE; plano 2 (decolagem): CORTE → FIM. (Encurtada para ~metade, era 16,4 s: o táxi
+  // um pouco mais rápido e o plano 2 já começa com o avião rodando na cabeceira, sem a espera parado; a corrida
+  // na pista continua com o mesmo comprimento.)
+  //   v0: a velocidade com que ele já entra na pista (px/s); acel: a aceleração; solta: quando sai do chão
+  const TL = { corte: 3.4, segura: 0, v0: 95, acel: 55, solta: 2.6, para: 0.6, sai: 2.1, fim: 0 };
   TL.fim = TL.corte + TL.segura + TL.solta + TL.sai;
   const AVY = (yc) => yc - 496;           // o deslocamento em y do avião para o eixo dele cair em yc
-  const TAXI_DX = (t) => 520 + 34 * t;    // plano 1: o avião anda devagar pela taxiway
+  const TAXI_DX = (t) => 520 + 60 * t;    // plano 1: o avião taxia pela taxiway
   function plano2(t) {
-    // t: segundos desde o começo do plano 2. Segura, acelera e, a partir de "solta", sobe.
-    const u = Math.max(0, t - TL.segura), s = 0.5 * TL.acel * u * u;
-    const v = Math.max(0, u - TL.solta), z = 0.5 * 170 * v * v + 46 * v; // sobe cada vez mais íngreme
+    // t: segundos desde o começo do plano 2. Já rodando, acelera e, a partir de "solta", sobe.
+    const u = Math.max(0, t - TL.segura), s = TL.v0 * u + 0.5 * TL.acel * u * u;
+    const v = Math.max(0, u - TL.solta), z = 0.5 * 240 * v * v + 70 * v; // sobe cada vez mais íngreme
     return { dx: 384 + s, z };
   }
   function cameraEm(sc, x, y, z) {

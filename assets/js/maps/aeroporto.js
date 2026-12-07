@@ -657,7 +657,7 @@
   add({ id: 'PAREDE-N', kind: 'ap', tx: 0, ty: 1, tw: 29, th: 1, isoRect: [8, 24, VX, 32], isoH: HP + 10, host: semSombra, drawIso: blit('paredeN') });
   add({ id: 'PAREDE-O', kind: 'ap', tx: 0, ty: 2, tw: 1, th: 16, isoRect: [8, 32, 16, VY], isoH: HP + 10, host: semSombra, drawIso: blit('paredeO') });
   add({ id: 'PAINEL', kind: 'ap', tx: 2, ty: 2, tw: 9, th: 1, isoRect: [SALAO.x0 * T + 16, 32, SALAO.x0 * T + 16 + PW + 4, 33], isoH: HP, host: semSombra, drawIso: desenhaPainel });
-  add({ id: 'VIDRO-S', kind: 'ap', tx: 1, ty: 18, tw: 28, th: 1, isoRect: [16, VY - 2, VX, VY + 2], isoH: HV + 6, host: semSombra, drawIso: blit('vidroS') });
+  add({ id: 'VIDRO-S', kind: 'ap', tx: 1, ty: 18, tw: 47, th: 1, isoRect: [16, VY - 2, VX2, VY + 2], isoH: HV + 6, host: semSombra, drawIso: blit('vidroS') });
   add({ id: 'VIDRO-L', kind: 'ap', tx: 29, ty: 2, tw: 1, th: 16, isoRect: [VX - 2, 32, VX + 2, VY], isoH: HV + 6, host: semSombra, drawIso: blit('vidroL') });
   add({ id: 'PORTAO', kind: 'ap', x0: PORTA_X.portao, tx: PORTAO.x0, ty: 18, tw: 2, th: 1, isoRect: [PORTA_X.portao, VY - 2, PORTA_X.portao + 32, VY + 2], isoH: HV + 10, host: semSombra, open: 0, drawIso: desenhaPorta });
 
@@ -694,7 +694,7 @@
   CADEIRAS.forEach(([tx, ty, n], i) => add({ id: 'CAD-' + i, kind: 'ap', tx, ty, tw: n, th: 1, solid: true, isoH: 30, drawIso: blit('cad' + i) }));
   add({ id: 'PILAR-0', kind: 'ap', tx: 10, ty: 8, solid: true, isoH: HP + 6, drawIso: blit('pilar0') });
   add({ id: 'PILAR-1', kind: 'ap', tx: 21, ty: 8, solid: true, isoH: HP + 6, drawIso: blit('pilar1') });
-  const PLANTAS = [[2, 3], [27, 3], [2, 17], [27, 16]];
+  const PLANTAS = [[2, 3], [27, 3], [2, 16], [27, 16]];
   PLANTAS.forEach(([tx, ty], i) => add({ id: 'PLANTA-' + i, kind: 'ap', tx, ty, solid: true, isoH: 60, drawIso: blit('planta' + i) }));
   add({ id: 'LIXO-0', kind: 'ap', tx: 9, ty: 14, solid: true, isoH: 20, drawIso: blit('lixo0') });
   add({ id: 'LIXO-1', kind: 'ap', tx: 18, ty: 11, solid: true, isoH: 20, drawIso: blit('lixo1') });
@@ -713,14 +713,17 @@
   const BARISTA = { skin: '#c98e66', hair: '#1a1210', hairStyle: 'bun', shirt: '#6e4628', pants: '#2a2f38', shoes: '#16181d' };
   const CHAPEIRO = { skin: '#e0ac7e', hair: '#3a2a1c', hairStyle: 'cap', cap: '#c8262e', shirt: '#ffffff', pants: '#2a2f38', shoes: '#16181d' };
   const NO_CAFE = [
-    { look: { skin: '#6b4430', hair: '#0f0b0a', hairStyle: 'afro', shirt: '#f2c14e', pants: '#2a2f38', shoes: '#eceff3' }, mesa: 0, face: 'L' },
-    { look: { skin: '#f0c49a', hair: '#8a5a2a', hairStyle: 'long', shirt: '#4a7ac8', pants: '#232a36', shoes: '#16181d' }, mesa: 2, face: 'O' },
-    { look: { skin: '#a86f4c', hair: '#1a1210', hairStyle: 'short', shirt: '#e86a5a', pants: '#3b4250', shoes: '#16181d' }, mesa: 2, face: 'L' },
-    { look: { skin: '#e8b48a', hair: '#c98a3c', hairStyle: 'ponytail', shirt: '#7ee0a1', pants: '#2a3140', shoes: '#eceff3' }, mesa: 5, face: 'O' },
+    { look: { skin: '#6b4430', hair: '#0f0b0a', hairStyle: 'afro', shirt: '#f2c14e', pants: '#2a2f38', shoes: '#eceff3' }, mesa: 0, face: 'L', faz: 'cafe' },
+    { look: { skin: '#f0c49a', hair: '#8a5a2a', hairStyle: 'long', shirt: '#4a7ac8', pants: '#232a36', shoes: '#16181d' }, mesa: 2, face: 'O', faz: 'conversa', lado: 0, par: 2.2 },
+    { look: { skin: '#a86f4c', hair: '#1a1210', hairStyle: 'short', shirt: '#e86a5a', pants: '#3b4250', shoes: '#16181d' }, mesa: 2, face: 'L', faz: 'conversa', lado: 1, par: 2.2 },
+    { look: { skin: '#e8b48a', hair: '#c98a3c', hairStyle: 'ponytail', shirt: '#7ee0a1', pants: '#2a3140', shoes: '#eceff3' }, mesa: 5, face: 'O', faz: 'celular' },
   ];
+  // (k = a almofada: SOFAS[s] + 10 + 14·k; o casal do sofá amarelo conversa, um pouco afastado para as cabeças não se sobreporem)
   const NO_SOFA = [
-    { look: { skin: '#d9a37a', hair: '#5a3a24', hairStyle: 'curly', shirt: '#c4b5fd', pants: '#232a36', shoes: '#16181d' }, x: 517, y: 242 },
-    { look: { skin: '#8d5a3b', hair: '#0f0b0a', hairStyle: 'buzz', shirt: '#2f6a4a', pants: '#2a3140', shoes: '#eceff3' }, x: 699, y: 242 },
+    { look: { skin: '#d9a37a', hair: '#5a3a24', hairStyle: 'curly', shirt: '#c4b5fd', pants: '#232a36', shoes: '#16181d' }, sofa: 0, k: 0, faz: 'olha' },
+    { look: { skin: '#f0c49a', hair: '#2a1c16', hairStyle: 'bob', shirt: '#e86a5a', pants: '#2a3140', shoes: '#eceff3' }, sofa: 1, k: 0.4, faz: 'conversa', lado: 0, par: 1.3 },
+    { look: { skin: '#a86f4c', hair: '#1a1210', hairStyle: 'short', shirt: '#f2c14e', pants: '#232a36', shoes: '#16181d' }, sofa: 1, k: 1.9, faz: 'conversa', lado: 1, par: 1.3 },
+    { look: { skin: '#8d5a3b', hair: '#0f0b0a', hairStyle: 'buzz', shirt: '#2f6a4a', pants: '#2a3140', shoes: '#eceff3' }, sofa: 2, k: 2, faz: 'celular' },
   ];
   // quem passa de um lado para o outro (sempre o mesmo caminho)
   const PASSANTES = [
@@ -728,11 +731,18 @@
     { look: { skin: '#8d5a3b', hair: '#0f0b0a', hairStyle: 'buzz', shirt: '#2f6a4a', pants: '#3b4250', shoes: '#16181d' }, eixo: 'y', x: 26.4, a: 5, b: 12.5, v: -14, y: 9, mala: '#2a2f38' },
     { look: { skin: '#f2c8a0', hair: '#6b4a2a', hairStyle: 'long', shirt: '#c4b5fd', pants: '#2a3140', shoes: '#eceff3' }, eixo: 'x', y: 16.7, a: 3.5, b: 19.5, v: 15, x: 14, mala: '#f2c14e' },
   ];
+  // quem espera sentado nas longarinas (CADEIRAS): cad = a fileira, k = o assento (0 = o da ponta oeste).
+  // faz: 'olha' (olha em volta), 'celular' (mexe no celular), 'cochila' (cochila e acorda), 'conversa' (em dupla)
   const SENTADOS = [
-    { look: { skin: '#f2c8a0', hair: '#c98a3c', hairStyle: 'bob', shirt: '#7ee0a1', pants: '#2a3140', shoes: '#eceff3' }, x: 5 * T + 8, y: 11 * T + 12 },
-    { look: { skin: '#8d5a3b', hair: '#0f0b0a', hairStyle: 'afro', shirt: '#ff7a17', pants: '#232a36', shoes: '#16181d' }, x: 14 * T + 8, y: 14 * T + 12 },
-    { look: { skin: '#c98e66', hair: '#2a1c16', hairStyle: 'short', shirt: '#a0c3ec', pants: '#3b4250', shoes: '#16181d' }, x: 20 * T + 8, y: 12 * T + 12 },
+    { look: { skin: '#f2c8a0', hair: '#c98a3c', hairStyle: 'bob', shirt: '#7ee0a1', pants: '#2a3140', shoes: '#eceff3' }, cad: 0, k: 2, faz: 'celular' },
+    { look: { skin: '#8d5a3b', hair: '#0f0b0a', hairStyle: 'afro', shirt: '#ff7a17', pants: '#232a36', shoes: '#16181d' }, cad: 3, k: 2, faz: 'cochila' },
+    { look: { skin: '#c98e66', hair: '#2a1c16', hairStyle: 'short', shirt: '#a0c3ec', pants: '#3b4250', shoes: '#16181d' }, cad: 4, k: 1, faz: 'conversa', lado: 0, par: 0.4 },
+    { look: { skin: '#e8b48a', hair: '#6b4a2a', hairStyle: 'long', shirt: '#2f9e8f', pants: '#232a36', shoes: '#16181d' }, cad: 4, k: 2, faz: 'conversa', lado: 1, par: 0.4 },
+    { look: { skin: '#6b4430', hair: '#0f0b0a', hairStyle: 'buzz', shirt: '#c8262e', pants: '#2a2f38', shoes: '#eceff3' }, cad: 1, k: 4, faz: 'olha' },
+    { look: { skin: '#f0c49a', hair: '#3a2a1c', hairStyle: 'ponytail', shirt: '#4a7ac8', pants: '#2a3140', shoes: '#16181d' }, cad: 2, k: 1, faz: 'celular' },
   ];
+  // o meio do assento k de uma fileira de CADEIRAS (o assento vai de y0 + 6 a y0 + 14; o encosto fica ao norte)
+  const assento = (c, k) => { const [tx, ty] = CADEIRAS[c]; return [(tx + k) * T + 8, ty * T + 9]; };
   // os passageiros da fila (um visual para cada um, em rodízio)
   const VISUAIS = [
     { skin: '#e0ac7e', hair: '#2a1c16', hairStyle: 'curly', shirt: '#f2c14e', pants: '#1f2430', shoes: '#c8262e' },
@@ -744,6 +754,11 @@
     { skin: '#f0c49a', hair: '#c98a3c', hairStyle: 'ponytail', shirt: '#a0c3ec', pants: '#2a2f38', shoes: '#c8262e' },
     { skin: '#8d5a3b', hair: '#1a1210', hairStyle: 'short', shirt: '#ff7a17', pants: '#3b4250', shoes: '#16181d' },
   ];
+  // quem espera no balcão do café e da lanchonete (visuais próprios: não repetem os da fila)
+  const CLIENTES = [
+    { skin: '#e8b48a', hair: '#1a1210', hairStyle: 'long', shirt: '#ff7ab8', pants: '#2a3140', shoes: '#eceff3' },
+    { skin: '#a86f4c', hair: '#3a2a1c', hairStyle: 'cap', cap: '#2a5a9a', shirt: '#eceff3', pants: '#3b4250', shoes: '#16181d' },
+  ];
   const CORES_MALA = ['#e86a5a', '#2f6a4a', '#4a7ac8', '#f2c14e', '#2a2f38', '#c4b5fd', '#ff7a17', '#7d8590'];
   const ATRASADO = { skin: '#c98e66', hair: '#1a1210', hairStyle: 'short', shirt: '#2a5a9a', pants: '#1f2430', shoes: '#eceff3' };
   const LIMPEZA = { skin: '#a86f4c', hair: '#1a1210', hairStyle: 'cap', cap: '#3a6a8a', shirt: '#5d8aa8', pants: '#2f4f7e', shoes: '#16181d' };
@@ -753,7 +768,12 @@
   // os lugares (px do chão). O guichê do meio (x 248) é o do jogador.
   const GUICHES = [{ x: 200, y: 78 }, { x: 296, y: 78 }];
   const FILA_POS = [[324, 90], [342, 90], [360, 90], [378, 90]];                         // a fila, à direita da fita
-  const ESPERA = [[372, 238], [392, 228], [412, 240], [432, 230], [356, 226], [420, 216]]; // perto do Portão 1
+  // a fila do Portão 1: em linha reta, de frente para a porta de vidro (x = o meio da porta), um atrás do outro.
+  // Quem chega entra pelo topo da fila (FILA_TOPO), sem cortar ninguém; quando o da frente embarca, a fila anda.
+  const PORTAO_FX = PORTAO.x0 * T + 16;
+  const ESPERA = [258, 239, 220, 201, 182].map((y) => [PORTAO_FX, y]); // (19 px: um passo, com a mala atrás, sem encostar no da frente)
+  const FILA_TOPO = [PORTAO_FX, 166];
+  const naEspera = (i) => ESPERA[Math.min(i, ESPERA.length - 1)];
   const DENTRO_Y = VY - 18, FORA_Y = VY + 16;                                              // um passo para dentro e para fora
 
   // a mala de rodinhas (um sprite em volta da origem; a mala anda junto com o dono)
@@ -840,11 +860,12 @@
     return null;
   }
   // alguém do saguão que anda por uma lista de pontos (px do chão), com a mala de rodinhas atrás
-  const V = { gente: [], fila: [], guiche: [null, null], espera: [], embarcando: false, tEmb: 0, tNovo: 0, nVis: 0, atrasado: null, limpeza: null, mae: null, passantes: [] };
+  const V = { gente: [], fila: [], guiche: [null, null], espera: [], embarcando: false, tEmb: 0, tNovo: 0, nVis: 0, atrasado: null, limpeza: null, mae: null, passantes: [], vivos: [] };
   function pessoa(sc, look, x, y, dir, corMala) {
     const a = new DL.Actor(look, x, y, dir);
     sc.drawables.push(a);
-    const p = { a, rota: [], v: 22, fim: null, mala: null, ux: 1, uy: 0, some: false };
+    // olha: parado (na fila, no guichê, no portão), de vez em quando vira a cabeça para os lados e volta
+    const p = { a, rota: [], v: 22, fim: null, mala: null, ux: 1, uy: 0, some: false, olha: true, dir0: dir, prox: 2 + Math.random() * 5, ev: 0 };
     if (corMala) { p.mala = itemMala(a, corMala, 9, 1); sc.drawables.push(p.mala); }
     V.gente.push(p);
     return p;
@@ -863,9 +884,16 @@
       if (d > 0.01) { p.ux = dx / d; p.uy = dy / d; a.dir = DL.dirOf(dx, dy); }
       if (d <= s) {
         a.x = q.x; a.y = q.y; a.dist += d; p.rota.shift();
-        if (!p.rota.length) { a.moving = false; const f = p.fim; p.fim = null; if (f) f(p); }
+        if (!p.rota.length) { a.moving = false; const f = p.fim; p.fim = null; if (f) f(p); p.dir0 = a.dir; p.ev = 0; p.prox = 2 + Math.random() * 4; }
       } else { a.x += p.ux * s; a.y += p.uy * s; a.dist += s; a.moving = true; }
-    } else a.moving = false;
+    } else {
+      a.moving = false;
+      // parado: olha para um lado, depois volta para onde estava virado
+      if (p.olha && !p.corre) {
+        if (p.ev > 0) { p.ev -= dt; if (p.ev <= 0) a.dir = p.dir0; }
+        else if ((p.prox -= dt) <= 0) { const op = OLHA[p.dir0] || OLHA.down; a.dir = op[(Math.random() * op.length) | 0]; p.ev = 0.9 + Math.random() * 1.3; p.prox = 3 + Math.random() * 6; }
+      }
+    }
     a.tick(dt);
     // correndo: o corpo sobe e desce
     a.z = p.corre && a.moving ? Math.abs(Math.sin(a.dist * 0.42)) * 1.5 : 0;
@@ -889,7 +917,9 @@
   const DA_ENTRADA = [[NA_ENTRADA.x + 16, NA_ENTRADA.y], [NA_ENTRADA.x - 24, NA_ENTRADA.y], [VX + 6, NA_ENTRADA.y], [440, 152], [400, 152], [400, 90]];
   const CALC_X = (CALCADA.x0 + 1) * T + 4, CALC_Y = [CALCADA.y0 * T + 8, CALCADA.y1 * T - 10]; // as pontas da calçada
   // do guichê até o Portão 1 (dá a volta na fita, pelo lado mais perto)
-  const caminhoPortao = (gx, alvo) => { const lado = gx < 250 ? 168 : 316; return [[gx, 84], [lado, 84], [lado, 124], [384, 124], [384, 200], alvo]; };
+  // (desce pelo corredor a oeste da fila do portão e entra nela pelo topo, sem passar por quem já está na fila)
+  const caminhoPortao = (gx, alvo) => { const lado = gx < 250 ? 168 : 316; return [[gx, 84], [lado, 84], [lado, 124], [384, 124], [384, FILA_TOPO[1]], FILA_TOPO, alvo]; };
+  const OLHA = { down: ['left', 'right'], up: ['left', 'right'], left: ['up', 'down'], right: ['up', 'down'] };
 
   function chegaGente(sc, x, y) {
     // chega pela calçada , entra pela porta automática e vai para o fim da fila
@@ -911,39 +941,119 @@
     vai(p, [[p.a.x, 86], [g.x, 86], [g.x, g.y]], 22, (q) => { q.a.dir = 'up'; q.mala.ox = 9; q.mala.oy = 1; V.guiche[k].pronto = true; });
   }
   function terminaGuiche(k) {
-    const gq = V.guiche[k], livre = ESPERA.findIndex((e, i) => !V.espera.some((q) => q.vaga === i));
-    if (livre < 0) { gq.t = 3; return; } // o portão está cheio: espera mais um pouco no guichê
+    const gq = V.guiche[k];
+    if (V.espera.length >= ESPERA.length - 1) { gq.t = 3; return; } // a fila do portão está cheia: espera mais um pouco no guichê (fica uma vaga para o atrasado)
     const p = gq.p;
     V.guiche[k] = null;
-    p.vaga = livre;
+    p.a.pose = null; p.olha = true;
     V.espera.push(p);
-    vai(p, caminhoPortao(GUICHES[k].x, ESPERA[livre]), 22, (q) => { q.a.dir = 'down'; });
+    vai(p, caminhoPortao(GUICHES[k].x, naEspera(V.espera.length - 1)), 22, (q) => { q.a.dir = 'down'; });
   }
-  // o embarque (depois do aviso): um por vez, quem espera passa pela porta do Portão 1 e some
+  // a fila do portão anda: cada um vai para a vaga da sua posição (quem ainda está chegando só troca o destino)
+  function andaEspera() { V.espera.forEach((q, i) => { if (!q.embarca) destino(q, naEspera(i)); }); }
+  // o embarque (depois do aviso): um por vez, o primeiro da fila passa pela porta do Portão 1 e some; a fila anda
   function embarcaUm(sc) {
-    const p = V.espera.find((q) => !q.rota.length && !q.embarca);
-    if (!p) return;
+    const p = V.espera[0];
+    if (!p || p.rota.length || p.embarca) return;
     p.embarca = true;
-    vai(p, [[PORTA_EM.portao, DENTRO_Y], [PORTA_EM.portao, FORA_Y]], 22, (q) => { V.espera.splice(V.espera.indexOf(q), 1); tira(sc, q); });
+    V.espera.shift();
+    andaEspera();
+    vai(p, [[PORTA_EM.portao, DENTRO_Y], [PORTA_EM.portao, FORA_Y]], 22, (q) => tira(sc, q));
   }
   function correAtrasado(sc) {
     // entra correndo com a mala pulando e vai direto ao portão (e embarca, se o embarque já começou)
     const p = pessoa(sc, ATRASADO, CALC_X, CALC_Y[1], 'up', '#e86a5a');
     p.corre = true;
     V.atrasado = p;
-    const fim = V.embarcando ? [[PORTA_EM.portao, DENTRO_Y], [PORTA_EM.portao, FORA_Y]] : [[396, 252]];
-    vai(p, [[NA_ENTRADA.x + 16, NA_ENTRADA.y + 4], [NA_ENTRADA.x - 24, NA_ENTRADA.y + 4], [VX + 6, 170], [440, 172], [372, 250]].concat(fim), 66, (q) => {
-      if (q.a.y >= FORA_Y - 1) tira(sc, q);
-      else { q.corre = false; q.a.dir = 'down'; q.vaga = -1; V.espera.unshift(q); } // espera no portão, ofegante, e é o primeiro a embarcar
-    });
+    const caminho = [[NA_ENTRADA.x + 16, NA_ENTRADA.y + 4], [NA_ENTRADA.x - 24, NA_ENTRADA.y + 4], [VX + 6, 170], [440, 172]];
+    if (V.embarcando) {
+      // o embarque já começou: passa correndo pelo lado leste da fila e entra direto pela porta
+      p.embarca = true;
+      vai(p, caminho.concat([[426, 176], [426, DENTRO_Y - 6], [PORTA_EM.portao, DENTRO_Y], [PORTA_EM.portao, FORA_Y]]), 66, (q) => tira(sc, q));
+    } else {
+      // ainda dá tempo: entra no fim da fila do portão, ofegante
+      V.espera.push(p);
+      vai(p, caminho.concat([FILA_TOPO, naEspera(V.espera.length - 1)]), 66, (q) => { q.corre = false; q.a.dir = 'down'; });
+    }
+  }
+
+  /* ---- micro-animações de quem fica parado (sentado ou atrás do balcão) ---- */
+  // faz: 'olha' · 'celular' · 'cochila' · 'conversa' (par = o relógio da dupla, lado = 0 / 1) · 'cafe' (gole) · 'trabalha'
+  function vivo(a, faz, o) {
+    a.vivo = Object.assign({ faz, sit: !!a.pose, dir0: a.dir, z0: a.z, prox: 1.5 + Math.random() * 5, ev: 0, fase: Math.random() * 10 }, o || {});
+    V.vivos.push(a);
+    return a;
+  }
+  function vivoPasso(a, dt, t) {
+    const v = a.vivo, P = v.sit ? { T: 'sitT', R: 'sitR', L: 'sitL', A: 'sitA', B: 'sitB' } : { T: 'talk', R: null, L: null, A: null, B: null };
+    a.tick(dt);
+    const c = (t + v.fase) % 1e4;
+    switch (v.faz) {
+      case 'cochila': {
+        // olhos fechados e a cabeça caindo devagar; de vez em quando acorda num susto, olha em volta e volta a cochilar
+        const k = c % 15;
+        if (k < 1.6) { a.blinkT = 0; a.pose = k < 0.8 ? P.L : P.R; a.z = v.z0; }
+        else { a.blinkT = 1; a.pose = P.R; a.z = v.z0 - (k % 5 > 3.8 ? 1 : 0); }
+        return;
+      }
+      case 'conversa': {
+        // a dupla fala em turnos (a boca abre e fecha); quem escuta às vezes desvia o olhar
+        const fala = Math.floor((t + v.par) / 3.1) % 2 === v.lado;
+        if (fala) a.pose = Math.floor(t * 5 + v.lado) % 2 ? P.T : P.R;
+        else a.pose = c % 7 < 1.1 ? P.L : P.R;
+        return;
+      }
+      case 'celular': {
+        // digita no celular (os polegares), para, olha em volta e volta
+        const k = c % 9;
+        a.pose = k < 6.2 ? (Math.floor(t * 3.2 + v.fase) % 2 ? P.A : P.B) : k < 7.4 ? P.L : P.R;
+        return;
+      }
+      case 'cafe': {
+        // leva a xícara à boca a cada tanto
+        const k = c % 7;
+        a.pose = k < 0.9 ? P.A : k > 4 && k < 5.2 ? P.L : P.R;
+        return;
+      }
+      case 'trabalha': {
+        // anda devagar atrás do balcão, para, mexe nas coisas (perfil, braço estendido) e anda de novo
+        if (v.ev > 0) {
+          v.ev -= dt; a.moving = false; a.dir = v.olhar;
+          a.pose = v.olhar !== 'down' && Math.floor(t * 1.7 + v.fase) % 2 ? 'reach' : null;
+          if (v.ev <= 0) { v.alvo = lerp(v.xa, v.xb, Math.random()); a.pose = null; }
+          return;
+        }
+        if (v.alvo == null) v.alvo = a.x;
+        const dx = v.alvo - a.x, s = 13 * dt;
+        if (Math.abs(dx) <= s) { a.x = v.alvo; a.moving = false; v.ev = 2 + Math.random() * 3; v.olhar = ['up', 'left', 'right', 'down'][(Math.random() * 4) | 0]; }
+        else { a.x += Math.sign(dx) * s; a.dist += s; a.moving = true; a.dir = dx < 0 ? 'left' : 'right'; a.pose = null; }
+        return;
+      }
+      default: {
+        // 'olha': sentado, desvia o olhar; em pé, vira para um lado e volta
+        if (v.ev > 0) { v.ev -= dt; if (v.ev <= 0) { a.dir = v.dir0; a.pose = P.R; } }
+        else if ((v.prox -= dt) <= 0) {
+          v.prox = 3 + Math.random() * 6; v.ev = 1 + Math.random() * 1.4;
+          if (v.sit) a.pose = P.L; else { const op = OLHA[v.dir0] || OLHA.down; a.dir = op[(Math.random() * op.length) | 0]; }
+        }
+      }
+    }
+  }
+  // sentado parado (pose 'sitR'), na altura do assento
+  function sentado(sc, look, x, y, dir, z) {
+    const a = new DL.Actor(look, x, y, dir);
+    a.pose = 'sitR'; a.z = z;
+    sc.drawables.push(a);
+    return a;
   }
 
   function vidaInicia(game) {
     const sc = game.scene;
-    Object.assign(V, { gente: [], fila: [], guiche: [null, null], espera: [], embarcando: false, tEmb: 0, tNovo: 4, nVis: 0, atrasado: null, tAtrasado: 45, limpeza: null, mae: null, passantes: [] });
-    // atendentes e quem está sentado (parados)
-    for (const x of [200, 248, 296]) sc.drawables.push(new DL.Actor(ATENDENTE, x, 44, 'down'));
-    for (const p of SENTADOS) { const a = new DL.Actor(p.look, p.x, p.y, 'down'); const f = DL.charFrame(p.look, 'down', 'sitR', false); a.frame = () => f; sc.drawables.push(a); }
+    Object.assign(V, { gente: [], fila: [], guiche: [null, null], espera: [], embarcando: false, tEmb: 0, tNovo: 4, nVis: 0, atrasado: null, tAtrasado: 45, limpeza: null, mae: null, passantes: [], vivos: [] });
+    // as atendentes (piscam, olham em volta e falam com quem está no guichê delas)
+    V.atendentes = [200, 248, 296].map((x) => { const a = new DL.Actor(ATENDENTE, x, 44, 'down'); sc.drawables.push(a); return vivo(a, 'olha'); });
+    // quem espera sentado nas longarinas: no meio do assento, na altura dele (z), virado para a frente da cadeira
+    for (const p of SENTADOS) { const [x, y] = assento(p.cad, p.k); vivo(sentado(sc, p.look, x, y, 'down', 7), p.faz, { lado: p.lado, par: p.par }); }
     // quem passa de um lado para o outro
     for (const q of PASSANTES) {
       const a = new DL.Actor(q.look, q.x * T, q.y * T, 'down');
@@ -952,24 +1062,25 @@
       V.passantes.push({ a, q, v: q.v, m });
     }
     // a sala de lazer: a barista e o chapeiro atrás dos balcões, quem toma café nas mesinhas, quem olha os aviões do sofá
-    V.barista = new DL.Actor(BARISTA, 552, 50, 'down'); sc.drawables.push(V.barista);
-    V.chapeiro = new DL.Actor(CHAPEIRO, 668, 50, 'down'); sc.drawables.push(V.chapeiro);
+    V.barista = new DL.Actor(BARISTA, 552, 50, 'down'); sc.drawables.push(V.barista); vivo(V.barista, 'trabalha', { xa: 516, xb: 588 });
+    V.chapeiro = new DL.Actor(CHAPEIRO, 668, 50, 'down'); sc.drawables.push(V.chapeiro); vivo(V.chapeiro, 'trabalha', { xa: 656, xb: 736 });
     V.cafeMesas = [];
     for (const p of NO_CAFE) {
       const [tx, ty] = MESAS[p.mesa], x = (tx + (p.face === 'L' ? -1 : 1)) * T + 8, y = ty * T + 8, dir = p.face === 'L' ? 'right' : 'left';
-      const a = new DL.Actor(p.look, x, y, dir), f = DL.charFrame(p.look, dir, 'sitR', false);
-      a.frame = () => f; a.z = 6; sc.drawables.push(a);
+      // (mesma altura do jogador sentado nessas cadeiras: game.sit usa z = 8)
+      vivo(sentado(sc, p.look, x, y, dir, 8), p.faz, { lado: p.lado, par: p.par });
       V.cafeMesas.push(p.mesa);
       const cad = game.world.byId['CADEIRA-' + p.mesa + p.face]; if (cad) cad.ocupada = true;
     }
-    for (const p of NO_SOFA) { const a = new DL.Actor(p.look, p.x, p.y, 'down'), f = DL.charFrame(p.look, 'down', 'sitR', false); a.frame = () => f; a.z = 5; sc.drawables.push(a); }
-    sc.drawables.push(new DL.Actor(VISUAIS[3], 528, 88, 'up'));   // esperando o café
-    sc.drawables.push(new DL.Actor(VISUAIS[6], 716, 88, 'up'));   // pedindo um lanche
+    // no sofá: no meio da almofada (SOFAS[s] + 10 + 14·k), afundado nela, virado para a vidraça (o pátio)
+    for (const p of NO_SOFA) { const [sx, sy] = SOFAS[p.sofa]; vivo(sentado(sc, p.look, sx + 10 + 14 * p.k, sy + 8, 'down', 6), p.faz, { lado: p.lado, par: p.par }); }
+    { const a = new DL.Actor(CLIENTES[0], 528, 88, 'up'); sc.drawables.push(a); vivo(a, 'olha'); }   // esperando o café
+    { const a = new DL.Actor(CLIENTES[1], 716, 88, 'up'); sc.drawables.push(a); vivo(a, 'olha'); }   // pedindo um lanche
     // a fila: dois nos guichês (com a mala do lado), três esperando
     GUICHES.forEach((g, k) => { const p = pessoa(sc, visual(), g.x, g.y, 'up', corMala()); V.guiche[k] = { p, t: 4 + k * 5, pronto: true }; });
     for (let i = 0; i < 3; i++) { const p = pessoa(sc, visual(), FILA_POS[i][0], FILA_POS[i][1], 'left', corMala()); V.fila.push(p); }
-    // um já esperando no portão
-    { const p = pessoa(sc, visual(), ESPERA[0][0], ESPERA[0][1], 'down', corMala()); p.vaga = 0; V.espera.push(p); }
+    // a fila do portão já começou: três em linha, de frente para a porta
+    for (let i = 0; i < 3; i++) { const p = pessoa(sc, visual(), ESPERA[i][0], ESPERA[i][1], 'down', corMala()); V.espera.push(p); }
     // a limpeza: empurra o carrinho devagar no corredor entre as fileiras de cadeiras
     {
       const p = pessoa(sc, LIMPEZA, 60, 210, 'right', null);
@@ -986,7 +1097,7 @@
       const c = pessoa(sc, CRIANCA, 3 * T, 257, 'right', null);
       const base = c.a.frame.bind(c.a);
       c.a.frame = () => mini(base());
-      c.a.noShadow = true;
+      c.a.noShadow = true; c.olha = false;
       const balao = fazBalao();
       c.balao = { kind: 'ap-balao', tx: 0, ty: 0, tw: 1, th: 1, isoH: 48, host: semSombra, isoRect: [0, 0, 1, 1], drawIso: (g, sc2) => {
         const a = c.a, t = st.t, lado = a.dir === 'left' ? -1 : 1;
@@ -1047,6 +1158,19 @@
       C.balao.isoRect = [C.a.x - 2, C.a.y - 2, C.a.x + 2, C.a.y + 2];
     }
     for (const p of V.gente.slice()) passo(p, dt);
+    // quem está parado (sentados, atendentes, balconistas): micro-animações
+    for (const a of V.vivos) vivoPasso(a, dt, st.t);
+    // no guichê: a atendente e o passageiro conversam em turnos (o passageiro de frente para ela)
+    V.guiche.forEach((gq, k) => {
+      const at = V.atendentes[k === 0 ? 0 : 2], ok = gq && gq.pronto && !gq.p.a.moving;
+      at.vivo.faz = ok ? 'conversa' : 'olha'; at.vivo.par = k * 1.7; at.vivo.lado = 0;
+      if (gq) gq.p.olha = !ok;
+      if (!ok) { if (at.pose) { at.pose = null; at.dir = 'down'; } if (gq) gq.p.a.pose = null; return; }
+      gq.p.a.dir = 'up';
+      at.dir = 'down';
+      const pa = gq.p.a, fala = Math.floor((st.t + k * 1.7) / 3.1) % 2 === 1;
+      pa.pose = fala && Math.floor(st.t * 5) % 2 ? 'talk' : null;
+    });
     // as portas abrem quando alguém passa por elas
     const perto = (x) => V.gente.some((p) => Math.abs(p.a.x - x) < 18 && p.a.y > VY - 26 && p.a.y < FORA_Y + 4);
     const w = game.world.byId, pl = game.player;
@@ -1207,7 +1331,9 @@
   /* A cena do Portão 1: de perto (zoom 2×), ele passa pela porta de     */
   /* vidro e some; a tela escurece e vai para a pista (pista.js)          */
   /* ------------------------------------------------------------------ */
-  const CENA = { abre: [0.35, 0.8], ate: [0.3, 1.6], entra: [1.6, 2.6], fecha: [2.8, 3.2], fim: 3.6 };
+  // (encurtada para metade, era 3,6 s: ele já está do lado da porta ao apertar E, então chega e passa no passo
+  //  normal; a câmera aproxima mais depressa; a porta fecha e corta)
+  const CENA = { abre: [0.1, 0.5], ate: [0, 0.6], entra: [0.6, 1.3], fecha: [1.35, 1.6], fim: 1.8, zoom: 0.7 };
   const NA_PORTA = { x: PORTA_EM.portao, y: VY - 6 }, LA_FORA = { x: PORTA_EM.portao, y: VY + 16 };
   function anda(pl, x, y, dir) {
     const dx = x - pl.x, dy = y - pl.y, d = Math.hypot(dx, dy);
@@ -1251,11 +1377,11 @@
     if (t < E.ate[1]) { const k = easeIO(span(t, E.ate[0], E.ate[1])); anda(pl, lerp(st.de.x, NA_PORTA.x, k), lerp(st.de.y, NA_PORTA.y, k)); }
     else if (t < E.entra[1]) anda(pl, NA_PORTA.x, lerp(NA_PORTA.y, LA_FORA.y, span(t, E.entra[0], E.entra[1])), 'down');
     else pl.moving = false;
-    pl.alpha = 1 - smooth(E.entra[0] + 0.35, E.entra[1], t);
+    pl.alpha = 1 - smooth(E.entra[0] + 0.25, E.entra[1], t);
     if (t > E.entra[1]) pl.hidden = true;
     // a câmera, de perto (2×), vai até a porta
     sc.S = (sc.autoS || 1) * 2;
-    const k = easeIO(span(t, 0, 1.2));
+    const k = easeIO(span(t, 0, E.zoom));
     mira(sc, lerp(st.cam0.X, NA_PORTA.x - NA_PORTA.y, k), lerp(st.cam0.Y, (NA_PORTA.x + NA_PORTA.y) / 2 - 20, k));
     if (t >= E.fim) pula(game);
   }

@@ -59,11 +59,13 @@ Migration: `supabase/migrations/20261205010000_desafios_ranking.sql`. Front: `as
 2. A mesma linha em `public.desafios`, numa **migration nova** (versão diferente de todas as outras).
 3. No jogo: `DL.Desafios.iniciarMinigame(id)` no começo e `DL.Desafios.registrarMinigame(id, bruto, partida, tempo)` no fim. Vale o recorde (só a diferença soma). Quem usa a base `DL.Minigame` (`ui/minigame.js`) ou a base de engenharia `DL.MiniEng` (`minigames/comum.js`, desafio `eng_<id>`, bruto = total de estrelas) já faz isso sozinho.
 
-Regra de pontos: os minigames de um curso somam no máximo 300 no ranking geral (ranking até **3.300**: contas 2.700 + Agronomia 300 + Engenharias 3 × 100). Para a bolsa só conta a primeira partida de minigame (nota máxima de bolsa **3.000**); as faixas são absolutas, revise `bolsa_faixas` se esse máximo mudar.
+Regra de pontos: os minigames de um curso somam no máximo 300 no ranking geral (ranking até **3.600**: contas 2.700 + Agronomia 300 + Engenharias 3 × 100 + Medicina Veterinária 2 × 150). Para a bolsa só conta a primeira partida de minigame (nota máxima de bolsa **3.000**); as faixas são absolutas, revise `bolsa_faixas` se esse máximo mudar.
 
 `node tests/minigames-ranking.test.cjs` falha se um minigame do código não estiver no CATALOGO ou numa migration, se os números divergirem, se duas migrations tiverem a mesma versão ou se a nota máxima de bolsa mudar sem atualizar o teste.
 
-Testes: `node tests/desafios.test.cjs`, `node tests/perfil.test.cjs`, `node tests/agro-drone.test.cjs`, `node tests/minigames-ranking.test.cjs`.
+Medicina Veterinária (Sala 5, "Clínica Veterinária"): dois modos, `vet_pequenos` (cirurgia) e `vet_grandes` (odontologia equina), cada um com o seu ranking em `ranking_minigames`. O ranking geral da Veterinária (recorde em Pequenos + recorde em Grandes, desempate pela soma dos tempos) é montado no navegador a partir dessas duas listas. Casos clínicos e textos para o professor revisar: `assets/js/minigames/vet-casos.js`.
+
+Testes: `node tests/desafios.test.cjs`, `node tests/perfil.test.cjs`, `node tests/agro-drone.test.cjs`, `node tests/vet.test.cjs`, `node tests/minigames-ranking.test.cjs`.
 
 ## Chat global (app do celular)
 
@@ -80,3 +82,24 @@ Migration: `supabase/migrations/20261206000000_chat_global.sql`. Front: `assets/
 `npx supabase@2 start` (precisa de Docker). Copie `.env.example` para `.env.local` (URL `http://127.0.0.1:54321` + a publishable key do `supabase status`) e rode `npx vercel dev`. Com `python -m http.server 5500` o `/api` não existe e o jogo roda offline.
 
 Testes: `node tests/progresso.test.cjs`, `node tests/minigames-progresso.test.cjs` e `node tests/supabase-config-api.test.cjs`.
+
+## Save do jogador
+
+Migration: `supabase/migrations/20261208000000_save_jogador.sql`. Front: `assets/js/save.js` (`DL.Save`).
+
+- **Tabela `save_jogador`**: uma linha por conta do Auth, com mapa, posição, direção, intro concluída e timestamp. RLS permite SELECT, INSERT e UPDATE apenas da própria linha; sem DELETE pelo cliente e sem acesso para `anon`. A exclusão da conta remove o save em cascata.
+- **Backup por conta**: `venti-save:<userId>` no localStorage. `carrega()` aguarda `DL.Supa.pronto` e reconcilia com o Supabase pelo `atualizado_em` mais recente; `local()` só lê o backup da identidade conhecida (antes de resolver a sessão, retorna null).
+- **Gravação**: `salva({mapa, x, y, direcao})` grava localmente de imediato após identificar a sessão e envia apenas mudanças. Falhas de rede mantêm o backup para nova tentativa. `salvaAgora(estado)` faz o backup síncrono e tenta enviar, sem garantia de rede ao fechar a aba. Mapas aceitos: aeroporto, faculdade, rua, lago e datalab.
+- **Reset**: `reinicia()` grava mapa, posição e direção nulos com `intro_concluida=false`, também com timestamp para sincronizar entre aparelhos. O módulo não instala timers nem hooks do jogo.
+- **Teste**: `node tests/save.test.cjs`. A migration precisa ser aplicada ao Supabase antes de usar a persistência remota.
+
+## Chat da sala (efêmero)
+
+Dados: `assets/js/chat-sala.js` (`DL.ChatSala`) e `assets/js/online/realtimeManager.js`. O chat usa exclusivamente o evento Broadcast `chat_mensagem` do canal ativo `venti:polo:mapa`, com `self:false`; a própria mensagem é emitida localmente. Não cria canal adicional, não chama RPC nem SELECT e não usa tabela, Postgres Changes ou localStorage. A migration `20261209000000_mensagens_sala.sql` foi removida antes de qualquer aplicação remota. O chat global do celular continua com sua arquitetura própria.
+
+- **Memória**: até 50 mensagens (incluindo avisos de entrada) em um array do módulo, em ordem de recebimento. `historico()` permanece por compatibilidade e devolve uma Promise com cópias desse array, sem rede. Ao trocar de sala, sair, fazer logout ou receber pagehide, o array é apagado. Voltar a uma sala não recupera mensagens anteriores.
+- **Protocolo**: payload estrito `{id, texto, t}`; o ID é `userId:nonce`. O prefixo deve corresponder a um membro atual do Presence. O Realtime descarta autor ausente, eco próprio e payload inválido. Nickname e skin são lidos exclusivamente do membro do Presence, ignorando campos adicionais enviados. O SDK usado pelo projeto não fornece remetente autenticado no envelope Broadcast: o prefixo é uma convenção do cliente e não impede personificação por clientes alterados. Garantir autoria exigiria validação de servidor e outro protocolo.
+- **Validação local**: texto string não vazio, até 150 caracteres Unicode, deduplicação de IDs durante a visita à sala, 1 mensagem/2 s e 15/min por remetente tanto no envio quanto no recebimento. O relógio local controla o limite, não o timestamp recebido. Enviar exige sessão atual e perfil da mesma conta. O filtro básico usa a lista inicial de `20261206000000_chat_global.sql`, normalizando acentos, leet e letras repetidas e comparando palavras inteiras. Alterar a lista no banco não atualiza automaticamente esta cópia; é necessário atualizar o cliente. Estas validações são cooperativas e não substituem regras de servidor.
+- **Ciclo de vida**: os listeners específicos da sala são removidos com off e os timers de digitação cancelados na troca. O Realtime remove o canal anterior e ignora callbacks de gerações antigas. Logout/troca de conta também desconectam. Não há assinatura ou timer de consulta ao banco.
+- **Contrato**: `sala()`, `enviar(texto)`, `on(evento, fn)`, `LIMITE = 150`, `digitando(bool)` e `historico()`; eventos `mensagem`, `sala`, `digitando`. O evento `apagada` foi removido: não existem mensagens persistidas nem eventos DELETE. Mensagens preservam `id, sala, userId, nickname, skin, texto, tipo, criadoEm, minha`. Avisos de entrada são efêmeros via Presence. Digitação usa Broadcast, expira em 4 s e é limpa quando chega mensagem ou o jogador sai.
+- **Testes**: `node --test tests/*.test.cjs`. A suíte verifica os módulos ChatSala e Realtime juntos e falha caso tentem usar APIs de banco. Não é necessária migration para o chat da sala.

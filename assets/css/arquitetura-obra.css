@@ -1,0 +1,750 @@
+/* Trivento Experience — Arquitetura (Sala 8): HUD da Casa em Reforma.
+   Paleta oficial Serra Dourada / Trivento: verde #0b5a3c / #0f7a50, laranja #ec7a1c, verde-claro #7ee0a1. */
+
+.arq-hud {
+  --arq-verde: #0b5a3c;
+  --arq-verde-2: #0f7a50;
+  --arq-verde-escuro: #044c34;
+  --arq-verde-claro: #7ee0a1;
+  --arq-laranja: #ec7a1c;
+  --arq-laranja-2: #c95c0d;
+  --arq-creme: #e9f2ee;
+  --arq-painel: rgba(8, 24, 18, 0.92);
+  --arq-painel-2: rgba(12, 36, 27, 0.96);
+  --arq-borda: rgba(126, 224, 161, 0.32);
+  --arq-texto: #f4faf7;
+  --arq-suave: #b2cec0;
+  --arq-alerta: #e5484d;
+  --arq-fonte: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  font-family: var(--arq-fonte);
+  color: var(--arq-texto);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.arq-hud[hidden] {
+  display: none;
+}
+
+.arq-hud * {
+  box-sizing: border-box;
+}
+
+.arq-hud button {
+  font-family: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Enquanto na Casa em Reforma, esconde a missão padrão e o QR para não colidir com a Prancheta */
+body.arq-obra-on #mission,
+body.arq-obra-on #gameQr {
+  display: none !important;
+}
+
+/* ================================================================== */
+/* Barra superior de ações                                            */
+/* ================================================================== */
+.arq-topbar {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+  pointer-events: auto;
+}
+
+.arq-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid var(--arq-borda);
+  border-radius: 10px;
+  background: var(--arq-painel);
+  color: var(--arq-texto);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease, filter 0.15s ease;
+  white-space: nowrap;
+}
+
+.arq-btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.arq-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.arq-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.arq-btn:focus-visible {
+  outline: 2px solid var(--arq-laranja);
+  outline-offset: 2px;
+}
+
+.arq-btn--construir {
+  border-color: var(--arq-verde-claro);
+  background: var(--arq-verde);
+}
+
+.arq-btn--construir.is-ativo {
+  border-color: #ffd1a6;
+  background: var(--arq-laranja);
+  color: #fff;
+  box-shadow: 0 0 0 2px rgba(236, 122, 28, 0.35), 0 6px 18px rgba(236, 122, 28, 0.35);
+}
+
+.arq-btn--dica {
+  min-width: 38px;
+  padding: 7px 11px;
+  border-color: var(--arq-laranja);
+  background: var(--arq-verde-escuro);
+  color: #ffd1a6;
+  font-weight: 800;
+}
+
+.arq-btn--dica:hover:not(:disabled) {
+  background: var(--arq-laranja);
+  color: #fff;
+}
+
+.arq-btn--voltar {
+  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(18, 28, 24, 0.9);
+}
+
+.arq-btn--entregar {
+  border-color: var(--arq-verde-claro);
+  background: var(--arq-verde-2);
+  color: #fff;
+}
+
+.arq-btn--entregar.is-pronto {
+  background: linear-gradient(135deg, var(--arq-verde-2), var(--arq-laranja));
+  border-color: #ffe2c4;
+  box-shadow: 0 0 18px rgba(126, 224, 161, 0.45);
+}
+
+.arq-btn--primario {
+  border-color: #ffd1a6;
+  background: var(--arq-laranja);
+  color: #fff;
+}
+
+.arq-btn--perigo {
+  border-color: rgba(229, 72, 77, 0.7);
+  background: var(--arq-alerta);
+  color: #fff;
+}
+
+.arq-kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.28);
+  font-size: 11px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+/* ================================================================== */
+/* Prancheta do Cliente (retrátil)                                    */
+/* ================================================================== */
+.arq-prancheta {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  width: min(320px, calc(100vw - 24px));
+  border: 1px solid var(--arq-borda);
+  border-top: 4px solid var(--arq-laranja);
+  border-radius: 12px;
+  background: var(--arq-painel);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+  pointer-events: auto;
+  backdrop-filter: blur(6px);
+}
+
+.arq-prancheta__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  background: rgba(11, 90, 60, 0.55);
+  color: var(--arq-texto);
+  text-align: left;
+  cursor: pointer;
+}
+
+.arq-prancheta__marca {
+  display: block;
+  color: var(--arq-laranja);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.arq-prancheta__titulo {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.arq-prancheta__resumo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.arq-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(126, 224, 161, 0.25);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.arq-pill--saldo {
+  color: var(--arq-verde-claro);
+}
+
+.arq-pill--saldo.is-baixo {
+  color: #ffb877;
+  border-color: rgba(236, 122, 28, 0.5);
+}
+
+.arq-pill--saldo.is-critico {
+  color: #ff8f94;
+  border-color: rgba(229, 72, 77, 0.6);
+}
+
+.arq-prancheta__seta {
+  font-size: 13px;
+  color: var(--arq-suave);
+  transition: transform 0.15s ease;
+}
+
+.arq-prancheta.is-recolhida .arq-prancheta__seta {
+  transform: rotate(-90deg);
+}
+
+.arq-prancheta__body {
+  padding: 10px 12px 12px;
+  display: grid;
+  gap: 9px;
+}
+
+.arq-prancheta.is-recolhida .arq-prancheta__body {
+  display: none;
+}
+
+.arq-prancheta__desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--arq-suave);
+}
+
+.arq-orcamento {
+  display: grid;
+  gap: 4px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.arq-orcamento__linha {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 12px;
+}
+
+.arq-orcamento__linha b {
+  color: var(--arq-verde-claro);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.arq-orcamento__barra {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.arq-orcamento__barra > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--arq-verde-2), var(--arq-verde-claro));
+  transition: width 0.2s ease;
+}
+
+.arq-checklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+}
+
+.arq-check {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 7px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--arq-texto);
+}
+
+.arq-check__box {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-weight: 800;
+  color: var(--arq-laranja);
+  white-space: nowrap;
+}
+
+.arq-check__prog {
+  color: var(--arq-suave);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.arq-check.is-ok {
+  background: rgba(15, 122, 80, 0.28);
+  color: var(--arq-verde-claro);
+}
+
+.arq-check.is-ok .arq-check__box,
+.arq-check.is-ok .arq-check__prog {
+  color: var(--arq-verde-claro);
+}
+
+/* ================================================================== */
+/* Balão de Dica [ ? ]                                                */
+/* ================================================================== */
+.arq-dica-balao {
+  position: fixed;
+  top: 58px;
+  right: max(12px, env(safe-area-inset-right));
+  width: min(310px, calc(100vw - 24px));
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 2px solid var(--arq-laranja);
+  border-radius: 12px;
+  background: var(--arq-painel-2);
+  color: var(--arq-texto);
+  font-size: 13px;
+  line-height: 1.4;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+  z-index: 9;
+}
+
+.arq-dica-balao[hidden] {
+  display: none;
+}
+
+.arq-dica-balao__tag {
+  display: block;
+  color: var(--arq-laranja);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.arq-dica-balao__fechar {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--arq-texto);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Aviso flutuante da obra (erros de posicionamento / saldo) */
+.arq-aviso {
+  position: fixed;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border: 1px solid var(--arq-borda);
+  border-radius: 999px;
+  background: var(--arq-painel-2);
+  color: var(--arq-texto);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 9;
+  max-width: calc(100vw - 28px);
+  text-align: center;
+}
+
+.arq-aviso[hidden] {
+  display: none;
+}
+
+.arq-aviso.is-bad {
+  border-color: rgba(229, 72, 77, 0.75);
+  background: rgba(66, 18, 22, 0.94);
+  color: #ffd6d8;
+}
+
+.arq-aviso.is-ok {
+  border-color: var(--arq-verde-claro);
+  background: rgba(11, 68, 46, 0.95);
+  color: var(--arq-verde-claro);
+}
+
+/* ================================================================== */
+/* Dock de Construção (abas + ferramentas + catálogo)                 */
+/* ================================================================== */
+.arq-dock {
+  position: fixed;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(760px, calc(100vw - 24px));
+  display: grid;
+  gap: 8px;
+  padding: 9px 10px 10px;
+  border: 1px solid var(--arq-borda);
+  border-bottom: 3px solid var(--arq-verde-2);
+  border-radius: 14px;
+  background: var(--arq-painel);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+  backdrop-filter: blur(6px);
+}
+
+.arq-dock[hidden] {
+  display: none;
+}
+
+.arq-dock__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.arq-abas {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+.arq-abas::-webkit-scrollbar {
+  display: none;
+}
+
+.arq-aba {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 5px 11px;
+  border: 1px solid rgba(126, 224, 161, 0.22);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--arq-suave);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.arq-aba.is-ativa {
+  border-color: var(--arq-laranja);
+  background: var(--arq-verde);
+  color: #fff;
+  box-shadow: inset 0 -2px 0 var(--arq-laranja);
+}
+
+.arq-ferramentas {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.arq-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--arq-texto);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.arq-tool.is-ativa {
+  border-color: var(--arq-verde-claro);
+  background: var(--arq-verde-2);
+  color: #fff;
+}
+
+.arq-tool--demolir.is-ativa {
+  border-color: #ff9c9f;
+  background: var(--arq-alerta);
+  color: #fff;
+}
+
+.arq-tool--girar {
+  border-color: rgba(236, 122, 28, 0.55);
+  color: #ffd1a6;
+}
+
+.arq-tool--girar:hover {
+  background: rgba(236, 122, 28, 0.25);
+}
+
+/* Lista horizontal de itens */
+.arq-itens {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 2px 1px 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--arq-verde-2) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+
+.arq-item {
+  flex: 0 0 auto;
+  min-width: 102px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 7px 9px;
+  border: 1px solid rgba(126, 224, 161, 0.2);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--arq-texto);
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.arq-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.arq-item:active {
+  transform: scale(0.96);
+}
+
+.arq-item.is-sel {
+  border: 2px solid var(--arq-laranja);
+  background: rgba(15, 122, 80, 0.38);
+  box-shadow: 0 0 12px rgba(236, 122, 28, 0.28);
+}
+
+.arq-item.is-caro {
+  opacity: 0.6;
+}
+
+.arq-item__icone {
+  width: 34px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+}
+
+.arq-item__nome {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.arq-item__meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--arq-verde-claro);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.arq-item__tam {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--arq-suave);
+  font-size: 10px;
+}
+
+/* ================================================================== */
+/* Modal de confirmação (Voltar para a Faculdade)                     */
+/* ================================================================== */
+.arq-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(4, 12, 9, 0.72);
+  pointer-events: auto;
+}
+
+.arq-modal[hidden] {
+  display: none;
+}
+
+.arq-modal__box {
+  width: min(420px, 100%);
+  padding: 18px 20px;
+  border: 2px solid var(--arq-laranja);
+  border-radius: 14px;
+  background: var(--arq-painel-2);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  display: grid;
+  gap: 10px;
+}
+
+.arq-modal__marca {
+  color: var(--arq-laranja);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.arq-modal__box h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #fff;
+}
+
+.arq-modal__box p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--arq-suave);
+}
+
+.arq-modal__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+/* ================================================================== */
+/* Responsividade Mobile / Touch (sem conflitar com #touchControls)   */
+/* ================================================================== */
+@media (pointer: coarse) {
+  .arq-kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .arq-topbar {
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    max-width: none;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .arq-btn {
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  .arq-prancheta {
+    top: calc(max(8px, env(safe-area-inset-top)) + 44px);
+    left: max(8px, env(safe-area-inset-left));
+    width: min(300px, calc(100vw - 16px));
+  }
+
+  .arq-dica-balao {
+    top: calc(max(8px, env(safe-area-inset-top)) + 44px);
+    right: max(8px, env(safe-area-inset-right));
+    width: min(300px, calc(100vw - 16px));
+  }
+
+  .arq-aviso {
+    top: calc(max(8px, env(safe-area-inset-top)) + 46px);
+    font-size: 12px;
+  }
+
+  /* Fica acima do #mobileJoystick e dos botões de ação do #touchControls */
+  .arq-dock {
+    bottom: calc(128px + env(safe-area-inset-bottom));
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    width: auto;
+    transform: none;
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .arq-item {
+    min-width: 90px;
+    padding: 6px 7px;
+  }
+}
+
+@media (max-height: 520px) and (pointer: coarse) {
+  .arq-dock {
+    bottom: calc(112px + env(safe-area-inset-bottom));
+  }
+}

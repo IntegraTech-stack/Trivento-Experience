@@ -18,9 +18,13 @@
   const FADE = 0.28;   // segundos de cada metade da transição entre mapas
   const USE_DIST = 20; // até quantos px dos pés o jogador alcança um objeto
   const JOYSTICK_DEADZONE = 0.15;
+  const MAPAS_SAVE = new Set(['aeroporto', 'faculdade', 'rua', 'lago', 'datalab']);
   let touchTarget = { x: 0, y: 0 };
   let touchMove = { x: 0, y: 0 };
   const phoneOpen = () => document.body.classList.contains('phone-open');
+  const chatTyping = () => document.body.classList.contains('chat-typing');
+  // celular em pé: o aviso de girar (mobile-orientation.js) cobre a tela e o jogo não aceita movimento nem interação
+  const portraitBlocked = () => { const r = document.documentElement; return !!(r && r.classList && r.classList.contains('is-portrait-blocked')); };
 
   /* ------------------------------------------------------------------ */
   /* Som procedural (Web Audio, sem arquivos externos)                   */
@@ -254,6 +258,7 @@
     player: null,
     keys: new Set(),
     locked: false,  // true enquanto um painel está aberto (o jogador fica parado)
+    saveLiberado: true, // main.js segura o save no boot até o auto-load decidir
     near: null,     // objeto ao alcance agora
     held: null,     // lanche/bebida na mão ({ id, nome, bites })
 
@@ -290,6 +295,19 @@
     },
     look: { x: 0, y: 0, vx: 0, vy: 0, drag: false, hold: 0 },
 
+    atualizarOnline() {
+      const R = DL.Online && DL.Online.Realtime;
+      if (!R) return;
+      const id = this.map && this.map.id;
+      const classes = document.body && document.body.classList;
+      const cutscene = classes && classes.contains && classes.contains('in-cutscene');
+      const alvo = R.permitido(id) && !(this.player && this.player.hidden) && !cutscene ? id : null;
+      if (this._onlineMapa === alvo) return;
+      this._onlineMapa = alvo;
+      if (alvo) R.entrar(alvo);
+      else R.sair(); // Presence limpa também os atores remotos da cena.
+    },
+
     loadMap(id, spawn) {
       const def = DL.MAPS[id];
       if (!def) throw new Error('Mapa não encontrado: ' + id);
@@ -306,21 +324,61 @@
       this._stepMark = 0;
       const canvas = $('game');
       this.scene = new DL.Scene(canvas, Object.assign({ world: this.world }, def.camera));
-      const sp = spawn ? { x: spawn[0] * DL.T + 8, y: spawn[1] * DL.T + 10 } : this.world.spawn;
-      this.player = this.scene.addPlayer(DL.LOOKS.player, sp.x, sp.y, def.spawnDir || 'down');
+      const sp = Array.isArray(spawn)
+        ? { x: spawn[0] * DL.T + 8, y: spawn[1] * DL.T + 10 }
+        : (spawn && Number.isFinite(spawn.px) && Number.isFinite(spawn.py))
+          ? { x: spawn.px, y: spawn.py }
+          : this.world.spawn;
+      const dir = (spawn && !Array.isArray(spawn) && spawn.dir) ? spawn.dir : (def.spawnDir || 'down');
+      this._restoringSave = !!(spawn && !Array.isArray(spawn) && spawn.fromSave);
+      this.player = this.scene.addPlayer(DL.Avatar ? DL.Avatar.look(DL.Avatar.atual()) : DL.LOOKS.player, sp.x, sp.y, dir);
+      this._onlineMapa = undefined;
+      this.atualizarOnline();
+      if (DL.Online) {
+        if (DL.Online.Remotos) DL.Online.Remotos.conectar(this.scene);
+      }
       // (os balões de fala dos NPCs pedidos no overlay do mapa viram HTML nítido: engine/baloes.js)
       const B = DL.Baloes;
       if (B) B.limpar();
+      if (DL.EmotesRender) DL.EmotesRender.limpar();
       this.scene.overlay = (g, sc) => {
         if (B) B.inicio();
         if (def.overlay) def.overlay(g, sc, this);
         if (B) B.fim(sc, this.player);
         fx.draw(g, sc, this.locked ? null : this.near);
+        if (DL.Online && DL.Online.Remotos) DL.Online.Remotos.draw(g, sc);
+        if (DL.EmotesRender) DL.EmotesRender.draw(g, sc); // partículas e balões dos emotes
         this.drawFade(g, sc);
       };
       document.title = (def.name ? def.name + ' · ' : '') + 'Venti Experience';
       if (def.enter) def.enter(this);
+      this._restoringSave = false;
+      this._saveTimer = 0;
+      const stSave = this._estadoSave();
+      this._lastSavePos = stSave ? Object.assign({}, stSave) : null;
+      if (stSave && DL.Save && typeof DL.Save.salva === 'function') DL.Save.salva(stSave);
       this.scene.start((dt) => this.step(dt));
+    },
+
+    _estadoSave() {
+      // semSave: o painel de perfil liga antes de reiniciar o save e recarregar, para nada regravar a posição
+      // saveLiberado === false: boot ainda decidindo auto-load; Menu.aberto: não grava antes de clicar Jogar
+      if (this.semSave || this.saveLiberado === false || (DL.Menu && DL.Menu.aberto) ||
+          !this.map || !this.player || !MAPAS_SAVE.has(this.map.id)) return null;
+      return {
+        mapa: this.map.id,
+        x: Math.round(this.player.x * 100) / 100,
+        y: Math.round(this.player.y * 100) / 100,
+        direcao: this.player.dir || 'down',
+      };
+    },
+
+    restaurarSave(save) {
+      if (!save || save.intro_concluida !== true || !MAPAS_SAVE.has(save.mapa) || !DL.MAPS[save.mapa]) return false;
+      if (!Number.isFinite(save.x) || !Number.isFinite(save.y)) return false;
+      this.fade = null;
+      this.loadMap(save.mapa, { px: save.x, py: save.y, dir: save.direcao || 'down', fromSave: true });
+      return true;
     },
 
     // Troca de mapa com uma transição curta: a tela escurece, o mapa troca e a tela volta a abrir.
@@ -420,6 +478,7 @@
     },
 
     step(dt) {
+      this.atualizarOnline();
       if (this.fade) {
         const f = this.fade;
         f.t += dt;
@@ -437,8 +496,9 @@
       touchMove.y += (touchTarget.y - touchMove.y) * jl;
       if (!touchTarget.x && !touchTarget.y && Math.hypot(touchMove.x, touchMove.y) < 0.01) { touchMove.x = 0; touchMove.y = 0; }
       let ix = 0, iy = 0;
-      if (phoneOpen()) p.vx = p.vy = 0;
-      if (!this.locked && !phoneOpen()) {
+      const bloqueado = portraitBlocked();
+      if (phoneOpen() || chatTyping() || bloqueado) p.vx = p.vy = 0;
+      if (!this.locked && !phoneOpen() && !chatTyping() && !bloqueado) {
         if (this.keys.has('left')) ix -= 1;
         if (this.keys.has('right')) ix += 1;
         if (this.keys.has('up')) iy -= 1;
@@ -521,6 +581,18 @@
         }
       }
       fx.update(dt);
+      if (DL.Save && typeof DL.Save.salva === 'function' && this.map && MAPAS_SAVE.has(this.map.id) && p && !p.hidden) {
+        this._saveTimer = (this._saveTimer || 0) + dt;
+        if (this._saveTimer >= 5) {
+          this._saveTimer = 0;
+          const atual = this._estadoSave();
+          const ant = this._lastSavePos;
+          if (atual && (!ant || ant.mapa !== atual.mapa || ant.x !== atual.x || ant.y !== atual.y || ant.direcao !== atual.direcao)) {
+            this._lastSavePos = Object.assign({}, atual);
+            DL.Save.salva(atual);
+          }
+        }
+      }
 
       // a câmera segue o jogador, suave (um pouco acima dos pés)
       // (camera.lead do mapa: desloca o centro da câmera em px do mundo, ex. para mostrar mais de um lado do prédio)
@@ -566,6 +638,13 @@
 
       if (this.map.update) this.map.update(this, dt);
 
+      // O mapa pode esconder/mover o jogador numa cutscene durante update.
+      // Publica só depois disso, sem reaproveitar posição de uma cena anterior.
+      this.atualizarOnline();
+      if (sc === this.scene && this._onlineMapa && !(DL.Menu && DL.Menu.aberto)) {
+        DL.Online.Realtime.publicarPosicao(p);
+      }
+
       // dica de interação
       this.near = this.locked ? null : this.findNear();
       // (só mexe no DOM quando o texto muda: escrever a cada quadro obrigava o navegador a refazer o estilo e a pintura da dica)
@@ -585,7 +664,7 @@
     },
 
     use() {
-      if (this.locked || !this.near || !this.map.use) return;
+      if (this.locked || portraitBlocked() || !this.near || !this.map.use) return;
       const e = this.near;
       if (this.player.sitting && e === this.player.sitting) { this.stand(); sfx.blip(); return; }
       if (!this.player.sitting) this.player.dir = DL.dirOf(e.ix - this.player.x, e.py + 8 - this.player.y);
@@ -593,6 +672,14 @@
     },
   };
   DL.game = game;
+
+  const salvarAoSair = () => {
+    if (!DL.Save || typeof DL.Save.salvaAgora !== 'function') return;
+    const e = game._estadoSave();
+    if (e) DL.Save.salvaAgora(e);
+  };
+  window.addEventListener('beforeunload', salvarAoSair);
+  window.addEventListener('pagehide', salvarAoSair);
 
   /* ---------- zoom: roda do mouse, + e − (também os do teclado numérico), 0 volta ao normal ---------- */
   // (desligado com painel aberto, nos filmes e com o menu; a conta dos pixels fica em iso.js: DL.zoomPasso)
@@ -610,7 +697,7 @@
   }, { passive: false });
 
   window.addEventListener('keydown', (ev) => {
-    if (phoneOpen()) return;
+    if (phoneOpen() || chatTyping() || portraitBlocked()) return;
     // um painel aberto (rack, terminal) fica com o teclado; ele mesmo decide o que bloquear
     if (game.map && game.map.key && game.map.key(game, ev)) return;
     const tag = ev.target && ev.target.tagName;
@@ -684,7 +771,7 @@
     if (joystick) {
       joystick.addEventListener('pointerdown', (ev) => {
         ev.preventDefault();
-        if ((ev.pointerType === 'mouse' && ev.button !== 0) || game.locked || joystickPointer !== null) return;
+        if ((ev.pointerType === 'mouse' && ev.button !== 0) || game.locked || chatTyping() || portraitBlocked() || joystickPointer !== null) return;
         const rect = joystick.getBoundingClientRect();
         joystickPointer = ev.pointerId;
         joystickRadius = Math.max(24, Math.min(rect.width, rect.height) * 0.36);
@@ -700,6 +787,7 @@
     }
     touchControls.querySelectorAll('[data-action]').forEach((button) => {
       button.addEventListener('click', () => {
+        if (portraitBlocked()) return;
         if (button.dataset.action === 'use') game.use();
         else if (button.dataset.action === 'eat') game.eatSnack();
         else if (button.dataset.action === 'monitor') game.openMonitor();
@@ -710,10 +798,19 @@
     window.addEventListener('blur', clearInputs);
     window.addEventListener('pagehide', clearInputs);
     document.addEventListener('visibilitychange', () => { if (document.hidden) clearInputs(); });
+    // girou para retrato com o dedo no joystick (pointer capture): solta tudo na hora
+    if (window.MutationObserver && document.documentElement) {
+      let estavaBloqueado = portraitBlocked();
+      new window.MutationObserver(() => {
+        const agora = portraitBlocked();
+        if (agora && !estavaBloqueado) clearInputs();
+        estavaBloqueado = agora;
+      }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    }
 
     // helper para iniciar joystick flutuante na metade esquerda da tela
     game._startFloatingJoystick = (ev) => {
-      if (joystickPointer !== null || game.locked) return false;
+      if (joystickPointer !== null || game.locked || portraitBlocked()) return false;
       const rect = joystick ? joystick.getBoundingClientRect() : null;
       joystickPointer = ev.pointerId;
       joystickRadius = rect && rect.width ? Math.max(24, Math.min(rect.width, rect.height) * 0.36) : 44;
