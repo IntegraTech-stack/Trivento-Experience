@@ -135,6 +135,8 @@
     for (let y = top; y < H; y += 16) R(g, 0, y, W, 1, '#2c3650');
     for (let x = 0; x < W; x += 16) R(g, x, top, 1, H - top, '#2c3650');
   }
+  // onde o conteúdo das telas do LAB começa: abaixo da missão E da faixa do retrato da guia + barra de saúde
+  const TOPO = () => J.topo() + 38;
   const esc = (top) => Math.max(1, Math.min(4, Math.floor(Math.min(Bio.W / 120, (Bio.H - top) / 74))));
 
   /* ================================================================ 1a. IDENTIFICAR O ANIMAL */
@@ -142,7 +144,7 @@
     const ui = J.ui, id = st.v.identificar, ops = Bio.embaralha(id.opcoes.map((o) => Object.assign({ treme: 0, fora: false, ok: -1 }, o)));
     let t = 0, fimT = -1;
     function L() {
-      const W = Bio.W, H = Bio.H, top = J.topo(), emPe = Bio.emPe(), n = ops.length;
+      const W = Bio.W, H = Bio.H, top = TOPO(), emPe = Bio.emPe(), n = ops.length;
       if (emPe) { const ch = Math.floor((H - top - 40) / n) - 6, cw = W - 24; return { cel: (i) => [12, top + 30 + i * (ch + 6), cw, ch], esc: Math.max(1, Math.min(4, Math.floor(ch / 26))) }; }
       const cw = Math.min(110, Math.floor((W - 24 - (n - 1) * 8) / n)), ch = Math.min(H - top - 46, 120), x0 = Math.round((W - (cw * n + (n - 1) * 8)) / 2);
       return { cel: (i) => [x0 + i * (cw + 8), top + 26, cw, ch], esc: Math.max(1, Math.min(5, Math.floor(Math.min(cw / 26, (ch - 20) / 24)))) };
@@ -154,13 +156,13 @@
       ajuda() { if (AD.nivel().dicas === 'nunca') { ui.guia.fala(id.dica, 'fala'); return; } st.dicasUsadas++; const i = ops.findIndex((o) => o.certo), r = L().cel(i); Bio.dica(r[0] + r[2] / 2, r[1] + r[3] - 8); ui.guia.fala(id.dica, 'fala'); },
       update(dt) { t += dt; ops.forEach((o) => { o.treme = Math.max(0, o.treme - dt); if (o.ok >= 0) o.ok += dt; }); if (fimT >= 0) { fimT += dt; if (fimT > 1.1 && fimT < 9) { fimT = 9; fim(); } } },
       draw(g) {
-        const top = J.topo(), l = L(); fundoLab(g, top, t);
+        const top = TOPO(), l = L(); fundoLab(g, J.topo(), t);
         ops.forEach((o, i) => {
           const r = l.cel(i), dx = o.treme > 0 ? Math.round(Math.sin(o.treme * 50) * 3) : 0, sobe = o.ok >= 0 ? -Math.round(Math.min(6, o.ok * 20)) : 0;
           if (o.ok >= 0) Px.brilho(g, r[0] - 3 + dx, r[1] - 3 + sobe, r[2] + 6, r[3] + 6, t, Px.c('c'));
           Bio.caixa(g, r[0] + dx, r[1] + sobe, r[2], r[3], o.fora ? '#7d89a6' : C.cremeC);
           Px.draw(g, o.figura, r[0] + dx + r[2] / 2, r[1] + sobe + Math.round(r[3] * 0.42), { esc: l.esc, t });
-          Bio.escreve(g, o.nome, r[0] + dx + r[2] / 2, r[1] + sobe + r[3] - 14, C.tinta, { alinha: 'c' });
+          const ln = Bio.quebra(o.nome, r[2] - 6, 1); ln.forEach((x, k) => Bio.escreve(g, x, r[0] + dx + r[2] / 2, r[1] + sobe + r[3] - 4 - (ln.length - k) * 10, C.tinta, { alinha: 'c' }));
           if (o.fora) { CA().linha(g, r[0] + 6, r[1] + 6, r[0] + r[2] - 6, r[1] + r[3] - 6, '#e04a3f', 2); CA().linha(g, r[0] + r[2] - 6, r[1] + 6, r[0] + 6, r[1] + r[3] - 6, '#e04a3f', 2); }
         });
         passos(g, 0, t); ui.missao.draw(g);
@@ -186,7 +188,7 @@
       update(dt) { t += dt; },
       _teste: { resolve: () => fim() },
       draw(g) {
-        const top = J.topo(), W = Bio.W, H = Bio.H, s = esc(top); fundoLab(g, top, t);
+        const top = TOPO(), W = Bio.W, H = Bio.H, s = esc(top); fundoLab(g, J.topo(), t);
         CA().abelha(g, Math.round(W / 2), Math.round(top + (H - top) * 0.36), { s: s * 1.4, dir: 1, t, voa: true });
         Bio.linhasCentro(g, ed.texto, W / 2, Math.round(top + (H - top) * 0.6), W - 24, '#ffffff', W >= 300 ? 2 : 1);
         faixaEducativa(g, st, t); ui.missao.draw(g);
@@ -206,7 +208,7 @@
     let t = 0, fimT = -1;
     const visiveis = () => st.ids.filter((id) => id !== st.escondida);
     function L() {
-      const W = Bio.W, H = Bio.H, top = J.topo(), emPe = Bio.emPe();
+      const W = Bio.W, H = Bio.H, top = TOPO(), emPe = Bio.emPe();
       if (emPe) { const lr = Math.floor(Math.min(W * 0.42, (H - top) * 0.26)); return { lc: [Math.round(W / 2), top + 12 + lr], lr, prat: [8, top + 26 + lr * 2, W - 16, H - top - 26 - lr * 2 - 40], u: lr > 70 ? 2 : 1 }; }
       const lr = Math.floor(Math.min(W * 0.27, (H - top - 30) / 2)), lc = [Math.round(12 + lr + 4), top + 8 + lr];
       return { lc, lr, prat: [lc[0] + lr + 14, top + 22, W - (lc[0] + lr + 14) - 8, H - top - 58], u: lr > 60 ? 2 : 1 };
@@ -245,7 +247,7 @@
         if (fimT >= 0) { fimT += dt; if (fimT > 0.9 && fimT < 9) { fimT = 9; Bio.cartao(d.cartoes.analisar, fim); } }
       },
       draw(g) {
-        const top = J.topo(), l = L(), [cx, cy] = l.lc, lr = l.lr; fundoLab(g, top, t);
+        const top = TOPO(), l = L(), [cx, cy] = l.lc, lr = l.lr; fundoLab(g, J.topo(), t);
         // a LENTE (o fundo da amostra) com as toxinas e as proteínas comuns
         Bio.disco(g, cx, cy, lr + 4, K); Bio.disco(g, cx, cy, lr + 3, '#5b6a86'); Bio.disco(g, cx, cy, lr, K); Bio.disco(g, cx, cy, lr - 1, '#f3e8c8');
         g.save(); g.beginPath(); g.arc(cx, cy, lr - 1, 0, Math.PI * 2); g.clip();
@@ -318,7 +320,7 @@
     const ui = J.ui, n = AD.nivel(), d = D();
     let i = 0, t = 0, pecas = pecasPara(lista[0], st, n.pecas), pega = null, off = [0, 0], ok = -1, cmp = null, fimT = -1, errosAqui = 0;
     function L() {
-      const W = Bio.W, H = Bio.H, top = J.topo(), emPe = Bio.emPe();
+      const W = Bio.W, H = Bio.H, top = TOPO(), emPe = Bio.emPe();
       const u = Math.max(1, Math.min(4, Math.floor(Math.min((W - 30) / 34, (H - top - 40) / 44))));
       const cx = Math.round(W / 2), lw = AD.largura(u), dx = Math.round(lw * 0.62);
       const fy = top + 16 + 3 * u + 4 * u + 3 * u + 12 * u; // forquilha
@@ -351,7 +353,7 @@
         if (fimT >= 0) { fimT += dt; if (fimT > 0.4 && fimT < 9) { fimT = 9; if (semCartao) fim(); else Bio.cartao(d.cartoes.montar, fim); } }
       },
       draw(g) {
-        const top = J.topo(), l = L(), u = l.u, id = lista[Math.min(i, lista.length - 1)], forma = st.forma[id], T = tox(id); fundoLab(g, top, t);
+        const top = TOPO(), l = L(), u = l.u, id = lista[Math.min(i, lista.length - 1)], forma = st.forma[id], T = tox(id); fundoLab(g, J.topo(), t);
         // a toxina (2 cópias: o anticorpo segura 2 iguais) descendo até encaixar
         const desce = ok >= 0 ? Cine().ease.sai(cl(ok / 0.35, 0, 1)) : 0, gap = Math.round((1 - desce) * 6 * u) + (ok < 0 ? Math.round(Math.sin(t * 3) * u) : 0);
         const yb = l.mesaY - 3 * u - gap;
@@ -415,7 +417,7 @@
     const marcador = () => { const f = (t * n.ritmo * 0.9) % 2; return f < 1 ? f : 2 - f; };
     const novaZona = () => { z0 = 0.05 + Math.random() * (0.9 - n.zona); };
     function L() {
-      const W = Bio.W, H = Bio.H, top = J.topo(), emPe = Bio.emPe(), s = esc(top);
+      const W = Bio.W, H = Bio.H, top = TOPO(), emPe = Bio.emPe(), s = esc(top);
       const bw = Math.min(W - 40, 260), bx = Math.round((W - bw) / 2), by = top + 10;
       const fw = 16 * s, fh = 24 * s, fx = Math.round(W / 2 - fw / 2), fy = Math.round(by + 26 + (H - by - 26 - 46 - fh) / 2) + 6;
       return { s, bw, bx, by, fw, fh, fx, fy, est: fy + fh + 2 };
@@ -443,7 +445,7 @@
         if (fimT >= 0) { fimT += dt; sai = cl((fimT - 0.6) / 0.9, 0, 1); if (fimT > 1.7 && fimT < 9) { fimT = 9; if (o.semCartao) fim(); else Bio.cartao(d.cartoes.produzir, fim); } }
       },
       draw(g) {
-        const top = J.topo(), l = L(), W = Bio.W, s = l.s; fundoLab(g, top, t);
+        const top = TOPO(), l = L(), W = Bio.W, s = l.s; fundoLab(g, J.topo(), t);
         // a barra do ritmo com a faixa verde e o marcador
         R(g, l.bx - 2, l.by - 2, l.bw + 4, 16, K); R(g, l.bx, l.by, l.bw, 12, '#3b4250');
         R(g, Math.round(l.bx + z0 * l.bw), l.by, Math.round(n.zona * l.bw), 12, '#3fae5a'); R(g, Math.round(l.bx + z0 * l.bw), l.by, Math.round(n.zona * l.bw), 2, '#9fdc78');
@@ -464,7 +466,7 @@
         for (let k = 0; k < cheio; k++) AD.yMini(g, Math.round(fx + 5 + ((k * 7) % (fw - 10))), Math.round(fy + fh - 6 - ((k * 11) % Math.max(1, nv - 4))), 1, '#3a9ab8');
         R(g, fx - 4, fy + 2, fw + 8, 1, '#e04a3f'); Bio.escreve(g, d.rotulos.dose, fx + fw + 6, fy - 2, '#e04a3f');
         R(g, fx + 2, fy + 2, 2, fh - 6, '#ffffff');
-        Bio.escreve(g, cheio + '/' + dose, fx + fw / 2, fy + fh + 10, '#ffffff', { alinha: 'c' });
+        Bio.escreve(g, cheio + '/' + dose, fx + fw + 6, fy + Math.round(fh / 2), '#ffffff', { contorno: K });
         passos(g, 2, t); faixaEducativa(g, st, t); ui.missao.draw(g);
       },
       toque(tipo, x, y) { if (tipo === 'down' && y > J.topo() && y < Bio.H - 44) toca(); },
@@ -573,6 +575,7 @@
       },
     };
     function drawBraco(g, l) {
+      casa(); // (a seringa fica na bandeja mesmo se a tela mudou de tamanho)
       const { W, H, top, cy, rr } = l, t3 = RG().tons(pele);
       Px.dither(g, 0, top, W, H - top, '#d8e0e7', '#cfd8e0');
       // o antebraço do paciente (cotovelo à esquerda, mão à direita) com a veia

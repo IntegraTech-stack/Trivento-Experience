@@ -37,7 +37,7 @@
   const impacto = (f) => () => { Bio.som('bote'); Bio.tremer(f || 0.35); Bio.hitstop(6); Bio.flash('#ffffff', 0.12); };
 
   // a perna em close: o rig grande com o quadril ACIMA da tela (a perna desce da borda, sempre ligada ao corpo)
-  function tamClose(SH, gy, folga) { return Math.max(2, Math.ceil((gy + SH * (folga == null ? 0.12 : folga)) / Rig.alturaQuadril(1))); }
+  function tamClose(SH, gy, folga) { return Math.max(2, Math.ceil((gy + SH * (folga == null ? 0.12 : folga)) / Rig.alturaQuadril(1, true))); }
   // um ponto na superfície da canela (u = 0 joelho … 1 tornozelo), do lado para onde o boneco olha
   function pontoCanela(J, lado, u, fora) {
     const joe = J['joelho' + lado], tor = J['tornozelo' + lado], r = Rig.M.rCanela * J.tam * (fora == null ? 0.9 : fora);
@@ -101,7 +101,7 @@
     function chao(c) {
       const { SW, SH, t, g: _g } = c, emPe = c.emPe;
       const gy = Math.round(SH * 0.84), lx = Math.round(SW * (emPe ? 0.76 : 0.72)), tam = Math.min(tamClose(SH, gy), Math.max(2, Math.floor(SW / 26)));
-      const o = { dir: -1, tam, t };
+      const o = { dir: -1, tam, t, real: true };
       const reage = cl((t - B - 0.05) / 0.3, 0, 1) * (1 - cl((t - B - 0.7) / 0.5, 0, 0.6));
       const pose = Rig.mistura(Rig.pose('parado', t), POSE_PULO(), reage);
       const J0 = Rig.juntas(Rig.pose('parado', B), lx, gy, o), J = Rig.juntas(pose, lx, gy, o);
@@ -162,7 +162,7 @@
     // depois de 1 MIN, por fora: o tornozelo inchado e vermelho, as duas marcas
     function tornozelo(c) {
       const { SW, SH, t } = c, gy = Math.round(SH * 1.02), lx = Math.round(SW * (c.emPe ? 0.62 : 0.56)), tam = tamClose(SH, gy, 0.3);
-      const pose = Rig.pose('parado', t), o = { dir: -1, tam, t }, J = Rig.juntas(pose, lx, gy, o), m = pontoCanela(J, 'F', 0.86, 1.0);
+      const pose = Rig.pose('parado', t), o = { dir: -1, tam, t, real: true }, J = Rig.juntas(pose, lx, gy, o), m = pontoCanela(J, 'F', 0.86, 1.0);
       c.em('fundo', (g) => fundoMata(g, SW, SH, Math.round(SH * 0.86), 20, t));
       c.em('meio', (g) => A.chao(g, SW, Math.round(SH * 0.86), SH, 30, t));
       c.em('personagens', (g) => { Rig.desenha(g, LOOK.pescador, lx, gy, pose, o); inchaco(g, J, 'F', 0.6 + 0.4 * c.k(0, 1.2), LOOK.pescador.skin); marcas(g, m[0] + 2, m[1], tam / 2.6, true); });
@@ -225,7 +225,7 @@
     let ferraoPt = null;
     function perna(c, fimPlano) {
       const { SW, SH, t, tl } = c, gy = Math.round(SH * 1.04), lx = Math.round(SW * (c.emPe ? 0.74 : 0.74)), tam = tamClose(SH, gy, 0.2);
-      const pose = Rig.pose('parado', t), o = { dir: -1, tam, t }, J = Rig.juntas(pose, lx, gy, o);
+      const pose = Rig.pose('parado', t), o = { dir: -1, tam, t, real: true }, J = Rig.juntas(pose, lx, gy, o);
       const pt = pontoCanela(J, 'F', 0.36, 1.0), s = Math.max(1, tam / 3.4);
       const pouso = [pt[0] - 9.5 * s, pt[1] - 1.5 * s];
       const vx = kf([[0, -16 * s], [0.6, SW * 0.32], [1.1, SW * 0.16], [1.6, SW * 0.4], [2.0, pouso[0]], [3.0, pouso[0]], [3.8, -30 * s, 'entra']], tl);
@@ -272,7 +272,7 @@
     }
     function fimP(c) {
       const { SW, SH, t } = c, gy = Math.round(SH * 1.04), lx = Math.round(SW * 0.6), tam = tamClose(SH, gy, 0.25);
-      const pose = Rig.pose('parado', t), o = { dir: -1, tam, t }, J = Rig.juntas(pose, lx, gy, o), pt = pontoCanela(J, 'F', 0.36, 1.0), s = tam / 2.2;
+      const pose = Rig.pose('parado', t), o = { dir: -1, tam, t, real: true }, J = Rig.juntas(pose, lx, gy, o), pt = pontoCanela(J, 'F', 0.36, 1.0), s = tam / 2.2;
       c.em('fundo', (g) => fundoCampo(g, SW, SH, Math.round(SH * 0.66), 60, t));
       c.em('meio', (g) => A.faixa(g, A.prado(SH - Math.round(SH * 0.66)), 80, Math.round(SH * 0.66), SW));
       c.em('personagens', (g) => {
@@ -291,11 +291,11 @@
     const look = () => lookPaciente(cen, { manga: 'curta' });
     // a oficina: parede de tábuas, prateleira com a viga, a bancada; o braço apoiado (IK da mão na bancada)
     function braco(c) {
-      const { SW, SH, t } = c, tam = Math.max(2, Math.floor(SH / 48)), gy = Math.round(SH + Rig.alturaQuadril(tam) * 0.6), px = Math.round(SW * (c.emPe ? 0.2 : 0.3));
-      const Jl = Rig.juntas(Rig.pose('parado', 0), px, gy, { dir: 1, tam }), mao = [Math.round(Jl.ombro[0] + 11 * tam), Math.round(Jl.ombro[1] + 8 * tam)];
+      const { SW, SH, t } = c, tam = Math.max(2, Math.floor(SH / 48)), gy = Math.round(SH + Rig.alturaQuadril(tam, true) * 0.6), px = Math.round(SW * (c.emPe ? 0.2 : 0.3));
+      const Jl = Rig.juntas(Rig.pose('parado', 0), px, gy, { dir: 1, tam, real: true }), mao = [Math.round(Jl.ombro[0] + 11 * tam), Math.round(Jl.ombro[1] + 8 * tam)];
       const yMesa = mao[1] + Math.round(Rig.M.rMao * tam) - tam;
       const vw = 16 * tam, vh = Math.max(6, 5 * tam);
-      const J0 = Rig.juntas(Rig.pose('parado', t), px, gy, { dir: 1, tam, maoF: mao });
+      const J0 = Rig.juntas(Rig.pose('parado', t), px, gy, { dir: 1, tam, maoF: mao, real: true });
       const antebraco = [(J0.cotoveloF[0] + J0.maoF[0]) / 2, (J0.cotoveloF[1] + J0.maoF[1]) / 2];
       const vx = Math.round(J0.maoF[0] - vw * 0.4), yPrat = Math.round(SH * 0.06), yBate = Math.round(J0.maoF[1] - Rig.M.rMao * tam - vh - 1);
       const vy = kf([[0, yPrat], [1.5, yPrat], [I, yBate, 'entra'], [I + 0.08, yBate + 2], [I + 0.2, yBate]], t);
@@ -314,7 +314,7 @@
         R(g, 0, yMesa - 1, SW, SH, K); R(g, 0, yMesa, SW, 4, '#c08552'); R(g, 0, yMesa, SW, 1, '#e0a870'); R(g, 0, yMesa + 4, SW, SH, '#86512e');
         for (let x = 6; x < SW; x += 24) R(g, x, yMesa + 6, 1, SH, '#6b4426');
       });
-      c.em('personagens', (g) => { Rig.desenha(g, look(), px, gy, pose, { dir: 1, tam, t, maoF: mao }); });
+      c.em('personagens', (g) => { Rig.desenha(g, look(), px, gy, pose, { dir: 1, tam, t, maoF: mao, real: true }); });
       c.em('frente', (g) => {
         A.viga(g, vx + balanca, Math.round(vy), vw, vh);
         if (t > 1.5 && t < I) for (let i = 0; i < 3; i++) A.setaBaixo(g, Math.round(vx + vw * (0.2 + i * 0.3)), Math.round(vy - 12 * Math.max(1, tam / 2) - (Math.floor(t * 6) % 2) * 2), Math.max(1, Math.round(tam / 2)));

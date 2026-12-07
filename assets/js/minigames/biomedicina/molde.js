@@ -207,7 +207,7 @@
   // { x, y, w, h, casa: [x, y], desenha(g, x, y, t, eu), soltar(eu, cx, cy) → true (aceitou) / false (volta) }
   class Arrastavel {
     constructor(o) { Object.assign(this, { ativo: true, pegando: false, voltando: false, treme: 0, ox: 0, oy: 0 }, o); if (!this.casa) this.casa = [this.x, this.y]; }
-    rect() { return [this.x - 3, this.y - 3, this.w + 6, this.h + 6]; } // (uma folguinha para o dedo)
+    rect() { const fx = Math.max(3, (24 - this.w) / 2), fy = Math.max(3, (24 - this.h) / 2); return [this.x - fx, this.y - fy, this.w + 2 * fx, this.h + 2 * fy]; } // (folga para o dedo: no mínimo 24 px)
     centro() { return [this.x + this.w / 2, this.y + this.h / 2]; }
     update(dt) {
       this.treme = Math.max(0, this.treme - dt);

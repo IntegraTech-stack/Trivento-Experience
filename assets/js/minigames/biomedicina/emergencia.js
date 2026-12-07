@@ -624,7 +624,9 @@
       },
       soltar: (a, cx, cy) => {
         const l = L(), fx = l.mx + 15, fy = l.by - l.mh;
-        if (Math.abs(cx - fx) < 18 + 8 * l.e && Math.abs(cy - fy) < 22 + 14 * l.e) { a.ativo = false; a.encaixa = { t: 0, de: [a.x, a.y] }; return true; }
+        // vale soltar na fenda OU em qualquer parte da máquina (com folga)
+        const naMaquina = cx > l.mx - 10 && cx < l.mx + l.mw + 10 && cy > l.by - l.mh - 30 && cy < l.by + 10;
+        if (naMaquina || (Math.abs(cx - fx) < 18 + 8 * l.e && Math.abs(cy - fy) < 22 + 14 * l.e)) { a.ativo = false; a.encaixa = { t: 0, de: [a.x, a.y] }; return true; }
         return false;
       },
     });

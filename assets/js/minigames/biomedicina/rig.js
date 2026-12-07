@@ -27,14 +27,23 @@
   const K = '#141018';
   const RAD = Math.PI / 180;
 
-  /* ================================================================ MEDIDAS (tam 1 ≈ 46 px de altura) */
-  const M = {
+  /* ================================================================ MEDIDAS */
+  // MC: proporções "cabeçudas", as mesmas dos bonecos do jogo (Bio.Px): cabeça ~40% da altura (tam 1 ≈ 38 px).
+  // MR: proporções longas, só para os CLOSES de perna/pé/braço (o: { real: true }), onde a cabeça nem aparece.
+  const MC = {
+    tronco: 9, rTronco: 4.8, pescoco: 0.5, rCab: 8,
+    braco: 5, rBraco: 2.1, ante: 4.5, rAnte: 1.9, rMao: 2.1,
+    coxa: 6, rCoxa: 3, canela: 5.5, rCanela: 2.6, pe: 3.6, rPe: 1.8,
+  };
+  const MR = {
     tronco: 13, rTronco: 4.2, pescoco: 2, rCab: 5.4,
     braco: 7.5, rBraco: 1.9, ante: 7, rAnte: 1.6, rMao: 1.8,
     coxa: 11, rCoxa: 2.8, canela: 10, rCanela: 2.2, pe: 5, rPe: 1.4,
   };
-  Rig.M = M;
-  Rig.alturaQuadril = (tam) => (M.coxa + M.canela + M.rPe) * (tam || 1);
+  let M = MC; // as medidas do boneco em uso (Rig.juntas troca conforme o.real)
+  Object.defineProperty(Rig, 'M', { get: () => M });
+  Rig.MC = MC; Rig.MR = MR;
+  Rig.alturaQuadril = (tam, real) => { const m = real ? MR : MC; return (m.coxa + m.canela + m.rPe) * (tam || 1); };
 
   /* ================================================================ AS POSES (graus) */
   // tronco: inclina para a frente (+). bT/bF: braço de trás/da frente [ombro, cotovelo] (0 = para baixo, + = para a
@@ -99,6 +108,7 @@
     return [ombro - tronco, cot];
   }
   Rig.juntas = function (pose, x, y, o) {
+    M = o && o.real ? MR : MC;
     o = o || {};
     const dir = o.dir || 1, s = o.tam || 1;
     const p = pose;

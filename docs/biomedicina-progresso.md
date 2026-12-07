@@ -41,6 +41,12 @@ Sala ganhou o lugar "LAB". Figurinhas "Antídoto (cobra)" e "Antídoto (abelha)"
 (seletor fica para a Fase 5). Testado em Fácil, Normal, Difícil (com complicação) e Plantão, cobra e abelha, sem erros.
 Como ver: `http://127.0.0.1:8765/?biomed=emergencia` (servidor local) → Cobra → vá ao LAB depois da bancada.
 
+**Correções depois do teste com mouse (2026-12-07):** o tubo do exame de sangue só encaixava numa fenda minúscula
+(agora vale soltar em qualquer parte do ANALISADOR; arrastáveis pequenos têm área de toque de 24 px); as telas do LAB
+começam abaixo do retrato da enfermeira e da barra de saúde (a barra de ritmo do Produzir ficava escondida); nomes das
+cobras quebram linha; seringa na bandeja; a missão da sala volta a mostrar a próxima estação. Cutscenes: o rig usa as
+proporções "cabeçudas" dos bonecos do jogo (Rig.MC); os closes de perna/pé/braço usam as longas (o.real → Rig.MR).
+
 ## RODADA 2 (prompt-melhoria.md) — qualidade, clareza e diversão
 
 | Fase | O quê | Status |

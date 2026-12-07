@@ -274,6 +274,8 @@
         ui.guia.fala(e.dica || e.ir, 'fala');
       },
       update(dt) {
+        // a missão da sala é sempre o 'ir' da próxima estação (uma tela que fechou pode ter deixado o texto dela)
+        if (fimT < 0 && !abrindo && sala.etapa < ests.length && Bio.telaAtual() === tela && ui.missao.texto !== atual().ir) ui.missao.set(atual().icone, atual().ir);
         t += dt; eu.update(dt); enf.update(dt);
         // a saúde piora devagar (nunca chega a zero) e melhora no fim
         const s = sala.saude;
