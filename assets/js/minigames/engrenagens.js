@@ -55,6 +55,13 @@
     id: 'engrenagens', curso: 'Engenharia Mecânica', curto: 'MECÂNICA', cor: '#4a7ac8', acao: 'Montar as engrenagens', titulo: 'Engrenagens',
     conceito: 'Engrenagem grande movida por uma pequena gira mais devagar, mas com mais força (relação de transmissão).',
     ajuda: 'Escolha o tamanho e toque num pino para pôr a engrenagem. Toque de novo para tirar.',
+    intro: {
+      titulo: 'Você é o engenheiro da oficina.',
+      texto: 'A esteira leva as caixas da fábrica. Ligue o motor até a esteira com engrenagens para ela girar do jeito certo.',
+      monte: 'Escolha o tamanho da engrenagem e toque num pino para colocá-la. Toque de novo para tirar.',
+      teste: 'Aperte Testar: a esteira precisa girar no sentido certo e na velocidade da faixa verde. São 3 níveis: fácil, médio e difícil.',
+      dica: 'Engrenagens encostadas giram em sentidos opostos. A grande movida pela pequena gira mais devagar, com mais força.',
+    },
     fases: FASES,
     criar,
   });

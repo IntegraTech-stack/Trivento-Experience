@@ -51,6 +51,13 @@
     id: 'cidade', curso: 'Engenharia Elétrica', curto: 'ELÉTRICA', cor: '#f2c14e', corTexto: '#2a2e35', acao: 'Acender a cidade', titulo: 'Acenda a cidade',
     conceito: 'Cada fio aguenta uma corrente máxima: sobrecarga esquenta e queima.',
     ajuda: 'Arraste de um ponto a outro para pôr um fio. Cada fio aguenta ' + CAP_BT + '; cada casa gasta o número em cima dela. Toque num fio para tirar.',
+    intro: {
+      titulo: 'Você é o engenheiro da companhia de energia.',
+      texto: 'A noite chegou e o bairro está no escuro. Leve a energia da usina até todas as casas sem queimar nenhum fio.',
+      monte: 'Arraste de um ponto a outro para pôr um fio. Cada casa gasta o número escrito em cima dela.',
+      teste: 'Aperte Testar e veja se todas as casas acendem sem sobrecarga. São 3 níveis: fácil, médio e difícil.',
+      dica: 'Cada fio aguenta uma corrente máxima: divida o caminho para nenhum fio levar carga demais.',
+    },
     fases: FASES,
     criar,
   });
