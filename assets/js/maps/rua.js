@@ -1,20 +1,22 @@
-/* Venti Experience — a rua da Faculdade Serra Dourada e do DataLab (mapa jogável, à noite).
+/* Venti Experience — a rua da Faculdade Serra Dourada e da Praça Jovem (mapa jogável, à noite).
    É a rua do DataLab original (referencia/17) ESPELHADA: a rua sobe pela DIREITA da tela e as
    fachadas olham para a direita, para a rua. De baixo para cima:
      1. FACULDADE SERRA DOURADA (fotos 16, 06, 07) — prédio de esquina; a frente é uma parede reta em
         DIAGONAL que corta a esquina, com a porta de vidro. É o centro da cena: luz quente e suave.
-     2. DATALAB, colado na faculdade, com o letreiro de néon verde aceso (a porta leva à sala de datalab.js)
-     3. dois jardins com muro baixo
+     2. PRAÇA JOVEM, colada na faculdade, onde antes ficava o prédio do DataLab: quadra, pista de skate,
+        bowl, quadras de basquete, vôlei e society, muro de grafite e convivência (maps/rua-praca.js, carregado
+        antes deste arquivo); ela vai até o fim da rua, onde antes ficavam os jardins
    O carro chega pela viagem (abertura.js) e fica parado no meio-fio; o boneco desce e anda pela calçada
    até a porta: "Pressione E para entrar".
 
    Como é desenhado: cada prédio é pintado UMA vez num sprite (já com a cor da noite e as luzes) e o
    chão também (calçada, rua, faixas e as poças de luz). A cada quadro é só copiar. Sem luz dinâmica.
 
-   Letras do mapa: K calçada · A asfalto · E vaga (junto ao meio-fio) · X prédio · J canteiro · Z borda */
+   Letras do mapa: K calçada · A asfalto · E vaga (junto ao meio-fio) · X prédio/muro · J canteiro · Z borda
+                   ρ θ ψ γ σ β os pisos da praça (rua-praca.js) */
 (function () {
   'use strict';
-  const DL = window.DL, T = DL.T, R = DL.R, hash = DL.hash, K = DL.isoKit, A = DL.Arte, P = DL.Pecas;
+  const DL = window.DL, T = DL.T, R = DL.R, hash = DL.hash, K = DL.isoKit, A = DL.Arte, P = DL.Pecas, PR = DL.RuaPraca;
   const $ = (id) => document.getElementById(id);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, k) => a + (b - a) * k;
@@ -28,16 +30,15 @@
   const VAGA = [27, 29], RUA = [29, 37], CALC2 = [37, 40];
   const TRANSV = [62, 68];                   // a rua transversal (y), ao sul da faculdade
   const SERRA = { x0: 5, y0: 43, x1: 22, y1: 59, c: 7, h: 118 };  // c = o tamanho do corte da esquina
-  const DATALAB = { x0: 9, y0: 29, x1: 22, y1: 43, h: 84 }; // colado na Serra Dourada (parede com parede)
-  // depois do DataLab não há loja: só jardins atrás de um muro baixo (o lugar das antigas lojinhas)
-  const JARDINS = [{ y0: 17, y1: 28 }, { y0: 6, y1: 16 }];
-  const DL_PORTA = { x: 22.6 * T, y: ((DATALAB.y0 + DATALAB.y1) / 2) * T }; // a porta de vidro do DataLab (no meio da fachada)
-  const PREDIOS = [SERRA, DATALAB];
+  // colada na Serra Dourada fica a Praça Jovem (y 2–43, rua-praca.js), que tomou o lugar dos jardins
+  const JARDINS = [];
+  const PREDIOS = [SERRA];
   const noCorte = (x, y) => x + y > SERRA.x1 + SERRA.y1 - SERRA.c; // na frente da parede diagonal (é calçada)
   function letra(tx, ty) {
     if (tx < 1 || ty < 1 || tx >= W - 1 || ty >= H - 1) return 'Z';
     const x = tx + 0.5, y = ty + 0.5;
     for (const b of PREDIOS) if (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1) return b === SERRA && noCorte(x, y) ? 'K' : 'X';
+    const lp = PR.letra(x, y); if (lp) return lp;
     if (y > TRANSV[0] && y < TRANSV[1]) return x < RUA[1] ? 'A' : x < CALC2[1] ? 'K' : 'J';
     if (x > RUA[0] && x < RUA[1]) return 'A';
     if (x > VAGA[0] && x < VAGA[1]) return y < SERRA.y1 + 1 ? 'E' : 'K';
@@ -51,10 +52,11 @@
   for (let y = 0; y < H; y++) { let s = ''; for (let x = 0; x < W; x++) s += letra(x, y); ROWS.push(s); }
   const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 'Z' : ROWS[Math.floor(y)][Math.floor(x)]);
   Object.assign(DL.SOLID_TILES, { A: 1, E: 1, X: 1, J: 1, Z: 1 });
+  for (const k of PR.SOLIDOS) DL.SOLID_TILES[k] = 1; // o bowl (rua-praca.js)
 
   // as cores da noite
   const C = { asf: '#22252f', asf2: '#272a35', calc: '#474a58', junta: '#3c3f4c', guia: '#6b6f7e', grama: '#1b3327', grama2: '#22402f', vaga: '#292c37', faixa: '#8f93a3', amarelo: '#8a7636', borda: '#10131c' };
-  const CHAO = { K: C.calc, A: C.asf, E: C.vaga, X: '#171a22', J: C.grama, Z: C.borda };
+  const CHAO = Object.assign({ K: C.calc, A: C.asf, E: C.vaga, X: '#171a22', J: C.grama, Z: C.borda }, PR.CHAO);
   for (const k in CHAO) DL.FLOORS[k] = (g, px, py) => R(g, px, py, T, T, CHAO[k]);
 
   /* ------------------------------------------------------------------ */
@@ -153,61 +155,9 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* DataLab (o estilo do original, com MUITO menos luz) e as lojinhas   */
+  /* O muro baixo do jardim                                              */
   /* ------------------------------------------------------------------ */
-  function fazDatalab() {
-    const b = DATALAB, hh = b.h, wl = (b.y1 - b.y0) * T, ws = (b.x1 - b.x0) * T;
-    const leste = plana(wl, hh, (g, q) => {
-      R(g, 0, 0, wl, hh, '#1c3a30'); R(g, 0, 0, wl, 2, '#2f5a4a'); R(g, 0, hh - 4, wl, 4, '#12261f');
-      for (let i = 0; i < wl; i += 16) R(g, i, 2, 1, hh - 6, '#16302a');
-      R(g, 0, 26, wl, 2, '#145c3d');                          // a faixa de néon (os tubos apagados)
-      // letreiro: caixa escura com o nome em tubos de néon (o aceso vai na camada "neon", com brilho próprio)
-      const tw = A.textW('DATALAB', 3), sx = (wl - tw) >> 1;
-      R(g, sx - 6, 3, tw + 12, 22, '#0c1612'); R(g, sx - 6, 3, tw + 12, 1, '#1f6b47');
-      A.text(g, 'DATALAB', sx, 7, 3, '#1f6b47');
-      // janelas estreitas (quase todas apagadas) e o saguão de vidro
-      for (let k = 0; k < 8; k++) { const jx = 10 + k * 26, on = k === 2 || k === 6; R(g, jx, 34, 14, 9, '#0f2a22'); R(g, jx, 34, 14, 1, '#2f5a4a'); if (on) { q.fillStyle = '#5fd0a0'; q.fillRect(jx + 1, 35, 12, 7); } }
-      const lx = (wl >> 1) - 32;
-      R(g, lx - 2, 48, 68, hh - 48, '#0c1612'); R(g, lx, 50, 64, hh - 52, '#0f4a33'); R(g, lx, 50, 64, 3, '#1f9e66');
-      for (const i of [21, 31, 42]) R(g, lx + i, 50, 1, hh - 52, '#0c1612');
-      q.fillStyle = '#2a8a66'; q.fillRect(lx + 1, 53, 62, hh - 57); R(q, lx + 8, 66, 14, 12, '#1a5a44'); R(q, lx + 44, 60, 10, 18, '#1a5a44');
-      for (const i of [21, 31, 42]) R(q, lx + i, 50, 1, hh - 52, '#0c1612');
-    });
-    // o néon aceso: letras e faixa em tubo verde, com o brilho em volta já pintado
-    const neon = DL.mk(wl, hh), n = neon.getContext('2d');
-    {
-      const tw = A.textW('DATALAB', 3), sx = (wl - tw) >> 1;
-      for (const [dx, dy, a] of [[-2, 0, 0.16], [2, 0, 0.16], [0, -2, 0.16], [0, 2, 0.16], [-1, -1, 0.3], [1, 1, 0.3], [-1, 1, 0.3], [1, -1, 0.3]]) A.text(n, 'DATALAB', sx + dx, 7 + dy, 3, 'rgba(61,255,160,' + a + ')');
-      A.text(n, 'DATALAB', sx, 7, 3, '#46f5a6');
-      A.text(n, 'DATALAB', sx, 6, 3, 'rgba(220,255,236,0.55)');  // o reflexo claro em cima de cada tubo
-      A.text(n, 'DATALAB', sx, 7, 3, 'rgba(70,245,166,0.6)');
-      // contorno de néon da caixa
-      const bx = sx - 6, bw = tw + 12;
-      R(n, bx, 3, bw, 1, '#2fe08a'); R(n, bx, 24, bw, 1, '#2fe08a'); R(n, bx, 3, 1, 22, '#2fe08a'); R(n, bx + bw - 1, 3, 1, 22, '#2fe08a');
-      R(n, bx - 1, 2, bw + 2, 1, 'rgba(47,224,138,0.3)'); R(n, bx - 1, 25, bw + 2, 1, 'rgba(47,224,138,0.3)');
-      // a faixa de néon que corre a fachada inteira
-      R(n, 0, 25, wl, 1, 'rgba(61,255,160,0.3)'); R(n, 0, 26, wl, 1, '#46f5a6'); R(n, 0, 27, wl, 1, 'rgba(61,255,160,0.3)');
-    }
-    const sul = plana(ws, hh, (g) => {
-      R(g, 0, 0, ws, hh, '#234a3c'); R(g, 0, 0, ws, 2, '#3a6e5a'); R(g, 0, hh - 4, ws, 4, '#16302a');
-      for (let i = 0; i < ws; i += 16) R(g, i, 2, 1, hh - 6, '#1c3a30');
-      for (let k = 0; k < 4; k++) R(g, 20 + k * 46, 30, 22, 8, '#0f2a22');
-    });
-    const x0 = b.x0 * T, y0 = b.y0 * T, x1 = b.x1 * T, y1 = b.y1 * T;
-    return isoSpr(x0, y0, x1, y1, hh + 30, 16, (o, g) => {
-      K.poly(g, [[x0, y0, hh], [x1, y0, hh], [x1, y1, hh], [x0, y1, hh]], '#24443a');
-      K.poly(g, [[x0 + 5, y0 + 5, hh], [x1 - 5, y0 + 5, hh], [x1 - 5, y1 - 5, hh], [x0 + 5, y1 - 5, hh]], '#1a342c');
-      for (const [ax, ay] of [[x0 + 30, y0 + 30], [x0 + 30, y0 + 90], [x0 + 100, y0 + 150]]) { K.box(g, ax, ay, ax + 34, ay + 26, hh, hh + 12, { s: '#6d7581', e: '#565d68', t: '#8a93a0' }); K.box(g, ax + 8, ay + 6, ax + 26, ay + 20, hh + 12, hh + 13, { t: '#2a2f38' }); }
-      K.line(g, [x0 + 150, y0 + 40, hh], [x0 + 150, y0 + 40, hh + 28], '#9aa3b0');
-      paredeSul(o, b, sul.c); paredeLeste(o, b, leste.c);
-      o.noite(0.56);
-      paredeLeste(o, b, leste.l, 0.7);                         // janelas e o saguão de vidro (a porta)
-      paredeLeste(o, b, neon, 1);                              // o letreiro e a faixa de néon, acesos
-      o.brilho(x1, (y0 + y1) / 2, hh - 14, 15, '61,255,160', 0.18); // (o brilho grande, que pulsa, é desenhado a cada quadro: rua-neon)
-      R(g, x0 + 150 - (y0 + 40) - 1, (x0 + 150 + y0 + 40) / 2 - hh - 29, 2, 2, '#ff5050');
-    });
-  }
-  // muro baixo na beira da calçada (fecha o jardim ao lado do DataLab): reboco claro com capa de pedra
+  // muro baixo na beira da calçada (fecha o jardim depois da praça): reboco claro com capa de pedra
   function fazMuro(j) {
     const x0 = (FRENTE - 0.5) * T, x1 = FRENTE * T - 2, y0 = j.y0 * T + 4, y1 = j.y1 * T - 4, h = 11;
     return isoSpr(x0, y0, x1, y1, h + 12, 6, (o, g) => {
@@ -235,26 +185,6 @@
     gr.addColorStop(0, 'rgba(255,214,150,0.85)'); gr.addColorStop(0.25, 'rgba(255,196,120,0.3)'); gr.addColorStop(1, 'rgba(255,190,110,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     return HALO;
-  }
-  // o brilho verde do letreiro do DataLab (feito uma vez; a cada quadro só muda a força)
-  let NEON = null;
-  function neonHalo() {
-    if (NEON) return NEON;
-    NEON = DL.mk(128, 128); const g = NEON.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gr.addColorStop(0, 'rgba(70,255,170,0.75)'); gr.addColorStop(0.3, 'rgba(61,230,150,0.28)'); gr.addColorStop(1, 'rgba(61,216,150,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-    return NEON;
-  }
-  function desenhaNeon(g, sc) {
-    const t = sc.t || 0, ciclo = t % 7.3;
-    const pisca = (ciclo < 0.07 || (ciclo > 0.16 && ciclo < 0.21)) ? 0.55 : 1;  // de vez em quando o néon "falha"
-    const k = (0.82 + 0.18 * Math.sin(t * 2.1)) * pisca;
-    const x = DATALAB.x1 * T, y = DL_PORTA.y, z = DATALAB.h - 14, X = x - y, Y = (x + y) / 2 - z;
-    K.isoT(g, sc);
-    g.globalCompositeOperation = 'lighter';
-    g.globalAlpha = 0.55 * k; g.drawImage(neonHalo(), X - 80, Y - 34, 160, 68);   // o brilho largo em volta das letras
-    g.globalAlpha = 0.3 * k; g.drawImage(neonHalo(), X - 60, Y + 24, 120, 70);    // a luz verde descendo pela fachada até a calçada
-    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   }
   // um objeto em pé: o sprite fica com a base no centro do tile
   const emPe = (g, sc, e) => { K.isoT(g, sc); const X = Math.round(e.px + 8 - (e.py + 8)), Y = Math.round((e.px + 8 + e.py + 8) / 2); g.drawImage(e.img, X - (e.img.width >> 1), Y - e.img.height + (e.dy || 0)); return [X, Y]; };
@@ -304,10 +234,8 @@
   /* ------------------------------------------------------------------ */
   const items = [];
   const predio = (id, b, extra) => items.push(Object.assign({ id, kind: 'rua-predio', tx: b.x0, ty: b.y0, tw: b.x1 - b.x0, th: b.y1 - b.y0, isoH: b.h + 40, solid: false, drawIso: desenha }, extra));
-  predio('SERRA', SERRA); predio('DATALAB', DATALAB);
+  predio('SERRA', SERRA);
   JARDINS.forEach((j, i) => items.push({ id: 'MURO-' + i, kind: 'rua-muro', jardim: j, tx: FRENTE - 1, ty: j.y0, tw: 1, th: j.y1 - j.y0, isoH: 20, solid: false, drawIso: desenha }));
-  // os jardins: árvores de copa cheia atrás do muro e um poste discreto
-  for (const [tx, ty, r] of [[18, 19, 17], [14, 22, 16], [19, 25, 15], [12, 18, 15], [18, 8, 16], [14, 11, 17], [19, 14, 15], [12, 15, 15]]) items.push({ kind: 'rua-arvore', tx, ty, tw: 1, th: 1, isoH: 90, solid: true, raio: r, drawIso: (g, sc, e) => { emPe(g, sc, e); } });
   // postes de luz quente na beira da calçada (dos dois lados), árvores de copa cheia nos canteiros do meio-fio
   const obj = (kind, tx, ty, extra) => items.push(Object.assign({ kind, tx, ty, tw: 1, th: 1, isoH: 70, solid: true, drawIso: (g, sc, e) => { emPe(g, sc, e); } }, extra));
   for (const ty of [9, 26, 40, 60]) obj('rua-poste', 26, ty, { lado: 1, drawIso: desenhaPoste, luz: true });
@@ -319,7 +247,8 @@
   for (const [tx, ty] of [[14, 59], [22, 51], [22, 46], [22, 44], [10, 59], [6, 59]]) obj('rua-vaso', tx, ty, { isoH: 30 });
   obj('rua-camera', 26, 57, { isoH: 60 });
   obj('rua-banco', 22, 49, { isoH: 16 });
-  obj('rua-banco', 22, 22, { isoH: 16 }); obj('rua-banco', 22, 11, { isoH: 16 }); obj('rua-vaso', 22, 31, { isoH: 30 }); obj('rua-vaso', 22, 40, { isoH: 30 });
+  // (o banco que ficava na calçada, na frente da entrada da praça, saiu)
+  obj('rua-banco', 22, 11, { isoH: 16 }); obj('rua-vaso', 22, 31, { isoH: 30 }); obj('rua-vaso', 22, 40, { isoH: 30 });
   for (const [ty, cor] of [[54, '#b8333a'], [55, '#2a2f38'], [56, '#c8262e']]) obj('rua-moto', 27, ty, { cor, isoH: 18, solid: false, drawIso: desenha });
   // carros parados na vaga (o do jogador é o CARRO)
   items.push({ id: 'CARRO', kind: 'rua-carro', tx: 27, ty: 47, tw: 2, th: 5, isoH: 34, solid: false, drawIso: (g, sc, e) => { K.isoT(g, sc); const s = e.sprs[e.porta >= 1 ? 2 : e.porta > 0 ? 1 : 0]; g.drawImage(s.c, s.X0, s.Y0); if (e.luz > 0) { g.globalCompositeOperation = 'lighter'; const X = CAR.x - CAR.y, Y = (CAR.x + CAR.y) / 2; for (const dx of [-9, 9]) { g.globalAlpha = e.luz; g.drawImage(halo(), X + dx - 2 - 9, Y + 22 - 9, 18, 18); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } } });
@@ -328,8 +257,8 @@
   const fS = () => A.serra();
   const PORTA = (() => { const k = (80 + 4) / 2 / T; return { x: (SERRA.x1 - SERRA.c + k + 0.55) * T, y: (SERRA.y1 - k + 0.55) * T }; })();
   items.push({ id: 'PORTA', kind: 'rua-porta', tx: Math.floor(PORTA.x / T), ty: Math.floor(PORTA.y / T), tw: 1, th: 1, solid: false, isoH: 2, drawIso: (g, sc) => luzDaPorta(g, sc) });
-  // a porta do DataLab, que também desenha o brilho do néon a cada quadro (pulsa de leve e, às vezes, pisca)
-  items.push({ id: 'PORTA-DL', kind: 'rua-porta', tx: Math.floor(DL_PORTA.x / T), ty: Math.floor(DL_PORTA.y / T) - 1, tw: 1, th: 1, solid: false, isoH: 2, drawIso: desenhaNeon });
+  // a Praça Jovem, no lugar do antigo prédio do DataLab (rua-praca.js)
+  PR.itens(items);
   // Barraca de pastel na calçada em frente à faculdade (mesa arrumada, estufa iluminada, caixa térmica e toldo).
   items.push({ id: 'MESA-PASTEL', kind: 'table', variant: 'office', color: '#f4f1e8', tx: 24, ty: 54, tw: 1, th: 1, solid: true, glow: 'rgba(255,196,110,0.22)' });
   items.push({ id: 'PASTEIS', kind: 'rua-pasteis', host: 'MESA-PASTEL', tx: 24, ty: 54, tw: 1, th: 1, solid: false, isoH: 38, drawIso: (g, sc, e) => {
@@ -358,7 +287,7 @@
     const Y = Math.round(((x0 + 8) + (y0 + 8)) / 2);
     return { rect: [X - 16, Y - 38, X + 16, Y + 4] };
   } });
-  // Segunda barraca na calçada entre a faculdade e o DataLab (Tia Rosa · Açaí, Tapioca e Sucos).
+  // Segunda barraca na calçada entre a faculdade e a praça (Tia Rosa · Açaí, Tapioca e Sucos).
   items.push({ id: 'MESA-LANCHE2', kind: 'table', variant: 'office', color: '#f4f1e8', tx: 24, ty: 41, tw: 1, th: 1, solid: true, glow: 'rgba(126,224,161,0.22)' });
   items.push({ id: 'BARRACA-2', kind: 'rua-pasteis', host: 'MESA-LANCHE2', tx: 24, ty: 41, tw: 1, th: 1, solid: false, isoH: 38, drawIso: (g, sc, e) => {
     const x0 = e.px, y0 = e.py, x1 = x0 + T, y1 = y0 + T;
@@ -417,7 +346,7 @@
     // faixas de pedestre: as listras correm no mesmo sentido da rua que atravessam
     for (let y = TRANSV[0] * T + 5; y < TRANSV[1] * T - 9; y += 9) R(g, 23 * T + 3, y, 4 * T - 7, 5, C.faixa);
     for (let x = RUA[0] * T + 5; x < RUA[1] * T - 9; x += 9) R(g, x, 56 * T + 3, 5, 4 * T - 6, C.faixa);
-    // piso da entrada da faculdade: um tapete de pedra clara na frente da porta
+    PR.pintaChao(g, at); // a praça: pedra portuguesa, as linhas da quadra e a pista
     /* poças de luz, somadas (ficam "pintadas" no chão) */
     g.globalCompositeOperation = 'lighter';
     const poca = (x, y, r, rgb, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); gr.addColorStop(1, 'rgba(' + rgb + ',0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
@@ -426,8 +355,7 @@
     poca(PORTA.x + 8, PORTA.y + 8, 120, '255,190,120', 0.3);      // a luz quente da recepção na calçada
     poca(PORTA.x - 4, PORTA.y - 4, 56, '255,214,160', 0.22);
     poca((SERRA.x1 + 1) * T, 47.5 * T, 60, '255,200,140', 0.13);   // a vidraça da lateral
-    poca((DATALAB.x1 + 1.2) * T, DL_PORTA.y, 78, '61,230,150', 0.16); // o verde do néon do DataLab na calçada
-    poca((DATALAB.x1 + 0.6) * T, DL_PORTA.y, 30, '120,255,190', 0.1);
+    PR.pocas(poca); // os refletores, o varal de lâmpadas e o néon do letreiro da praça
     g.globalCompositeOperation = 'source-over';
   }
 
@@ -465,7 +393,7 @@
   // alunos sentados nos bancos da calçada comendo lanche
   const SENTADOS_CFG = [
     { look: { skin: '#e0ac7e', hair: '#2a1c16', hairStyle: 'short', shirt: '#3a6ea5', pants: '#232a36', shoes: '#eceff3', body: 'm' }, x: 22.3, y: 49.3, dir: 'right', lanche: 'pastel' },
-    { look: { skin: '#a86b42', hair: '#1d1612', hairStyle: 'curly', shirt: '#2fa65e', pants: '#1d1f24', shoes: '#eceff3', body: 'f' }, x: 22.45, y: 22.3, dir: 'right', lanche: 'acai' },
+    { look: { skin: '#a86b42', hair: '#1d1612', hairStyle: 'curly', shirt: '#2fa65e', pants: '#1d1f24', shoes: '#eceff3', body: 'f' }, x: 22.45, y: 11.3, dir: 'right', lanche: 'acai' },
   ];
   // grupinhos em pé conversando na calçada
   const GRUPOS_RUA_CFG = [
@@ -557,13 +485,15 @@
       else if (e.kind === 'rua-carro' || e.kind === 'rua-parado') { r = todos(e, (k) => k === 'E' || k === 'A'); m = 'carro fora da rua'; }
       else if (e.kind === 'rua-moto') { r = todos(e, (k) => k === 'E'); m = 'moto fora da vaga'; }
       else if (e.kind === 'rua-porta') { r = todos(e, (k) => k === 'K'); m = 'porta fora da calçada'; }
-      else { r = todos(e, (k) => k === 'K' || k === 'J'); m = 'objeto fora da calçada / canteiro'; }
+      else if (e.kind === 'praca-muro') { r = todos(e, (k) => k === 'X'); m = 'muro da praça fora do lugar'; }
+      else if (e.kind && e.kind.indexOf('praca-') === 0) { r = todos(e, (k) => (PR.ANDA + PR.SOLIDOS + 'J').includes(k)); m = 'objeto fora da praça'; }
+      else { r = todos(e, (k) => ('KJ' + PR.ANDA).includes(k)); m = 'objeto fora da calçada / canteiro / praça'; }
       if (r) err(e.id || e.kind, m, r[0], r[1]);
       // a calçada tem de ficar livre: nada sólido no meio dela (só encostado na fachada ou no meio-fio, além das 2 barracas)
       if (e.solid && e.kind !== 'rua-predio' && e.id !== 'MESA-PASTEL' && e.id !== 'MESA-LANCHE2' && e.tx > FRENTE && e.tx < VAGA[0] - 1 && e.ty < SERRA.y1) err(e.kind, 'no meio da calçada', e.tx, e.ty);
     }
     // nada em cima de nada (só o que ocupa lugar)
-    const ocupa = lista.filter((e) => e.kind !== 'rua-porta' && e.kind !== 'rua-pasteis');
+    const ocupa = lista.filter((e) => e.kind !== 'rua-porta' && e.kind !== 'rua-pasteis' && !e.semOcupar);
     for (let i = 0; i < ocupa.length; i++) for (let j = i + 1; j < ocupa.length; j++) {
       const a = ocupa[i], b = ocupa[j];
       if (a.tx < b.tx + b.tw && b.tx < a.tx + a.tw && a.ty < b.ty + b.th && b.ty < a.ty + a.th) {
@@ -574,7 +504,7 @@
       }
     }
     for (const p of st.gente) if (at(p.a.x / T, p.a.y / T) !== 'K') err('pedestre', 'fora da calçada', p.a.x / T, p.a.y / T);
-    if (game.player && !game.player.hidden && at(game.player.x / T, game.player.y / T) !== 'K') err('jogador', 'fora da calçada', game.player.x / T, game.player.y / T);
+    if (game.player && !game.player.hidden && !('K' + PR.ANDA).includes(at(game.player.x / T, game.player.y / T))) err('jogador', 'fora da calçada / praça', game.player.x / T, game.player.y / T);
     if (out.length) { console.warn('[validarMapa · rua] ' + out.length + ' erro(s):'); console.table(out); }
     else console.log('[validarMapa · rua] 0 erros: tudo no lugar certo.');
     return out;
@@ -588,12 +518,13 @@
   let PRONTO = null, missaoAntes = null;
   function prepara() {
     if (PRONTO) return PRONTO;
-    PRONTO = { serra: fazSerra(), datalab: fazDatalab(), muro: JARDINS.map(fazMuro),
+    PRONTO = { serra: fazSerra(), muro: JARDINS.map(fazMuro),
       poste: { 1: fazPoste(1), '-1': fazPoste(-1) }, vaso: [fazVaso(1), fazVaso(2), fazVaso(3)], camera: fazCamera(), banco: fazBanco(), carro: [fazCarro(0), fazCarro(0.5), fazCarro(1)], arv: {} };
+    PR.prepara({ isoSpr, emPe, daNoite, halo, desenhaPoste });
     return PRONTO;
   }
   const NA_PORTA = { x: PORTA.x + 9, y: PORTA.y + 9 }; // na calçada, em frente à porta de vidro (quem sai da faculdade)
-  const NA_PORTA_DL = { x: DL_PORTA.x + 14, y: DL_PORTA.y + 2 }; // na calçada, em frente ao DataLab (quem sai de lá)
+  const NA_PRACA = PR.NA_ENTRADA; // na calçada, em frente à praça (quem volta da sala do DataLab)
   const SAIDA = { x: 26.2 * T, y: 50.2 * T };  // onde o boneco fica ao descer do carro
   // a chegada (segundos): tela abre, porta abre em 2 quadros, o boneco aparece em 3, porta fecha, faróis apagam
   const CH = { abre: [0.7, 0.85], sai: [1.15, 1.35, 1.55], fecha: [2.0, 2.15], apaga: 2.5 };
@@ -706,14 +637,14 @@
     enter(game) {
       const sc = game.scene, w = game.world, Pr = prepara(), L = DL.Lago && DL.Lago.L;
       const deDentro = !DL.chegada && st.deDentro;  // voltou da faculdade pela porta de vidro
-      const doLab = !DL.chegada && st.doLab;        // voltou do DataLab
+      const doLab = !DL.chegada && st.doLab;        // voltou da sala do DataLab (aparece em frente à praça)
       Object.assign(st, { t: 0, fase: DL.chegada ? 'chegada' : 'jogo', gente: [], clientes: [], filas: { 1: [], 2: [] }, grupos: [], sentados: [], falaT: 1.5, falaIdx: 0, falaT2: 2.1, falaIdx2: 0, msg: 0, deDentro: false, doLab: false, luzPorta: 0 });
       DL.chegada = false;
       st.nav = new DL.NpcNavigation(sc, { canWalk: (x, y) => at(x / T, y / T) === 'K' });
       pintaChao(sc.floor);
       let v = 0;
       for (const e of w.items) {
-        if (e.kind === 'rua-predio') { e.spr = { SERRA: Pr.serra, DATALAB: Pr.datalab }[e.id]; e.host = {}; e.isoRect = [e.px, e.py, e.px + e.tw * T, e.py + e.th * T]; } // (host: sem a sombra quadrada do motor embaixo)
+        if (e.kind === 'rua-predio') { e.spr = Pr.serra; e.host = {}; e.isoRect = [e.px, e.py, e.px + e.tw * T, e.py + e.th * T]; } // (host: sem a sombra quadrada do motor embaixo)
         else if (e.kind === 'rua-muro') { e.spr = Pr.muro[JARDINS.indexOf(e.jardim)]; e.host = {}; e.isoRect = [e.px + 8, e.py, e.px + T, e.py + e.th * T]; }
         else if (e.kind === 'rua-poste') e.img = Pr.poste[e.lado];
         else if (e.kind === 'rua-arvore') e.img = Pr.arv[e.raio + ':' + e.tx] || (Pr.arv[e.raio + ':' + e.tx] = daNoite(P.arvore(e.tx * 3 + e.ty, e.raio), 0.5));
@@ -726,8 +657,6 @@
       }
       const porta = w.byId.PORTA;
       porta.ix = PORTA.x; porta.iy = PORTA.y;
-      const pdl = w.byId['PORTA-DL'];
-      pdl.ix = DL_PORTA.x; pdl.iy = DL_PORTA.y;
       const mp = w.byId['MESA-PASTEL'];
       if (mp) { mp.ix = mp.px + 8; mp.iy = mp.py + 8; }
       const ml2 = w.byId['MESA-LANCHE2'];
@@ -780,6 +709,8 @@
         });
         st.grupos.push({ membros, fala: 0, t: 1.5 + Math.random() * 2.5, pausa: false });
       }
+      // a praça: skatistas, basquete, altinha, pingue-pongue, grafiteiros e quem está sentado
+      PR.enter(game, st);
       // a caixa de missão
       const box = $('mission'), txt = box.querySelector('p');
       if (missaoAntes == null) missaoAntes = txt.textContent;
@@ -790,7 +721,7 @@
       const pl = game.player;
       document.body.classList.toggle('in-cutscene', st.fase === 'chegada'); // (a missão e as dicas somem durante a cena, como na viagem)
       if (st.fase === 'chegada') { game.locked = true; pl.hidden = true; pl.x = SAIDA.x; pl.y = SAIDA.y; sc.cam.x = pl.x; sc.cam.y = pl.y; }
-      else if (doLab) { pl.x = NA_PORTA_DL.x; pl.y = NA_PORTA_DL.y; pl.dir = 'right'; sc.cam.x = pl.x; sc.cam.y = pl.y; }
+      else if (doLab) { pl.x = NA_PRACA.x; pl.y = NA_PRACA.y; pl.dir = 'left'; sc.cam.x = pl.x; sc.cam.y = pl.y; }
       else if (deDentro) { pl.x = NA_PORTA.x; pl.y = NA_PORTA.y; pl.dir = 'down'; sc.cam.x = pl.x; sc.cam.y = pl.y; }
       else { pl.x = SAIDA.x - 8; pl.y = SAIDA.y + 20; sc.cam.x = pl.x; sc.cam.y = pl.y; }
       // o quadradinho só fica verde se o jogador entrou mesmo pela porta de vidro (E na calçada)
@@ -891,6 +822,7 @@
           a.pose = !gr.pausa && k === gr.fala && Math.floor(t * 5 + k) % 2 === 0 ? 'talk' : null;
         });
       }
+      PR.update(game, dt);
       if (st.fase === 'chegada') {
         car.porta = t < CH.abre[0] ? 0 : t < CH.abre[1] ? 0.5 : t < CH.fecha[0] ? 1 : t < CH.fecha[1] ? 0.5 : 0;
         const n = CH.sai.filter((x) => t >= x).length;
@@ -922,12 +854,14 @@
       if (st.fase !== 'jogo') return null;
       if (e.id === 'MESA-PASTEL') return 'Comprar lanche';
       if (e.id === 'MESA-LANCHE2') return 'Comprar açaí e tapioca';
-      return e.id === 'PORTA' ? 'Pressione E para entrar' : e.id === 'PORTA-DL' ? 'Pressione E para entrar no DataLab' : null;
+      const praca = PR.useLabel(game, e);
+      if (praca !== undefined) return praca;
+      return e.id === 'PORTA' ? 'Pressione E para entrar' : null;
     },
     use(game, e) {
       if (e.id === 'MESA-PASTEL') { if (DL.sfx) DL.sfx.blip(); return abrirLanche(game, 1); }
       if (e.id === 'MESA-LANCHE2') { if (DL.sfx) DL.sfx.blip(); return abrirLanche(game, 2); }
-      if (e.id === 'PORTA-DL' && DL.MAPS.datalab) return game.goTo('datalab', [1, 5]); // a sala do DataLab (datalab.js), logo depois da porta
+      if (PR.use(game, e)) return;
       if (e.id !== 'PORTA') return;
       st.entrou = true;
       game.goTo(DL.MAPS.faculdade ? 'faculdade' : 'datalab'); // transição curta e o jogador aparece lá dentro, perto da porta
@@ -956,7 +890,7 @@
             R(g, hx, hy, 2, 1, '#b96d32');
           }
         };
-        for (const s of st.sentados) desenhaLancheMao(s.a, s.s.lanche, true);
+        for (const s of st.sentados) if (s.s.lanche) desenhaLancheMao(s.a, s.s.lanche, true);
         for (const k of st.clientes) if (k.estado === 'saindo') desenhaLancheMao(k.a, k.c.lanche, false);
         // "..." em cima de quem conversa na calçada
         const branco = 'rgba(255,255,255,0.88)';
@@ -967,6 +901,7 @@
           R(g, X - 5, Y - 4, 11, 6, branco); R(g, X - 1, Y + 2, 2, 1, branco);
           for (let i = 0; i < 3; i++) R(g, X - 3 + i * 3, Y - 2, 1, 1, Math.floor(st.t * 3) % 3 >= i ? '#3b4250' : '#b8bec7');
         }
+        PR.overlay(g, sc); // a praça: as bolas, o varal de lâmpadas e as latas de spray
       }
       g.save();
       g.setTransform(1, 0, 0, 1, 0, 0);
@@ -977,14 +912,15 @@
       g.restore();
     },
 
-    leave() {
+    leave(game) {
+      PR.leave(game);
       document.body.classList.remove('in-cutscene');
       const lp = $('lanchePanel');
       if (lp) lp.classList.remove('is-open');
       if (missaoAntes != null) { $('mission').querySelector('p').textContent = missaoAntes; $('missionSteps').innerHTML = ''; }
     },
   });
-  DL.Rua = { st, ROWS, at, PORTA, SAIDA, NA_PORTA, DL_PORTA, NA_PORTA_DL };
+  DL.Rua = { st, ROWS, at, PORTA, SAIDA, NA_PORTA, NA_PRACA, PRACA: PR.PRACA };
 
   /* ------------------------------------------------------------------ */
   /* Ligação com a faculdade por dentro (maps/faculdade.js, carregado antes) */
@@ -1003,7 +939,8 @@
   /* ------------------------------------------------------------------ */
   /* Ligação com o DataLab (a sala beta de maps/datalab.js)              */
   /* A sala ganha uma porta na parede da esquerda; passar por ela (ou     */
-  /* apertar E nela) volta para a calçada, em frente ao letreiro de néon. */
+  /* apertar E nela) volta para a calçada, em frente à praça. (O prédio   */
+  /* virou a Praça Jovem: a sala se abre pelo portal da Sala 1 de ADS.)   */
   /* ------------------------------------------------------------------ */
   const lab = DL.MAPS.datalab;
   if (lab && !lab._rua) {
