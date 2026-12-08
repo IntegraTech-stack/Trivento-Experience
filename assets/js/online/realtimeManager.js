@@ -25,18 +25,18 @@
   const emotesRecebidos = new Map();
   const INTERVALO_EMOTE = 1000;
   let ultimoEmote = -Infinity, emoteEnviado = false;
-  const streetballRates = new Map();
-  function streetballPacket(value) {
+  const courtRates = new Map();
+  function courtPacket(value, sport) {
     if (!ready || !channel || !salaAtual || !salaAtual.endsWith(':praca') ||
         !value || !members.has(value.id) || value.sala !== salaAtual ||
         (value.tipo === 'estado' && value.id !== host)) return null;
-    const wire = Online.Streetball;
+    const wire = Online[sport];
     return wire && wire.validarPacote ? wire.validarPacote(value) : null;
   }
-  function streetballRate(p, direction) {
-    const key = direction + ':' + p.id + ':' + p.tipo, now = Date.now();
-    let r = streetballRates.get(key);
-    if (!r || now - r.t >= 1000) { r = { t: now, n: 0 }; streetballRates.set(key, r); }
+  function courtRate(p, direction, sport) {
+    const key = direction + ':' + p.id + ':' + sport + ':' + p.tipo, now = Date.now();
+    let r = courtRates.get(key);
+    if (!r || now - r.t >= 1000) { r = { t: now, n: 0 }; courtRates.set(key, r); }
     const limit = p.tipo === 'pedido' ? 2 : p.tipo === 'estado' ? 25 : 40;
     return ++r.n <= limit;
   }
@@ -97,7 +97,7 @@
     members = next;
     elect();
     for (const [id, p] of previous) if (!next.has(id)) {
-      for (const key of streetballRates.keys()) if (key.split(':')[1] === id) streetballRates.delete(key);
+      for (const key of courtRates.keys()) if (key.split(':')[1] === id) courtRates.delete(key);
       digitacoesRecebidas.delete(id);
       limparEmote(id);
       emit('saiu', Object.assign({}, p));
@@ -129,7 +129,7 @@
     }
   }
   function sair() {
-    streetballRates.clear();
+    courtRates.clear();
     publicarDigitando(false); // best-effort no canal antigo, antes de removê-lo
     localDigitando = digitandoEnviado = false; ultimoDigitando = -Infinity;
     digitacoesRecebidas.clear();
@@ -233,12 +233,14 @@
         // Sem sender autenticado no SDK: só o membro indicado pelo id é usado.
         emit('chat_mensagem', { ...p, userId: autor, sala: salaAtual });
       });
-      c.on('broadcast', { event: 'streetball' }, (pacote) => {
-        if (!active()) return;
-        const p = streetballPacket(pacote && pacote.payload);
-        if (!p || p.id === userId || !streetballRate(p, 'rx')) return;
-        emit('streetball', p);
-      });
+      for (const [event, sport] of [['streetball', 'Streetball'], ['quadra_volei', 'QuadraVolei']]) {
+        c.on('broadcast', { event }, (pacote) => {
+          if (!active()) return;
+          const p = courtPacket(pacote && pacote.payload, sport);
+          if (!p || p.id === userId || !courtRate(p, 'rx', sport)) return;
+          emit(event, p);
+        });
+      }
       c.on('broadcast', { event: 'estado' }, ({ payload: p }) => {
         if (!active() || !p || p.id !== host || !timeOK(p.t) || !Array.isArray(p.jogadores) ||
             p.jogadores.length > 1000 || !p.jogadores.every((id) => idOK(id) && members.has(id))) return;
@@ -268,9 +270,14 @@
     entrar, sair, permitido,
     publicarDigitando,
     publicarStreetball(value) {
-      const p = streetballPacket(value);
-      if (!p || p.id !== userId || !streetballRate(p, 'tx')) return false;
+      const p = courtPacket(value, 'Streetball');
+      if (!p || p.id !== userId || !courtRate(p, 'tx', 'Streetball')) return false;
       send('streetball', p); return true;
+    },
+    publicarQuadraVolei(value) {
+      const p = courtPacket(value, 'QuadraVolei');
+      if (!p || p.id !== userId || !courtRate(p, 'tx', 'QuadraVolei')) return false;
+      send('quadra_volei', p); return true;
     },
     publicarEmote(emote, t = Date.now()) {
       const p = emotePayload({ id: userId, emote, t }), agora = Date.now();

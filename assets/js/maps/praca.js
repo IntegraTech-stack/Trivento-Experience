@@ -1075,6 +1075,9 @@
   }
   function atualizaVolei(dt) {
     const V = P.volei;
+    const qvAtivo = !!(DL.QuadraVolei && DL.QuadraVolei.emPartida && DL.QuadraVolei.emPartida());
+    for (const a of V.j) if (a) a.hidden = qvAtivo;
+    if (qvAtivo) return;
     V.u += dt / V.dur; V.toque -= dt;
     if (V.u >= 1) {
       V.de = V.para; V.para = V.de < 2 ? 2 + Math.floor(Math.random() * 2) : Math.floor(Math.random() * 2);
@@ -1162,8 +1165,10 @@
       if (B.bola) { const [x, y, z] = noArco(B.bola); bola(g, x, y, z, LARANJA); }
       else if (B.fase === 'drible' || B.fase === 'mira') { const h = B.h, z = B.fase === 'mira' ? 20 : 2 + 11 * Math.abs(Math.sin(t * 7)); bola(g, h.x + 4, h.y + 3, z, LARANJA); }
     }
-    { const V = P.volei, de = V.j[V.de], u = V.u, alvo = V.alvo || [V.j[V.para].x, V.j[V.para].y];
-      bola(g, lerp(de.x, alvo[0], u), lerp(de.y, alvo[1], u), 14 + V.alto * 4 * u * (1 - u) + 6 * Math.sin(Math.PI * u), AMARELA); }
+    if (!(DL.QuadraVolei && DL.QuadraVolei.emPartida && DL.QuadraVolei.emPartida())) {
+      const V = P.volei, de = V.j[V.de], u = V.u, alvo = V.alvo || [V.j[V.para].x, V.j[V.para].y];
+      bola(g, lerp(de.x, alvo[0], u), lerp(de.y, alvo[1], u), 14 + V.alto * 4 * u * (1 - u) + 6 * Math.sin(Math.PI * u), AMARELA);
+    }
     { const F = P.futebol;
       if (F.bola) { const [x, y, z] = noArco(F.bola); bola(g, x, y, z, BRANCA); }
       else { const d = F.dono >= 0 ? F.j[F.dono] : F.gk[-1 - F.dono]; bola(g, d.x + 3, d.y + 3, F.dono >= 0 ? 0 : 14, BRANCA); } }
@@ -1422,6 +1427,7 @@
       const pl = game.player;
       if (pl) { pl.dir = 'left'; sc.cam.x = pl.x; sc.cam.y = pl.y; }
       if (DL.Streetball) DL.Streetball.enter(game);
+      if (DL.QuadraVolei) DL.QuadraVolei.enter(game);
     },
 
     update(game, dt) {
@@ -1445,10 +1451,11 @@
       }
       atualizaPraca(game, dt);
       if (DL.Streetball) DL.Streetball.update(game, dt);
+      if (DL.QuadraVolei) DL.QuadraVolei.update(game, dt);
     },
 
     key(game, ev) {
-      return !!(DL.Streetball && DL.Streetball.key(ev));
+      return !!(DL.Streetball && DL.Streetball.key(ev)) || !!(DL.QuadraVolei && DL.QuadraVolei.key(ev));
     },
 
     overlay(g, sc) {
@@ -1471,6 +1478,7 @@
       }
       porCima(g, sc); // as bolas, o varal de lâmpadas e as latas de spray
       if (DL.Streetball) DL.Streetball.overlay(g, sc);
+      if (DL.QuadraVolei) DL.QuadraVolei.overlay(g, sc);
     },
 
     useLabel(game, e) {
@@ -1487,6 +1495,7 @@
 
     leave(game) {
       if (DL.Streetball) DL.Streetball.leave(game);
+      if (DL.QuadraVolei) DL.QuadraVolei.leave(game);
       saiPraca(game);
       missao(null);
     },
