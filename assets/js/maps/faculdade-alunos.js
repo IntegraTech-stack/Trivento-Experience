@@ -46,7 +46,9 @@
   const FUNCIONARIOS = {
     90: { cargo: 'a coordenadora', fala: 'coordena', skin: '#f2c8a0', hair: '#e3b552', hairStyle: 'long', shirt: ROSA, pants: '#232a36', shoes: '#1d1f24', body: 'f', glasses: true, earrings: true, badge: '#1f7f96', lanyard: '#1f7f96' },
     91: { cargo: 'o coordenador', fala: 'coordena', skin: '#e0ac7e', hair: '#2a1c16', hairStyle: 'curly', shirt: ROSA, pants: '#3b3f47', shoes: '#1d1f24', body: 'm', glasses: true, badge: '#1f7f96', lanyard: '#1f7f96' },
-    93: { cargo: 'o diretor', fala: 'diretor', skin: '#6a4128', hair: '#1a100b', hairStyle: 'careca', shirt: '#eef3f8', listras: '#4f7fb5', pants: '#232a36', shoes: '#1d1f24', body: 'm', glasses: true, glassesColor: '#a7b0ba', gordinho: true },
+    // o diretor (Orlando Gama, data/equipe.js): pele e cabelo no tom da foto, óculos de armação escura, camisa clara.
+    // (o mesmo visual vale para o NPC na sala e para o quadro "NO JOGO" do crachá, ui/credencial.js)
+    93: { cargo: 'o diretor', fala: 'diretor', skin: '#d39b77', hair: '#3a2417', hairStyle: 'short', shirt: '#eef2f6', pants: '#2d3442', shoes: '#1d1f24', body: 'm', glasses: true, glassesColor: '#15171c', gordinho: true },
     94: { cargo: 'a professora', fala: 'professor', skin: '#a86b42', hair: '#211613', hairStyle: 'curly', hat: 'headscarf', capColor: '#e75480', shirt: '#f5f6f2', pants: '#515b64', shoes: '#eceff3', body: 'f' },
     95: { cargo: 'o professor', fala: 'professor', skin: '#b97750', hair: '#29221d', hairStyle: 'short', shirt: '#285a80', pants: '#41434a', shoes: '#202328', body: 'm', glasses: true, glassesColor: '#dce7ef', badge: '#1f7f96', lanyard: '#1f7f96' },
     96: { cargo: 'a funcionária', fala: 'coordena', skin: '#f5d3b3', hair: '#121014', hairStyle: 'long', shirt: '#858b90', pants: '#1d1f24', shoes: '#1d1f24', body: 'f', glasses: true, glassesColor: '#30343a' },
@@ -412,8 +414,10 @@
     return novo(sc, i, x, y, dir, Object.assign({ assento, mochila: hash(i * 3 + 1) < 0.7 }, o));
   }
   // um objeto invisível no mapa para a tecla E ("Falar com ...")
-  function fala(w, dica, tipo, x, y) {
-    const e = { kind: 'fala', dica, ix: x, iy: y, py: y - 8, get texto() { return '“' + sorteia(FALAS[tipo]) + '”'; } };
+  function fala(w, dica, tipo, x, y, a) {
+    // (aluno: quem está na lista da equipe, data/equipe.js, mostra a credencial no E em vez de falar)
+    const e = { kind: 'fala', aluno: a || null, ix: x, iy: y, py: y - 8, get texto() { return '“' + sorteia(FALAS[tipo]) + '”'; },
+      get dica() { const eq = daEquipe(this.aluno); return eq ? 'Ver credencial – ' + eq.nome : dica; } };
     w.items.push(e);
     return e;
   }
@@ -426,7 +430,7 @@
     a.pausa = Math.random() < 0.3;
     a.t = rnd(0.5, 3);
     const c = FUNCIONARIOS[i];
-    fala(game.world, 'Falar com ' + (c ? c.cargo : 'o aluno'), c ? c.fala : 'estuda', a.x, a.y);
+    fala(game.world, 'Falar com ' + (c ? c.cargo : 'o aluno'), c ? c.fala : 'estuda', a.x, a.y, a);
     return a;
   }
   // membros: [[x, y, dir], ...] em pé, ou [[tx, ty, dir, true], ...] sentado no assento do tile
@@ -467,7 +471,7 @@
     else { a.estado = 'para'; a.t = rnd(2, 6); if (V.nav) V.nav.spawn(a); }
     const c = FUNCIONARIOS[i];
     a.falaKey = c ? c.fala : r.jaleco ? 'jaleco' : r.carrega === 'notebook' ? 'notebook' : 'anda';
-    a.e = fala(game.world, 'Falar com ' + (c ? c.cargo : 'o aluno'), a.falaKey, a.x, a.y);
+    a.e = fala(game.world, 'Falar com ' + (c ? c.cargo : 'o aluno'), a.falaKey, a.x, a.y, a);
     return a;
   }
   // aluno parado mexendo no celular
@@ -503,6 +507,8 @@
   const caminho = (a) => (a.ida ? a.rota.pts : a.rota.pts.slice().reverse());
 
   function passo(a, dt, game) {
+    // com a credencial aberta (ui/credencial.js), o funcionário fica parado, de frente para o jogador
+    if (a.credencial) { a.moving = false; if (V.nav && V.nav.stop) V.nav.stop(a); return; }
     const pts = caminho(a);
     switch (a.estado) {
       case 'fora': // lá dentro da sala: espera um pouco e só reemerge pela porta quando o ponto estiver livre
@@ -788,7 +794,13 @@
     },
   };
 
+  // quem está na lista da equipe (data/equipe.js) mostra a credencial no E, em vez de conversar
+  const daEquipe = (a) => (a && DL.Equipe && DL.game && DL.game.map ? DL.Equipe.doNpc(DL.game.map.id, a.n) : null);
   DL.FacAlunos = {
+    // (para o toque no celular: ui/credencial.js procura o NPC tocado)
+    atores: () => (V ? V.alunos : []),
+    // o item de fala de quem está na lista da equipe abre a credencial (faculdade.js, use)
+    credencial(game, e) { const eq = e && daEquipe(e.aluno); if (!eq || !DL.Credencial) return false; DL.Credencial.abrir(game, eq, e.aluno); return true; },
     iniciar(game, cena) {
       V = {
         t: 0, alunos: [], grupos: [], bemVindos: [],
@@ -898,6 +910,8 @@
     },
     conversar(game, a) {
       if (!a) return;
+      const eq = daEquipe(a);
+      if (eq && DL.Credencial) return DL.Credencial.abrir(game, eq, a);
       const falas = [
         'Já bebeu água no bebedouro do corredor?',
         'No quadro de giz do corredor dá para desenhar de verdade!',
@@ -917,7 +931,7 @@
       game.toast(nome[0].toUpperCase() + nome.slice(1) + ': “' + msg + '”');
     },
     // como o aluno/funcionário aparece na dica da tecla E
-    rotulo(a) { const f = FUNCIONARIOS[a.n]; return f ? 'Falar com ' + f.cargo : a.acao === 'professorAula' ? 'Falar com o professor' : a.acao === 'bemvindo' ? 'Falar com a recepção' : 'Conversar com aluno'; },
+    rotulo(a) { const eq = daEquipe(a); if (eq) return 'Ver credencial – ' + eq.nome; const f = FUNCIONARIOS[a.n]; return f ? 'Falar com ' + f.cargo : a.acao === 'professorAula' ? 'Falar com o professor' : a.acao === 'bemvindo' ? 'Falar com a recepção' : 'Conversar com aluno'; },
     // o "..." em cima de quem está falando
     desenharFalas(g, sc) {
       if (!V) return;

@@ -1,0 +1,42 @@
+/* Trivento Experience — a CREDENCIAL dos funcionários (ui/credencial.js): o crachá em pixel art pendurado no
+   cordão rosa, que desce do topo da tela balançando um pouco até parar.
+   Nitidez: o canvas já vem em escala inteira de pixels físicos (o JS cuida do devicePixelRatio); aqui nada de
+   filtro, sombra borrada ou transformação parada nele (o filtro de CSS faz o navegador suavizar o canvas).
+   --crd-p = o tamanho de 1 pixel de arte em px de CSS. */
+.crd { z-index: 14; place-items: start center; padding: 0; background: rgba(4, 5, 9, 0.74); overflow: auto; }
+.crd__pendurado { display: grid; justify-items: center; transform-origin: 50% 0; }
+.crd__pendurado.is-desce { animation: crd-desce 0.45s cubic-bezier(0.25, 0.9, 0.35, 1.15); }
+@keyframes crd-desce {
+  0% { transform: translateY(-105%) rotate(-5deg); }
+  60% { transform: translateY(2%) rotate(3deg); }
+  80% { transform: translateY(0) rotate(-1.5deg); }
+  100% { transform: none; }
+}
+/* o cordão: duas fitas rosa (em blocos de pixel) que descem do topo e chegam no prendedor */
+.crd__cordao { position: relative; width: calc(var(--crd-p, 2px) * 30); height: clamp(32px, 10vh, 84px); margin-bottom: calc(var(--crd-p, 2px) * -1); }
+.crd__cordao i { position: absolute; top: 0; bottom: 0; width: calc(var(--crd-p, 2px) * 5); background: #fe0178;
+  background-image: repeating-linear-gradient(180deg, transparent 0 calc(var(--crd-p, 2px) * 6), #ff7ab8 calc(var(--crd-p, 2px) * 6) calc(var(--crd-p, 2px) * 7));
+  box-shadow: inset calc(var(--crd-p, 2px) * -1) 0 0 #b3004f, inset var(--crd-p, 2px) 0 0 #ff5aa5; }
+.crd__cordao i:first-child { left: 0; transform-origin: 0 0; transform: skewX(16deg); }
+.crd__cordao i:last-child { right: 0; transform-origin: 100% 0; transform: skewX(-16deg); }
+.crd__cracha { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.crd__sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* o botão FECHAR no estilo dos botões de pixel do jogo (o do menu), em rosa: o texto é um canvas na fonte bitmap */
+.crd__fechar { --p: var(--crd-p, 2px); position: relative; margin: calc(var(--p) * 10) 0 calc(var(--p) * 12); border: 0; border-radius: 0; cursor: pointer; line-height: 0;
+  padding: calc(var(--p) * 5) calc(var(--p) * 12) calc(var(--p) * 4);
+  background: linear-gradient(#ff7ab8 0 var(--p), #fe0178 var(--p) 60%, #e6006b 60%);
+  box-shadow:
+    inset 0 var(--p) 0 #ffd0e6, inset 0 calc(var(--p) * -1) 0 #b3004f,
+    calc(var(--p) * -1) 0 0 #2a0f2e, var(--p) 0 0 #2a0f2e, 0 calc(var(--p) * -1) 0 #2a0f2e,
+    0 calc(var(--p) * 2) 0 #8a0040, 0 calc(var(--p) * 3) 0 #2a0f2e,
+    calc(var(--p) * -1) calc(var(--p) * 2) 0 #2a0f2e, var(--p) calc(var(--p) * 2) 0 #2a0f2e;
+  transition: transform 0.07s; }
+.crd__fechar canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.crd__fechar:hover { background: linear-gradient(#ff9ccb 0 var(--p), #ff2a8c var(--p) 60%, #f0007a 60%); }
+.crd__fechar:active { transform: translateY(calc(var(--p) * 2)); box-shadow: inset 0 var(--p) 0 #ffd0e6, inset 0 calc(var(--p) * -1) 0 #b3004f, calc(var(--p) * -1) 0 0 #2a0f2e, var(--p) 0 0 #2a0f2e, 0 calc(var(--p) * -1) 0 #2a0f2e, 0 var(--p) 0 #2a0f2e; }
+.crd__fechar:focus-visible { outline: var(--p) solid #fff3c0; outline-offset: calc(var(--p) * 3); }
+body:has(.crd.is-open) #mission, body:has(.crd.is-open) #hint, body:has(.crd.is-open) .keys, body:has(.crd.is-open) .touch-controls { visibility: hidden; }
+body:has(.crd.is-open) .mobile-close-panel { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .crd__pendurado.is-desce { animation: none; } }
+/* (as regras genéricas de .panel no celular alinham embaixo: o crachá fica pendurado em cima) */
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 640px) { .panel.crd { place-items: start center; align-items: start; padding: 0; } }

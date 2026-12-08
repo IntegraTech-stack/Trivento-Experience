@@ -890,5 +890,5 @@
     GAME = null;
   }
 
-  DL.AeroPortoes = { sprites, desenhaFachada, logo, abreCartao, fechaCartao, cartaoAberto: () => !!(painel && painel.classList.contains('is-open')), FW, FH };
+  DL.AeroPortoes = { sprites, desenhaFachada, logo, escudo, bitmap, bitW, abreCartao, fechaCartao, cartaoAberto: () => !!(painel && painel.classList.contains('is-open')), FW, FH };
 })();

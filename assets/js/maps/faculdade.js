@@ -1704,6 +1704,7 @@
     if (ASSENTOS_OK[e.kind]) return game.player.sitting === e ? game.stand() : game.sit(e);
     if (e.kind === 'notebook' || e.kind === 'notebook-ads') { if (DL.sfx) DL.sfx.blip(); return abrirNotebook(game, e); }
     if (e.id === 'ALUNO-PROXIMO' && e.aluno && DL.FacAlunos) return DL.FacAlunos.conversar(game, e.aluno);
+    if (e.kind === 'fala' && e.aluno && DL.FacAlunos && DL.FacAlunos.credencial && DL.FacAlunos.credencial(game, e)) return; // (credencial da equipe)
     if (e.id === 'QUADRO-GIZ') { if (DL.sfx) DL.sfx.blip(); return abrirQuadroGiz(game); }
     if (e.id === 'BEBEDOURO') {
       if (DL.sfx) DL.sfx.water();
