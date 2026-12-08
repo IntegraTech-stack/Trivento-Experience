@@ -90,3 +90,24 @@ test('portão preserva colisões existentes e limpa o filtro ao sair ou trocar d
   P.atualizar(game, true, { x0: NaN });
   assert.equal(sc.actorHits, personalizado);
 });
+
+test('duas quadras mantem reservas independentes e limpeza legada preserva volei', () => {
+  const { sc, game, player, P } = setup();
+  const volei = { x0: 32, y0: 256, x1: 178.4, y1: 384 };
+  P.atualizar(game, true, AREA);
+  const filtro = sc.actorHits;
+  P.atualizar(game, true, volei, 'volei');
+  assert.equal(sc.actorHits, filtro);
+  assert.equal(sc.actorHits(player, 150, 130), true);
+  Object.assign(player, { x: 210, y: 300 });
+  assert.equal(sc.actorHits(player, 150, 300), true);
+  P.atualizar(game, false, AREA);
+  assert.equal(sc.actorHits(player, 150, 300), true);
+  P.atualizar(game, true, AREA);
+  P.limpar(game);
+  assert.equal(sc.actorHits(player, 150, 300), true);
+  Object.assign(player, { x: 210, y: 130 });
+  assert.equal(sc.actorHits(player, 150, 130), false);
+  P.limpar(game, 'volei');
+  assert.equal(Object.hasOwn(sc, 'actorHits'), false);
+});

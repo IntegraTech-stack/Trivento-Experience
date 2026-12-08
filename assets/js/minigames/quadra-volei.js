@@ -15,6 +15,12 @@
   const COURT_OX = 3.5 * T;
   const COURT_OY = 17.0 * T;
   const QUADRA_PADRAO = { w: 96, h: 96, rede: 48, alturaRede: 30 };
+  // o interior do alambrado do vôlei: durante a partida, quem não joga não entra (DL.StreetballPortao)
+  const AREA_QUADRA = { x0: 2 * T, y0: 16 * T, x1: 11.15 * T, y1: 24 * T };
+  const BOT_IDS = ['cpu1', 'cpu2', 'cpu3', 'cpu4', 'cpu5'];
+  const BOT_SKINS = ['rafael', 'julia', 'theo', 'aurora', 'caio'];
+  const BOT_ESPERA_S = 4;
+  const ehBot = (id) => typeof id === 'string' && /^cpu[1-5]$/.test(id);
 
   // 6 blocos luminosos "Got Next" na calçada ao lado da quadra de vôlei (x=12.6, y=17.3..22.7)
   const SPOT_POS = {
@@ -62,7 +68,12 @@
   let listenersGlobais = false;
   let shakeT = 0;
   let toastTimer = 0;
-  let cam = { x: 48, y: 48, zoom: 1.0 };
+  let cena3d = null;           // DL.SB3D (renderer 2.5D, o mesmo do basquete)
+  let camIniciada = false;
+  let cenarioErro = false;
+  let botEspera = 0;
+  let fimCliente = 0;
+  const botMem = new Map();    // id do bot -> memória da IA (DL.QuadraVoleiIA)
   let animClock = 0;
   let perfis = new Map();
   const sheetCache = new WeakMap();
@@ -84,7 +95,6 @@
   let root = null;
   let broadcastEl = null;
   let canvas = null;
-  let ctx = null;
   let hudEl = null;
   let scoreAEl = null;
   let scoreBEl = null;
@@ -122,6 +132,10 @@
   }
 
   function lookDe(id) {
+    if (ehBot(id)) {
+      const lk = DL.Avatar && DL.Avatar.look ? DL.Avatar.look(BOT_SKINS[Number(id.slice(3)) - 1]) : null;
+      if (lk) return lk;
+    }
     if (id === meuId() && gameRef && gameRef.player && gameRef.player.look) return gameRef.player.look;
     const p = perfis.get(id);
     if (p && p.skin && DL.Avatar && DL.Avatar.look) return DL.Avatar.look(p.skin);
@@ -139,6 +153,7 @@
   }
 
   function nomeDe(id) {
+    if (ehBot(id)) return 'CPU ' + id.slice(3);
     if (id === meuId()) {
       const p = DL.Perfil && DL.Perfil.atual ? DL.Perfil.atual() : null;
       return (p && p.apelido) || 'Você';
@@ -280,8 +295,7 @@
 
     broadcastEl = root.querySelector('[data-qv-broadcast]');
     canvas = root.querySelector('[data-qv-canvas]');
-    ctx = canvas.getContext('2d');
-    if (ctx) ctx.imageSmoothingEnabled = false;
+    canvas.style.imageRendering = 'pixelated';
     hudEl = root.querySelector('[data-qv-hud]');
     scoreAEl = root.querySelector('[data-qv-score-a]');
     scoreBEl = root.querySelector('[data-qv-score-b]');
@@ -440,8 +454,50 @@
 
   function entrarNoSpot(spot) {
     if (meuSpot || emQuadra || partida || spotCooldown > 0) return;
-    if (fila && fila.spots && fila.spots[spot]) return;
+    if (fila && fila.spots && fila.spots[spot] && !ehBot(fila.spots[spot])) return;
     enviarComando({ tipo: 'spot', spot, acao: 'entrar' });
+  }
+
+  // host: completa o lado menor da fila com bots depois de BOT_ESPERA_S e tira os que sobram quando chega gente
+  function ajustarBotsFila(dt) {
+    if (!fila || !fila.spots) return false;
+    const lados = { A: ['A1', 'A2', 'A3'], B: ['B1', 'B2', 'B3'] };
+    const humanos = { A: 0, B: 0 }, bots = { A: [], B: [] };
+    for (const t of ['A', 'B']) for (const k of lados[t]) {
+      const id = fila.spots[k];
+      if (!id) continue;
+      if (ehBot(id)) bots[t].push(k); else humanos[t]++;
+    }
+    const n = Math.max(humanos.A, humanos.B);
+    let mudou = false;
+    for (const t of ['A', 'B']) {
+      while (bots[t].length && (n === 0 || humanos[t] + bots[t].length > n)) { fila.spots[bots[t].pop()] = null; mudou = true; }
+    }
+    if (n === 0 || humanos.A + bots.A.length === humanos.B + bots.B.length) { botEspera = 0; return mudou; }
+    botEspera += dt;
+    if (botEspera < BOT_ESPERA_S) return mudou;
+    botEspera = 0;
+    const usados = new Set(Object.values(fila.spots));
+    for (const t of ['A', 'B']) {
+      let precisa = n - humanos[t] - bots[t].length;
+      for (const k of lados[t]) {
+        if (precisa <= 0) break;
+        if (fila.spots[k]) continue;
+        const id = BOT_IDS.find((b) => !usados.has(b));
+        if (!id) break;
+        fila.spots[k] = id; usados.add(id); precisa--; mudou = true;
+      }
+    }
+    if (mudou) mostrarToast('CPU entrou para completar o time');
+    return mudou;
+  }
+
+  function entradaBot(id) {
+    const IA = DL.QuadraVoleiIA;
+    if (!IA || typeof IA.entrada !== 'function') return ENTRADA_NEUTRA;
+    let mem = botMem.get(id);
+    if (!mem) { mem = {}; botMem.set(id, mem); }
+    try { return IA.entrada(partida, id, mem, 1 / 60) || ENTRADA_NEUTRA; } catch (err) { return ENTRADA_NEUTRA; }
   }
 
   function sairDoSpot() {
@@ -562,11 +618,13 @@
   function processarComandoHost(remetenteId, cmd) {
     const motor = L();
     const filaMotor = F();
-    if (!souHost() || !cmd || typeof cmd.tipo !== 'string') return;
+    if (!souHost() || !cmd || typeof cmd.tipo !== 'string' || ehBot(remetenteId)) return;
     if (cmd.tipo === 'spot' && filaMotor) {
       if (partida) return;
       if (!fila) fila = filaMotor.novaFila();
       if (cmd.acao === 'entrar' && SPOT_POS[cmd.spot]) {
+        // um humano sempre tira o bot do spot (o bot volta pelo ajuste, se ainda faltar alguém)
+        if (ehBot(fila.spots[cmd.spot]) && !Object.values(fila.spots).includes(remetenteId)) fila.spots[cmd.spot] = null;
         const res = filaMotor.ocuparSpot(fila, cmd.spot, remetenteId);
         if (res && res.ok) {
           sincronizarMeuSpotComFila();
@@ -704,7 +762,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Renderização Broadcast (Quadra Reta + Rede Central)                 */
+  /* Sprites dos jogadores                                               */
   /* ------------------------------------------------------------------ */
   function frameDeAtor(look, dir, anim, t) {
     const sheet = sheetDe(look);
@@ -724,189 +782,6 @@
     const key = dirOk + ':' + pose;
     if (!cache.has(key)) cache.set(key, DL.charFrame(look, dirOk, pose, false));
     return cache.get(key);
-  }
-
-  function desenharAtorBroadcast(g, j, sx, sy, scale) {
-    const look = lookDe(j.id);
-    const frame = frameDeAtor(look, j.dir, j.anim, animClock);
-    const zLift = (j.z || 0) * scale;
-    const isDive = j.anim === 'dive_save';
-    const diveOffX = isDive ? (j.dir === 'left' ? -5 : j.dir === 'right' ? 5 : 0) * scale : 0;
-
-    // Sombra no chão
-    g.fillStyle = 'rgba(0,0,0,0.34)';
-    g.beginPath();
-    g.ellipse(sx, sy + 2, (isDive ? 10 : 7) * scale, 3 * scale, 0, 0, Math.PI * 2);
-    g.fill();
-
-    // Anel de time no chão
-    g.strokeStyle = j.time === 'A' ? '#60a5fa' : '#fb923c';
-    g.lineWidth = j.id === meuId() ? 2.5 : 1.5;
-    g.beginPath();
-    g.ellipse(sx, sy + 2, 9 * scale, 4 * scale, 0, 0, Math.PI * 2);
-    g.stroke();
-
-    // Efeito visual de mergulho (peixinho)
-    if (isDive) {
-      g.strokeStyle = 'rgba(254, 240, 138, 0.75)';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.ellipse(sx - diveOffX * 0.5, sy - 2 * scale, 11 * scale, 4 * scale, 0, 0, Math.PI * 2);
-      g.stroke();
-    }
-
-    // Sprite do personagem
-    if (frame) {
-      const w = frame.width * scale;
-      const h = frame.height * scale;
-      g.drawImage(frame, Math.round(sx - w / 2 + diveOffX), Math.round(sy - h + 4 * scale - zLift), w, h);
-    } else {
-      R(g, Math.round(sx - 5 * scale + diveOffX), Math.round(sy - 18 * scale - zLift), 10 * scale, 18 * scale, j.time === 'A' ? '#3b82f6' : '#f97316');
-    }
-
-    // Indicadores visuais das ações de vôlei
-    if (j.anim === 'block_wall') {
-      g.strokeStyle = 'rgba(56, 189, 248, 0.9)';
-      g.lineWidth = 2.5;
-      g.beginPath();
-      g.moveTo(sx - 5 * scale, sy - 22 * scale - zLift);
-      g.lineTo(sx - 5 * scale, sy - 31 * scale - zLift);
-      g.moveTo(sx + 5 * scale, sy - 22 * scale - zLift);
-      g.lineTo(sx + 5 * scale, sy - 31 * scale - zLift);
-      g.stroke();
-    } else if (j.anim === 'spike_jump') {
-      g.strokeStyle = 'rgba(248, 113, 113, 0.9)';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(sx, sy - 16 * scale - zLift, 9 * scale, -Math.PI * 0.85, -Math.PI * 0.15);
-      g.stroke();
-    } else if (j.anim === 'volley_set') {
-      g.strokeStyle = 'rgba(74, 222, 128, 0.8)';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(sx, sy - 24 * scale - zLift, 6 * scale, Math.PI, 0);
-      g.stroke();
-    } else if (j.anim === 'bump_receive') {
-      g.strokeStyle = 'rgba(250, 204, 21, 0.7)';
-      g.lineWidth = 1.5;
-      g.beginPath();
-      g.arc(sx, sy - 9 * scale - zLift, 8 * scale, 0.15 * Math.PI, 0.85 * Math.PI);
-      g.stroke();
-    }
-
-    // Nome acima do jogador
-    g.font = 'bold 9px monospace';
-    g.textAlign = 'center';
-    g.fillStyle = 'rgba(0,0,0,0.65)';
-    const nome = nomeDe(j.id);
-    g.fillText(nome, Math.round(sx) + 1, Math.round(sy - 24 * scale - zLift) + 1);
-    g.fillStyle = j.id === meuId() ? '#fef08a' : '#f8fafc';
-    g.fillText(nome, Math.round(sx), Math.round(sy - 24 * scale - zLift));
-
-    // Timing Bar (Saque / Cortada)
-    if (j.medidor != null && j.medidor >= 0) {
-      const motor = L();
-      const medMax = (motor && motor.C && motor.C.medidorMax) || 1.15;
-      const verde = (motor && motor.VERDE) || [0.75, 0.9];
-      const mx = Math.round(sx + 15 * scale);
-      const my = Math.round(sy - 24 * scale - zLift);
-      const mw = 7;
-      const mh = 34;
-      R(g, mx - 1, my - 1, mw + 2, mh + 2, '#090d16');
-      R(g, mx, my, mw, mh, '#1e293b');
-      const gTop = Math.round(my + mh * (1 - clamp(verde[1] / medMax, 0, 1)));
-      const gBot = Math.round(my + mh * (1 - clamp(verde[0] / medMax, 0, 1)));
-      const gH = Math.max(4, gBot - gTop);
-      R(g, mx, gTop, mw, gH, '#22c55e');
-      const fillH = Math.round(clamp(j.medidor / medMax, 0, 1) * mh);
-      const inGreen = j.medidor >= verde[0] && j.medidor <= verde[1];
-      R(g, mx, my + mh - fillH, mw, fillH, inGreen ? '#4ade80' : '#facc15');
-    }
-  }
-
-  function desenharAlvoQueda(g, queda, x, y, scale) {
-    if (!queda) return;
-    const t = clamp(queda.t || 0, 0, 1.5);
-    const norm = clamp(t / 1.2, 0, 1);
-    const raio = (5 + norm * 7) * scale;
-    const cor = t < 0.25 ? '#ef4444' : (t < 0.6 ? '#facc15' : '#38bdf8');
-    const alpha = 0.45 + (1 - norm) * 0.4;
-
-    g.save();
-    g.strokeStyle = cor;
-    g.globalAlpha = alpha;
-    g.lineWidth = 2;
-    g.beginPath();
-    g.ellipse(x, y, raio, raio * 0.55, 0, 0, Math.PI * 2);
-    g.stroke();
-
-    g.fillStyle = cor;
-    g.globalAlpha = alpha * 0.45;
-    g.beginPath();
-    g.ellipse(x, y, 2.5 * scale, 1.4 * scale, 0, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
-  }
-
-  function desenharBola(g, x, y, z, scale) {
-    const r = Math.max(3, 3.4 * scale);
-    g.fillStyle = 'rgba(0,0,0,0.35)';
-    g.beginPath();
-    g.ellipse(x, y + 2, r * 1.1, r * 0.5, 0, 0, Math.PI * 2);
-    g.fill();
-    const by = y - z * scale;
-    g.fillStyle = '#ffe14a';
-    g.beginPath();
-    g.arc(x, by, r, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = '#2f6fd0';
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.moveTo(x - r * 0.85, by);
-    g.lineTo(x + r * 0.85, by);
-    g.stroke();
-    g.strokeStyle = '#1e293b';
-    g.lineWidth = 1;
-    g.beginPath();
-    g.arc(x, by, r, 0, Math.PI * 2);
-    g.stroke();
-  }
-
-  function desenharRede(g, toX, toY, q, scale) {
-    const yNet = toY(q.rede);
-    const x0 = toX(-4);
-    const x1 = toX(q.w + 4);
-    const netH = (q.alturaRede || 30) * scale;
-    const netBand = 12 * scale;
-    const topY = yNet - netH;
-
-    // Sombra da rede na areia
-    R(g, x0, yNet - 1, x1 - x0, 3, 'rgba(0,0,0,0.22)');
-
-    // Postes laterais
-    R(g, x0 - 2, topY - 2, 4, netH + 3, '#94a3b8');
-    R(g, x1 - 2, topY - 2, 4, netH + 3, '#94a3b8');
-
-    // Malha translúcida
-    g.fillStyle = 'rgba(248, 250, 252, 0.16)';
-    g.fillRect(x0, topY, x1 - x0, netBand);
-
-    g.strokeStyle = 'rgba(226, 232, 240, 0.35)';
-    g.lineWidth = 1;
-    g.beginPath();
-    const cols = 16;
-    for (let i = 1; i < cols; i++) {
-      const lx = lerp(x0, x1, i / cols);
-      g.moveTo(lx, topY);
-      g.lineTo(lx, topY + netBand);
-    }
-    g.moveTo(x0, topY + netBand * 0.5);
-    g.lineTo(x1, topY + netBand * 0.5);
-    g.stroke();
-
-    // Fita superior da rede
-    R(g, x0, topY, x1 - x0, 2.5, '#f8fafc');
-    R(g, x0, topY + netBand, x1 - x0, 1.5, 'rgba(248,250,252,0.55)');
   }
 
   function posInterpoladaJogador(j, k) {
@@ -935,81 +810,261 @@
     return Object.assign({}, b, interpBola);
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Render 2.5D / HD-2D (DL.SB3D): a quadra de vôlei da praça em 3D     */
+  /* (o mesmo renderer, câmera e estilo cartoon do basquete)             */
+  /* ------------------------------------------------------------------ */
+  // praca.js: VOLEI = alambrado/chão de areia, LVOLEI = fitas da quadra, REDE_Y = rede
+  const W_VOLEI = { x0: 2 * T, y0: 16 * T, x1: 11 * T, y1: 24 * T };
+  const W_LIN = { x0: COURT_OX, y0: COURT_OY, x1: COURT_OX + QUADRA_PADRAO.w, y1: COURT_OY + QUADRA_PADRAO.h };
+  const W_CX = (W_LIN.x0 + W_LIN.x1) / 2;
+  const W_REDE = COURT_OY + QUADRA_PADRAO.rede;
+  const POSTE_DX = 9;          // os postes ficam 9 px fora das fitas (como na praça)
+  const SPRITE_ESC = 0.66;     // mesma escala do basquete (jogador ~20, rede a 30)
+  const BOLA_R = 2.4;
+  const COR_V = {
+    areiaFora: '#6c5f46', areia: '#7d6e52', fita: '#3f86c8', fitaClara: 'rgba(63,134,200,0.55)',
+    poste: '#d6dbe2', contorno: '#1f2632', malha: 'rgba(230,234,240,0.42)', faixa: '#f4f6f9',
+  };
+  // câmera de transmissão: atrás do fundo SUL (lado do time B), alta e inclinada, olhando a rede
+  const CAM_BROADCAST = { dist: 185, pitch: 0.62, yaw: 0.12, fov: 0.95 };
+  const CAM_ALVO = [W_CX, W_REDE - 2, 20];
+  let texAreia = null;
+
+  function texturaAreia() {
+    if (texAreia !== null) return texAreia;
+    texAreia = false;
+    if (typeof document === 'undefined' || !document.createElement) return texAreia;
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const g = c.getContext && c.getContext('2d');
+    if (!g) return texAreia;
+    g.fillStyle = COR_V.areia; g.fillRect(0, 0, 64, 64);
+    let h = 7;
+    const rnd = () => { h = (h * 1103515245 + 12345) & 0x7fffffff; return h / 0x7fffffff; };
+    for (let i = 0; i < 260; i++) {
+      const x = Math.floor(rnd() * 64), y = Math.floor(rnd() * 64), v = rnd();
+      g.fillStyle = v < 0.45 ? 'rgba(255,236,195,0.10)' : v < 0.85 ? 'rgba(45,34,18,0.13)' : 'rgba(106,92,67,0.55)';
+      g.fillRect(x, y, v > 0.85 ? 2 : 1, 1);
+    }
+    texAreia = c;
+    return texAreia;
+  }
+
+  function camInicialPraca() {
+    // começa parecida com a praça isométrica (alta, inclinada a 45°) em cima do jogador: o corte é contínuo
+    const pl = gameRef && gameRef.player;
+    const x = pl ? pl.x : SPOT_POS.A3.x, y = pl ? pl.y : SPOT_POS.A3.y;
+    return { alvo: [x, y, 0], dist: 260, pitch: 1.08, yaw: -Math.PI / 4, fov: 0.8 };
+  }
+
+  function desenharQuadra3D(c) {
+    const { x0, y0, x1, y1 } = W_LIN;
+    const tex = texturaAreia();
+    // areia do alambrado inteiro (mais escura) e a quadra (com a textura de areia)
+    c.chao([[W_VOLEI.x0, W_VOLEI.y0, 0], [W_VOLEI.x1, W_VOLEI.y0, 0], [W_VOLEI.x1, W_VOLEI.y1, 0], [W_VOLEI.x0, W_VOLEI.y1, 0]], COR_V.areiaFora);
+    c.chao([[x0, y0, 0.05], [x1, y0, 0.05], [x1, y1, 0.05], [x0, y1, 0.05]], tex ? { img: tex, div: 4 } : COR_V.areia);
+    // fitas azuis grossas (contorno escuro embaixo = cartoon), linha de ataque e a linha da rede
+    const fita = (a, b, cor, lw) => c.linha([a[0], a[1], 0.2], [b[0], b[1], 0.2], cor, lw, { chao: true });
+    const borda = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+    for (let i = 0; i < 4; i++) fita(borda[i], borda[i + 1], 'rgba(18,30,52,0.55)', 3.2);
+    for (let i = 0; i < 4; i++) fita(borda[i], borda[i + 1], COR_V.fita, 2);
+    for (const s of [-1, 1]) fita([x0, W_REDE + s * 16], [x1, W_REDE + s * 16], COR_V.fitaClara, 1.4);
+    fita([x0, W_REDE], [x1, W_REDE], COR_V.fita, 1.6);
+    // pegadas na areia (as mesmas da praça, só que em 3D)
+    for (let i = 0; i < 18; i++) {
+      const fx = x0 + (((i * 13 * 9301 + 49297) % 233280) / 233280) * (x1 - x0);
+      const fy = y0 + (((i * 17 * 9301 + 49297) % 233280) / 233280) * (y1 - y0);
+      c.discoChao(fx, fy, 1.3, 0.6, { cor: 'rgba(70,58,38,0.5)' });
+    }
+    c.luz(W_CX, W_REDE, 110, 'rgba(215,228,255,1)', 0.06);
+  }
+
+  // a rede: dois postes redondos claros com contorno, malha translúcida e a fita branca em cima
+  function desenharRede3D(c) {
+    const q = QUADRA_PADRAO, zt = q.alturaRede || 30, zb = zt - 9;
+    const xa = W_LIN.x0 - POSTE_DX, xb = W_LIN.x1 + POSTE_DX, y = W_REDE;
+    for (const x of [xa, xb]) {
+      c.discoChao(x, y, 3, 1.6, { cor: 'rgba(0,0,0,0.35)' });
+      c.cilindro(x, y, 0, zt + 3, 1.4, { cor: COR_V.poste, contorno: COR_V.contorno, lw: 1 });
+    }
+    // sombra da rede na areia
+    c.chao([[xa, y - 0.8, 0.15], [xb, y - 0.8, 0.15], [xb, y + 2.4, 0.15], [xa, y + 2.4, 0.15]], { cor: 'rgba(0,0,0,0.22)' });
+    // a malha: um painel escuro translúcido em vários pedaços (cada um ordena com os jogadores perto dele)
+    const nP = 8;
+    for (let i = 0; i < nP; i++) {
+      const u0 = lerp(xa, xb, i / nP), u1 = lerp(xa, xb, (i + 1) / nP);
+      c.poligono([[u0, y, zb], [u1, y, zb], [u1, y, zt], [u0, y, zt]], { cor: 'rgba(16,20,28,0.32)' });
+    }
+    for (let x = xa + 3; x < xb; x += 3) c.linha([x, y, zb], [x, y, zt], COR_V.malha, 0.8);
+    for (let z = zb + 3; z < zt; z += 3) c.linha([xa, y, z], [xb, y, z], COR_V.malha, 0.8);
+    c.linha([xa, y, zb], [xb, y, zb], 'rgba(233,237,242,0.75)', 1.2);
+    // fita branca de cima com contorno escuro (cartoon)
+    c.linha([xa, y, zt], [xb, y, zt], COR_V.contorno, 3.4);
+    c.linha([xa, y, zt], [xb, y, zt], COR_V.faixa, 2.2);
+    // antenas vermelhas e brancas em cima das fitas laterais
+    for (const x of [W_LIN.x0, W_LIN.x1]) {
+      for (let k = 0; k < 4; k++) c.linha([x, y, zt + k * 3], [x, y, zt + (k + 1) * 3], k % 2 ? '#f4f6f9' : '#e0393e', 1.4);
+    }
+  }
+
+  // alvo de queda da bola na areia: anel que fecha e muda de cor conforme a bola chega
+  function desenharAlvoQueda3D(c, queda) {
+    if (!queda) return;
+    const t = clamp(queda.t || 0, 0, 1.5);
+    const norm = clamp(t / 1.2, 0, 1);
+    const raio = 4 + norm * 6;
+    const cor = t < 0.25 ? '#ef4444' : (t < 0.6 ? '#facc15' : '#38bdf8');
+    const wx = COURT_OX + queda.x, wy = COURT_OY + queda.y;
+    c.arcoChao(wx, wy, raio + 0.6, 0, Math.PI * 2, 'rgba(10,14,22,0.55)', 2.6);
+    c.arcoChao(wx, wy, raio, 0, Math.PI * 2, cor, 1.6);
+    c.discoChao(wx, wy, 1.6, 0.9, { cor, alpha: 0.6 });
+  }
+
+  function desenharAtor3D(c, j) {
+    const look = lookDe(j.id);
+    const frame = frameDeAtor(look, j.dir, j.anim, animClock);
+    const wx = COURT_OX + j.x, wy = COURT_OY + j.y, wz = j.z || 0;
+    const eu = j.id === meuId();
+    const peixe = j.anim === 'dive_save';
+    const dx = peixe ? (j.dir === 'left' ? -3 : j.dir === 'right' ? 3 : 0) : 0;
+    const p = c.billboard(frame, wx, wy, wz, {
+      escala: SPRITE_ESC, dx, raioSombra: peixe ? 8 : 6, cor: j.time === 'A' ? '#3b82f6' : '#f97316',
+      anel: j.time === 'A' ? '#60a5fa' : '#fb923c', raioAnel: 8, larguraAnel: eu ? 4 : 3, contorno: '#14141c',
+    });
+    if (!p) return;
+    const nome = nomeDe(j.id), anim = j.anim, medidor = j.medidor;
+    c.sobre((g) => {
+      const topo = p.topo;
+      g.lineWidth = 1.5;
+      if (anim === 'block_wall') {
+        g.strokeStyle = 'rgba(56,189,248,0.9)';
+        g.beginPath();
+        g.moveTo(p.sx - p.w * 0.35, topo + 2); g.lineTo(p.sx - p.w * 0.35, topo - 6);
+        g.moveTo(p.sx + p.w * 0.35, topo + 2); g.lineTo(p.sx + p.w * 0.35, topo - 6);
+        g.stroke();
+      } else if (anim === 'spike_jump') {
+        g.strokeStyle = 'rgba(248,113,113,0.9)';
+        g.beginPath(); g.arc(p.sx, topo + p.h * 0.3, p.w * 0.7, -Math.PI * 0.85, -Math.PI * 0.15); g.stroke();
+      } else if (anim === 'volley_set') {
+        g.strokeStyle = 'rgba(74,222,128,0.85)';
+        g.beginPath(); g.arc(p.sx, topo - 1, p.w * 0.35, Math.PI, 0); g.stroke();
+      } else if (anim === 'bump_receive') {
+        g.strokeStyle = 'rgba(250,204,21,0.75)';
+        g.beginPath(); g.arc(p.sx, topo + p.h * 0.55, p.w * 0.6, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+      } else if (anim === 'dive_save') {
+        g.strokeStyle = 'rgba(254,240,138,0.8)';
+        g.beginPath(); g.ellipse(p.sx, topo + p.h * 0.8, p.w * 0.8, p.w * 0.3, 0, 0, Math.PI * 2); g.stroke();
+      }
+      g.font = 'bold 7px monospace'; g.textAlign = 'center';
+      g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillText(nome, Math.round(p.sx) + 1, Math.round(topo - 2) + 1);
+      g.fillStyle = eu ? '#fef08a' : '#f8fafc'; g.fillText(nome, Math.round(p.sx), Math.round(topo - 2));
+      // medidor de saque / cortada ao lado do jogador (VERDE e C.medidorMax do motor)
+      if (medidor != null && medidor >= 0) {
+        const motor = L();
+        const medMax = (motor && motor.C && motor.C.medidorMax) || 1.15;
+        const verde = (motor && motor.VERDE) || [0.75, 0.9];
+        const mh = Math.max(16, Math.round(p.h * 0.9)), mw = 4;
+        const mx = Math.round(p.sx + p.w * 0.6 + 2), my = Math.round(topo);
+        R(g, mx - 1, my - 1, mw + 2, mh + 2, '#090d16');
+        R(g, mx, my, mw, mh, '#1e293b');
+        const gTop = Math.round(my + mh * (1 - clamp(verde[1] / medMax, 0, 1)));
+        const gBot = Math.round(my + mh * (1 - clamp(verde[0] / medMax, 0, 1)));
+        R(g, mx, gTop, mw, Math.max(2, gBot - gTop), '#22c55e');
+        const fillH = Math.round(clamp(medidor / medMax, 0, 1) * mh);
+        const inGreen = medidor >= verde[0] && medidor <= verde[1];
+        R(g, mx, my + mh - fillH, mw, fillH, inGreen ? '#4ade80' : '#facc15');
+      }
+    });
+  }
+
+  function desenharBola3D(c, b) {
+    const bz = b.z || 0;
+    const wx = COURT_OX + b.x, wy = COURT_OY + b.y;
+    const sr = BOLA_R * (1 - clamp(bz / 160, 0, 0.6));
+    c.discoChao(wx, wy, sr * 1.2, sr * 0.7, { cor: 'rgba(0,0,0,0.42)' });
+    c.custom(wx, wy, bz + BOLA_R, (g, p) => {
+      // bola de vôlei cartoon: amarela com gomos azuis, contorno grosso e brilho
+      const r = Math.max(2, BOLA_R * p.k);
+      g.fillStyle = '#ffe14a'; g.beginPath(); g.arc(p.sx, p.sy, r, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#2f6fd0'; g.lineWidth = Math.max(0.8, r * 0.22);
+      g.beginPath(); g.arc(p.sx - r * 0.9, p.sy + r * 0.2, r * 0.95, -0.9, 0.9); g.stroke();
+      g.beginPath(); g.arc(p.sx + r * 0.9, p.sy + r * 0.2, r * 0.95, Math.PI - 0.9, Math.PI + 0.9); g.stroke();
+      g.strokeStyle = '#14213d'; g.lineWidth = Math.max(1, r * 0.32);
+      g.beginPath(); g.arc(p.sx, p.sy, r, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.arc(p.sx - r * 0.38, p.sy - r * 0.4, r * 0.22, 0, Math.PI * 2); g.fill();
+    }, -0.5);
+  }
+
+  function desenharPlateia3D(c) {
+    const P = DL.SB3DPlateia;
+    if (!P || typeof P.lista !== 'function') return;
+    let lista = [];
+    try { lista = P.lista(gameRef, partida) || []; } catch (err) { lista = []; }
+    for (const v of lista) {
+      if (!v || !Number.isFinite(v.x) || !Number.isFinite(v.y)) continue;
+      const anim = v.moving ? 'run' : 'idle';
+      const frame = v.look ? frameDeAtor(v.look, v.dir, anim, animClock + (v.x % 7) * 0.13) : null;
+      const p = c.billboard(frame, v.x, v.y, v.z || 0, { escala: SPRITE_ESC, raioSombra: 5, contorno: '#14141c' });
+      if (p && v.nome) {
+        const nome = String(v.nome).slice(0, 16);
+        c.sobre((g) => {
+          g.font = '6px monospace'; g.textAlign = 'center';
+          g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillText(nome, Math.round(p.sx) + 1, Math.round(p.topo - 2) + 1);
+          g.fillStyle = 'rgba(226,232,240,0.9)'; g.fillText(nome, Math.round(p.sx), Math.round(p.topo - 2));
+        });
+      }
+    }
+  }
+
   function renderBroadcast() {
-    if (!emQuadra || !partida || !ctx || !canvas) return;
-    const cw = canvas.width;
-    const ch = canvas.height;
-    const q = QUADRA_PADRAO;
-    const kInterp = 1 - Math.exp(-24 * clamp(lastDt, 0.001, 0.1));
-    const kCam = 1 - Math.exp(-8 * clamp(lastDt, 0.001, 0.1));
-
+    if (!emQuadra || !partida || !canvas || !DL.SB3D) return;
+    if (!cena3d) cena3d = DL.SB3D.criar(canvas);
+    const c = cena3d;
+    const dt = clamp(lastDt, 0.001, 0.1);
+    const kInterp = 1 - Math.exp(-24 * dt);
+    const kCam = 1 - Math.exp(-3.2 * dt);
     const bola = posInterpoladaBola(partida.bola, kInterp);
-    // Câmera ampla fixada próxima à rede central, acompanhando sutilmente a bola
-    const alvoX = bola ? lerp(48, bola.x, 0.25) : 48;
-    const alvoY = bola ? lerp(48, bola.y, 0.22) : 48;
-    cam.x = lerp(cam.x, clamp(alvoX, 40, 56), kCam);
-    cam.y = lerp(cam.y, clamp(alvoY, 40, 56), kCam);
-    cam.zoom = lerp(cam.zoom, 1.0, kCam);
+    const jogs = Object.values(partida.jogadores || {}).map((j) => posInterpoladaJogador(j, kInterp));
 
-    const shakeX = shakeT > 0 ? (Math.random() - 0.5) * 7 : 0;
-    const shakeY = shakeT > 0 ? (Math.random() - 0.5) * 7 : 0;
-
-    R(ctx, 0, 0, cw, ch, '#0b1322');
-
-    const baseScale = Math.min((cw - 110) / (q.w + 24), (ch - 96) / (q.h + 24)) * cam.zoom;
-    const ox = cw / 2 - cam.x * baseScale + shakeX;
-    const oy = ch / 2 - cam.y * baseScale + 12 + shakeY;
-    const toX = (x) => ox + x * baseScale;
-    const toY = (y) => oy + y * baseScale;
-
-    // Área externa de areia / calçada
-    R(ctx, toX(-16), toY(-16), (q.w + 32) * baseScale, (q.h + 32) * baseScale, '#b89456');
-    // Quadra de areia (Time A norte, Time B sul)
-    R(ctx, toX(0), toY(0), q.w * baseScale, q.rede * baseScale, '#d6b478');
-    R(ctx, toX(0), toY(q.rede), q.w * baseScale, (q.h - q.rede) * baseScale, '#cfa968');
-
-    // Linhas da quadra e linha de 3m
-    ctx.strokeStyle = '#f8fafc';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(toX(0), toY(0), q.w * baseScale, q.h * baseScale);
-
-    ctx.strokeStyle = 'rgba(248, 250, 252, 0.55)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(toX(0), toY(q.rede - 16));
-    ctx.lineTo(toX(q.w), toY(q.rede - 16));
-    ctx.moveTo(toX(0), toY(q.rede + 16));
-    ctx.lineTo(toX(q.w), toY(q.rede + 16));
-    ctx.stroke();
-
-    // Alvo dinâmico de queda da bola
-    if (partida.queda) {
-      desenharAlvoQueda(ctx, partida.queda, toX(partida.queda.x), toY(partida.queda.y), baseScale / 3.1);
+    // câmera dinâmica: acompanha a bola sem sair da quadra, sobe com a bola alta e se afasta para caberem todos
+    const bx = bola ? COURT_OX + bola.x : W_CX, by = bola ? COURT_OY + bola.y : W_REDE;
+    const bz = bola ? clamp(bola.z || 0, 0, 200) : 0;
+    let minX = bx, maxX = bx, minY = by, maxY = by;
+    for (const j of jogs) {
+      const wx = COURT_OX + j.x, wy = COURT_OY + j.y;
+      minX = Math.min(minX, wx); maxX = Math.max(maxX, wx); minY = Math.min(minY, wy); maxY = Math.max(maxY, wy);
+    }
+    const cx = (minX + maxX) / 2 * 0.5 + bx * 0.5, cy = (minY + maxY) / 2 * 0.5 + by * 0.5;
+    const alvo = [
+      lerp(W_CX, cx, 0.45),
+      clamp(lerp(CAM_ALVO[1], cy, 0.4), W_LIN.y0 + 22, W_LIN.y1 - 22),
+      CAM_ALVO[2] + clamp(bz * 0.15, 0, 14),
+    ];
+    const distAlvo = clamp(Math.max(CAM_BROADCAST.dist, (maxX - minX) * 1.1 + 70, (maxY - minY) * 0.9 + 80) + bz * 0.15, 175, 260);
+    if (!camIniciada) {
+      camIniciada = true;
+      c.transicao(camInicialPraca(), 0);
+      c.transicao(Object.assign({ alvo }, CAM_BROADCAST, { dist: distAlvo }), 1.6);
+    } else {
+      c.seguir(alvo, kCam);
+      if (!c.emTransicao()) c.camera.dist = lerp(c.camera.dist, distAlvo, kCam * 0.8);
     }
 
-    const lista = Object.values(partida.jogadores || {})
-      .map((j) => posInterpoladaJogador(j, kInterp))
-      .sort((a, b) => a.y - b.y);
-    const actorScale = baseScale / 3.1;
-
-    // Jogadores atrás da rede (Time A / norte)
-    for (const j of lista) {
-      if (j.y < q.rede) desenharAtorBroadcast(ctx, j, toX(j.x), toY(j.y), actorScale);
+    c.comecar(dt);
+    if (shakeT > 0) { c.camera.alvo[0] += (Math.random() - 0.5) * 2; c.camera.alvo[2] += (Math.random() - 0.5) * 2; }
+    c.ceu('#060914', '#18203d');
+    const cen = DL.SB3DCenario;
+    if (cen && typeof cen.desenhar === 'function') {
+      try { cen.desenhar(c, animClock, gameRef, { quadra: 'volei' }); } catch (err) { if (!cenarioErro) { cenarioErro = true; console.warn('[volei] cenário 3D', err); } }
     }
-    if (bola && bola.y < q.rede) {
-      desenharBola(ctx, toX(bola.x), toY(bola.y), bola.z || 0, actorScale);
-    }
-
-    // Rede central
-    desenharRede(ctx, toX, toY, q, actorScale);
-
-    // Jogadores à frente da rede (Time B / sul)
-    for (const j of lista) {
-      if (j.y >= q.rede) desenharAtorBroadcast(ctx, j, toX(j.x), toY(j.y), actorScale);
-    }
-    if (bola && bola.y >= q.rede) {
-      desenharBola(ctx, toX(bola.x), toY(bola.y), bola.z || 0, actorScale);
-    }
+    desenharQuadra3D(c);
+    if (partida.queda && partida.fase === 'jogando') desenharAlvoQueda3D(c, partida.queda);
+    desenharRede3D(c);
+    desenharPlateia3D(c);
+    for (const j of jogs) desenharAtor3D(c, j);
+    if (bola) desenharBola3D(c, bola);
+    c.terminar();
   }
 
   /* ------------------------------------------------------------------ */
@@ -1161,7 +1216,7 @@
           if (souHost()) {
             if (partida && partida.fase !== 'fim' && ativos.size > 0) {
               for (const pid of Object.keys(partida.jogadores || {})) {
-                if (pid !== 'local' && !ativos.has(pid)) {
+                if (pid !== 'local' && !ehBot(pid) && !ativos.has(pid)) {
                   finalizarPorAbandonoHost(pid);
                   break;
                 }
@@ -1171,7 +1226,7 @@
               let mudou = false;
               for (const k of SPOT_KEYS) {
                 const occ = fila.spots[k];
-                if (occ && occ !== 'local' && !ativos.has(occ)) {
+                if (occ && occ !== 'local' && !ehBot(occ) && !ativos.has(occ)) {
                   filaMotor.liberarSpot(fila, occ);
                   mudou = true;
                 }
@@ -1234,7 +1289,7 @@
           for (const key of SPOT_KEYS) {
             const sp = SPOT_POS[key];
             if (Math.hypot(pl.x - sp.x, pl.y - sp.y) <= ENTER_RADIUS) {
-              if (!fila || !fila.spots[key]) {
+              if (!fila || !fila.spots[key] || ehBot(fila.spots[key])) {
                 entrarNoSpot(key);
                 break;
               }
@@ -1266,9 +1321,9 @@
     if (souHost() && motor && filaMotor) {
       if (partida && partida.espectador) encerrarPartidaHost('autoridade');
       if (!partida && fila) {
+        let mudouFila = ajustarBotsFila(dt);
         const evs = filaMotor.passoFila(fila, dt) || [];
         accumSendFila += dt;
-        let mudouFila = false;
         for (const ev of evs) {
           if (ev.tipo === 'contagem' || ev.tipo === 'cancelada') mudouFila = true;
           if (ev.tipo === 'iniciar') {
@@ -1278,6 +1333,8 @@
             motivoFim = 'fim';
             partida = motor.criarPartida({ times: ev.times, alvo: 15, seed: Math.floor(animClock * 1000) || 1, quadra: QUADRA_PADRAO });
             entradasRemotas.clear();
+            botMem.clear();
+            botEspera = 0;
             interpJogadores.clear();
             interpBola = null;
             verificarParticipacaoLocal();
@@ -1305,6 +1362,7 @@
             accumStep -= 1 / 60;
             const mapEntradas = {};
             for (const pid of Object.keys(partida.jogadores || {})) {
+              if (ehBot(pid)) { mapEntradas[pid] = entradaBot(pid); continue; }
               const rec = entradasRemotas.get(pid);
               mapEntradas[pid] = rec && (animClock - rec.at <= INPUT_TIMEOUT_S) ? rec.e : ENTRADA_NEUTRA;
             }
@@ -1328,9 +1386,25 @@
       }
     }
 
+    // cliente: se o "encerrar" do host se perder depois do fim, não fica preso na quadra (destrava sozinho)
+    if (!souHost() && partida && partida.fase === 'fim') {
+      fimCliente += dt;
+      if (fimCliente > FIM_RESET_S + 3) aplicarEstadoRemoto({ estado: { tipo: 'encerrar', motivo: 'fim' } });
+    } else fimCliente = 0;
     if (partida) sincronizarAtoresOriginais();
+    atualizarPortao();
     atualizarHUD();
     if (emQuadra) renderBroadcast();
+    else camIniciada = false;
+  }
+
+  // durante a partida, quem está de fora não entra no alambrado do vôlei (e quem estava dentro vai para a calçada)
+  function atualizarPortao() {
+    const P = DL.StreetballPortao;
+    if (!P || typeof P.atualizar !== 'function' || !gameRef) return;
+    const ativa = !!(partida && partida.fase !== 'fim');
+    const jogo = ativa && partida.jogadores && partida.jogadores[meuId()] && !saiuLocalmente;
+    try { P.atualizar(gameRef, ativa && !jogo, AREA_QUADRA, 'volei'); } catch (err) { /* o portão é só proteção */ }
   }
 
   function overlay(g, sc) {
@@ -1356,6 +1430,10 @@
     interpBola = null;
     limparInputs();
     restaurarAtoresOcultos();
+    if (DL.StreetballPortao && typeof DL.StreetballPortao.limpar === 'function' && gameRef) {
+      try { DL.StreetballPortao.limpar(gameRef, 'volei'); } catch (err) { /* nada */ }
+    }
+    camIniciada = false;
     if (sessao && typeof sessao.fechar === 'function') sessao.fechar();
     sessao = null;
     if (root) root.hidden = true;
@@ -1364,6 +1442,8 @@
 
   DL.QuadraVolei = {
     SPOT_POS,
+    QUADRA: QUADRA_PADRAO,
+    AREA_QUADRA,
     enter,
     update,
     overlay,

@@ -24,10 +24,14 @@
     return true;
   }
 
-  function limpar(game) {
+  function limpar(game, chave = 'streetball') {
     if (!game) return;
     const estado = estados.get(game);
     if (!estado) return;
+    if (chave !== null) {
+      estado.areas.delete(chave);
+      if (estado.areas.size) return;
+    }
     estado.ativo = false;
     if (estado.scene.actorHits === estado.filtro) {
       if (estado.descritor) Object.defineProperty(estado.scene, 'actorHits', estado.descritor);
@@ -37,9 +41,13 @@
   }
 
   function retirar(estado) {
-    const p = estado.player, sc = estado.scene, a = estado.area;
+    const p = estado.player, sc = estado.scene;
+    for (const a of estado.areas.values()) retirarArea(estado, p, sc, a);
+  }
+
+  function retirarArea(estado, p, sc, a) {
     if (!dentro(a, p.x, p.y)) return;
-    const livre = (x, y) => !dentro(a, x, y) && (typeof sc.hits !== 'function' || !sc.hits(x, y));
+    const livre = (x, y) => ![...estado.areas.values()].some((area) => dentro(area, x, y)) && (typeof sc.hits !== 'function' || !sc.hits(x, y));
     const baseY = Math.max(a.y0 + 8, Math.min(a.y1 - 8, p.y));
     const candidatos = [];
     // Calçada leste; a distância evita deixar o visitante em cima dos spots.
@@ -59,31 +67,32 @@
     p.x = destino[0]; p.y = destino[1]; p.vx = 0; p.vy = 0; p.moving = false;
   }
 
-  function atualizar(game, emPartidaSemMim, area) {
+  function atualizar(game, emPartidaSemMim, area, chave = 'streetball') {
     if (!game) return;
     const sc = game.scene, p = game.player;
     const mapa = sc && sc.world && sc.world.id || game.map && game.map.id;
-    if (!emPartidaSemMim || !sc || !p || !valido(area) || (mapa && mapa !== 'praca')) {
-      limpar(game); return;
-    }
+    if (!sc || !p || (mapa && mapa !== 'praca')) { limpar(game, null); return; }
+    if (!emPartidaSemMim || !valido(area)) { limpar(game, chave); return; }
     let estado = estados.get(game);
-    if (estado && estado.scene !== sc) { limpar(game); estado = null; }
+    if (estado && estado.scene !== sc) { limpar(game, null); estado = null; }
     if (!estado) {
       estado = { scene: sc, original: sc.actorHits,
-        descritor: Object.getOwnPropertyDescriptor(sc, 'actorHits'), ativo: true };
+        descritor: Object.getOwnPropertyDescriptor(sc, 'actorHits'), ativo: true, areas: new Map() };
       estado.filtro = function (ator, x, y) {
-        const saindo = estado.ativo && ator === estado.player && dentro(estado.area, ator.x, ator.y) &&
-          Math.min(x - estado.area.x0 + 5, estado.area.x1 + 5 - x, y - estado.area.y0 - 0.5, estado.area.y1 + 4 - y) <
-          Math.min(ator.x - estado.area.x0 + 5, estado.area.x1 + 5 - ator.x, ator.y - estado.area.y0 - 0.5, estado.area.y1 + 4 - ator.y);
-        if (estado.ativo && ator === estado.player && Number.isFinite(ator.x) && Number.isFinite(ator.y) &&
-            !saindo && (dentro(estado.area, x, y) || cruza(estado.area, ator.x, ator.y, x, y))) return true;
+        for (const area of estado.areas.values()) {
+          const saindo = estado.ativo && ator === estado.player && dentro(area, ator.x, ator.y) &&
+            Math.min(x - area.x0 + 5, area.x1 + 5 - x, y - area.y0 - 0.5, area.y1 + 4 - y) <
+            Math.min(ator.x - area.x0 + 5, area.x1 + 5 - ator.x, ator.y - area.y0 - 0.5, area.y1 + 4 - ator.y);
+          if (estado.ativo && ator === estado.player && Number.isFinite(ator.x) && Number.isFinite(ator.y) &&
+              !saindo && (dentro(area, x, y) || cruza(area, ator.x, ator.y, x, y))) return true;
+        }
         return typeof estado.original === 'function' ? estado.original.call(this, ator, x, y) :
           typeof this.hits === 'function' ? this.hits(x, y) : false;
       };
       sc.actorHits = estado.filtro;
       estados.set(game, estado);
     }
-    estado.player = p; estado.area = { ...area };
+    estado.player = p; estado.areas.set(chave, { ...area });
     retirar(estado);
   }
 
