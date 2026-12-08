@@ -865,11 +865,21 @@
     c.caixa(ax - 1, Math.min(Y(uPoste), tabY), 36, ax + 1, Math.max(Y(uPoste), tabY), 38, Object.assign({ contorno: '#1b2a40', lw: 1 }, COR.azul));
     // tabela branca com o quadrado laranja
     // tabela de cantos arredondados (com a borda de trás um pouco maior, dá a espessura)
-    c.placa(ax - 8.4, ax + 8.4, tabY + out * 0.6, 26.6, 40.4, { cor: '#c9ced6', contorno: '#2b3442', lw: 1, bias: 0.1 }, 2.4);
-    c.placa(ax - 8, ax + 8, tabY - out * 0.6, 27, 40, { cor: '#ffffff', contorno: '#2b3442', lw: 1 }, 2.2);
+    // Ordem de pintura: a tabela é alta e, com a câmera inclinada, o centro dela fica "mais perto"
+    // que o aro e tampava aro/quadrado/redinha. Quando a tabela está atrás do aro (vista normal),
+    // ela e o quadrado são ordenados pela profundidade na ALTURA DO ARO (+ folga), sempre atrás dele.
     const fy = tabY - out * 0.7;
-    c.poligono([[ax - 3, fy, 34], [ax + 3, fy, 34], [ax + 3, fy, 29], [ax - 3, fy, 29]], { cor: '#e35d2a', bias: -0.2 });
-    c.poligono([[ax - 2, fy - out * 0.05, 33], [ax + 2, fy - out * 0.05, 33], [ax + 2, fy - out * 0.05, 30], [ax - 2, fy - out * 0.05, 30]], { cor: '#f4f6f9', bias: -0.25 });
+    const pB = c.projetar(ax, tabY, aro.z), pR = c.projetar(ax, ay, aro.z);
+    const atras = !!(pB && pR && pB.d > pR.d);
+    const ajuste = (y, z, folga, padrao) => {
+      if (!atras) return padrao;
+      const pc = c.projetar(ax, y, z);
+      return pc ? pB.d - pc.d + folga : padrao;
+    };
+    c.placa(ax - 8.4, ax + 8.4, tabY + out * 0.6, 26.6, 40.4, { cor: '#c9ced6', contorno: '#2b3442', lw: 1, bias: ajuste(tabY + out * 0.6, 33.5, 0.9, 0.1) }, 2.4);
+    c.placa(ax - 8, ax + 8, tabY - out * 0.6, 27, 40, { cor: '#ffffff', contorno: '#2b3442', lw: 1, bias: ajuste(tabY - out * 0.6, 33.5, 0.8, 0) }, 2.2);
+    c.poligono([[ax - 3, fy, 34], [ax + 3, fy, 34], [ax + 3, fy, 29], [ax - 3, fy, 29]], { cor: '#e35d2a', bias: ajuste(fy, 31.5, 0.7, -0.2) });
+    c.poligono([[ax - 2, fy - out * 0.05, 33], [ax + 2, fy - out * 0.05, 33], [ax + 2, fy - out * 0.05, 30], [ax - 2, fy - out * 0.05, 30]], { cor: '#f4f6f9', bias: ajuste(fy, 31.5, 0.6, -0.25) });
     // aro e redinha
     const pts = [], net = [];
     for (let i = 0; i < 12; i++) {
