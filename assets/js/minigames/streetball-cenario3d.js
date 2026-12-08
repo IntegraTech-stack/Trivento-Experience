@@ -12,12 +12,16 @@
   const T = (DL && DL.T) || 16;
 
   // Coordenadas da Praça Jovem (mesmas constantes de maps/praca.js e quadra-igual-divisao)
-  const OV = 3;
+  const OV = 3, OC = 6;
   const PX = 4, PY = 1;
   const MURO_N = { x0: 1 * T, y0: 2 * T, x1: 30 * T, y1: 3 * T, h: 46 };
   const MURO_O = { x0: 1 * T, y0: 3 * T, x1: 2 * T, y1: 43 * T, h: 46 };
   const BASQ = { x0: 2 * T, y0: 3 * T, x1: 11 * T, y1: 15.6 * T };
+  const LBASQ = { x0: 2.5 * T, y0: 4 * T, x1: 10.5 * T, y1: 14.8 * T };
+  const BASQ_CX = 6.5 * T;
   const VOLEI = { x0: 2 * T, y0: (13 + OV) * T, x1: 11 * T, y1: (21 + OV) * T };
+  const CAMPO = { x0: 2 * T, y0: (21 + OC) * T, x1: 11 * T, y1: (36 + OC) * T };
+  const LCAMPO = { x0: 3 * T, y0: (22 + OC) * T, x1: 10 * T, y1: (35 + OC) * T };
   const PISTA = { x0: (12 + PX) * T, y0: (3 + PY) * T, x1: (20 + PX) * T, y1: (31 + PY) * T };
   const CERCA_X = 11.15 * T;
 
@@ -185,26 +189,99 @@
     }
   }
 
-  function desenharChaoPraca(cena, tex) {
+  function desenharBasqueteFundo(cena) {
+    const x0 = LBASQ.x0, y0 = LBASQ.y0, x1 = LBASQ.x1, y1 = LBASQ.y1;
+    const ym = (y0 + y1) / 2, ax = BASQ_CX, gw = 18, gh = 38;
+    const L1 = '#d4d9e2', lw = 1.4;
+
+    cena.chao([[BASQ.x0, BASQ.y0, -0.1], [BASQ.x1, BASQ.y0, -0.1], [BASQ.x1, BASQ.y1, -0.1], [BASQ.x0, BASQ.y1, -0.1]], '#33496b');
+    cena.chao([[x0, y0, -0.06], [x1, y0, -0.06], [x1, y1, -0.06], [x0, y1, -0.06]], '#8d5846');
+    const seg = (a, b) => cena.linha([a[0], a[1], -0.02], [b[0], b[1], -0.02], L1, lw, { chao: true });
+    seg([x0, y0], [x1, y0]); seg([x0, y1], [x1, y1]); seg([x0, y0], [x0, y1]); seg([x1, y0], [x1, y1]);
+    seg([x0, ym], [x1, ym]);
+    if (typeof cena.arcoChao === 'function') {
+      cena.arcoChao(ax, ym, 18, 0, Math.PI * 2, L1, lw);
+    }
+    for (const s of [1, -1]) {
+      const by = s > 0 ? y0 : y1, ky = by + s * gh, ay = by + s * 6.4;
+      cena.chao([[ax - gw, by, -0.04], [ax + gw, by, -0.04], [ax + gw, ky, -0.04], [ax - gw, ky, -0.04]], '#9b6248');
+      seg([ax - gw, by], [ax - gw, ky]); seg([ax + gw, by], [ax + gw, ky]); seg([ax - gw, ky], [ax + gw, ky]);
+      if (typeof cena.arcoChao === 'function') {
+        cena.arcoChao(ax, ky, gw, s > 0 ? 0 : Math.PI, s > 0 ? Math.PI : Math.PI * 2, L1, lw);
+        cena.arcoChao(ax, ay, 46, s > 0 ? 0 : Math.PI, s > 0 ? Math.PI : Math.PI * 2, L1, lw);
+        cena.arcoChao(ax, by, 26, s > 0 ? 0 : Math.PI, s > 0 ? Math.PI : Math.PI * 2, 'rgba(240,200,70,0.6)', lw);
+      }
+      seg([ax - 46, by], [ax - 46, ay]); seg([ax + 46, by], [ax + 46, ay]);
+
+      // Cesta e trave simplificadas ao fundo
+      const out = s > 0 ? -1 : 1;
+      const uPoste = 0.75 * T;
+      const py = by + out * uPoste, tabY = ay - out * (-3);
+      for (const v of [-16, 16]) {
+        posteRedondo(cena, ax + v, by, 0, 15, 0.9, { cor: '#eef1f5', contorno: '#2b3442', lw: 1 });
+      }
+      cena.caixa(ax - 16, by - 0.8, 13.4, ax + 16, by + 0.8, 15, {
+        topo: '#ffffff', lado: '#c9ced6', frente: '#e9edf2', contorno: '#2b3442', lw: 1,
+      });
+      posteRedondo(cena, ax, py, 0, 40, 1.8, { cor: '#3d5f8a', contorno: '#1b2a40', lw: 1 });
+      cena.caixa(ax - 1, Math.min(py, tabY), 36, ax + 1, Math.max(py, tabY), 38, {
+        topo: '#5a7eaa', lado: '#2e4a6e', frente: '#3d5f8a', contorno: '#1b2a40', lw: 1,
+      });
+      if (typeof cena.placa === 'function') {
+        cena.placa(ax - 8, ax + 8, tabY, 27, 40, { cor: '#ffffff', contorno: '#2b3442', lw: 1 }, 2);
+      } else {
+        cena.caixa(ax - 8, tabY - 0.6, 27, ax + 8, tabY + 0.6, 40, {
+          topo: '#ffffff', lado: '#c9ced6', frente: '#e9edf2', contorno: '#2b3442', lw: 1,
+        });
+      }
+      cena.linha([ax - 3.2, ay, 30], [ax + 3.2, ay, 30], '#f97316', 2);
+    }
+  }
+
+  function desenharCampoSociety(cena) {
+    const x0 = LCAMPO.x0, y0 = LCAMPO.y0, x1 = LCAMPO.x1, y1 = LCAMPO.y1;
+    const ym = (y0 + y1) / 2, cx = (x0 + x1) / 2;
+    const L1 = 'rgba(241,245,249,0.6)', lw = 1.3;
+    cena.chao([[CAMPO.x0, CAMPO.y0, -0.1], [CAMPO.x1, CAMPO.y0, -0.1], [CAMPO.x1, CAMPO.y1, -0.1], [CAMPO.x0, CAMPO.y1, -0.1]], '#2b6138');
+    cena.chao([[x0, y0, -0.06], [x1, y0, -0.06], [x1, y1, -0.06], [x0, y1, -0.06]], '#347744');
+    const seg = (a, b) => cena.linha([a[0], a[1], -0.02], [b[0], b[1], -0.02], L1, lw, { chao: true });
+    seg([x0, y0], [x1, y0]); seg([x0, y1], [x1, y1]); seg([x0, y0], [x0, y1]); seg([x1, y0], [x1, y1]);
+    seg([x0, ym], [x1, ym]);
+    if (typeof cena.arcoChao === 'function') {
+      cena.arcoChao(cx, ym, 16, 0, Math.PI * 2, L1, lw);
+    }
+  }
+
+  function desenharChaoPraca(cena, tex, modoVolei) {
     const estCalcada = tex.calcada ? { img: tex.calcada, div: 4 } : '#4a4d5b';
     const estAreia = tex.areia ? { img: tex.areia, div: 4 } : '#7d6e52';
     const estPista = tex.pista ? { img: tex.pista, div: 4 } : '#565b68';
 
-    // Calçada cinza-azulada da praça APENAS fora de BASQ e VOLEI (para não competir no sort de _chao)
+    // Calçada cinza-azulada da praça APENAS fora das quadras (para não competir no sort de _chao)
     cena.chao([[1 * T, 2 * T, -0.18], [30 * T, 2 * T, -0.18], [30 * T, BASQ.y0, -0.18], [1 * T, BASQ.y0, -0.18]], estCalcada);
-    cena.chao([[1 * T, BASQ.y0, -0.18], [BASQ.x0, BASQ.y0, -0.18], [BASQ.x0, 34 * T, -0.18], [1 * T, 34 * T, -0.18]], estCalcada);
-    cena.chao([[BASQ.x1, BASQ.y0, -0.18], [30 * T, BASQ.y0, -0.18], [30 * T, 34 * T, -0.18], [BASQ.x1, 34 * T, -0.18]], estCalcada);
+    const sulMax = modoVolei ? 43 * T : 34 * T;
+    cena.chao([[1 * T, BASQ.y0, -0.18], [BASQ.x0, BASQ.y0, -0.18], [BASQ.x0, sulMax, -0.18], [1 * T, sulMax, -0.18]], estCalcada);
+    cena.chao([[BASQ.x1, BASQ.y0, -0.18], [30 * T, BASQ.y0, -0.18], [30 * T, sulMax, -0.18], [BASQ.x1, sulMax, -0.18]], estCalcada);
     cena.chao([[BASQ.x0, BASQ.y1, -0.18], [BASQ.x1, BASQ.y1, -0.18], [BASQ.x1, VOLEI.y0, -0.18], [BASQ.x0, VOLEI.y0, -0.18]], estCalcada);
-    cena.chao([[BASQ.x0, VOLEI.y1, -0.18], [BASQ.x1, VOLEI.y1, -0.18], [BASQ.x1, 34 * T, -0.18], [BASQ.x0, 34 * T, -0.18]], estCalcada);
 
-    // Quadra de Vôlei de Areia (ao sul da quadra de basquete)
-    cena.chao([[VOLEI.x0, VOLEI.y0, -0.08], [VOLEI.x1, VOLEI.y0, -0.08], [VOLEI.x1, VOLEI.y1, -0.08], [VOLEI.x0, VOLEI.y1, -0.08]], estAreia);
-    const lv0x = 3.5 * T, lv1x = 9.5 * T, lv0y = (14 + OV) * T, lv1y = (20 + OV) * T, redeY = (17 + OV) * T;
-    cena.linha([lv0x, lv0y, -0.04], [lv1x, lv0y, -0.04], 'rgba(241,245,249,0.55)', 1.2, { chao: true });
-    cena.linha([lv1x, lv0y, -0.04], [lv1x, lv1y, -0.04], 'rgba(241,245,249,0.55)', 1.2, { chao: true });
-    cena.linha([lv1x, lv1y, -0.04], [lv0x, lv1y, -0.04], 'rgba(241,245,249,0.55)', 1.2, { chao: true });
-    cena.linha([lv0x, lv1y, -0.04], [lv0x, lv0y, -0.04], 'rgba(241,245,249,0.55)', 1.2, { chao: true });
-    cena.linha([lv0x, redeY, -0.04], [lv1x, redeY, -0.04], 'rgba(241,245,249,0.35)', 1.2, { chao: true });
+    if (modoVolei) {
+      cena.chao([[BASQ.x0, VOLEI.y1, -0.18], [BASQ.x1, VOLEI.y1, -0.18], [BASQ.x1, CAMPO.y0, -0.18], [BASQ.x0, CAMPO.y0, -0.18]], estCalcada);
+      cena.chao([[BASQ.x0, CAMPO.y1, -0.18], [BASQ.x1, CAMPO.y1, -0.18], [BASQ.x1, 43 * T, -0.18], [BASQ.x0, 43 * T, -0.18]], estCalcada);
+      // No modo vôlei: NÃO desenha o chão/linhas/rede do VOLEI (desenhado por quadra-volei.js);
+      // desenha a quadra de basquete simplificada ao fundo e o campo society ao sul.
+      desenharBasqueteFundo(cena);
+      desenharCampoSociety(cena);
+    } else {
+      cena.chao([[BASQ.x0, VOLEI.y1, -0.18], [BASQ.x1, VOLEI.y1, -0.18], [BASQ.x1, 34 * T, -0.18], [BASQ.x0, 34 * T, -0.18]], estCalcada);
+      // Quadra de Vôlei de Areia (ao sul da quadra de basquete)
+      cena.chao([[VOLEI.x0, VOLEI.y0, -0.08], [VOLEI.x1, VOLEI.y0, -0.08], [VOLEI.x1, VOLEI.y1, -0.08], [VOLEI.x0, VOLEI.y1, -0.08]], estAreia);
+      const lv0x = 3.5 * T, lv1x = 9.5 * T, lv0y = (14 + OV) * T, lv1y = (20 + OV) * T, redeY = (17 + OV) * T;
+      cena.linha([lv0x, lv0y, -0.04], [lv1x, lv0y, -0.04], 'rgba(241,245,249,0.55)', 1.2, { chao: true });
+      cena.linha([lv1x, lv0y, -0.04], [lv1x, lv1y, -0.04], 'rgba(241,245,249,0.55)', 1.2, { chao: true });
+      cena.linha([lv1x, lv1y, -0.04], [lv0x, lv1y, -0.04], 'rgba(241,245,249,0.55)', 1.2, { chao: true });
+      cena.linha([lv0x, lv1y, -0.04], [lv0x, lv0y, -0.04], 'rgba(241,245,249,0.55)', 1.2, { chao: true });
+      cena.linha([lv0x, redeY, -0.04], [lv1x, redeY, -0.04], 'rgba(241,245,249,0.35)', 1.2, { chao: true });
+    }
 
     // Pista de Skate (ao leste)
     cena.chao([[PISTA.x0, PISTA.y0, -0.08], [PISTA.x1, PISTA.y0, -0.08], [PISTA.x1, PISTA.y1, -0.08], [PISTA.x0, PISTA.y1, -0.08]], estPista);
@@ -269,14 +346,20 @@
     });
   }
 
-  function desenharTrechoAlambrado(cena, tex, x0, y0, x1, y1) {
+  function desenharTrechoAlambrado(cena, tex, x0, y0, x1, y1, opts) {
     const H = 22;
     const vert = Math.abs(x0 - x1) < 0.1;
+    const alpha = opts && opts.alpha != null ? opts.alpha : 0.62;
+    const sutil = alpha < 0.25;
     cena.parede(x0, y0, x1, y1, 0, H, tex.tela
-      ? { img: tex.tela, alpha: 0.62, div: 4 }
-      : { cor: 'rgba(100,116,139,0.22)', contorno: '#1e293b', lw: 1.4 });
+      ? { img: tex.tela, alpha, div: 4 }
+      : { cor: `rgba(100,116,139,${(alpha * 0.35).toFixed(2)})`, contorno: sutil ? 'rgba(30,41,59,0.22)' : '#1e293b', lw: 1.4, alpha });
 
-    // Barra superior com contorno escuro + tubo metálico
+    // Barra superior com contorno escuro + tubo metálico (sutil quando entre a câmera e a quadra)
+    if (sutil) {
+      cena.linha([x0, y0, H], [x1, y1, H], 'rgba(203,213,225,0.2)', 1.4);
+      return;
+    }
     cena.linha([x0, y0, H], [x1, y1, H], '#0f172a', 3.2);
     cena.linha([x0, y0, H], [x1, y1, H], '#cbd5e1', 1.6);
 
@@ -294,7 +377,7 @@
     }
   }
 
-  function desenharAlambrados(cena, tex) {
+  function desenharAlambrados(cena, tex, modoVolei) {
     // Alambrado Leste da quadra de basquete (BASQ y: 3..15.6 tiles, portão aberto y: 7..9)
     desenharTrechoAlambrado(cena, tex, CERCA_X, 3.1 * T, CERCA_X, 7 * T);
     desenharTrechoAlambrado(cena, tex, CERCA_X, 9 * T, CERCA_X, BASQ.y1);
@@ -306,6 +389,19 @@
     desenharTrechoAlambrado(cena, tex, BASQ.x0, BASQ.y1, CERCA_X, BASQ.y1);
     // Alambrado Norte da quadra de vôlei
     desenharTrechoAlambrado(cena, tex, BASQ.x0, VOLEI.y0 + 0.1 * T, CERCA_X, VOLEI.y0 + 0.1 * T);
+
+    if (modoVolei) {
+      // Alambrado Leste da quadra de vôlei com portão aberto em y = (VOLEI.y0+2T)..(VOLEI.y0+4T)
+      const g0 = VOLEI.y0 + 2 * T, g1 = VOLEI.y0 + 4 * T;
+      desenharTrechoAlambrado(cena, tex, CERCA_X, VOLEI.y0 + 0.1 * T, CERCA_X, g0);
+      desenharTrechoAlambrado(cena, tex, CERCA_X, g1, CERCA_X, VOLEI.y1 - 0.1 * T);
+      posteRedondo(cena, CERCA_X + 0.5, g0, 0, 23.5, 1.15, { cor: '#64748b', contorno: '#0f172a', lw: 1.5 });
+      posteRedondo(cena, CERCA_X + 0.5, g1, 0, 23.5, 1.15, { cor: '#64748b', contorno: '#0f172a', lw: 1.5 });
+      // Trecho SUL (y=384) fica entre a câmera e a quadra de vôlei -> translúcido (alpha ~0.12)
+      desenharTrechoAlambrado(cena, tex, VOLEI.x0, VOLEI.y1 - 0.1 * T, CERCA_X, VOLEI.y1 - 0.1 * T, { alpha: 0.12 });
+      // Alambrado Norte do campo society
+      desenharTrechoAlambrado(cena, tex, CAMPO.x0, CAMPO.y0 + 0.1 * T, CERCA_X, CAMPO.y0 + 0.1 * T, { alpha: 0.35 });
+    }
   }
 
   function desenharPosteRefletor(cena, x, y, miraX, miraY, t) {
@@ -394,19 +490,23 @@
     });
   }
 
-  function desenhar(cena, t) {
+  function desenhar(cena, t, game, opcoes) {
     if (!cena) return;
     const tex = initCache();
+    const modoVolei = !!(opcoes && opcoes.quadra === 'volei');
 
-    desenharChaoPraca(cena, tex);
+    desenharChaoPraca(cena, tex, modoVolei);
     desenharMuros(cena, tex);
-    desenharAlambrados(cena, tex);
+    desenharAlambrados(cena, tex, modoVolei);
     desenharPistaSkate(cena);
 
     // Postes de luz da praça (sem bancos nem árvores do lado de fora)
     desenharPosteRefletor(cena, 11.4 * T, 5.2 * T, 6.5 * T, 6.8 * T, t);
     desenharPosteRefletor(cena, 11.4 * T, 12.2 * T, 6.5 * T, 11.5 * T, t);
     desenharPosteRefletor(cena, 11.4 * T, (19 + OV) * T, 6.5 * T, (18 + OV) * T, t);
+    if (modoVolei) {
+      desenharPosteRefletor(cena, 11.4 * T, (21.5 + OV) * T, 6.5 * T, (19.5 + OV) * T, t);
+    }
     desenharPosteRefletor(cena, (19 + PX) * T, (3 + PY) * T, (16 + PX) * T, (9 + PY) * T, t);
   }
 
