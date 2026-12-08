@@ -374,6 +374,7 @@
     const m = DL.game && DL.game.map;
     if (!m) return false;
     if (m.id === 'lago') return !!(DL.Lago && DL.Lago.state && DL.Lago.state.ready);
+    if (m.id === 'confins') return !!(DL.Confins && DL.Confins.pronto());
     return true;
   }
   function quadro(now) {

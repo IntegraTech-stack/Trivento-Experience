@@ -33,7 +33,7 @@
     const resources = Array.from(document.querySelectorAll('script[src], link[rel="stylesheet"]'));
     // All parser-blocking scripts and their styles have settled at DOMContentLoaded.
     done = resources.length;
-    const images = ['assets/img/datalab-landing.png', 'assets/img/qr-venti-experience.svg', 'referencia/13-lago-detalhe.png'];
+    const images = ['assets/img/confins-foto.png', 'assets/img/confins-frente.png', 'assets/img/datalab-landing.png', 'assets/img/qr-venti-experience.svg', 'referencia/13-lago-detalhe.png'];
     total = done + images.length + 1;
     paint();
     await Promise.all(images.map((src) => new Promise((resolve) => {

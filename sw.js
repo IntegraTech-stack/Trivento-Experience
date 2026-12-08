@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-08-whatsapp-1';
+const RELEASE = '2026-12-08-confins-whatsapp-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -49,6 +49,7 @@ const PRECACHE = [
     "/assets/js/ui/chat-sala-ui.js",
     "/assets/css/chat-sala.css",
     "/assets/css/aeroporto.css",
+    "/assets/css/confins.css",
     "/assets/css/atividade.css",
     "/assets/css/cockpit.css",
     "/assets/css/game.css",
@@ -84,6 +85,8 @@ const PRECACHE = [
     "/assets/css/vet.css",
     "/assets/css/arquitetura-obra.css",
     "/assets/img/datalab-landing.png",
+    "/assets/img/confins-foto.png",
+    "/assets/img/confins-frente.png",
     "/assets/img/qr-venti-experience.svg",
     "/assets/js/api/supabase.js",
     "/assets/js/engine/audio-unlock.js",
@@ -116,6 +119,7 @@ const PRECACHE = [
     "/assets/js/maps/arte.js",
     "/assets/js/maps/cabine.js",
     "/assets/js/maps/chegada.js",
+    "/assets/js/maps/confins.js",
     "/assets/js/maps/cockpit.js",
     "/assets/js/maps/cockpit-arte.js",
     "/assets/js/maps/cockpit-volta.js",
