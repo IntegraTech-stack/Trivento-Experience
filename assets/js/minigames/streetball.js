@@ -990,6 +990,7 @@
         conexao(ok) {
           if (ok && sessao && !souHost()) sessao.pedirEstado();
           if (ok === false) {
+            const tinhaAtividade = !!(partida || emQuadra || meuSpot);
             partida = null;
             fimTimer = -1;
             emQuadra = false;
@@ -1000,7 +1001,7 @@
             limparInputs();
             if (gameRef) gameRef.locked = false;
             restaurarAtoresOcultos();
-            mostrarToast('Conexão perdida — partida encerrada.', 'is-red');
+            if (tinhaAtividade) mostrarToast('Conexão perdida — partida encerrada.', 'is-red');
             atualizarHUD();
           }
         },
