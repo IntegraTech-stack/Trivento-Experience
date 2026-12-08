@@ -4,9 +4,9 @@
    controles de toque (joystick + botões) e devolve as ações para o motor.
 
    Contrato:
-     DL.FutebolPracaUI.montar({ container, getEstado, acoes: { move, action } })
+     DL.FutebolPracaUI.montar({ container, getEstado, onSair?, acoes: { move, action } })  (onSair = botão SAIR)
      DL.FutebolPracaUI.atualizar(estado)
-     DL.FutebolPracaUI.mostrarFim(resultado, { onRestart, onExit })
+     DL.FutebolPracaUI.mostrarFim(resultado, { onRestart?, onExit })  (sem onRestart o botão some)
      DL.FutebolPracaUI.desmontar()
 
    O teclado é responsabilidade do motor (WASD/setas, J/K/L, Shift, Q/E); aqui
@@ -71,6 +71,7 @@
   let sawRunning = false;
   let resultVisible = false;
   let resultCallbacks = null;
+  let onSair = null;
   let pulseTimers = new Map();
 
   const cache = {
@@ -131,6 +132,7 @@
 
   function markup() {
     return (
+      '<button type="button" class="fp-leave" data-fp-leave aria-label="Sair da partida">Sair</button>' +
       '<div class="fp-top">' +
         '<div class="fp-scoreboard" data-fp-scoreboard role="group" aria-label="Placar da partida">' +
           '<div class="fp-team fp-team--blue" data-fp-team="blue">' +
@@ -228,6 +230,7 @@
       resultRed: getEl('[data-fp-result-red]'),
       restart: getEl('[data-fp-restart]'),
       exit: getEl('[data-fp-exit]'),
+      leave: getEl('[data-fp-leave]'),
       cd,
       btns,
     };
@@ -617,7 +620,11 @@
       els.resultBox.classList.remove('is-blue', 'is-red', 'is-draw');
       els.resultBox.classList.add(winner === 'blue' ? 'is-blue' : winner === 'red' ? 'is-red' : 'is-draw');
     }
-    if (els.restart) els.restart.disabled = false;
+    // sem onRestart (partida online: a próxima sai da fila) o botão "Jogar novamente" some
+    if (els.restart) {
+      els.restart.disabled = !resultCallbacks.onRestart;
+      els.restart.hidden = !resultCallbacks.onRestart;
+    }
     if (els.exit) els.exit.disabled = false;
     clearTimeout(announceTimer);
     if (els.announce) {
@@ -629,9 +636,10 @@
     toggle(root, 'is-ended', true);
     clearTimeout(resultFocusTimer);
     resultFocusTimer = setTimeout(() => {
-      if (!resultVisible || !els || !els.restart || typeof els.restart.focus !== 'function') return;
-      try { els.restart.focus({ preventScroll: true }); } catch (_) {
-        try { els.restart.focus(); } catch (__) { /* sem foco: segue clicável */ }
+      const alvo = els && (els.restart && !els.restart.hidden ? els.restart : els.exit);
+      if (!resultVisible || !alvo || typeof alvo.focus !== 'function') return;
+      try { alvo.focus({ preventScroll: true }); } catch (_) {
+        try { alvo.focus(); } catch (__) { /* sem foco: segue clicável */ }
       }
     }, 60);
     return true;
@@ -697,6 +705,7 @@
     on(window, 'keyup', onKeyUp);
     if (els.restart) on(els.restart, 'click', reiniciar);
     if (els.exit) on(els.exit, 'click', sair);
+    if (els.leave) on(els.leave, 'click', () => { if (typeof onSair === 'function') onSair(); });
   }
 
   function montar(options) {
@@ -708,6 +717,7 @@
       ? opts.container
       : document.body;
     readState = typeof opts.getEstado === 'function' ? opts.getEstado : null;
+    onSair = typeof opts.onSair === 'function' ? opts.onSair : null;
     actions = {
       move: opts.acoes && typeof opts.acoes.move === 'function' ? opts.acoes.move : noop,
       action: opts.acoes && typeof opts.acoes.action === 'function' ? opts.acoes.action : noop,
@@ -772,6 +782,7 @@
     els = null;
     actions = null;
     readState = null;
+    onSair = null;
     stickPointer = null;
     lastMove = { x: 0, y: 0 };
     pressedCounts.clear();

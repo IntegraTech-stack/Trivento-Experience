@@ -1,7 +1,7 @@
 'use strict';
-/* Partida da Praça Jovem: contrato do motor (DL.FutebolPartida) e integração real
-   motor + HUD (DL.FutebolPracaUI), sem navegador. Os dois módulos rodam no mesmo
-   DOM mínimo dos outros testes; o requestAnimationFrame é controlado pelo teste. */
+/* Tela ONLINE da partida de futebol (DL.FutebolPartida) + HUD real (DL.FutebolPracaUI), sem navegador.
+   O "host" aqui é o próprio teste: roda o motor puro (DL.QuadraFutebolLogica) com as entradas que a
+   tela manda por fonte.enviar(), como o runtime quadra-futebol.js faz. Só humanos em campo, sem bots. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -11,77 +11,38 @@ const criarDom = require('./helpers/ui-dom.cjs');
 
 const root = path.resolve(__dirname, '..');
 const fonte = (arquivo) => fs.readFileSync(path.join(root, 'assets/js/minigames', arquivo), 'utf8');
-const engine = require(path.join(root, 'assets/js/minigames/futebol-partida.js'));
 
-function sessaoJogando(seed) {
-  const S = engine._logica.criar({ duration: 60, seed: seed || 7 });
-  const neutro = { mx: 0, my: 0 };
-  for (let i = 0; i < 400 && S.e.fase !== 'jogando'; i++) engine._logica.passo(S, 1 / 60, neutro);
-  assert.equal(S.e.fase, 'jogando');
-  assert.equal(S.e.bola.dono, 'blue-1', 'o jogador local começa com a bola');
-  return S;
+function ctxFalso() {
+  const chamadas = [];
+  const noop = () => {};
+  const alvo = {
+    chamadas,
+    filter: 'none',
+    measureText: (s) => ({ width: String(s).length * 6 }),
+    fillText: (t) => chamadas.push(t),
+    createLinearGradient: () => ({ addColorStop: noop }),
+    createRadialGradient: () => ({ addColorStop: noop }),
+  };
+  return new Proxy(alvo, {
+    get(a, k) { return k in a ? a[k] : noop; },
+    set(a, k, v) { a[k] = v; return true; },
+  });
 }
 
-test('motor: estado público segue o contrato combinado', () => {
-  const S = sessaoJogando();
-  const estado = engine._logica.getEstado(S);
-  assert.equal(typeof estado.running, 'boolean');
-  assert.equal(typeof estado.paused, 'boolean');
-  assert.deepEqual(Object.keys(estado.score).sort(), ['blue', 'red']);
-  assert.equal(typeof estado.timeLeft, 'number');
-  assert.equal(estado.duration, 60);
-  assert.ok(estado.possession === null || estado.possession === 'blue' || estado.possession === 'red');
-  assert.equal(typeof estado.stamina, 'number');
-  for (const acao of ['pass', 'sprint', 'tackle', 'skill1', 'skill2']) {
-    assert.equal(typeof estado.cooldowns[acao], 'number', 'cooldown de ' + acao);
-    assert.ok(estado.cooldowns[acao] >= 0 && estado.cooldowns[acao] <= 1);
-  }
-});
-
-test('motor: passe, chute segurado, desarme e habilidades acionam as regras', () => {
-  // Passe: a bola sai do pé e entra em cooldown.
-  const passe = sessaoJogando(11);
-  engine._logica.passo(passe, 1 / 60, { passe: true });
-  assert.ok(passe.acoesCd.pass > 0, 'passe entrou em cooldown');
-  assert.notEqual(passe.e.bola.modo, 'dominada');
-
-  // Chute: segurar o botão enche o medidor do jogador local.
-  const chute = sessaoJogando(12);
-  const humano = chute.e.jogadores['blue-1'];
-  for (let i = 0; i < 20; i++) engine._logica.passo(chute, 1 / 60, { chuteHeld: true });
-  assert.ok(humano.medidor > 0, 'medidor do chute subiu');
-  assert.ok(engine._logica.getEstado(chute).shotPower > 0, 'estado expõe a força do chute');
-
-  // Desarme: sem a bola, o bote entra em cooldown mesmo longe do adversário.
-  const desarme = sessaoJogando(13);
-  const batedor = desarme.e.jogadores['blue-1'];
-  desarme.e.bola.dono = 'red-1';
-  desarme.e.bola.modo = 'dominada';
-  desarme.e.bola.x = desarme.e.jogadores['red-1'].x;
-  desarme.e.bola.y = desarme.e.jogadores['red-1'].y;
-  engine._logica.passo(desarme, 1 / 60, { desarme: true });
-  assert.ok(batedor.cdBote > 0, 'bote entrou em cooldown');
-  assert.ok(engine._logica.getEstado(desarme).cooldowns.tackle > 0);
-
-  // Habilidades: cada uma tem seu próprio cooldown (sessões separadas porque o
-  // corte seco bloqueia o elástico enquanto o drible anterior não termina).
-  const skill1 = sessaoJogando(14);
-  engine._logica.passo(skill1, 1 / 60, { skill1: true });
-  assert.ok(skill1.acoesCd.skill1 > 0, 'especial 1 em cooldown');
-  assert.ok(engine._logica.getEstado(skill1).cooldowns.skill1 > 0);
-
-  const skill2 = sessaoJogando(15);
-  engine._logica.passo(skill2, 1 / 60, { skill2: true });
-  assert.ok(skill2.acoesCd.skill2 > 0, 'especial 2 em cooldown');
-  assert.ok(engine._logica.getEstado(skill2).cooldowns.skill2 > 0);
-});
-
-function setupRuntime() {
+function setup() {
   const dom = criarDom();
   const filaRaf = [];
   const ouvintes = new Map();
+  const ctx = ctxFalso();
+  const criar = dom.document.createElement.bind(dom.document);
+  dom.document.createElement = (tag) => {
+    const el = criar(tag);
+    if (tag === 'canvas') el.getContext = () => ctx;
+    return el;
+  };
   const win = {
     DL: {},
+    document: dom.document,
     devicePixelRatio: 1,
     addEventListener(type, fn) {
       if (!ouvintes.has(type)) ouvintes.set(type, []);
@@ -100,124 +61,180 @@ function setupRuntime() {
   };
   const sandbox = {
     window: win, document: dom.document, console, setTimeout, clearTimeout,
-    Math, Map, Set, WeakMap, Object, Array, Number, String, Boolean, Date,
+    Math, Map, Set, WeakMap, Object, Array, Number, String, Boolean, Date, Proxy,
     performance: { now: () => 0 },
   };
-  for (const arquivo of ['streetball-logica.js', 'quadra-futebol-logica.js', 'futebol-partida.js', 'futebol-praca-ui.js']) {
+  for (const arquivo of ['streetball-logica.js', 'quadra-futebol-logica.js', 'futebol-campo3d.js', 'futebol-partida.js', 'futebol-praca-ui.js']) {
     vm.runInNewContext(fonte(arquivo), sandbox, { filename: arquivo });
   }
-  const partida = win.DL.FutebolPartida;
-  const ui = win.DL.FutebolPracaUI;
+  const DL = win.DL;
   const stage = dom.document.createElement('div');
   stage.clientWidth = 1024;
-  stage.clientHeight = 768;
+  stage.clientHeight = 576;
   dom.document.body.appendChild(stage);
-
-  let tempo = 0;
-  const frame = () => {
-    if (!filaRaf.length) return false;
-    const fn = filaRaf.shift();
-    tempo += 16.7;
-    fn(tempo);
-    return true;
+  const tecla = (type, code) => {
+    for (const fn of [...(ouvintes.get(type) || [])]) fn({ type, code, target: null, preventDefault() {} });
   };
-  const avancar = (n) => { for (let i = 0; i < n; i++) if (!frame()) break; };
-  const avancarAte = (cond, limite) => {
-    let i = 0;
-    while (!cond() && i++ < (limite || 2000) && frame());
-    return cond();
-  };
-  return { dom, win, partida, ui, stage, filaRaf, frame, avancar, avancarAte };
+  return { dom, win, DL, stage, filaRaf, ctx, tecla };
 }
 
-test('runtime: HUD real reflete a partida e os controles disparam o motor', () => {
-  const s = setupRuntime();
-  const { partida, ui, stage } = s;
-  let fim = null;
-  const encerramentos = [];
-  partida.on('state', (estado) => ui.atualizar(estado));
-  partida.on('end', (resultado) => {
-    fim = resultado;
-    ui.mostrarFim(resultado, {
-      onRestart: () => partida.restart(),
-      onExit: () => encerramentos.push('sair'),
-    });
-  });
-  partida.open({ container: stage, duration: 10, seed: 7 });
-  assert.equal(ui.montar({
+/* Host de teste: 2 x 1, todos humanos; o jogador local é 'p1' (time A). */
+function criarHost(DL, op = {}) {
+  const L = DL.QuadraFutebolLogica;
+  const partida = L.criarPartida({ times: { A: ['p1', 'p2'], B: ['p3'] }, duracao: op.duracao || 30, alvo: 5, seed: 3 });
+  const enviadas = [];
+  let saidas = 0;
+  return {
+    partida,
+    enviadas,
+    get saidas() { return saidas; },
+    fonte: {
+      estado: () => ({ partida, prev: null, k: 1 }),
+      enviar(e) { enviadas.push(e); },
+      sair() { saidas++; },
+      nome: (id) => ({ p2: 'Ana', p3: 'Rui' }[id] || null),
+      look: () => null,
+    },
+    passo(dt = 1 / 60) {
+      const ultima = enviadas[enviadas.length - 1];
+      L.passo(partida, { p1: ultima || {} }, dt);
+    },
+  };
+}
+
+test('tela: abrir sem fonte online é recusado (não existe mais partida solo)', () => {
+  const s = setup();
+  assert.throws(() => s.DL.FutebolPartida.open({ container: s.stage }), /online/);
+  assert.equal(s.stage.children.length, 0);
+});
+
+test('tela: segue o host, manda a entrada local, desenha em 3D e mostra o fim', () => {
+  const s = setup();
+  const { DL, stage } = s;
+  const partida = DL.FutebolPartida;
+  const ui = DL.FutebolPracaUI;
+  const host = criarHost(DL, { duracao: 30 });
+  const eventos = { goal: 0, end: [], exit: 0 };
+  partida.on('state', (e) => ui.atualizar(e));
+  partida.on('goal', () => eventos.goal++);
+  partida.on('end', (r) => eventos.end.push(r));
+  partida.open({ container: stage, meuId: 'p1', online: host.fonte, onExit: () => eventos.exit++ });
+  ui.montar({
     container: stage,
     getEstado: () => partida.getState(),
-    acoes: {
-      move: (x, y) => partida.input.move(x, y),
-      action: (nome, pressed) => partida.input.action(nome, pressed),
-    },
-  }), true);
-  assert.equal(partida.getState().running, true);
-  assert.ok(s.dom.document.body.classList.contains('fp-partida-ativa'));
-  assert.equal(stage.querySelector('[data-fp-clock]').textContent, '0:10');
-
-  assert.equal(s.avancarAte(() => partida.getState().phase === 'jogando', 1000), true);
-  assert.equal(partida.getState().possession, 'blue');
-  const clockAntes = stage.querySelector('[data-fp-clock]').textContent;
-  s.avancar(70);
-  assert.notEqual(stage.querySelector('[data-fp-clock]').textContent, clockAntes, 'cronômetro da HUD anda');
-
-  // Passe pelo botão da HUD -> input.action do motor -> regra do passe.
-  const passe = stage.querySelector('[data-fp-action="pass"]');
-  passe.dispatch('pointerdown', { pointerId: 1, pointerType: 'touch', button: 0 });
-  passe.dispatch('pointerup', { pointerId: 1, pointerType: 'touch' });
-  s.avancar(2);
-  assert.ok(partida.getState().cooldowns.pass > 0, 'passe saiu da HUD para o motor');
-
-  // Reinicia pela API e valida o chute segurado, que depende do estado contínuo.
-  partida.restart();
-  assert.equal(partida.getState().phase, 'preparando');
-  assert.equal(partida.getState().timeLeft, 10);
-  assert.equal(s.avancarAte(() => partida.getState().phase === 'jogando', 1000), true);
-  assert.equal(partida.getState().possession, 'blue');
-  const chute = stage.querySelector('[data-fp-action="shoot"]');
-  chute.dispatch('pointerdown', { pointerId: 2, pointerType: 'touch', button: 0 });
-  s.avancar(20);
-  assert.ok(partida.getState().shotPower > 0, 'chute segurado encheu o medidor');
-  chute.dispatch('pointerup', { pointerId: 2, pointerType: 'touch' });
-
-  // Deixa o relógio terminar e confere a tela de fim + reinício/volta.
-  assert.equal(s.avancarAte(() => !!fim, 2400), true, 'partida terminou');
-  assert.ok(fim && typeof fim.score === 'object');
-  assert.equal(stage.querySelector('[data-fp-result]').hidden, false);
-  assert.match(stage.querySelector('[data-fp-result-title]').textContent, /Vitória|Empate/);
-  const placar = partida.getState().score;
-  assert.equal(stage.querySelector('[data-fp-result-blue]').textContent, String(placar.blue));
-  assert.equal(stage.querySelector('[data-fp-result-red]').textContent, String(placar.red));
-
-  stage.querySelector('[data-fp-restart]').dispatch('click', {});
-  assert.equal(stage.querySelector('[data-fp-result]').hidden, true);
-  assert.equal(partida.getState().phase, 'preparando');
-  assert.equal(partida.getState().timeLeft, 10);
-
-  ui.mostrarFim({ winner: 'draw', score: { blue: 1, red: 1 } }, {
-    onRestart: () => {},
-    onExit: () => encerramentos.push('sair'),
+    acoes: { move: (x, y) => partida.input.move(x, y), action: (n, p) => partida.input.action(n, p) },
   });
-  stage.querySelector('[data-fp-exit]').dispatch('click', {});
-  assert.deepEqual(encerramentos, ['sair']);
+
+  let t = 0;
+  const frame = () => {
+    host.passo();
+    const fn = s.filaRaf.shift();
+    if (fn) fn((t += 16.7));
+  };
+  for (let i = 0; i < 400 && host.partida.fase !== 'jogando'; i++) frame();
+  assert.equal(host.partida.fase, 'jogando');
+
+  const estado = partida.getState();
+  assert.equal(estado.online, true);
+  assert.equal(estado.spectator, false);
+  assert.equal(estado.myTeam, 'blue');
+  assert.deepEqual(Object.keys(host.partida.jogadores).sort(), ['p1', 'p2', 'p3'], 'só os humanos estão em campo');
+
+  // a câmera deitada: "direita" na tela é +y do mundo (rumo ao gol do Sul)
+  s.tecla('keydown', 'KeyD');
+  frame();
+  const ultima = host.enviadas[host.enviadas.length - 1];
+  assert.ok(ultima.my > 0.9 && Math.abs(ultima.mx) < 0.01, 'D vira +y no motor');
+  s.tecla('keyup', 'KeyD');
+
+  // joystick para baixo -> +x no motor
+  partida.input.move(0, 1);
+  frame();
+  assert.ok(host.enviadas[host.enviadas.length - 1].mx > 0.9);
+  partida.input.move(0, 0);
+
+  // o desenho passou pelo campo 3D e pelas etiquetas dos jogadores
+  assert.ok(s.ctx.chamadas.includes('VOCÊ'), 'jogador local marcado');
+  assert.ok(s.ctx.chamadas.includes('Ana') && s.ctx.chamadas.includes('Rui'), 'nomes vêm da fonte');
+
+  // gol no host -> evento e placar na HUD
+  host.partida.placar.A += 1;
+  frame();
+  assert.equal(eventos.goal, 1);
+  assert.equal(stage.querySelector('[data-fp-score-blue]').textContent, '1');
+
+  // fim decidido pelo host: 'end' sai uma vez só; a tela para de mandar entrada
+  host.partida.fase = 'fim';
+  host.partida.vencedor = 'A';
+  const antes = host.enviadas.length;
+  frame(); frame();
+  assert.equal(eventos.end.length, 1);
+  assert.equal(eventos.end[0].winner, 'blue');
+  assert.equal(host.enviadas.length, antes, 'sem entrada depois do fim');
+
+  // Esc pede para sair (quem fecha é o runtime)
+  s.tecla('keydown', 'Escape');
+  assert.equal(eventos.exit, 1);
 
   partida.destroy();
   ui.desmontar();
   assert.equal(stage.children.length, 0, 'canvas e HUD saem do palco');
-  assert.equal(s.dom.document.body.classList.contains('fp-partida-ativa'), false);
   assert.equal(partida.getState().running, false);
 });
 
-test('wiring: index carrega o motor antes da integração e o service worker guarda os arquivos', () => {
+test('tela: entrada do humano respeita posse, cooldowns e chute segurado', () => {
+  const s = setup();
+  const { DL } = s;
+  const I = DL.FutebolPartida._interno;
+  const host = criarHost(DL);
+  const S = I.criarSessao({ online: host.fonte, meuId: 'p1' });
+  S.e = host.partida;
+  const p1 = host.partida.jogadores.p1;
+  host.partida.bola.modo = 'dominada';
+  host.partida.bola.dono = 'p1';
+
+  assert.equal(I.entradaDoHumano(S, { passe: true }, 1 / 60).passe, true);
+  assert.ok(S.acoesCd.pass > 0);
+  assert.equal(I.entradaDoHumano(S, { passe: true }, 1 / 60).passe, false, 'passe em cooldown');
+
+  assert.equal(I.entradaDoHumano(S, { chuteHeld: true }, 1 / 60).chute, true, 'segurar o chute com a bola');
+  p1.medidor = 1.15;
+  I.entradaDoHumano(S, { chuteHeld: true }, 1 / 60);
+  assert.equal(I.entradaDoHumano(S, { chuteHeld: true }, 1 / 60).chute, false, 'medidor cheio solta sozinho');
+
+  host.partida.bola.dono = 'p3';
+  const bote = I.entradaDoHumano(S, { desarme: true, conter: true }, 1 / 60);
+  assert.equal(bote.chute, true, 'sem a bola, desarme vira bote');
+  assert.equal(bote.conter, true);
+  assert.equal(bote.passe, false);
+
+  // espectador (id fora do campo): nunca manda comando
+  const E = I.criarSessao({ online: host.fonte, meuId: 'outro' });
+  E.e = host.partida;
+  assert.equal(I.entradaDoHumano(E, { mx: 1, passe: true }, 1 / 60).mx, 0);
+  assert.equal(I.estadoPublico(E).spectator, true);
+});
+
+test('tela: interpola entre snapshots e não arrasta teleportes', () => {
+  const s = setup();
+  const I = s.DL.FutebolPartida._interno;
+  const atual = { ordem: ['p1'], jogadores: { p1: { x: 10, y: 20, z: 0 } }, goleiros: {}, bola: { x: 0, y: 0, z: 4 } };
+  const prev = { jogadores: { p1: { x: 0, y: 10, z: 0 } }, goleiros: {}, bola: { x: 0, y: 100, z: 0 } };
+  const v = I.interpolar(prev, atual, 0.5);
+  assert.deepEqual([v.jogadores.p1.x, v.jogadores.p1.y], [5, 15]);
+  assert.deepEqual([v.bola.x, v.bola.y, v.bola.z], [0, 0, 4], 'salto grande = posição nova direto');
+  assert.equal(I.telaParaMundo(1, 0).y, 1);
+  assert.equal(I.telaParaMundo(0, 1).x, 1);
+});
+
+test('wiring: index carrega câmera, tela, HUD e integração depois do runtime online; o SW guarda fo-1', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  const motor = html.indexOf('futebol-partida.js');
-  const hud = html.indexOf('futebol-praca-ui.js');
-  const integracao = html.indexOf('futebol-praca.js');
-  assert.ok(motor > 0, 'index.html carrega o motor');
-  assert.ok(hud > 0 && integracao > 0);
-  assert.ok(motor < hud && hud < integracao, 'ordem: motor, HUD, integração');
-  assert.match(sw, /\/assets\/js\/minigames\/futebol-partida\.js\?v=fp-1/);
-  assert.match(sw, /futebol-praca-ui\.js\?v=fp-ui-1/);
+  const ordem = ['quadra-futebol.js?v=fo-1', 'futebol-campo3d.js?v=fo-1', 'futebol-partida.js?v=fo-1', 'futebol-praca-ui.js?v=fo-1', 'futebol-praca.js?v=fo-1']
+    .map((a) => html.indexOf(a));
+  assert.ok(ordem.every((i) => i > 0), 'index.html carrega todos os arquivos com ?v=fo-1');
+  assert.deepEqual([...ordem].sort((a, b) => a - b), ordem, 'ordem: runtime, câmera, tela, HUD, integração');
+  for (const a of ['futebol-campo3d.js', 'futebol-partida.js', 'futebol-praca-ui.js', 'futebol-praca.js', 'futebol-praca.css']) {
+    assert.ok(sw.includes(a + '?v=fo-1'), 'sw guarda ' + a);
+  }
 });

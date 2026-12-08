@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-08-volei-assist-2-futebol-praca-3';
+const RELEASE = '2026-12-08-futebol-online-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -82,23 +82,25 @@ const PRECACHE = [
     "/assets/js/minigames/quadra-volei.js",
     "/assets/js/minigames/quadra-volei.js?v=qv-1",
     "/assets/css/quadra-futebol.css",
-    "/assets/css/quadra-futebol.css?v=qf-1",
+    "/assets/css/quadra-futebol.css?v=fo-1",
     "/assets/js/minigames/quadra-futebol-logica.js",
-    "/assets/js/minigames/quadra-futebol-logica.js?v=qf-1",
+    "/assets/js/minigames/quadra-futebol-logica.js?v=fo-1",
     "/assets/js/online/quadra-futebol-rede.js",
-    "/assets/js/online/quadra-futebol-rede.js?v=qf-1",
+    "/assets/js/online/quadra-futebol-rede.js?v=fo-1",
     "/assets/js/minigames/quadra-futebol.js",
-    "/assets/js/minigames/quadra-futebol.js?v=qf-1",
+    "/assets/js/minigames/quadra-futebol.js?v=fo-1",
     "/assets/css/futebol-praca.css",
-    "/assets/css/futebol-praca.css?v=fp-ui-1",
+    "/assets/css/futebol-praca.css?v=fo-1",
     "/assets/css/futebol-praca-integracao.css",
-    "/assets/css/futebol-praca-integracao.css?v=fp-1",
+    "/assets/css/futebol-praca-integracao.css?v=fo-1",
     "/assets/js/minigames/futebol-praca-ui.js",
-    "/assets/js/minigames/futebol-praca-ui.js?v=fp-ui-1",
+    "/assets/js/minigames/futebol-praca-ui.js?v=fo-1",
+    "/assets/js/minigames/futebol-campo3d.js?v=fo-1",
+    "/assets/js/minigames/futebol-campo3d.js",
     "/assets/js/minigames/futebol-partida.js",
-    "/assets/js/minigames/futebol-partida.js?v=fp-1",
+    "/assets/js/minigames/futebol-partida.js?v=fo-1",
     "/assets/js/minigames/futebol-praca.js",
-    "/assets/js/minigames/futebol-praca.js?v=fp-1",
+    "/assets/js/minigames/futebol-praca.js?v=fo-1",
     "/assets/js/ui/mobile-orientation.js",
     "/assets/js/ui/pwa-notifications.js",
     "/assets/css/pwa-notifications.css",

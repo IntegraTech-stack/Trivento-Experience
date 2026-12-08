@@ -57,7 +57,28 @@ function setup() {
           scene: { drawables: [player], remoteActors: [], world: { items: [] } }, world: { items: [] } };
         DL.game = game;
         DL.QuadraFutebol.enter(game);
-        return Object.assign(peer, { SB: DL.QuadraFutebol, game, dom, framesBuilt: () => framesBuilt, key(code, type = 'keydown') {
+        return Object.assign(peer, { SB: DL.QuadraFutebol, game, dom, framesBuilt: () => framesBuilt,
+          mountScreen() {
+            const frames = new Map(); let frameId = 0;
+            context.window.document = dom.document;
+            context.window.requestAnimationFrame = fn => { frames.set(++frameId, fn); return frameId; };
+            context.window.cancelAnimationFrame = id => frames.delete(id);
+            context.window.removeEventListener = noop;
+            context.window.getComputedStyle = () => ({ position: 'relative' });
+            context.setTimeout = () => ++frameId; context.clearTimeout = noop;
+            dom.document.removeEventListener = noop;
+            drawing.createLinearGradient = () => ({ addColorStop: noop });
+            drawing.createRadialGradient = () => ({ addColorStop: noop });
+            drawing.measureText = text => ({ width: String(text).length * 6 });
+            for (const file of ['minigames/futebol-campo3d.js', 'minigames/futebol-partida.js',
+              'minigames/futebol-praca-ui.js', 'minigames/futebol-praca.js']) vm.runInContext(read(file), context, { filename: file });
+            DL.FutebolPraca.enter(game);
+            peer.renderFrame = () => {
+              const pending = [...frames.values()]; frames.clear();
+              for (const fn of pending) fn(now);
+            };
+            return peer;
+          }, key(code, type = 'keydown') {
           const ev = { code, type, repeat: false, preventDefault: noop };
           if (type === 'keyup') callbacks.get('keyup')?.(ev);
           else DL.QuadraFutebol.key(ev);
@@ -350,4 +371,153 @@ test('futebol integrado: troca de host cancela checkpoint visual e libera os jog
   assert.equal(guest.SB.emPartida(), false, 'a rendering snapshot cannot become a physics checkpoint');
   assert.equal(guest.game.locked, false);
   host.SB.leave(); guest.SB.leave();
+});
+
+
+function matchScreen(peer) {
+  const screen = { opened: 0, closed: 0, source: null };
+  peer.DL.FutebolPraca = {
+    abrirOnline({ meuId, fonte }) { assert.equal(meuId, peer.id); screen.opened++; screen.source = fonte; return true; },
+    fecharOnline() { screen.closed++; },
+    emPartida: () => screen.opened > screen.closed,
+  };
+  return screen;
+}
+
+test('futebol online: tela recebe somente humanos, mantem simulacao e transmite bordas curtas', async () => {
+  const h = setup(), host = (await h.add('host')).mount(), guest = (await h.add('guest')).mount();
+  const screens = [matchScreen(host), matchScreen(guest)];
+  h.sync();
+  Object.assign(host.game.player, host.SB.SPOT_POS.A1);
+  Object.assign(guest.game.player, guest.SB.SPOT_POS.B1);
+  function tick(n) {
+    for (let i = 0; i < n; i++) {
+      h.advance(17); host.SB.update(host.game, 1 / 60); guest.SB.update(guest.game, 1 / 60);
+    }
+  }
+  tick(510);
+  for (const s of screens) {
+    assert.equal(s.opened, 1);
+    assert.equal(s.closed, 0);
+    assert.equal(Object.keys(s.source.estado().partida.jogadores).sort().join(','), 'guest,host');
+    assert.equal(typeof s.source.nome('guest'), 'string');
+  }
+  const before = screens[0].source.estado().partida.t;
+  const neutral = { mx: 0, my: 0, correr: false, chute: false, passe: false, lancar: false, corte: false, elastico: false, conter: false };
+  // A tap lasting one rendering frame must survive until the 20Hz send.
+  screens[1].source.enviar({ ...neutral, passe: true });
+  screens[1].source.enviar(neutral);
+  tick(6);
+  const inputs = h.sent.filter(p => p.id === 'guest' && p.packet.payload?.dados?.tipo === 'entrada');
+  assert.ok(inputs.some(p => p.packet.payload.dados.e.passe));
+  assert.equal(inputs.at(-1).packet.payload.dados.e.passe, false);
+  assert.ok(screens[0].source.estado().partida.t > before, 'screen cannot pause the network runtime');
+  assert.ok(screens[1].source.estado().prev, 'guest exposes previous expanded snapshot');
+  assert.ok(screens[1].source.estado().k >= 0 && screens[1].source.estado().k <= 1);
+  // The host consumes an edge once even when several physics steps run in a frame.
+  const logic = host.DL.QuadraFutebolLogica, seen = [];
+  host.DL.QuadraFutebolLogica = { ...logic, passo(e, inputs, dt) {
+    seen.push(inputs.host.passe); return logic.passo(e, inputs, dt);
+  } };
+  screens[0].source.enviar({ ...neutral, passe: true });
+  h.advance(100); host.SB.update(host.game, 0.1);
+  assert.equal(seen.filter(Boolean).length, 1);
+  assert.ok(seen.length >= 5);
+  // Leaving one screen propagates abandonment to the other, then closes both.
+  const staleSource = screens[1].source;
+  staleSource.sair();
+  assert.equal(screens[1].closed, 1);
+  tick(240);
+  assert.equal(screens[0].closed, 1);
+  assert.equal(host.game.locked, false);
+  assert.equal(guest.game.locked, false);
+  staleSource.enviar({ ...neutral, mx: 1 });
+  staleSource.sair();
+  host.SB.leave(); guest.SB.leave();
+  assert.equal(screens[0].closed, 1);
+});
+
+test('futebol online: perda de conexao fecha tela e libera controles imediatamente', async () => {
+  const h = setup(), host = (await h.add('host')).mount(), guest = (await h.add('guest')).mount();
+  const screen = matchScreen(guest);
+  h.sync();
+  Object.assign(host.game.player, host.SB.SPOT_POS.A1);
+  Object.assign(guest.game.player, guest.SB.SPOT_POS.B1);
+  for (let i = 0; i < 510; i++) {
+    h.advance(17); host.SB.update(host.game, 1 / 60); guest.SB.update(guest.game, 1 / 60);
+  }
+  assert.equal(screen.opened, 1);
+  guest.channels.at(-1).status('CHANNEL_ERROR');
+  assert.equal(screen.closed, 1);
+  assert.equal(guest.game.locked, false);
+  assert.equal(guest.SB.emPartida(), false);
+  host.SB.leave(); guest.SB.leave();
+});
+
+
+for (const size of [2, 3]) test(`futebol online: fila ${size}v${size} inicia somente humanos e encerra na troca de host`, async () => {
+  const h = setup(), peers = [];
+  for (const id of ['host', 'guest', 'other', 'fourth', 'fifth', 'sixth'].slice(0, size * 2)) peers.push((await h.add(id)).mount());
+  const screens = peers.map(matchScreen);
+  h.sync();
+  peers.forEach((p, i) => Object.assign(p.game.player, p.SB.SPOT_POS[(i < size ? 'A' : 'B') + (i % size + 1)]));
+  for (let i = 0; i < 510; i++) {
+    h.advance(17);
+    for (const p of peers) p.SB.update(p.game, 1 / 60);
+  }
+  const expected = peers.map(p => p.id).sort().join(',');
+  for (const s of screens) {
+    assert.equal(s.opened, 1);
+    const e = s.source.estado().partida;
+    assert.equal(Object.keys(e.jogadores).sort().join(','), expected);
+    assert.equal(e.times.A.length, size);
+    assert.equal(e.times.B.length, size);
+  }
+  peers[0].R.sair(); h.sync(peers.slice(1).map(p => p.id));
+  for (let i = 1; i < peers.length; i++) {
+    assert.equal(screens[i].closed, 1);
+    assert.equal(peers[i].SB.emPartida(), false);
+    assert.equal(peers[i].game.locked, false);
+  }
+  for (const p of peers) p.SB.leave();
+});
+
+
+test('futebol online completo: runtime, tela, HUD e camera reais usam a mesma partida e restauram controles', async () => {
+  const h = setup(), host = (await h.add('host')).mount().mountScreen();
+  const guest = (await h.add('guest')).mount().mountScreen();
+  h.sync();
+  Object.assign(host.game.player, host.SB.SPOT_POS.A1);
+  Object.assign(guest.game.player, guest.SB.SPOT_POS.B1);
+  function tick(n) {
+    for (let i = 0; i < n; i++) {
+      h.advance(17);
+      for (const p of [host, guest]) {
+        p.SB.update(p.game, 1 / 60);
+        p.DL.FutebolPraca.update(p.game, 1 / 60);
+        p.renderFrame();
+      }
+    }
+  }
+  tick(510);
+  for (const p of [host, guest]) {
+    assert.equal(p.DL.FutebolPraca.emPartida(), true);
+    assert.equal(p.DL.FutebolPartida.getState().running, true);
+    assert.equal(p.game.locked, true);
+    assert.ok(p.dom.document.querySelector('.futebol-partida-canvas'));
+    assert.ok(p.dom.document.querySelector('.fp-ui'));
+  }
+  const before = guest.DL.FutebolPartida.getState().timeLeft;
+  guest.DL.FutebolPartida.input.move(1, 0);
+  tick(20);
+  assert.ok(guest.DL.FutebolPartida.getState().timeLeft < before);
+  assert.ok(h.sent.some(p => p.id === 'guest' && p.packet.payload?.dados?.tipo === 'entrada' &&
+    Math.abs(p.packet.payload.dados.e.mx) + Math.abs(p.packet.payload.dados.e.my) > 0));
+  guest.channels.at(-1).status('CHANNEL_ERROR');
+  assert.equal(guest.DL.FutebolPraca.emPartida(), false);
+  assert.equal(guest.game.locked, false);
+  assert.equal(guest.dom.document.body.classList.contains('futebol-ativo'), false);
+  assert.equal(guest.dom.document.querySelector('.futebol-partida-canvas'), null);
+  for (const p of [host, guest]) { p.SB.leave(); p.DL.FutebolPraca.leave(p.game); }
+  assert.equal(host.game.locked, false);
 });

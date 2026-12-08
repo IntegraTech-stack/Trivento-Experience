@@ -77,6 +77,13 @@
   const interpJogadores = new Map();
   let interpBola = null;
   let lastDt = 1 / 60;
+  let telaOnline = false;
+  let entradaTela = null;
+  let entradaTelaEm = -Infinity;
+  let partidaAnterior = null;
+  let snapshotEm = 0;
+  let geracaoTela = 0;
+  const BORDAS = ['passe', 'lancar', 'corte', 'elastico'];
   const hudCache = {
     queueHidden: null, queueText: '', queueCountHidden: null, queueCount: '',
     emQuadra: null, scoreA: '', scoreB: '', posse: '', mode: '', clock: '',
@@ -160,6 +167,50 @@
     teclas.clear();
     mouseDownLeft = false;
     mouseDownRight = false;
+    entradaTela = null;
+    entradaTelaEm = -Infinity;
+  }
+
+  function fecharTelaOnline() {
+    if (!telaOnline) return;
+    telaOnline = false;
+    geracaoTela++;
+    limparInputs();
+    if (DL.FutebolPraca && typeof DL.FutebolPraca.fecharOnline === 'function') DL.FutebolPraca.fecharOnline();
+  }
+
+  function sincronizarTelaOnline() {
+    const tela = DL.FutebolPraca;
+    if (!ativo || !emQuadra || !partida || saiuLocalmente) {
+      fecharTelaOnline();
+      return;
+    }
+    if (telaOnline || !tela || typeof tela.abrirOnline !== 'function') return;
+    telaOnline = true;
+    const geracao = ++geracaoTela;
+    const fonte = {
+      estado: () => ({ partida, prev: souHost() ? null : partidaAnterior,
+        k: souHost() ? 1 : clamp((animClock - snapshotEm) / 0.05, 0, 1) }),
+      enviar(e) {
+        if (geracao !== geracaoTela || !telaOnline || !emQuadra || !partida || partida.fase === 'fim') return;
+        const motor = L();
+        const valida = motor && motor.validarEntrada(e);
+        if (!valida) return;
+        // Preserve one-frame button presses until the next network update.
+        for (const k of BORDAS) valida[k] = valida[k] || !!(entradaTela && entradaTela[k]);
+        entradaTela = valida;
+        entradaTelaEm = animClock;
+      },
+      sair() { if (geracao === geracaoTela && telaOnline) sairDaPartidaLocal(); },
+      nome: nomeDe,
+      look: lookDe,
+    };
+    try {
+      if (tela.abrirOnline({ meuId: meuId(), fonte }) === false) telaOnline = false;
+    } catch (e) {
+      telaOnline = false;
+      console.warn('[futebol] tela online:', e);
+    }
   }
 
   function sincronizarMeuSpotComFila() {
@@ -357,6 +408,7 @@
   }
 
   function atualizarHUD() {
+    sincronizarTelaOnline();
     if (!root) return;
     const id = meuId();
 
@@ -389,7 +441,7 @@
       }
     }
 
-    const showMatch = !!(emQuadra && partida);
+    const showMatch = !!(emQuadra && partida && !telaOnline);
     if (hudCache.emQuadra !== showMatch) {
       hudCache.emQuadra = showMatch;
       hudEl.hidden = !showMatch;
@@ -594,7 +646,9 @@
       if (!saneada) return;
       const prev = entradasRemotas.get(remetenteId);
       const seq = Number.isInteger(cmd.seq) ? cmd.seq : 0;
-      if (prev && seq < prev.seq) return;
+      if (prev && seq <= prev.seq) return;
+      // Commands can arrive faster than simulation ticks. Keep pending edges.
+      if (prev) for (const k of BORDAS) saneada[k] = saneada[k] || prev.e[k];
       entradasRemotas.set(remetenteId, { seq, e: saneada, at: animClock });
     }
   }
@@ -629,6 +683,8 @@
     } else if (msg.tipo === 'partida' && msg.snap && motor) {
       const snapValido = motor.validarInstantaneo ? motor.validarInstantaneo(msg.snap, QUADRA_PADRAO) : msg.snap;
       if (!snapValido) return;
+      partidaAnterior = partida ? motor.aplicarInstantaneo(null, motor.instantaneo(partida), QUADRA_PADRAO) : null;
+      snapshotEm = animClock;
       partida = motor.aplicarInstantaneo(partida, snapValido, QUADRA_PADRAO);
       verificarParticipacaoLocal();
       sincronizarAtoresOriginais();
@@ -657,6 +713,12 @@
   /* Input Local                                                         */
   /* ------------------------------------------------------------------ */
   function lerEntradaLocal() {
+    if (telaOnline) {
+      const e = entradaTela && animClock - entradaTelaEm <= INPUT_TIMEOUT_S
+        ? { ...entradaTela } : { ...ENTRADA_NEUTRA };
+      if (entradaTela) for (const k of BORDAS) entradaTela[k] = false;
+      return e;
+    }
     let mx = 0;
     let my = 0;
     if (teclas.has('KeyA') || teclas.has('ArrowLeft')) mx -= 1;
@@ -683,6 +745,8 @@
       limparInputs();
       return false;
     }
+    // The match screen owns keyboard/mobile input while mounted.
+    if (telaOnline) return false;
 
     if (!emQuadra) {
       if (meuSpot && ev.type === 'keydown' && ev.code === 'Escape') {
@@ -1123,6 +1187,7 @@
     fimTimer = -1;
     motivoFim = 'fim';
     hostAnterior = null;
+    partidaAnterior = null;
     entradasRemotas.clear();
     interpJogadores.clear();
     interpBola = null;
@@ -1227,9 +1292,6 @@
 
   function update(game, dt) {
     if (!ativo) return;
-    // A partida da Praça Jovem (futebol-praca.js) é outro fluxo: enquanto ela estiver ativa,
-    // a fila/partida online antiga não pode iniciar nem publicar estado por cima.
-    if (DL.FutebolPraca && typeof DL.FutebolPraca.emPartida === 'function' && DL.FutebolPraca.emPartida()) return;
     lastDt = dt;
     animClock += dt;
     if (spotCooldown > 0) spotCooldown = Math.max(0, spotCooldown - dt);
@@ -1330,6 +1392,7 @@
               mapEntradas[pid] = rec && (animClock - rec.at <= INPUT_TIMEOUT_S) ? rec.e : ENTRADA_NEUTRA;
             }
             const evs = motor.passo(partida, mapEntradas, 1 / 60) || [];
+            for (const rec of entradasRemotas.values()) for (const k of BORDAS) rec.e[k] = false;
             for (const ev of evs) {
               evsFrame.push(ev);
               if (ev.tipo === 'fim') {
@@ -1351,7 +1414,7 @@
 
     if (partida) sincronizarAtoresOriginais();
     atualizarHUD();
-    if (emQuadra) renderBroadcast();
+    if (emQuadra && !telaOnline) renderBroadcast();
   }
 
   function overlay(g, sc) {
@@ -1366,6 +1429,8 @@
       else if (meuSpot) sessao.enviar({ tipo: 'spot', spot: meuSpot, acao: 'sair' });
     }
     ativo = false;
+    fecharTelaOnline();
+    partidaAnterior = null;
     if (emQuadra && gameRef) gameRef.locked = false;
     emQuadra = false;
     saiuLocalmente = false;
