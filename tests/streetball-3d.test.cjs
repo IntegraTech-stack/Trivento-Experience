@@ -13,6 +13,23 @@ function scene() {
   return { cena: criar({ width: 640, height: 360, getContext: () => g }), draws };
 }
 
+test('calçada grande não cobre a quadra e marcações ficam sobre os pisos', () => {
+  const pinturas = [];
+  const g = new Proxy({ fill() { pinturas.push(this.fillStyle); } },
+    { get: (o, k) => k in o ? o[k] : () => {} });
+  const cena = criar({ width: 640, height: 360, getContext: () => g });
+  cena.comecar(0);
+  // Mesmo adicionada antes dos pisos, a marcação pertence à camada superior.
+  cena.discoChao(104, 100, 6, 3, '#ffffff');
+  // O centro da calçada fica mais perto da câmera que o da quadra:
+  // ordenar esses pisos por profundidade faria o cinza cobrir o terracota.
+  cena.chao([[16, 32, 0], [480, 32, 0], [480, 544, 0], [16, 544, 0]], '#4a4d5b');
+  cena.chao([[40, 64, 0], [168, 64, 0], [168, 240, 0], [40, 240, 0]], '#8d5846');
+  cena.chao([[86, 64, 0], [122, 64, 0], [122, 102, 0], [86, 102, 0]], '#9b6248');
+  cena.terminar();
+  assert.deepEqual(pinturas, ['#4a4d5b', '#8d5846', '#9b6248', '#ffffff']);
+});
+
 test('perspectiva afunila o fundo e projeta altura real acima do chão', () => {
   const { cena } = scene();
   cena.comecar(0);
