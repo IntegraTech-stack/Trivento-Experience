@@ -47,23 +47,38 @@
   /* ------------------------------------------------------------------ */
   /* OS PORTÕES do saguão. O Portão 1 (Canaã) é o de sempre, desenhado à parte (PORTAO, mais abaixo).   */
   /* Cada portão "em-breve" desta lista ganha sozinho, na vidraça de baixo, a porta fechada com a fita,  */
-  /* a placa com o painel EM BREVE, a vitrine com a fachada e o cartão-postal no E                          */
-  /* (aeroporto-portoes.js). Para pôr Altamira ou a 4ª unidade: copie o item, troque o número, os textos */
-  /* e pos (em tiles: porta na vidraça de baixo, balcão da placa e vitrine, todos na linha 16), sem      */
-  /* encostar nos outros portões. cursos: [] → a seção de cursos do cartão só aparece quando tiver itens. */
+  /* a placa padrão com o painel de status e o cartão-postal no E (a fachada só aparece no cartão)          */
+  /* (aeroporto-portoes.js). Para pôr a 4ª unidade: copie o item, troque o número, os textos e pos       */
+  /* (em tiles: a porta na vidraça de baixo e o balcão da placa na linha 16, 2 tiles à esquerda dela).     */
+  /* O PADRÃO: as portas ficam a cada 9 tiles (6, 15, 24) e cada portão tem a mesma placa, o mesmo painel */
+  /* de status e os mesmos bancos à esquerda (CADEIRAS). cursos: [] → a seção do cartão só com itens.   */
   /* ------------------------------------------------------------------ */
   const PORTOES = [
-    { id: 'canaa', unidade: 'canaa', numero: 1, faculdade: 'Faculdade Serra Dourada', cidade: 'Canaã dos Carajás', uf: 'PA', status: 'ativo' },
     {
-      id: 'serra-dourada', unidade: 'lorena', numero: 2, faculdade: 'Faculdade Serra Dourada', cidade: 'Lorena', uf: 'SP', status: 'em-breve',
+      // o Portão 1: a porta de sempre (abre e leva ao embarque → voo → lago), sem fita; o status é EMBARQUE
+      id: 'canaa', unidade: 'canaa', numero: 1, faculdade: 'Faculdade Serra Dourada', cidade: 'Canaã dos Carajás', uf: 'PA', status: 'ativo', arte: 'trivento',
+      cores: { principal: ROSA, destaque: ROSA_CLARO },
+      pos: { porta: 24, balcao: 22 },
+    },
+    {
+      id: 'serra-dourada', unidade: 'lorena', numero: 2, faculdade: 'Faculdade Serra Dourada', cidade: 'Lorena', uf: 'SP', status: 'em-breve', arte: 'lorena',
       cores: { principal: '#4a9a9f', destaque: '#d9a82b', parede: '#8a8f93' }, // azul-petróleo, dourado e o cinza da fachada
       descricao: 'Uma nova unidade da rede está te esperando. Os voos para Lorena começam em breve.',
       cursos: [],
       fala: 'Um dia eu vou conhecer Lorena!', // o balão do personagem na primeira visita
-      pos: { porta: 15, balcao: 12, vitrine: 8.5 },
+      pos: { porta: 15, balcao: 13 },
+    },
+    {
+      id: 'serra-dourada-altamira', unidade: 'altamira', numero: 3, faculdade: 'Faculdade Serra Dourada', cidade: 'Altamira', uf: 'PA', status: 'em-breve', arte: 'altamira',
+      cores: { principal: '#0f4d34', destaque: '#d4a82b', predio: '#3f9a9c' }, // verde-escuro do escudo, dourado e o azul-petróleo da fachada
+      descricao: 'Às margens do Rio Xingu, uma nova unidade da rede está te esperando. Os voos para Altamira começam em breve.',
+      cursos: [],
+      fala: 'Altamira, no coração do Xingu!',
+      pos: { porta: 6, balcao: 4 },
     },
   ];
   const EM_BREVE = PORTOES.filter((p) => p.status === 'em-breve' && p.pos);
+  const COM_PLACA = PORTOES.filter((p) => p.pos); // (os três: a placa padrão vem de montarPortao)
 
   /* ------------------------------------------------------------------ */
   /* Layout (tiles de 16 px)                                             */
@@ -299,7 +314,9 @@
       const dest = fileira(4, y, 18, ativa || lib.includes(u.id) ? COR.destino : COR.apagado);
       const st = fileira(PW - 4 - 8 * CEL, y, 8, ativa ? COR.amarelo : COR.apagado, true);
       const pt = EM_BREVE.find((p) => p.unidade === u.id);
-      dest.txt = pt ? (u.cidade + '-' + u.uf + ' PORTÃO ' + pt.numero) : u.cidade; st.txt = ativa ? (DL.Aeroporto && DL.Aeroporto.st.passagem ? 'EMBARQUE' : 'CHECK-IN') : 'EM BREVE';
+      // (a linha tem 18 letras: "LORENA-SP PORTÃO 2"; se não couber com a UF, vai sem: "ALTAMIRA PORTÃO 3")
+      const comUf = pt && u.cidade + '-' + u.uf + ' PORTÃO ' + pt.numero;
+      dest.txt = pt ? (comUf.length <= 18 ? comUf : u.cidade + ' PORTÃO ' + pt.numero) : u.cidade; st.txt = ativa ? (DL.Aeroporto && DL.Aeroporto.st.passagem ? 'EMBARQUE' : 'CHECK-IN') : 'EM BREVE';
       if (ativa) PAINEL.status = st;
       fil.push(dest, st);
     });
@@ -604,23 +621,6 @@
       o.parede(frente, [x1 + 0.05, y1, 30], [0, -1, 0]);
     });
   }
-  // o balcão do Portão 1 com a tela "PORTÃO 1 · CANAÃ DOS CARAJÁS" num poste
-  function fazPortaoBalcao() {
-    const x0 = 21 * T, y0 = 16 * T + 4, x1 = x0 + 2 * T, y1 = y0 + 10;
-    const tela = plana(76, 20, (g) => {
-      R(g, 0, 0, 76, 20, '#0d1320'); R(g, 0, 0, 76, 1, '#2a2f38');
-      txt(g, 'PORTÃO 1', 4, 4, 1, '#ffd27a');
-      logo(g, 68, 6, 4);
-      txt(g, 'CANAÃ DOS CARAJÁS', 4, 13, 1, '#ffffff');
-    });
-    return isoSpr(x0 - 24, y0 - 4, x1 + 26, y1, 60, 3, (o, g) => {
-      K.box(g, x0, y0, x1, y1, 0, 15, { s: '#f2efe9', e: '#d6d0c5', t: '#cfc6b6' });
-      K.poly(g, [[x0, y1, 10], [x1, y1, 10], [x1, y1, 8], [x0, y1, 8]], ROSA);
-      K.box(g, x0 + 14, y0 + 2, x0 + 16, y0 + 4, 15, 38, { s: '#c8ccd2', e: '#9aa3b0', t: '#ffffff' });
-      K.box(g, x0 - 22, y0, x0 + 54, y0 + 2, 38, 58, { s: '#2a2f38', e: '#1d2026', t: '#3a3f47' });
-      o.parede(tela, [x0 - 22, y0 + 2.05, 58], [1, 0, 0]);
-    });
-  }
 
   /* ------------------------------------------------------------------ */
   /* O avião da Trivento Educação (aeroporto-aviao.js)                   */
@@ -713,37 +713,42 @@
   add({ id: 'BALCAO', kind: 'ap', tx: 11, ty: 3, tw: 9, th: 1, solid: true, isoRect: [172, 40, 324, 64], isoH: 40, drawIso: (g, sc, e) => { blit('balcao')(g, sc, e); blit('logosBalcao')(g, sc, e); } });
   for (const [tx, ty] of [[10, 2], [10, 3], [20, 2], [20, 3]]) add({ kind: 'ap-bloq', tx, ty, solid: true, host: semSombra, isoRect: [tx * T, ty * T, tx * T + 1, ty * T + 1], drawIso: () => null });
   add({ id: 'FILA', kind: 'ap', tx: 11, ty: 6, tw: 8, th: 1, solid: true, isoRect: [176, 100, 308, 108], isoH: 20, host: semSombra, drawIso: blit('fila') });
-  const CADEIRAS = [[3, 11, 6], [12, 11, 6], [3, 14, 6], [12, 14, 6], [19, 12, 4]];
+  // os bancos: o mesmo par de fileiras de 5 lugares (linhas 11 e 14) à esquerda de cada portão (tiles d-5..d-1)
+  // (os do Portão 1 param antes da fila dele, em x 400)
+  const CADEIRAS = [[1, 11, 5], [10, 11, 5], [1, 14, 5], [10, 14, 5], [19, 11, 5], [19, 14, 5]];
   CADEIRAS.forEach(([tx, ty, n], i) => add({ id: 'CAD-' + i, kind: 'ap', tx, ty, tw: n, th: 1, solid: true, isoH: 30, drawIso: blit('cad' + i) }));
   add({ id: 'PILAR-0', kind: 'ap', tx: 10, ty: 8, solid: true, isoH: HP + 6, drawIso: blit('pilar0') });
   add({ id: 'PILAR-1', kind: 'ap', tx: 21, ty: 8, solid: true, isoH: HP + 6, drawIso: blit('pilar1') });
-  const PLANTAS = [[2, 3], [27, 3], [2, 16], [27, 16]];
+  const PLANTAS = [[2, 3], [27, 3], [1, 9], [27, 16]]; // (a do canto de baixo à esquerda subiu: ali fica a placa do Portão 3)
   PLANTAS.forEach(([tx, ty], i) => add({ id: 'PLANTA-' + i, kind: 'ap', tx, ty, solid: true, isoH: 60, drawIso: blit('planta' + i) }));
   add({ id: 'LIXO-0', kind: 'ap', tx: 9, ty: 14, solid: true, isoH: 20, drawIso: blit('lixo0') });
   add({ id: 'LIXO-1', kind: 'ap', tx: 18, ty: 11, solid: true, isoH: 20, drawIso: blit('lixo1') });
   add({ id: 'TOTEM', kind: 'ap', tx: 6, ty: 7, solid: true, isoH: 44, drawIso: blit('totem') });
   add({ id: 'MAQ-0', kind: 'ap', tx: 1, ty: 6, solid: true, isoH: 40, drawIso: blit('maq0') });
   add({ id: 'MAQ-1', kind: 'ap', tx: 1, ty: 7, solid: true, isoH: 40, drawIso: blit('maq1') });
-  add({ id: 'PORTAO-BALCAO', kind: 'ap', tx: 21, ty: 16, tw: 2, th: 1, solid: true, isoH: 64, drawIso: blit('portaoBalcao') });
   // os portões "em breve" (PORTOES): a arte é de aeroporto-portoes.js, pintada uma vez em prepara()
   const spr = (g, sc, s) => { if (!s) return; K.isoT(g, sc); g.drawImage(s.c, s.X0, s.Y0); };
   const doPortao = (p, nome) => (g, sc) => { const S = PR && PR['portao' + p.numero]; if (S) spr(g, sc, S[nome]); };
-  for (const p of EM_BREVE) {
-    const n = p.numero, PXp = p.pos.porta * T, VXp = p.pos.vitrine * T, base = { kind: 'ap-portao', portao: p, host: semSombra };
-    add(Object.assign({ id: 'PORTAO-' + n, tx: p.pos.porta, ty: 18, tw: 2, th: 1, isoRect: [PXp, VY - 2, PXp + 32, VY + 2], isoH: HV + 12, ix: PXp + 16, iy: VY - 26, drawIso: doPortao(p, 'porta') }, base));
-    add(Object.assign({ id: 'PORTAO-' + n + '-FITA', tx: p.pos.porta - 1, ty: 17, tw: 4, th: 1, solid: true, isoRect: [PXp - 24, VY - 16, PXp + 48, VY - 10], isoH: 20, ix: PXp + 16, iy: VY - 26, drawIso: doPortao(p, 'fita') }, base));
-    // (isoRect até a ponta do painel EM BREVE: quem senta nas cadeiras de trás fica atrás da placa, não na frente)
-    add(Object.assign({ id: 'PORTAO-' + n + '-BALCAO', tx: p.pos.balcao, ty: 16, tw: 2, th: 1, solid: true, isoH: 64, isoRect: [p.pos.balcao * T - 30, 16 * T + 4, p.pos.balcao * T + 62, 16 * T + 14],
+  // montarPortao: a mesma montagem para os três portões da lista (a placa com o painel de status em cima;
+  // nos "em breve", a porta fechada e a fita). O Portão 1 usa a porta de sempre (PORTAO, acima), que abre.
+  function montarPortao(p) {
+    const n = p.numero, PXp = p.pos.porta * T, cx = p.pos.balcao * T + T, emBreve = p.status === 'em-breve';
+    const base = emBreve ? { kind: 'ap-portao', portao: p, host: semSombra } : { kind: 'ap', host: semSombra };
+    // (isoRect da placa inteira: quem senta nos bancos de trás fica atrás dela, não na frente)
+    add(Object.assign({ id: 'PORTAO-' + n + '-BALCAO', tx: p.pos.balcao, ty: 16, tw: 2, th: 1, solid: true, isoH: 78, isoRect: [cx - 58, 16 * T + 4, cx + 58, 16 * T + 14],
       drawIso: (g, sc) => {
         const S = PR && PR['portao' + n];
         if (!S) return;
-        spr(g, sc, S.placa); spr(g, sc, S.emBreve[0]);
-        // o EM BREVE pisca devagar (acende e apaga suave, em âmbar)
-        const k = 0.5 + 0.5 * Math.sin(st.t * 2.2);
-        g.globalAlpha = 0.25 + 0.75 * k * k; spr(g, sc, S.emBreve[1]); g.globalAlpha = 1;
+        spr(g, sc, S.placa); spr(g, sc, S.status[0]);
+        // o status: EM BREVE pisca devagar; EMBARQUE fica aceso (e pisca devagar quando o jogador já tem a passagem)
+        const k = 0.5 + 0.5 * Math.sin(st.t * 2.2), pisca = emBreve || st.passagem;
+        g.globalAlpha = pisca ? 0.25 + 0.75 * k * k : 1; spr(g, sc, S.status[1]); g.globalAlpha = 1;
       } }, base));
-    add(Object.assign({ id: 'PORTAO-' + n + '-VITRINE', tx: Math.floor(p.pos.vitrine), ty: 16, tw: 4, th: 1, solid: true, isoRect: [VXp, 16 * T + 6, VXp + 54, 16 * T + 9], isoH: 52, drawIso: doPortao(p, 'vitrine') }, base));
+    if (!emBreve) return;
+    add(Object.assign({ id: 'PORTAO-' + n, tx: p.pos.porta, ty: 18, tw: 2, th: 1, isoRect: [PXp, VY - 2, PXp + 32, VY + 2], isoH: HV + 12, ix: PXp + 16, iy: VY - 26, drawIso: doPortao(p, 'porta') }, base));
+    add(Object.assign({ id: 'PORTAO-' + n + '-FITA', tx: p.pos.porta - 1, ty: 17, tw: 4, th: 1, solid: true, isoRect: [PXp - 24, VY - 16, PXp + 48, VY - 10], isoH: 20, ix: PXp + 16, iy: VY - 26, drawIso: doPortao(p, 'fita') }, base));
   }
+  COM_PLACA.forEach(montarPortao);
 
   /* ------------------------------------------------------------------ */
   /* Gente: o saguão tem vida                                            */
@@ -1233,8 +1238,7 @@
       pilar0: fazPilar(10, 8), pilar1: fazPilar(21, 8),
       lixo0: fazLixeira(9, 14), lixo1: fazLixeira(18, 11), totem: fazTotem(6, 7),
       maq0: fazMaquina(1, 6, '#c8262e'), maq1: fazMaquina(1, 7, '#2a5a9a'),
-      portaoBalcao: fazPortaoBalcao(),
-      ...Object.fromEntries(EM_BREVE.map((p) => ['portao' + p.numero, DL.AeroPortoes.sprites(p, { VY, HV, ALU })])),
+      ...Object.fromEntries(COM_PLACA.map((p) => ['portao' + p.numero, DL.AeroPortoes.sprites(p, { VY, HV, ALU })])),
       // a sala de lazer
       paredeN2: DL.AeroLazer.paredeN(LZ, HP), vidroL2: fazVidracaL2(),
       marquise: DL.AeroLazer.marquise(VX2, LZ.porta[0], LZ.porta[1], 'teto'), marquiseP: DL.AeroLazer.marquise(VX2, LZ.porta[0], LZ.porta[1], 'pilares'),
@@ -1473,11 +1477,11 @@
       w.byId.BALCAO.ix = 248; w.byId.BALCAO.iy = 70;
       w.byId.TOTEM.ix = 6 * T + 8; w.byId.TOTEM.iy = 7 * T + 16;
       w.byId.PORTAO.ix = PORTA_EM.portao; w.byId.PORTAO.iy = VY - 8;
-      // os portões "em breve": de onde se aperta E (a fita e a porta pela frente da fita; o balcão e a vitrine pela frente deles)
+      // os portões "em breve": de onde se aperta E (a fita e a porta pela frente da fita; o balcão pela frente dele)
       for (const p of EM_BREVE) {
         const n = p.numero, PXp = p.pos.porta * T, pe = (id, x, y) => { const it = w.byId[id]; if (it) { it.ix = x; it.iy = y; it.useDist = 22; } };
         pe('PORTAO-' + n, PXp + 16, VY - 26); pe('PORTAO-' + n + '-FITA', PXp + 16, VY - 26);
-        pe('PORTAO-' + n + '-BALCAO', p.pos.balcao * T + 16, 16 * T + 22); pe('PORTAO-' + n + '-VITRINE', p.pos.vitrine * T + 27, 16 * T + 22);
+        pe('PORTAO-' + n + '-BALCAO', p.pos.balcao * T + 16, 16 * T + 22);
       }
       w.byId.PORTAO.open = 0; w.byId.ENTRADA.open = 0;
       montaPainel();
@@ -1522,7 +1526,7 @@
       if (e.id === 'BALCAO') return st.passagem ? 'Ver a passagem' : 'Fazer o check-in · Trivento Educação';
       if (e.id === 'TOTEM') return st.passagem ? 'Totem · ver a passagem' : 'Totem · escolher o destino';
       if (e.id === 'PORTAO') return st.passagem ? 'Embarcar · Portão 1' : 'Portão 1 · compre a passagem no check-in';
-      if (e.kind === 'ap-portao') return 'Portão ' + e.portao.numero + ' – ' + e.portao.faculdade.replace(/^Faculdade /, '');
+      if (e.kind === 'ap-portao') return 'Portão ' + e.portao.numero + ' – ' + e.portao.faculdade.replace(/^Faculdade /, '') + ' · ' + e.portao.cidade;
       if (e.id === 'CAFE') return st.cafe ? 'Café · seu café está pronto' : st.cafePedido != null ? null : 'Pedir um café';
       if (e.id === 'LANCH') return 'Lanchonete · pedir um lanche';
       if (e.id && e.id.indexOf('SOFA-') === 0) return 'Olhar os aviões pela vidraça';
@@ -1531,7 +1535,7 @@
     },
     use(game, e) {
       if (e.id === 'BALCAO' || e.id === 'TOTEM') return abrePainel(game);
-      if (e.kind === 'ap-portao') return DL.AeroPortoes.abreCartao(game, e.portao); // só vitrine: sem XP
+      if (e.kind === 'ap-portao') return DL.AeroPortoes.abreCartao(game, e.portao); // (só vitrine da unidade: sem XP)
       if (e.id === 'CAFE') {
         if (st.cafe) return game.toast('Seu café está no balcão. Sente numa mesinha para tomar!');
         st.cafePedido = st.t; diz(V.barista, 'Saindo um cafezinho!', 2.2);
