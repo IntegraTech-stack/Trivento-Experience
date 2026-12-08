@@ -252,7 +252,7 @@
     }
   }
 
-  function desenharChaoPraca(cena, tex, modoVolei) {
+  function desenharChaoPraca(cena, tex, modoVolei, modoSkate) {
     const estCalcada = tex.calcada ? { img: tex.calcada, div: 4 } : '#4a4d5b';
     const estAreia = tex.areia ? { img: tex.areia, div: 4 } : '#7d6e52';
     const estPista = tex.pista ? { img: tex.pista, div: 4 } : '#565b68';
@@ -272,6 +272,7 @@
       desenharBasqueteFundo(cena);
       desenharCampoSociety(cena);
     } else {
+      if (modoSkate) desenharBasqueteFundo(cena);
       cena.chao([[BASQ.x0, VOLEI.y1, -0.18], [BASQ.x1, VOLEI.y1, -0.18], [BASQ.x1, 34 * T, -0.18], [BASQ.x0, 34 * T, -0.18]], estCalcada);
       // Quadra de Vôlei de Areia (ao sul da quadra de basquete)
       cena.chao([[VOLEI.x0, VOLEI.y0, -0.08], [VOLEI.x1, VOLEI.y0, -0.08], [VOLEI.x1, VOLEI.y1, -0.08], [VOLEI.x0, VOLEI.y1, -0.08]], estAreia);
@@ -283,9 +284,11 @@
       cena.linha([lv0x, redeY, -0.04], [lv1x, redeY, -0.04], 'rgba(241,245,249,0.35)', 1.2, { chao: true });
     }
 
-    // Pista de Skate (ao leste)
-    cena.chao([[PISTA.x0, PISTA.y0, -0.08], [PISTA.x1, PISTA.y0, -0.08], [PISTA.x1, PISTA.y1, -0.08], [PISTA.x0, PISTA.y1, -0.08]], estPista);
-    cena.discoChao((16 + PX) * T, (21.6 + PY) * T, 2.5 * T, 3.3 * T, { cor: '#3c414d', contorno: '#1e293b', lw: 1.5 });
+    // Pista de Skate (ao leste): no modo 'skate', o chão e o bowl 3D são desenhados por skate-bowl-cenario3d.js
+    if (!modoSkate) {
+      cena.chao([[PISTA.x0, PISTA.y0, -0.08], [PISTA.x1, PISTA.y0, -0.08], [PISTA.x1, PISTA.y1, -0.08], [PISTA.x0, PISTA.y1, -0.08]], estPista);
+      cena.discoChao((16 + PX) * T, (21.6 + PY) * T, 2.5 * T, 3.3 * T, { cor: '#3c414d', contorno: '#1e293b', lw: 1.5 });
+    }
   }
 
   function desenharMuros(cena, tex) {
@@ -493,12 +496,14 @@
   function desenhar(cena, t, game, opcoes) {
     if (!cena) return;
     const tex = initCache();
-    const modoVolei = !!(opcoes && opcoes.quadra === 'volei');
+    const quadra = (opcoes && opcoes.quadra) || 'basquete';
+    const modoVolei = quadra === 'volei';
+    const modoSkate = quadra === 'skate';
 
-    desenharChaoPraca(cena, tex, modoVolei);
+    desenharChaoPraca(cena, tex, modoVolei, modoSkate);
     desenharMuros(cena, tex);
     desenharAlambrados(cena, tex, modoVolei);
-    desenharPistaSkate(cena);
+    if (!modoSkate) desenharPistaSkate(cena);
 
     // Postes de luz da praça (sem bancos nem árvores do lado de fora)
     desenharPosteRefletor(cena, 11.4 * T, 5.2 * T, 6.5 * T, 6.8 * T, t);
