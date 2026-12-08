@@ -18,6 +18,17 @@ module.exports = function criarDom() {
     getAttribute(k) { return this.attrs[k] ?? null; }
     removeAttribute(k) { delete this.attrs[k]; }
     appendChild(node) { node.parentNode = this; this.children.push(node); return node; }
+    removeChild(node) {
+      const i = this.children.indexOf(node);
+      if (i >= 0) this.children.splice(i, 1);
+      node.parentNode = null;
+      return node;
+    }
+    replaceChildren(...nodes) {
+      for (const n of this.children) n.parentNode = null;
+      this.children = [];
+      for (const n of nodes) this.appendChild(n);
+    }
     get nextElementSibling() { const a = this.parentNode.children; return a[a.indexOf(this) + 1]; }
     get isConnected() { return true; }
     get elements() { return Object.fromEntries(this.querySelectorAll('input,select').map((n) => [n.attrs.name, n])); }

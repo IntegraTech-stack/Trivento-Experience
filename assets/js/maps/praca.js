@@ -1455,6 +1455,7 @@
       if (DL.Streetball) DL.Streetball.enter(game);
       if (DL.QuadraVolei) DL.QuadraVolei.enter(game);
       if (DL.QuadraFutebol) DL.QuadraFutebol.enter(game);
+      if (DL.FutebolPraca) DL.FutebolPraca.enter(game);
     },
 
     update(game, dt) {
@@ -1480,10 +1481,11 @@
       if (DL.Streetball) DL.Streetball.update(game, dt);
       if (DL.QuadraVolei) DL.QuadraVolei.update(game, dt);
       if (DL.QuadraFutebol) DL.QuadraFutebol.update(game, dt);
+      if (DL.FutebolPraca) DL.FutebolPraca.update(game, dt);
     },
 
     key(game, ev) {
-      return !!(DL.Streetball && DL.Streetball.key(ev)) || !!(DL.QuadraVolei && DL.QuadraVolei.key(ev)) || !!(DL.QuadraFutebol && DL.QuadraFutebol.key(ev));
+      return !!(DL.Streetball && DL.Streetball.key(ev)) || !!(DL.QuadraVolei && DL.QuadraVolei.key(ev)) || !!(DL.QuadraFutebol && DL.QuadraFutebol.key(ev)) || !!(DL.FutebolPraca && DL.FutebolPraca.key(ev));
     },
 
     overlay(g, sc) {
@@ -1506,12 +1508,14 @@
       }
       porCima(g, sc); // as bolas, o varal de lâmpadas e as latas de spray
       if (DL.PracaAtleticas) { K.isoT(g, sc); DL.PracaAtleticas.overlay(g, sc); }
+      if (DL.FutebolPraca) DL.FutebolPraca.overlay(g, sc);
       if (DL.Streetball) DL.Streetball.overlay(g, sc);
       if (DL.QuadraVolei) DL.QuadraVolei.overlay(g, sc);
       if (DL.QuadraFutebol) DL.QuadraFutebol.overlay(g, sc);
     },
 
     useLabel(game, e) {
+      if (DL.FutebolPraca && DL.FutebolPraca.emPartida()) return null;
       if (e && e.cesta && DL.Streetball && DL.Streetball.emPartida()) return null;
       if (e && e.id === 'PRACA-CHUTE' && DL.QuadraFutebol && DL.QuadraFutebol.emPartida()) return null;
       if (e && e.id === 'SAIDA-PRACA') return 'Voltar para a rua';
@@ -1519,6 +1523,7 @@
       return r === undefined ? null : r;
     },
     use(game, e) {
+      if (DL.FutebolPraca && DL.FutebolPraca.emPartida()) return;
       if (e && e.cesta && DL.Streetball && DL.Streetball.emPartida()) return;
       if (e && e.id === 'PRACA-CHUTE' && DL.QuadraFutebol && DL.QuadraFutebol.emPartida()) return;
       if (e && e.id === 'SAIDA-PRACA') { game.goTo('rua'); return; }
@@ -1526,6 +1531,7 @@
     },
 
     leave(game) {
+      if (DL.FutebolPraca) DL.FutebolPraca.leave(game);
       if (DL.Streetball) DL.Streetball.leave(game);
       if (DL.QuadraVolei) DL.QuadraVolei.leave(game);
       if (DL.QuadraFutebol) DL.QuadraFutebol.leave(game);
