@@ -144,6 +144,23 @@
     }
 
     // imagem num quadrilátero (p0 p1 p2 p3 = topo-esq, topo-dir, base-dir, base-esq) em grade de triângulos afins
+    function recortaPertoUV(verts) {
+      const out = [];
+      for (let i = 0; i < verts.length; i++) {
+        const a = verts[i], b = verts[(i + 1) % verts.length];
+        const ina = a.c[2] >= NEAR, inb = b.c[2] >= NEAR;
+        if (ina) out.push(a);
+        if (ina !== inb) {
+          const t = (NEAR - a.c[2]) / (b.c[2] - a.c[2]);
+          out.push({
+            c: [lerp(a.c[0], b.c[0], t), lerp(a.c[1], b.c[1], t), NEAR],
+            u: lerp(a.u, b.u, t),
+            v: lerp(a.v, b.v, t),
+          });
+        }
+      }
+      return out;
+    }
     function pintarTextura(img, quad, alpha, div) {
       const n = div || 6;
       const iw = img.width, ih = img.height;
@@ -156,11 +173,22 @@
       for (let i = 0; i < n; i++) {
         for (let j = 0; j < n; j++) {
           const u0 = i / n, u1 = (i + 1) / n, v0 = j / n, v1 = (j + 1) / n;
-          const c = [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)].map(paraCamera);
-          if (c.some((q) => q[2] < NEAR)) continue;
-          const s = c.map(tela);
-          tri(img, s[0], s[1], s[3], u0 * iw, v0 * ih, u1 * iw, v0 * ih, u0 * iw, v1 * ih);
-          tri(img, s[1], s[2], s[3], u1 * iw, v0 * ih, u1 * iw, v1 * ih, u0 * iw, v1 * ih);
+          const verts = [
+            { c: paraCamera(P(u0, v0)), u: u0, v: v0 },
+            { c: paraCamera(P(u1, v0)), u: u1, v: v0 },
+            { c: paraCamera(P(u1, v1)), u: u1, v: v1 },
+            { c: paraCamera(P(u0, v1)), u: u0, v: v1 },
+          ];
+          if (verts.every((q) => q.c[2] < NEAR)) continue;
+          const clip = verts.some((q) => q.c[2] < NEAR) ? recortaPertoUV(verts) : verts;
+          if (clip.length < 3) continue;
+          const s = clip.map((q) => tela(q.c));
+          for (let k = 1; k < clip.length - 1; k++) {
+            tri(img, s[0], s[k], s[k + 1],
+              clip[0].u * iw, clip[0].v * ih,
+              clip[k].u * iw, clip[k].v * ih,
+              clip[k + 1].u * iw, clip[k + 1].v * ih);
+          }
         }
       }
       g.globalAlpha = 1;

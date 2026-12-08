@@ -310,7 +310,7 @@
     if (imgN) {
       cena.parede(MURO_N.x0, MURO_N.y1 + 0.15, MURO_N.x1, MURO_N.y1 + 0.15, 0, MURO_N.h, {
         img: imgN,
-        div: 10,
+        div: 14,
         bias: -0.2,
       });
     }
@@ -333,7 +333,7 @@
     if (imgO) {
       cena.parede(MURO_O.x1 + 0.15, MURO_O.y1, MURO_O.x1 + 0.15, MURO_O.y0, 0, MURO_O.h, {
         img: imgO,
-        div: 12,
+        div: 28,
         bias: -0.2,
       });
     }
