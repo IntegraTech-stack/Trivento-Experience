@@ -362,5 +362,5 @@
     if (achou) abrir(game, achou.p, achou.a);
   }, true);
 
-  DL.Credencial = { abrir, fechar, aberta, escreve, largura };
+  DL.Credencial = { abrir, fechar, aberta, escreve, largura, logo: logoTrivento };
 })();

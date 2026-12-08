@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-08-credencial-fernanda-1';
+const RELEASE = '2026-12-08-whatsapp-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -68,6 +68,9 @@ const PRECACHE = [
     "/assets/css/credencial.css",
     "/assets/js/data/equipe.js",
     "/assets/js/ui/credencial.js",
+    "/assets/js/data/contatos.js",
+    "/assets/js/ui/celular-whatsapp.js",
+    "/assets/css/celular-whatsapp.css",
     "/assets/img/equipe/orlando-gama.png",
     "/assets/img/equipe/fernanda-teixeira.png",
     "/assets/css/ads-codereview.css",

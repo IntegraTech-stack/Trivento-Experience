@@ -29,6 +29,11 @@
     suporte: ['Suporte', 'Protótipo local', support],
     nav: ['NAV', 'Portal do aluno', nav],
     temas: ['Temas', 'Personalize seu celular', temas],
+    // o WhatsApp real das faculdades (ui/celular-whatsapp.js; os números ficam em data/contatos.js)
+    whatsapp: ['WhatsApp', 'Fale com a faculdade', () => {
+      if (!DL.CelWhats || !DL.Contatos) { view.appendChild(notice('O WhatsApp não está disponível agora.', true)); return; }
+      DL.CelWhats.montar(view, { title, subtitle, aoFechar: (f) => { stopApp = f; } });
+    }],
     lembretes: ['Lembretes', 'Notificações neste dispositivo', () => {
       if (DL.Notifications) DL.Notifications.mount(view);
       else view.appendChild(notice('Lembretes indisponíveis neste momento.', true));
@@ -483,6 +488,15 @@
     button.append(icon, el('span', '', 'Trivento Room'));
     const grade = home.querySelector(".phone__apps") || home;
     grade.insertBefore(button, grade.children[2] || null); // logo depois de Amigos
+  }
+  if (!home.querySelector('[data-phone-app="whatsapp"]') && DL.CelWhats) {
+    const button = el('button', 'phone__app'); button.type = 'button'; button.dataset.phoneApp = 'whatsapp';
+    button.setAttribute('role', 'listitem');
+    const icon = el('span', 'phone__app-icon phone__app-icon--whatsapp'); icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = DL.CelWhats.icone();
+    button.append(icon, el('span', '', 'WhatsApp'));
+    const grade = home.querySelector('.phone__apps') || home;
+    grade.insertBefore(button, grade.children[1] || null); // logo depois de Tarefas
   }
   home.querySelectorAll('[data-phone-app]').forEach((button) => {
     button.addEventListener('click', () => renderApp(button.dataset.phoneApp));
