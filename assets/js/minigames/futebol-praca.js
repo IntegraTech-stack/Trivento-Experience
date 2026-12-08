@@ -12,9 +12,23 @@
   const DL = (window.DL = window.DL || {});
   const T = DL.T || 16;
 
-  // O vão do alambrado do society fica em x = 11,15, entre y = 33 e y = 35. O quadradinho
-  // pintado na calçada em frente ao portão fica no meio desse vão, longe dos 6 spots da fila.
-  const ZONA = Object.freeze({ x: 12.2 * T, y: 34.0 * T, raio: 12 });
+  // As zonas de entrada são os 6 blocos azuis (A1-A3) e laranjas (B1-B3) já pintados na
+  // calçada em frente ao society (DL.QuadraFutebol.SPOT_POS). Ficar parado em qualquer
+  // um deles abre a partida.
+  const RAIO_ZONA = 10;
+  const SPOTS_PADRAO = {
+    A1: { x: 12.6 * T, y: 29.0 * T }, A2: { x: 12.6 * T, y: 30.5 * T }, A3: { x: 12.6 * T, y: 32.0 * T },
+    B1: { x: 12.6 * T, y: 36.0 * T }, B2: { x: 12.6 * T, y: 37.5 * T }, B3: { x: 12.6 * T, y: 39.0 * T },
+  };
+  const ZONAS = Object.freeze(['A1', 'A2', 'A3', 'B1', 'B2', 'B3'].map((k) => {
+    const sp = (DL.QuadraFutebol && DL.QuadraFutebol.SPOT_POS && DL.QuadraFutebol.SPOT_POS[k]) || SPOTS_PADRAO[k];
+    return Object.freeze({ id: k, time: k[0] === 'A' ? 'blue' : 'red', x: sp.x, y: sp.y, raio: RAIO_ZONA });
+  }));
+  const ZONA = ZONAS[0];
+  function zonaEm(x, y) {
+    for (const z of ZONAS) if (Math.hypot(x - z.x, y - z.y) <= z.raio) return z;
+    return null;
+  }
   const PARADO_S = 1.5;
   const DURACAO_PARTIDA = 120;
   const FADE_ESCURO = 0.30;   // praça -> preto
@@ -25,6 +39,7 @@
   let ativo = false;
   let gameRef = null;
   let dentro = false;
+  let zonaAtual = null;
   let paradoT = 0;
   let zonaCooldown = 0;
   let precisaSair = false;
@@ -439,9 +454,10 @@
       return;
     }
 
-    const dist = Math.hypot(pl.x - ZONA.x, pl.y - ZONA.y);
-    const dentroAgora = dist <= ZONA.raio;
-    if (!dentroAgora) {
+    const zonaAgora = zonaEm(pl.x, pl.y);
+    if (zonaAgora !== zonaAtual) paradoT = 0;
+    zonaAtual = zonaAgora || zonaAtual;
+    if (!zonaAgora) {
       dentro = false;
       paradoT = 0;
       precisaSair = false;
@@ -474,46 +490,15 @@
 
     const t = (sc && Number(sc.t)) || 0;
     const pulso = 0.55 + 0.45 * Math.sin(t * 3.2);
-    const sx = Math.round(ZONA.x - ZONA.y);
-    const sy = Math.round((ZONA.x + ZONA.y) / 2);
-    const metade = 11;
-    const destaque = dentro ? 1 : 0.55;
+    // Os blocos azuis/laranjas já são desenhados pela quadra; aqui só o indicador.
+    if (!dentro || !zonaAtual) return;
+    const sx = Math.round(zonaAtual.x - zonaAtual.y);
+    const sy = Math.round((zonaAtual.x + zonaAtual.y) / 2);
 
     g.save();
     K.isoT(g, sc);
 
-    // O quadradinho pintado no chão (diamante isométrico).
-    g.globalAlpha = 0.20 + 0.16 * pulso * destaque;
-    g.fillStyle = '#ffd23f';
-    g.beginPath();
-    g.moveTo(sx, sy - metade);
-    g.lineTo(sx + metade, sy);
-    g.lineTo(sx, sy + metade);
-    g.lineTo(sx - metade, sy);
-    g.closePath();
-    g.fill();
-
-    // Cantos verdes: fica claro que é uma área interativa.
-    g.globalAlpha = 0.72 + 0.28 * pulso;
-    g.strokeStyle = dentro ? '#a7ffb8' : '#7ee0a1';
-    g.lineWidth = 1;
-    g.beginPath();
-    g.moveTo(sx - metade, sy - 4); g.lineTo(sx - metade, sy); g.lineTo(sx - 4, sy);
-    g.moveTo(sx + metade, sy - 4); g.lineTo(sx + metade, sy); g.lineTo(sx + 4, sy);
-    g.moveTo(sx - metade, sy + 4); g.lineTo(sx - metade, sy); g.lineTo(sx - 4, sy);
-    g.moveTo(sx + metade, sy + 4); g.lineTo(sx + metade, sy); g.lineTo(sx + 4, sy);
-    g.stroke();
-
-    // Bola de futebol minimalista no centro.
-    g.globalAlpha = 0.9;
-    g.fillStyle = '#f8fafc';
-    g.beginPath();
-    g.arc(sx, sy - 3, 2.4, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#15151b';
-    g.fillRect(sx - 1, sy - 4, 2, 2);
-
-    if (dentro) {
+    {
       // Indicador flutuante com o texto e a barrinha de "ficar parado".
       const texto = 'Entrar na partida';
       g.font = 'bold 6px monospace';
@@ -607,6 +592,7 @@
     ativo = false;
     gameRef = null;
     dentro = false;
+    zonaAtual = null;
     paradoT = 0;
     precisaSair = false;
     saidaBloqueada = false;
@@ -618,7 +604,9 @@
 
   DL.FutebolPraca = {
     ZONA,
+    ZONAS,
     PARADO_S,
+    zonaAtual: () => zonaAtual,
     enter,
     leave,
     update,

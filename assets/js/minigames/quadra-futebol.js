@@ -1243,7 +1243,10 @@
     const filaMotor = F();
     const pl = game && game.player;
 
-    if (!emQuadra && !partida && pl && !game.locked) {
+    // Com DL.FutebolPraca carregado, os blocos A1-B3 abrem a partida da praça (futebol-praca.js)
+    // em vez da fila "Got Next".
+    const spotsDaPraca = !!DL.FutebolPraca;
+    if (!emQuadra && !partida && pl && !game.locked && !(spotsDaPraca && !meuSpot)) {
       if (!meuSpot) {
         if (spotCooldown <= 0) {
           for (const key of SPOT_KEYS) {
