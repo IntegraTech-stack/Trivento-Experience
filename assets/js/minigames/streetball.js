@@ -69,6 +69,15 @@
   const poseCache = new WeakMap();
   const atoresOcultos = new Map();
   const atoresPartida = new Map();
+  const interpJogadores = new Map();
+  let interpBola = null;
+  let lastDt = 1 / 60;
+  const hudCache = {
+    queueHidden: null, queueText: '', queueCountHidden: null, queueCount: '',
+    emQuadra: null, scoreA: '', scoreB: '', posse: '', mode: '', clock: '',
+    clearHidden: null, staminaPct: -1, staminaLow: null, resultHidden: null,
+    resultTitle: '', resultScore: '',
+  };
 
   // DOM elements
   let root = null;
@@ -307,57 +316,82 @@
     if (!root) return;
     const id = meuId();
 
-    // Banner da fila
-    if (!emQuadra && meuSpot && fila) {
-      queueBannerEl.hidden = false;
+    // Banner da fila (só atualiza DOM quando houver mudança)
+    const showQueue = !emQuadra && !!meuSpot && !!fila;
+    if (hudCache.queueHidden !== !showQueue) {
+      hudCache.queueHidden = !showQueue;
+      queueBannerEl.hidden = !showQueue;
+    }
+    if (showQueue) {
       const nA = ['A1', 'A2', 'A3'].filter((k) => fila.spots[k]).length;
       const nB = ['B1', 'B2', 'B3'].filter((k) => fila.spots[k]).length;
-      if (fila.contagem != null && fila.modo) {
-        queueTextEl.textContent = `GOT NEXT · ${fila.modo}v${fila.modo} (${nA}×${nB}) — Começando!`;
-        queueCountEl.textContent = Math.ceil(fila.contagem) + 's';
-        queueCountEl.hidden = false;
-      } else {
-        queueTextEl.textContent = `Spot ${meuSpot} · Aguardando equilíbrio (${nA}×${nB})`;
-        queueCountEl.hidden = true;
+      const temContagem = fila.contagem != null && fila.modo;
+      const txt = temContagem
+        ? `GOT NEXT · ${fila.modo}v${fila.modo} (${nA}×${nB}) — Começando!`
+        : `Spot ${meuSpot} · Aguardando equilíbrio (${nA}×${nB})`;
+      if (hudCache.queueText !== txt) {
+        hudCache.queueText = txt;
+        queueTextEl.textContent = txt;
       }
-    } else {
-      queueBannerEl.hidden = true;
+      if (hudCache.queueCountHidden !== !temContagem) {
+        hudCache.queueCountHidden = !temContagem;
+        queueCountEl.hidden = !temContagem;
+      }
+      if (temContagem) {
+        const cnt = Math.ceil(fila.contagem) + 's';
+        if (hudCache.queueCount !== cnt) {
+          hudCache.queueCount = cnt;
+          queueCountEl.textContent = cnt;
+        }
+      }
     }
 
     // HUD da partida (visível para jogadores em quadra)
-    if (emQuadra && partida) {
-      hudEl.hidden = false;
-      controlsEl.hidden = false;
-      broadcastEl.hidden = false;
-      broadcastEl.classList.add('is-active');
-      scoreAEl.textContent = String(partida.placar.A || 0);
-      scoreBEl.textContent = String(partida.placar.B || 0);
-      teamAEl.classList.toggle('is-posse', partida.posse === 'A');
-      teamBEl.classList.toggle('is-posse', partida.posse === 'B');
-      modeEl.textContent = `STREETBALL ${modoAtual}V${modoAtual}`;
-      clockEl.textContent = `ATÉ ${partida.alvo || 11} PTS`;
-      clearEl.hidden = !partida.limpar;
+    const showMatch = !!(emQuadra && partida);
+    if (hudCache.emQuadra !== showMatch) {
+      hudCache.emQuadra = showMatch;
+      hudEl.hidden = !showMatch;
+      controlsEl.hidden = !showMatch;
+      broadcastEl.hidden = !showMatch;
+      broadcastEl.classList.toggle('is-active', showMatch);
+      if (!showMatch) resultEl.hidden = true;
+    }
+    if (showMatch) {
+      const sA = String(partida.placar.A || 0);
+      const sB = String(partida.placar.B || 0);
+      if (hudCache.scoreA !== sA) { hudCache.scoreA = sA; scoreAEl.textContent = sA; }
+      if (hudCache.scoreB !== sB) { hudCache.scoreB = sB; scoreBEl.textContent = sB; }
+      if (hudCache.posse !== partida.posse) {
+        hudCache.posse = partida.posse;
+        teamAEl.classList.toggle('is-posse', partida.posse === 'A');
+        teamBEl.classList.toggle('is-posse', partida.posse === 'B');
+      }
+      const modeTxt = `STREETBALL ${modoAtual}V${modoAtual}`;
+      if (hudCache.mode !== modeTxt) { hudCache.mode = modeTxt; modeEl.textContent = modeTxt; }
+      const clockTxt = `ATÉ ${partida.alvo || 11} PTS`;
+      if (hudCache.clock !== clockTxt) { hudCache.clock = clockTxt; clockEl.textContent = clockTxt; }
+      const clrHidden = !partida.limpar;
+      if (hudCache.clearHidden !== clrHidden) { hudCache.clearHidden = clrHidden; clearEl.hidden = clrHidden; }
 
       const eu = partida.jogadores && partida.jogadores[id];
       if (eu) {
         const pct = Math.round(clamp(eu.estamina || 0, 0, 1) * 100);
-        staminaFillEl.style.width = pct + '%';
-        staminaFillEl.classList.toggle('is-low', !!(eu.cansado || pct < 25));
+        const low = !!(eu.cansado || pct < 25);
+        if (hudCache.staminaPct !== pct) { hudCache.staminaPct = pct; staminaFillEl.style.width = pct + '%'; }
+        if (hudCache.staminaLow !== low) { hudCache.staminaLow = low; staminaFillEl.classList.toggle('is-low', low); }
       }
 
-      if (partida.fase === 'fim') {
-        resultEl.hidden = false;
-        resultTitleEl.textContent = partida.vencedor ? `TIME ${partida.vencedor} VENCEU!` : 'FIM DE JOGO';
-        resultScoreEl.textContent = `Time A ${partida.placar.A} × ${partida.placar.B} Time B`;
-      } else {
-        resultEl.hidden = true;
+      const isFim = partida.fase === 'fim';
+      if (hudCache.resultHidden !== !isFim) {
+        hudCache.resultHidden = !isFim;
+        resultEl.hidden = !isFim;
       }
-    } else {
-      hudEl.hidden = true;
-      controlsEl.hidden = true;
-      resultEl.hidden = true;
-      broadcastEl.classList.remove('is-active');
-      broadcastEl.hidden = true;
+      if (isFim) {
+        const rt = partida.vencedor ? `TIME ${partida.vencedor} VENCEU!` : 'FIM DE JOGO';
+        const rs = `Time A ${partida.placar.A} × ${partida.placar.B} Time B`;
+        if (hudCache.resultTitle !== rt) { hudCache.resultTitle = rt; resultTitleEl.textContent = rt; }
+        if (hudCache.resultScore !== rs) { hudCache.resultScore = rs; resultScoreEl.textContent = rs; }
+      }
     }
   }
 
@@ -423,6 +457,8 @@
     emQuadra = false;
     saiuLocalmente = false;
     entradasRemotas.clear();
+    interpJogadores.clear();
+    interpBola = null;
     limparInputs();
     if (gameRef) gameRef.locked = false;
     restaurarAtoresOcultos();
@@ -535,6 +571,8 @@
       emQuadra = false;
       saiuLocalmente = false;
       entradasRemotas.clear();
+    interpJogadores.clear();
+    interpBola = null;
       limparInputs();
       if (gameRef) gameRef.locked = false;
       restaurarAtoresOcultos();
@@ -758,18 +796,47 @@
     g.stroke();
   }
 
+  function posInterpoladaJogador(j, k) {
+    if (souHost()) return j;
+    let cur = interpJogadores.get(j.id);
+    if (!cur || Math.hypot(j.x - cur.x, j.y - cur.y) > 20) {
+      cur = { x: j.x, y: j.y, z: j.z || 0 };
+      interpJogadores.set(j.id, cur);
+    } else {
+      cur.x = lerp(cur.x, j.x, k);
+      cur.y = lerp(cur.y, j.y, k);
+      cur.z = lerp(cur.z, j.z || 0, k);
+    }
+    return Object.assign({}, j, cur);
+  }
+
+  function posInterpoladaBola(b, k) {
+    if (!b || souHost()) return b;
+    if (!interpBola || Math.hypot(b.x - interpBola.x, b.y - interpBola.y) > 24) {
+      interpBola = { x: b.x, y: b.y, z: b.z || 0 };
+    } else {
+      interpBola.x = lerp(interpBola.x, b.x, k);
+      interpBola.y = lerp(interpBola.y, b.y, k);
+      interpBola.z = lerp(interpBola.z, b.z || 0, k);
+    }
+    return Object.assign({}, b, interpBola);
+  }
+
   function renderBroadcast() {
     if (!emQuadra || !partida || !ctx || !canvas) return;
     const cw = canvas.width;
     const ch = canvas.height;
     const q = { w: 96, h: 64, aro: { x: 48, y: 6 }, raio2: 38, garrafao: { w: 28, h: 30 } };
+    const kInterp = 1 - Math.exp(-24 * clamp(lastDt, 0.001, 0.1));
+    const kCam = 1 - Math.exp(-10 * clamp(lastDt, 0.001, 0.1));
 
-    const alvoX = partida.bola ? partida.bola.x : 48;
-    const alvoY = partida.bola ? partida.bola.y : 34;
-    cam2k.x = lerp(cam2k.x, clamp(alvoX, 34, 62), 0.1);
-    cam2k.y = lerp(cam2k.y, clamp(alvoY, 22, 46), 0.1);
-    const targetZoom = partida.bola && partida.bola.modo === 'arremesso' ? 1.07 : 1.0;
-    cam2k.zoom = lerp(cam2k.zoom, targetZoom, 0.08);
+    const bola = posInterpoladaBola(partida.bola, kInterp);
+    const alvoX = bola ? bola.x : 48;
+    const alvoY = bola ? bola.y : 34;
+    cam2k.x = lerp(cam2k.x, clamp(alvoX, 34, 62), kCam);
+    cam2k.y = lerp(cam2k.y, clamp(alvoY, 22, 46), kCam);
+    const targetZoom = bola && bola.modo === 'arremesso' ? 1.07 : 1.0;
+    cam2k.zoom = lerp(cam2k.zoom, targetZoom, kCam);
 
     const shakeX = shakeT > 0 ? (Math.random() - 0.5) * 8 : 0;
     const shakeY = shakeT > 0 ? (Math.random() - 0.5) * 8 : 0;
@@ -816,17 +883,17 @@
     ctx.arc(ax, ay - 8, 7, 0, Math.PI * 2);
     ctx.stroke();
 
-    const lista = Object.values(partida.jogadores || {}).sort((a, b) => a.y - b.y);
+    const lista = Object.values(partida.jogadores || {}).map((j) => posInterpoladaJogador(j, kInterp)).sort((a, b) => a.y - b.y);
     for (const j of lista) {
       desenharAtor2K(ctx, j, toX(j.x), toY(j.y), baseScale / 3.1);
     }
 
-    if (partida.bola) {
-      let bz = partida.bola.z || 0;
-      if (partida.bola.modo === 'dominada') {
+    if (bola) {
+      let bz = bola.z || 0;
+      if (bola.modo === 'dominada') {
         bz = Math.abs(Math.sin(animClock * 11)) * 7;
       }
-      desenharBola(ctx, toX(partida.bola.x), toY(partida.bola.y), bz, baseScale / 3.1);
+      desenharBola(ctx, toX(bola.x), toY(bola.y), bz, baseScale / 3.1);
     }
   }
 
@@ -919,6 +986,8 @@
     motivoFim = 'fim';
     hostAnterior = null;
     entradasRemotas.clear();
+    interpJogadores.clear();
+    interpBola = null;
     accumStep = accumSendInput = accumSendSnap = accumSendFila = 0;
     animClock = 0;
     limparInputs();
@@ -1000,6 +1069,8 @@
             meuSpot = null;
             if (motor) fila = motor.novaFila();
             entradasRemotas.clear();
+    interpJogadores.clear();
+    interpBola = null;
             limparInputs();
             if (gameRef) gameRef.locked = false;
             restaurarAtoresOcultos();
@@ -1019,6 +1090,7 @@
 
   function update(game, dt) {
     if (!ativo) return;
+    lastDt = dt;
     animClock += dt;
     if (spotCooldown > 0) spotCooldown = Math.max(0, spotCooldown - dt);
     if (shakeT > 0) shakeT = Math.max(0, shakeT - dt);
@@ -1052,13 +1124,18 @@
       }
     }
 
-    // Envio de entrada local quando em quadra (~20Hz)
+    // Envio de entrada local quando em quadra (host 60Hz direto, cliente 20Hz via rede)
     if (emQuadra && partida && partida.fase !== 'fim') {
-      accumSendInput += dt;
-      if (accumSendInput >= 0.05 || driblePendente) {
-        accumSendInput = 0;
+      if (souHost()) {
         seqEntrada++;
-        enviarComando({ tipo: 'entrada', seq: seqEntrada, e: lerEntradaLocal() });
+        processarComandoHost(meuId(), { tipo: 'entrada', seq: seqEntrada, e: lerEntradaLocal() });
+      } else {
+        accumSendInput += dt;
+        if (accumSendInput >= 0.05 || driblePendente) {
+          accumSendInput = 0;
+          seqEntrada++;
+          enviarComando({ tipo: 'entrada', seq: seqEntrada, e: lerEntradaLocal() });
+        }
       }
     }
 
@@ -1078,6 +1155,8 @@
             motivoFim = 'fim';
             partida = motor.criarPartida({ times: ev.times, alvo: 11, seed: Math.floor(animClock * 1000) || 1 });
             entradasRemotas.clear();
+    interpJogadores.clear();
+    interpBola = null;
             verificarParticipacaoLocal();
             sincronizarAtoresOriginais();
             publicarFila();
@@ -1117,7 +1196,7 @@
           }
           if (evsFrame.length) processarEventos(evsFrame);
           accumSendSnap += dt;
-          if (evsFrame.length || accumSendSnap >= 1 / 12) {
+          if (evsFrame.length || accumSendSnap >= 1 / 20) {
             accumSendSnap = 0;
             publicarPartida(evsFrame);
           }
@@ -1150,6 +1229,8 @@
     spotCooldown = 0;
     partida = null;
     fimTimer = -1;
+    interpJogadores.clear();
+    interpBola = null;
     limparInputs();
     restaurarAtoresOcultos();
     if (sessao && typeof sessao.fechar === 'function') sessao.fechar();

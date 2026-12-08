@@ -45,8 +45,9 @@
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   border-radius: 10px;
-  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72), 0 0 0 2px rgba(249, 115, 22, 0.35);
+  border: 2px solid rgba(249, 115, 22, 0.45);
   background: #0d1220;
+  will-change: contents;
 }
 
 /* ---------- Top Scoreboard HUD (2K Style) ---------- */
