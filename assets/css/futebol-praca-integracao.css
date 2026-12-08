@@ -1,0 +1,60 @@
+/* Trivento Experience — integração da partida de futebol na Praça Jovem.
+   Camadas de fade/overlay e o "modo partida" que esconde a HUD e os controles da praça. */
+
+.futebol-praca-root {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow: hidden;
+  background: #05080a;
+}
+
+.futebol-praca-root[hidden] {
+  display: none !important;
+}
+
+.futebol-praca-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.futebol-praca-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: #000;
+  opacity: 0;
+  /* Enquanto está visível, o fade também segura cliques/toques na tela toda. */
+  pointer-events: auto;
+  transition: opacity 0.08s linear;
+  will-change: opacity;
+}
+
+.futebol-praca-fade[hidden] {
+  display: none !important;
+}
+
+/* A partida cobre a tela: nada da praça aparece por cima nem recebe toque. */
+body.futebol-ativo #touchControls,
+body.futebol-ativo #mission,
+body.futebol-ativo .keys,
+body.futebol-ativo #gameQr,
+body.futebol-ativo #hint,
+body.futebol-ativo #heldHud,
+body.futebol-ativo #toast,
+body.futebol-ativo .phone-widget {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* A cena isométrica continua rodando atrás da partida (multiplayer/NPCs/chat), mas sem
+   capturar cliques nem mostrar a dica de interação da praça. */
+body.futebol-ativo #game {
+  pointer-events: none;
+}
+
+body.futebol-ativo #mobileClosePanel {
+  display: none !important;
+}

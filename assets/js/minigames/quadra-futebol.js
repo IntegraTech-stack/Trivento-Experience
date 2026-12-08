@@ -1227,6 +1227,9 @@
 
   function update(game, dt) {
     if (!ativo) return;
+    // A partida da Praça Jovem (futebol-praca.js) é outro fluxo: enquanto ela estiver ativa,
+    // a fila/partida online antiga não pode iniciar nem publicar estado por cima.
+    if (DL.FutebolPraca && typeof DL.FutebolPraca.emPartida === 'function' && DL.FutebolPraca.emPartida()) return;
     lastDt = dt;
     animClock += dt;
     if (spotCooldown > 0) spotCooldown = Math.max(0, spotCooldown - dt);
