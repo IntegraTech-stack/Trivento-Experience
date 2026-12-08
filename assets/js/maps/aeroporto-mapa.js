@@ -133,8 +133,10 @@
   ];
   // as serras (lon, lat, quantos picos, espalhamento)
   const SERRAS = [[-50.3, -6.1, 6, 1.0], [-43.6, -18.2, 7, 1.7], [-42.6, -13.0, 5, 1.1], [-45.3, -22.4, 6, 1.1], [-48.2, -24.6, 5, 1.0], [-60.8, 3.6, 4, 0.8], [-51.4, -28.3, 4, 0.9]];
-  // o aeroporto de origem: num canto livre do mapa (o oeste não tem cidade), de onde as rotas saem bem separadas
-  const AEROPORTO = { lon: -61.6, lat: -11.0 };
+  // o aeroporto de origem: Confins, em Belo Horizonte (MG). O desenho fica um pouco ao norte do ponto exato
+  // (-43,97, -19,63) para caber entre a Unidade 4 (acima) e Lorena (abaixo) sem cobrir as miniaturas delas;
+  // a plaquinha vai para o oeste, que está livre
+  const AEROPORTO = { lon: -43.5, lat: -17.6, nome: 'Belo Horizonte', sigla: 'BH', codigo: 'CNF' };
 
   /* ------------------------------------------------------------------ */
   /* A paleta                                                             */
@@ -389,9 +391,9 @@
     R(cx + 8, cy - 18, 2, 1, '#e8e4dc'); R(cx + 7, cy - 19, 4, 1, '#c8c4b8'); R(cx + 9, cy - 20, 1, 1, '#ff4060');
     // um aviãozinho parado no pátio
     R(cx - 14, cy - 1, 5, 1, '#ffffff'); R(cx - 12, cy - 3, 1, 5, '#ffffff'); R(cx - 15, cy - 2, 1, 3, '#ffffff'); R(cx - 10, cy - 1, 1, 1, C.rosa);
-    // a plaquinha "VOCÊ ESTÁ AQUI", presa por uma hastezinha
-    const s = 'VOCÊ ESTÁ AQUI', w = largura(s, 0) + 8, x0 = cx - (w >> 1), y0 = cy + 15;
-    R(cx, cy + 11, 1, 4, C.ouro);
+    // a plaquinha "VOCÊ ESTÁ AQUI · BH", à esquerda, presa por uma hastezinha
+    const s = 'VOCÊ ESTÁ AQUI · ' + AEROPORTO.sigla, w = largura(s, 0) + 8, x0 = cx - 21 - w, y0 = cy - 3;
+    R(cx - 21, cy + 2, 4, 1, C.ouro);
     R(x0 - 1, y0 - 1, w + 2, 12, C.metal0); R(x0, y0, w, 10, C.ouro); R(x0, y0, w, 1, '#fff0c0'); R(x0, y0 + 9, w, 1, C.ouroEsc);
     texto(g, s, x0 + 4, y0 + 3, '#3a2400', 0);
   }
@@ -442,7 +444,7 @@
   /* em tons apagados, com cadeado e o selo EM BREVE.                      */
   /* ------------------------------------------------------------------ */
   const MINI_W = 22, MINI_H = 20, PLACA_W = 148, PLACA_H = 34, PLACA_X = 322;
-  const MISTERIO = { lon: -44.5, lat: -14.0 }; // a unidade sem local definido: um terreno com "?" no meio do Brasil
+  const MISTERIO = { lon: -53.0, lat: -12.5 }; // a unidade sem local definido: um terreno com "?" no meio do Brasil (longe de BH, de onde saem as rotas)
   const APAGADO = ['#121828', '#232b44', '#36405e', '#525e82', '#7c88aa', '#b4bcd6', '#dde2f0'];
   const minis = {};
   const JANELAS = {

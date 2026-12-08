@@ -381,7 +381,14 @@
     letreiro(TITULO[estado] || '');
     const c = livreCid();
     if (estado === 'mapa') { mira(1, W / 2, H / 2); P.cam.manual = false; }
-    if (estado === 'ficha' && c) mira(2, c.x + 44, c.y + 6);
+    if (estado === 'ficha' && c) {
+      // a cidade e o aeroporto de origem (com a plaquinha, à esquerda dele) juntos na tela; o painel da ficha
+      // cobre ~1/3 da direita, por isso o centro vai um pouco para a direita
+      const [ax, ay] = P.aero, x0 = Math.min(c.x - 14, ax - 112), x1 = Math.max(c.x + 14, ax + 18);
+      const y0 = Math.min(c.y - 24, ay - 22), y1 = Math.max(c.y + 6, ay + 14);
+      const z = clamp(Math.min(2, H / (y1 - y0 + 24), (W * 0.62) / (x1 - x0 + 16)), 1, 2);
+      mira(z, (x0 + x1) / 2 + W * 0.19 / z, (y0 + y1) / 2);
+    }
     if (estado === 'assento' && c) mira(2, c.x + 20, c.y + 4);
     if (estado === 'processa') mira(1, W / 2, H / 2);
     if (estado === 'cartao') { mira(1, W / 2, H / 2); P.cartao = { cv: pintaCartao(), linhas: 0, t: 0 }; }
@@ -466,7 +473,7 @@
     let nome = String(d.nome || 'Passageiro(a)');
     while (larg(nome, 1) > 196 && nome.length > 4) nome = nome.slice(0, -1);
     campo('PASSAGEIRO(A)', nome, 10, 28);
-    campo('DE', 'Aeroporto', 10, 54); campo('PARA · ' + (u.uf || ''), u.cidade, 82, 54, null, larg(u.cidade, 1) > 124 ? 0 : 1);
+    campo('DE · MG', 'Confins/BH', 10, 54); campo('PARA · ' + (u.uf || ''), u.cidade, 82, 54, null, larg(u.cidade, 1) > 124 ? 0 : 1);
     campo('VOO', v.numero || '', 10, 80); campo('PORTÃO', v.portao || '', 82, 80); campo('ASSENTO', d.assento || '', 140, 80, '#d4005f');
     campo('EMBARQUE', v.embarque || v.partida || '', 10, 106); campo('PARTIDA', v.partida || '', 82, 106);
     campo('DESTINO', (u.nome || '').toUpperCase(), 10, 128, '#1f6b3f', 0);
@@ -928,8 +935,8 @@
     txt(g, u.cidade.toUpperCase() + ' · ' + u.uf, xx + 30, y0 + 25, '#ffd0e5', 0);
     // o trecho, com o aviãozinho indo
     const ty = y0 + 46, dest = u.cidade.split(' ')[0].toUpperCase(), fimL = xx + w - 12 - larg(dest, 0);
-    txt(g, 'AEROPORTO', xx + 8, ty, '#c4cade', 0); txt(g, dest, xx + w - 8 - larg(dest, 0), ty, '#ffffff', 0);
-    for (let x = xx + 46; x < fimL; x += 3) R(g, x, ty + 2, 2, 1, ROSA);
+    txt(g, M().AEROPORTO.sigla || 'AEROPORTO', xx + 8, ty, '#c4cade', 0); txt(g, dest, xx + w - 8 - larg(dest, 0), ty, '#ffffff', 0);
+    for (let x = xx + 14 + larg(M().AEROPORTO.sigla || 'AEROPORTO', 0); x < fimL; x += 3) R(g, x, ty + 2, 2, 1, ROSA);
     const pa = xx + 50 + ((P.t * 30) % Math.max(1, fimL - xx - 58));
     g.drawImage(aviaoSpr('livre', 4, Math.floor(P.t * 3) % 2), Math.round(pa) - 7, ty - 5);
     const campo = (rot, val, x, y) => { txt(g, rot, x, y, '#7a86b8', 0); txt(g, val, x, y + 7, OURO, 1); };
