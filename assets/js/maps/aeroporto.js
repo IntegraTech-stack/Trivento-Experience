@@ -45,6 +45,27 @@
   DL.Viagem = { voo: NUMERO_VOO, destino: 'Canaã dos Carajás' };
 
   /* ------------------------------------------------------------------ */
+  /* OS PORTÕES do saguão. O Portão 1 (Canaã) é o de sempre, desenhado à parte (PORTAO, mais abaixo).   */
+  /* Cada portão "em-breve" desta lista ganha sozinho, na vidraça de baixo, a porta fechada com a fita,  */
+  /* a placa com o painel EM BREVE, a vitrine com a fachada e o cartão-postal no E                          */
+  /* (aeroporto-portoes.js). Para pôr Altamira ou a 4ª unidade: copie o item, troque o número, os textos */
+  /* e pos (em tiles: porta na vidraça de baixo, balcão da placa e vitrine, todos na linha 16), sem      */
+  /* encostar nos outros portões. cursos: [] → a seção de cursos do cartão só aparece quando tiver itens. */
+  /* ------------------------------------------------------------------ */
+  const PORTOES = [
+    { id: 'canaa', unidade: 'canaa', numero: 1, faculdade: 'Faculdade Serra Dourada', cidade: 'Canaã dos Carajás', uf: 'PA', status: 'ativo' },
+    {
+      id: 'serra-dourada', unidade: 'lorena', numero: 2, faculdade: 'Faculdade Serra Dourada', cidade: 'Lorena', uf: 'SP', status: 'em-breve',
+      cores: { principal: '#4a9a9f', destaque: '#d9a82b', parede: '#8a8f93' }, // azul-petróleo, dourado e o cinza da fachada
+      descricao: 'Uma nova unidade da rede está te esperando. Os voos para Lorena começam em breve.',
+      cursos: [],
+      fala: 'Um dia eu vou conhecer Lorena!', // o balão do personagem na primeira visita
+      pos: { porta: 15, balcao: 12, vitrine: 8.5 },
+    },
+  ];
+  const EM_BREVE = PORTOES.filter((p) => p.status === 'em-breve' && p.pos);
+
+  /* ------------------------------------------------------------------ */
   /* Layout (tiles de 16 px)                                             */
   /* ------------------------------------------------------------------ */
   const W = 52, H = 19;                            // as duas salas, a calçada da entrada e as vidraças
@@ -277,7 +298,8 @@
       const y = 15 + i * 9, ativa = u.id === 'canaa';
       const dest = fileira(4, y, 18, ativa || lib.includes(u.id) ? COR.destino : COR.apagado);
       const st = fileira(PW - 4 - 8 * CEL, y, 8, ativa ? COR.amarelo : COR.apagado, true);
-      dest.txt = u.cidade; st.txt = ativa ? (DL.Aeroporto && DL.Aeroporto.st.passagem ? 'EMBARQUE' : 'CHECK-IN') : 'EM BREVE';
+      const pt = EM_BREVE.find((p) => p.unidade === u.id);
+      dest.txt = pt ? (u.cidade + '-' + u.uf + ' PORTÃO ' + pt.numero) : u.cidade; st.txt = ativa ? (DL.Aeroporto && DL.Aeroporto.st.passagem ? 'EMBARQUE' : 'CHECK-IN') : 'EM BREVE';
       if (ativa) PAINEL.status = st;
       fil.push(dest, st);
     });
@@ -400,7 +422,8 @@
   function fazVidracaS() {
     return isoSpr(SALAO.x0 * T, VY - 2, VX2 + 4, VY + 4, HV + 2, 2, (o, g) => {
       const y0 = VY - 2, y1 = VY + 2;
-      const vao = (x) => x === PORTA_X.portao; // o vão do Portão 1 (a porta é outro objeto)
+      const PORTAS = [PORTA_X.portao].concat(EM_BREVE.map((p) => p.pos.porta * T)).sort((a, b) => a - b);
+      const vao = (x) => PORTAS.includes(x); // os vãos das portas dos portões (cada porta é outro objeto)
       for (let x = SALAO.x0 * T; x < VX2; x += 32) {
         if (vao(x)) continue;
         K.poly(g, [[x, y1, 3], [x + 32, y1, 3], [x + 32, y1, HV - 3], [x, y1, HV - 3]], 'rgba(176,208,238,0.16)', false);
@@ -412,7 +435,7 @@
         K.box(g, x - (pilar ? 2 : 1), y0, x + (pilar ? 2 : 1), y1, 0, HV, pilar ? PILAR : ALU);
       }
       // a soleira escura, interrompida na porta
-      const cortes = [SALAO.x0 * T, PORTA_X.portao, PORTA_X.portao + 32, VX2];
+      const cortes = [SALAO.x0 * T].concat(...PORTAS.map((x) => [x, x + 32]), [VX2]);
       for (let i = 0; i < cortes.length; i += 2) K.box(g, cortes[i], y0, cortes[i + 1], y1, 0, 3, { s: '#4a505b', e: '#353a43', t: '#6b717b' });
       K.box(g, SALAO.x0 * T, y0, VX2 + 2, y1, HV - 3, HV, { s: '#e9ecef', e: '#b9c0c9', t: '#ffffff' });
     });
@@ -702,6 +725,25 @@
   add({ id: 'MAQ-0', kind: 'ap', tx: 1, ty: 6, solid: true, isoH: 40, drawIso: blit('maq0') });
   add({ id: 'MAQ-1', kind: 'ap', tx: 1, ty: 7, solid: true, isoH: 40, drawIso: blit('maq1') });
   add({ id: 'PORTAO-BALCAO', kind: 'ap', tx: 21, ty: 16, tw: 2, th: 1, solid: true, isoH: 64, drawIso: blit('portaoBalcao') });
+  // os portões "em breve" (PORTOES): a arte é de aeroporto-portoes.js, pintada uma vez em prepara()
+  const spr = (g, sc, s) => { if (!s) return; K.isoT(g, sc); g.drawImage(s.c, s.X0, s.Y0); };
+  const doPortao = (p, nome) => (g, sc) => { const S = PR && PR['portao' + p.numero]; if (S) spr(g, sc, S[nome]); };
+  for (const p of EM_BREVE) {
+    const n = p.numero, PXp = p.pos.porta * T, VXp = p.pos.vitrine * T, base = { kind: 'ap-portao', portao: p, host: semSombra };
+    add(Object.assign({ id: 'PORTAO-' + n, tx: p.pos.porta, ty: 18, tw: 2, th: 1, isoRect: [PXp, VY - 2, PXp + 32, VY + 2], isoH: HV + 12, ix: PXp + 16, iy: VY - 26, drawIso: doPortao(p, 'porta') }, base));
+    add(Object.assign({ id: 'PORTAO-' + n + '-FITA', tx: p.pos.porta - 1, ty: 17, tw: 4, th: 1, solid: true, isoRect: [PXp - 24, VY - 16, PXp + 48, VY - 10], isoH: 20, ix: PXp + 16, iy: VY - 26, drawIso: doPortao(p, 'fita') }, base));
+    // (isoRect até a ponta do painel EM BREVE: quem senta nas cadeiras de trás fica atrás da placa, não na frente)
+    add(Object.assign({ id: 'PORTAO-' + n + '-BALCAO', tx: p.pos.balcao, ty: 16, tw: 2, th: 1, solid: true, isoH: 64, isoRect: [p.pos.balcao * T - 30, 16 * T + 4, p.pos.balcao * T + 62, 16 * T + 14],
+      drawIso: (g, sc) => {
+        const S = PR && PR['portao' + n];
+        if (!S) return;
+        spr(g, sc, S.placa); spr(g, sc, S.emBreve[0]);
+        // o EM BREVE pisca devagar (acende e apaga suave, em âmbar)
+        const k = 0.5 + 0.5 * Math.sin(st.t * 2.2);
+        g.globalAlpha = 0.25 + 0.75 * k * k; spr(g, sc, S.emBreve[1]); g.globalAlpha = 1;
+      } }, base));
+    add(Object.assign({ id: 'PORTAO-' + n + '-VITRINE', tx: Math.floor(p.pos.vitrine), ty: 16, tw: 4, th: 1, solid: true, isoRect: [VXp, 16 * T + 6, VXp + 54, 16 * T + 9], isoH: 52, drawIso: doPortao(p, 'vitrine') }, base));
+  }
 
   /* ------------------------------------------------------------------ */
   /* Gente: o saguão tem vida                                            */
@@ -729,7 +771,7 @@
   const PASSANTES = [
     { look: { skin: '#c98e66', hair: '#1a1210', hairStyle: 'ponytail', shirt: '#e86a5a', pants: '#2b2f3a', shoes: '#eceff3' }, eixo: 'x', y: 9.45, a: 3, b: 26, v: 17, x: 8, mala: '#4a7ac8' },
     { look: { skin: '#8d5a3b', hair: '#0f0b0a', hairStyle: 'buzz', shirt: '#2f6a4a', pants: '#3b4250', shoes: '#16181d' }, eixo: 'y', x: 26.4, a: 5, b: 12.5, v: -14, y: 9, mala: '#2a2f38' },
-    { look: { skin: '#f2c8a0', hair: '#6b4a2a', hairStyle: 'long', shirt: '#c4b5fd', pants: '#2a3140', shoes: '#eceff3' }, eixo: 'x', y: 16.7, a: 3.5, b: 19.5, v: 15, x: 14, mala: '#f2c14e' },
+    { look: { skin: '#f2c8a0', hair: '#6b4a2a', hairStyle: 'long', shirt: '#c4b5fd', pants: '#2a3140', shoes: '#eceff3' }, eixo: 'x', y: 15.4, a: 3.5, b: 19.5, v: 15, x: 14, mala: '#f2c14e' },
   ];
   // quem espera sentado nas longarinas (CADEIRAS): cad = a fileira, k = o assento (0 = o da ponta oeste).
   // faz: 'olha' (olha em volta), 'celular' (mexe no celular), 'cochila' (cochila e acorda), 'conversa' (em dupla)
@@ -1192,6 +1234,7 @@
       lixo0: fazLixeira(9, 14), lixo1: fazLixeira(18, 11), totem: fazTotem(6, 7),
       maq0: fazMaquina(1, 6, '#c8262e'), maq1: fazMaquina(1, 7, '#2a5a9a'),
       portaoBalcao: fazPortaoBalcao(),
+      ...Object.fromEntries(EM_BREVE.map((p) => ['portao' + p.numero, DL.AeroPortoes.sprites(p, { VY, HV, ALU })])),
       // a sala de lazer
       paredeN2: DL.AeroLazer.paredeN(LZ, HP), vidroL2: fazVidracaL2(),
       marquise: DL.AeroLazer.marquise(VX2, LZ.porta[0], LZ.porta[1], 'teto'), marquiseP: DL.AeroLazer.marquise(VX2, LZ.porta[0], LZ.porta[1], 'pilares'),
@@ -1222,9 +1265,24 @@
     { id: 'canaa', cidade: 'Canaã dos Carajás', uf: 'PA', estado: 'Pará', nome: 'Faculdade Serra Dourada', ativa: true, logo: 'serra-dourada', lon: -49.88, lat: -6.5, regiao: 'carajas',
       voo: { numero: NUMERO_VOO, portao: '1', partida: '17:10', embarque: '16:50', duracao: '1h05' } },
     { id: 'altamira', cidade: 'Altamira', uf: 'PA', estado: 'Pará', nome: 'Faculdade Serra Dourada', lon: -52.21, lat: -3.2, regiao: 'xingu' },
-    { id: 'lorena', cidade: 'Lorena', uf: 'SP', estado: 'São Paulo', nome: 'Unidade Lorena', lon: -45.12, lat: -22.73, regiao: 'mantiqueira' },
+    { id: 'lorena', cidade: 'Lorena', uf: 'SP', estado: 'São Paulo', nome: 'Faculdade Serra Dourada', lon: -45.12, lat: -22.73, regiao: 'mantiqueira' },
     Object.assign({ id: 'u4', estado: 'local a definir', regiao: 'misterio' }, UNIDADE_4), // placeholder: veja UNIDADE_4 no começo do arquivo
   ];
+  // a primeira vez que o jogador chega perto de um portão "em breve", ele fala sozinho (uma vez só, guardado no navegador)
+  const chaveVisto = (p) => 'trivento-portao-visto-' + p.id;
+  function primeiraVisita(game) {
+    if (st.fase !== 'jogo' || !game.player) return;
+    for (const p of EM_BREVE) {
+      if (st.visto && st.visto[p.id]) continue;
+      const pl = game.player, dx = pl.x - (p.pos.porta * T + 16), dy = pl.y - (VY - 24);
+      if (Math.hypot(dx, dy) > 46) continue;
+      st.visto = st.visto || {};
+      st.visto[p.id] = true;
+      let ja = false;
+      try { ja = localStorage.getItem(chaveVisto(p)) === '1'; localStorage.setItem(chaveVisto(p), '1'); } catch (e) { /* sem armazenamento: fala nesta visita */ }
+      if (!ja && p.fala) st.falaJog = { texto: p.fala, ate: st.t + 3.4 };
+    }
+  }
   // o nome de quem viaja (o perfil do jogador), para o cartão de embarque
   function passageiro() {
     const p = DL.Perfil && DL.Perfil.atual ? DL.Perfil.atual() : null;
@@ -1415,6 +1473,12 @@
       w.byId.BALCAO.ix = 248; w.byId.BALCAO.iy = 70;
       w.byId.TOTEM.ix = 6 * T + 8; w.byId.TOTEM.iy = 7 * T + 16;
       w.byId.PORTAO.ix = PORTA_EM.portao; w.byId.PORTAO.iy = VY - 8;
+      // os portões "em breve": de onde se aperta E (a fita e a porta pela frente da fita; o balcão e a vitrine pela frente deles)
+      for (const p of EM_BREVE) {
+        const n = p.numero, PXp = p.pos.porta * T, pe = (id, x, y) => { const it = w.byId[id]; if (it) { it.ix = x; it.iy = y; it.useDist = 22; } };
+        pe('PORTAO-' + n, PXp + 16, VY - 26); pe('PORTAO-' + n + '-FITA', PXp + 16, VY - 26);
+        pe('PORTAO-' + n + '-BALCAO', p.pos.balcao * T + 16, 16 * T + 22); pe('PORTAO-' + n + '-VITRINE', p.pos.vitrine * T + 27, 16 * T + 22);
+      }
       w.byId.PORTAO.open = 0; w.byId.ENTRADA.open = 0;
       montaPainel();
       vidaInicia(game);
@@ -1439,10 +1503,12 @@
       if (st.falaEm != null && st.t >= st.falaEm) { st.falaEm = null; fala(AVISO); }
       if (st.avisoAte != null && st.t >= st.avisoAte) { st.avisoAte = null; avisoNaTela(false); }
       if (st.fase === 'embarque') cena(game, dt);
+      primeiraVisita(game);
     },
 
     key(game, ev) {
       if (DL.Passagens && DL.Passagens.aberto()) return DL.Passagens.tecla(ev);
+      if (DL.AeroPortoes && DL.AeroPortoes.cartaoAberto()) return true; // (o cartão trata o Esc)
       if (st.fase === 'embarque') {
         if (ev.type === 'keydown' && !ev.repeat && (ev.code === 'Escape' || ev.code === 'Enter' || ev.code === 'Space')) pula(game);
         ev.preventDefault();
@@ -1456,6 +1522,7 @@
       if (e.id === 'BALCAO') return st.passagem ? 'Ver a passagem' : 'Fazer o check-in · Trivento Educação';
       if (e.id === 'TOTEM') return st.passagem ? 'Totem · ver a passagem' : 'Totem · escolher o destino';
       if (e.id === 'PORTAO') return st.passagem ? 'Embarcar · Portão 1' : 'Portão 1 · compre a passagem no check-in';
+      if (e.kind === 'ap-portao') return 'Portão ' + e.portao.numero + ' – ' + e.portao.faculdade.replace(/^Faculdade /, '');
       if (e.id === 'CAFE') return st.cafe ? 'Café · seu café está pronto' : st.cafePedido != null ? null : 'Pedir um café';
       if (e.id === 'LANCH') return 'Lanchonete · pedir um lanche';
       if (e.id && e.id.indexOf('SOFA-') === 0) return 'Olhar os aviões pela vidraça';
@@ -1464,6 +1531,7 @@
     },
     use(game, e) {
       if (e.id === 'BALCAO' || e.id === 'TOTEM') return abrePainel(game);
+      if (e.kind === 'ap-portao') return DL.AeroPortoes.abreCartao(game, e.portao); // só vitrine: sem XP
       if (e.id === 'CAFE') {
         if (st.cafe) return game.toast('Seu café está no balcão. Sente numa mesinha para tomar!');
         st.cafePedido = st.t; diz(V.barista, 'Saindo um cafezinho!', 2.2);
@@ -1487,6 +1555,8 @@
     overlay(g, sc) {
       // o balão de fala de quem está atendendo
       if (st.fala && st.t < st.fala.ate && st.fala.ator && DL.Baloes) DL.Baloes.dizer('ap-fala', sc, st.fala.ator, st.fala.texto, { alto: 34, prioridade: 2 });
+      // o que o jogador pensa alto (a primeira visita a um portão "em breve")
+      if (st.falaJog && st.t < st.falaJog.ate && GAME && GAME.player && DL.Baloes) DL.Baloes.dizer('ap-jog', sc, GAME.player, st.falaJog.texto, { alto: 34, prioridade: 3 });
       // a laje da marquise com o letreiro AEROPORTO: bem acima da cabeça de todos, sempre por cima
       if (PR.marquise) { g.save(); K.isoT(g, sc); g.drawImage(PR.marquise.c, PR.marquise.X0, PR.marquise.Y0); g.restore(); }
       g.save();
@@ -1511,6 +1581,7 @@
       avisoNaTela(false);
       if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) { /* tudo bem */ }
       if (DL.Passagens && DL.Passagens.aberto()) DL.Passagens.fecha();
+      if (DL.AeroPortoes) DL.AeroPortoes.fechaCartao();
       if (missaoAntes != null) { $('mission').querySelector('p').textContent = missaoAntes; $('missionSteps').innerHTML = ''; }
       if (game.player.sitting) game.stand();
       game.scene.background = null;
