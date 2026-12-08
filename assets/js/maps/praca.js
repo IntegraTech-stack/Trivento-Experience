@@ -41,7 +41,8 @@
   const PRACA = { x0: 1, y0: 2, x1: 30, y1: 45 };
   const MURO_N = { x0: 1, y0: 2, x1: 30, y1: 3, h: 46 };    // o muro do fundo norte (pintado do lado sul)
   const MURO_O = { x0: 1, y0: 3, x1: 2, y1: 43, h: 46 };    // o muro do fundo oeste (pintado do lado leste)
-  const BASQ = { x0: 2, y0: 3, x1: 11, y1: 13 }, LBASQ = { x0: 3.5, y0: 4, x1: 9.5, y1: 12 };
+  // a quadra de basquete é a mesma do Streetball (meia quadra 128 de largura): linhas 128 x 172.8
+  const BASQ = { x0: 2, y0: 3, x1: 11, y1: 15.6 }, LBASQ = { x0: 2.5, y0: 4, x1: 10.5, y1: 14.8 };
   const VOLEI = { x0: 2, y0: 13 + OV, x1: 11, y1: 21 + OV }, LVOLEI = { x0: 3.5, y0: 14 + OV, x1: 9.5, y1: 20 + OV }, REDE_Y = 17 + OV;
   const CAMPO = { x0: 2, y0: 21 + OC, x1: 11, y1: 36 + OC }, LCAMPO = { x0: 3, y0: 22 + OC, x1: 10, y1: 35 + OC };
   const PISTA = { x0: 12 + PX, y0: 3 + PY, x1: 20 + PX, y1: 31 + PY };
@@ -123,7 +124,7 @@
   // as cestas (aro em px e de onde se arremessa) e os gols do society
   const CESTAS = {
     N: { aro: [CX * T, (LBASQ.y0 + 0.4) * T, 30], linha: [CX * T, 6.9 * T] },
-    S: { aro: [CX * T, (LBASQ.y1 - 0.4) * T, 30], linha: [CX * T, 9.1 * T] },
+    S: { aro: [CX * T, (LBASQ.y1 - 0.4) * T, 30], linha: [CX * T, (LBASQ.y1 - 2.9) * T] },
   };
   const GOLS = { N: { y: LCAMPO.y0 * T, out: -1 }, S: { y: LCAMPO.y1 * T, out: 1 } };
 
@@ -640,7 +641,7 @@
   // cada quadra no seu alambrado (com um portão na frente), com calçada entre uma e outra
   const CERCAS = [
     // basquete (o muro norte fecha o fundo)
-    { x0: CERCA_X, y0: 3.1, x1: CERCA_X, y1: 7 }, { x0: CERCA_X, y0: 9, x1: CERCA_X, y1: 13.1 }, { x0: 2, y0: 13.1, x1: CERCA_X, y1: 13.1 },
+    { x0: CERCA_X, y0: 3.1, x1: CERCA_X, y1: 7 }, { x0: CERCA_X, y0: 9, x1: CERCA_X, y1: BASQ.y1 }, { x0: 2, y0: BASQ.y1, x1: CERCA_X, y1: BASQ.y1 },
     // vôlei
     { x0: 2, y0: VOLEI.y0 + 0.1, x1: CERCA_X, y1: VOLEI.y0 + 0.1 }, { x0: CERCA_X, y0: VOLEI.y0 + 0.1, x1: CERCA_X, y1: VOLEI.y0 + 2 },
     { x0: CERCA_X, y0: VOLEI.y0 + 4, x1: CERCA_X, y1: VOLEI.y1 - 0.1 }, { x0: 2, y0: VOLEI.y1 - 0.1, x1: CERCA_X, y1: VOLEI.y1 - 0.1 },
@@ -659,9 +660,9 @@
     add({ id: 'PRACA-MURO-O', kind: 'praca-muro', lado: 'O', tx: MURO_O.x0, ty: MURO_O.y0, tw: 1, th: MURO_O.y1 - MURO_O.y0, solid: true, isoH: 52, useDist: 22, drawIso: desenha });
     // basquete
     add({ id: 'PRACA-CESTA-N', kind: 'praca-cesta', fim: 'N', tx: 6, ty: 3, solid: true, isoH: 48, isoRect: [5.3 * T, 3.15 * T, 7.7 * T, 4.6 * T], drawIso: desenha });
-    add({ id: 'PRACA-CESTA-S', kind: 'praca-cesta', fim: 'S', tx: 6, ty: 12, solid: true, isoH: 48, isoRect: [5.3 * T, 11.4 * T, 7.7 * T, 12.85 * T], drawIso: desenha });
+    add({ id: 'PRACA-CESTA-S', kind: 'praca-cesta', fim: 'S', tx: 6, ty: Math.floor(LBASQ.y1), solid: true, isoH: 48, isoRect: [5.3 * T, (LBASQ.y1 - 0.6) * T, 7.7 * T, (LBASQ.y1 + 0.75) * T], drawIso: desenha });
     add({ id: 'PRACA-ARREMESSO-N', kind: 'praca-ponto', cesta: 'N', tx: 6, ty: 6, semOcupar: true, useDist: 28, drawIso: nada });
-    add({ id: 'PRACA-ARREMESSO-S', kind: 'praca-ponto', cesta: 'S', tx: 6, ty: 9, semOcupar: true, useDist: 28, drawIso: nada });
+    add({ id: 'PRACA-ARREMESSO-S', kind: 'praca-ponto', cesta: 'S', tx: 6, ty: Math.floor(LBASQ.y1 - 3), semOcupar: true, useDist: 28, drawIso: nada });
     // vôlei
     add({ id: 'PRACA-REDE', kind: 'praca-rede', tx: 3, ty: 16 + OV, tw: 7, isoH: 26, isoRect: [2.8 * T, (16.9 + OV) * T, 10.2 * T, (17.1 + OV) * T], drawIso: desenha });
     add({ id: 'PRACA-SAQUE', kind: 'praca-ponto', saque: true, tx: 6, ty: 19 + OV, semOcupar: true, useDist: 26, drawIso: nada });
@@ -676,7 +677,7 @@
         th: vert ? Math.ceil(c.y1) - Math.floor(c.y0) : 1, solid: true, isoH: 26,
         isoRect: vert ? [c.x0 * T - 0.6, c.y0 * T, c.x0 * T + 0.6, c.y1 * T] : [c.x0 * T, c.y0 * T - 0.6, c.x1 * T, c.y0 * T + 0.6], drawIso: desenha });
     });
-    for (const [n, tx, ty, mx, my] of [[1, 11, 5, CX, 8], [2, 11, 18 + OV, CX, 17 + OV], [3, 11, 24 + OC, CX, 26 + OC], [4, 11, 33 + OC, CX, 31 + OC], [5, 12 + PX, 18 + PY, 16 + PX, 24 + PY], [6, 19 + PX, 3 + PY, 16 + PX, 9 + PY]]) {
+    for (const [n, tx, ty, mx, my] of [[1, 11, 5, CX, 9.4], [2, 11, 18 + OV, CX, 17 + OV], [3, 11, 24 + OC, CX, 26 + OC], [4, 11, 33 + OC, CX, 31 + OC], [5, 12 + PX, 18 + PY, 16 + PX, 24 + PY], [6, 19 + PX, 3 + PY, 16 + PX, 9 + PY]]) {
       add({ id: 'PRACA-REFLETOR-' + n, kind: 'praca-refletor', tx, ty, solid: true, semOcupar: true, isoH: 70, mira: [mx * T, my * T], drawIso: desenhaRefletor });
     }
     // pista
@@ -815,16 +816,17 @@
     {
       const x0 = LBASQ.x0 * T, x1 = LBASQ.x1 * T, y0 = LBASQ.y0 * T, y1 = LBASQ.y1 * T, cx = CX * T, cy = (y0 + y1) / 2;
       R(g, x0, y0, x1 - x0, y1 - y0, '#7a4430');
-      R(g, cx - 14, y0, 28, 34, '#8c5236'); R(g, cx - 14, y1 - 34, 28, 34, '#8c5236');
+      R(g, cx - 18, y0, 36, 38, '#8c5236'); R(g, cx - 18, y1 - 38, 36, 38, '#8c5236');
       for (let i = 0; i < 30; i++) R(g, x0 + Math.floor(hash(i * 7 + 3) * (x1 - x0)), y0 + Math.floor(hash(i * 11 + 5) * (y1 - y0)), 2, 1, 'rgba(255,255,255,0.05)');
       moldura(g, x0, y0, x1, y1, L); R(g, x0, cy, x1 - x0, 1, L);
-      pixArco(g, cx, cy, 14, 0, Math.PI * 2, L);
+      pixArco(g, cx, cy, 18, 0, Math.PI * 2, L);
       const dentroQ = (x, y) => x >= x0 && x < x1 && y >= y0 && y < y1;
       for (const s of [-1, 1]) {
-        const by = s < 0 ? y0 : y1 - 1, ky = s < 0 ? y0 + 33 : y1 - 34;
-        R(g, cx - 14, Math.min(by, ky), 1, 34, L); R(g, cx + 14, Math.min(by, ky), 1, 34, L); R(g, cx - 14, ky, 29, 1, L);
-        pixArco(g, cx, ky, 13, s < 0 ? 0 : Math.PI, s < 0 ? Math.PI : Math.PI * 2, L);
-        pixArco(g, cx, by + s * -6, 42, 0, Math.PI * 2, L, (x, y) => dentroQ(x, y) && (s < 0 ? y > by + 4 : y < by - 4));
+        const by = s < 0 ? y0 : y1 - 1, ky = s < 0 ? y0 + 37 : y1 - 38;
+        R(g, cx - 18, Math.min(by, ky), 1, 38, L); R(g, cx + 18, Math.min(by, ky), 1, 38, L); R(g, cx - 18, ky, 37, 1, L);
+        pixArco(g, cx, ky, 18, s < 0 ? 0 : Math.PI, s < 0 ? Math.PI : Math.PI * 2, L);
+        pixArco(g, cx, by + s * -6.4, 46, 0, Math.PI * 2, L, (x, y) => dentroQ(x, y) && (s < 0 ? y > by + 6.4 : y < by - 6.4));
+        R(g, cx - 46, Math.min(by, by - s * 6.4), 1, 7, L); R(g, cx + 46, Math.min(by, by - s * 6.4), 1, 7, L);
         pixArco(g, cx, by, 26, 0, Math.PI * 2, 'rgba(240,200,70,0.55)', (x, y) => dentroQ(x, y) && (s < 0 ? y > by : y < by));
       }
     }
@@ -852,7 +854,7 @@
     R(g, PISTA.x1 * T - 1, PISTA.y0 * T, 1, (PISTA.y1 - PISTA.y0) * T, '#a08a3a'); // a borda amarela da pista
   }
   function pocas(poca) {
-    poca(CX * T, 8 * T, 90, '215,228,255', 0.13);        // os refletores nas quadras
+    poca(CX * T, 9.4 * T, 110, '215,228,255', 0.13);        // os refletores nas quadras
     poca(CX * T, (17 + OV) * T, 80, '215,228,255', 0.12);
     poca(CX * T, (25 + OC) * T, 90, '215,228,255', 0.12); poca(CX * T, (31.5 + OC) * T, 90, '215,228,255', 0.12);
     poca((16.5 + PX) * T, (9 + PY) * T, 90, '215,228,255', 0.11);      // a parte de street
@@ -1513,6 +1515,7 @@
     },
   });
 
+  const TEX_MURO = {};
   // os desenhos que a fachada da rua (maps/rua-praca.js) também usa
   DL.Praca = {
     PRACA, W, H, ROWS, at, PORTAIS, SPAWN, LETREIRO, estado: P,
@@ -1520,6 +1523,14 @@
       kit: KIT_PROPRIO,
       // um muro de grafite (lado 'N' ou 'O') do tamanho do bloco b, sem as marcas dos jogadores
       muro: (b, lado) => fazMuro(b, lado, [], lado === 'N' ? muroNorte((b.x1 - b.x0) * T) : muroOeste((b.y1 - b.y0) * T)),
+      // a imagem plana do grafite dos muros da sala (a mesma da praça), para o Streetball 3D.
+      // N: x = 0 fica em MURO_N.x0 e anda para o leste. O: x = 0 fica no fim sul (MURO_O.y1) e anda para o norte.
+      muroTextura(lado) {
+        const k = lado === 'N' ? 'N' : 'O';
+        if (!TEX_MURO[k]) TEX_MURO[k] = k === 'N' ? muroNorte((MURO_N.x1 - MURO_N.x0) * T) : muroOeste((MURO_O.y1 - MURO_O.y0) * T);
+        return TEX_MURO[k];
+      },
+      MURO_N, MURO_O,
       cerca: fazCerca, canteiro: fazCanteiro, letreiro: fazLetreiro, desenha, desenhaLetreiro, desenhaLampiao, desenhaRefletor, desenhaMastro,
       // a prévia da fachada: o chão da sala inteiro (cores, linhas das quadras e a pista), feito uma vez
       chao() {

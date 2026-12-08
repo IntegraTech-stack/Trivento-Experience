@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { criar } = require('../assets/js/minigames/streetball-3d.js');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 
 function scene() {
   const draws = [];
@@ -48,4 +51,19 @@ test('billboards permanecem em pé e objetos próximos ocluem os distantes', () 
   assert(Math.abs(a.w / a.h - 22 / 31) < 1e-10);
   assert.equal(a.topo, a.sy - a.h);
   for (const d of draws) assert(d.args.every(Number.isFinite));
+});
+
+test('cenário usa as imagens originais dos muros da praça sem repetir ou espelhar o grafite', () => {
+  const norte = { width: 464, height: 46 }, oeste = { width: 640, height: 46 };
+  const DL = { T: 16, Praca: { arte: { muroTextura: (lado) => lado === 'N' ? norte : oeste } } };
+  const context = vm.createContext({ window: { DL } });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../assets/js/minigames/streetball-cenario3d.js'), 'utf8'), context);
+  const paredes = [];
+  const c = new Proxy({ parede: (...args) => paredes.push(args) }, { get: (o, k) => o[k] || (() => {}) });
+  DL.SB3DCenario.desenhar(c, 1);
+  const n = paredes.filter((p) => p[6].img === norte), o = paredes.filter((p) => p[6].img === oeste);
+  assert.equal(n.length, 1, 'imagem norte usada uma vez, sem recriar a arte');
+  assert.equal(o.length, 1, 'imagem oeste usada uma vez, sem repetir em cada segmento');
+  assert(n[0][0] < n[0][2] && n[0][1] === n[0][3], 'grafite norte vai de oeste para leste');
+  assert(o[0][1] > o[0][3] && o[0][0] === o[0][2], 'grafite oeste vai de sul para norte');
 });

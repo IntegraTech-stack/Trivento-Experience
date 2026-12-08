@@ -128,7 +128,7 @@ function setupEnv({ host = true, meuId = 'p1' } = {}) {
   const logicaCode = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'minigames', 'streetball-logica.js'), 'utf8');
   const runtimeCode = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'minigames', 'streetball.js'), 'utf8');
   vm.runInNewContext(logicaCode, sandbox);
-  for (const name of ['streetball-ia.js', 'streetball-3d.js', 'streetball-cenario3d.js', 'streetball-plateia.js']) {
+  for (const name of ['streetball-ia.js', 'streetball-3d.js', 'streetball-cenario3d.js', 'streetball-plateia.js', 'streetball-portao.js']) {
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../assets/js/minigames', name), 'utf8'), sandbox);
   }
   const cenas = [];
@@ -164,7 +164,9 @@ test('Streetball runtime: câmera mantém meia quadra e tabela visíveis após t
   const cena = env.cenas[0];
   assert(!cena.emTransicao());
   function conferir() {
-    for (const [x, y, z] of [[40, 64, 0], [168, 64, 0], [168, 160, 0], [40, 160, 0], [104, 69, 42]]) {
+    const q = env.SB.QUADRA;
+    for (const [x, y, z] of [[40, 64, 0], [40 + q.w, 64, 0], [40 + q.w, 64 + q.h, 0],
+      [40, 64 + q.h, 0], [40 + q.aro.x, 64 + q.aro.y - 3, 42]]) {
       const p = cena.projetar(x, y, z);
       assert(p && p.sx >= 0 && p.sx <= cena.canvas.width && p.sy >= 0 && p.sy <= cena.canvas.height,
         `ponto da praça ${x},${y} deve permanecer visível`);
@@ -227,7 +229,7 @@ test('Streetball runtime: perda de conexao libera locked e limpa estado', () => 
   const cb = env.getCallbacks();
 
   const motor = env.DL.StreetballLogica;
-  const p = motor.criarPartida({ times: { A: ['p1'], B: ['p2'] }, alvo: 11, seed: 1 });
+  const p = motor.criarPartida({ times: { A: ['p1'], B: ['p2'] }, alvo: 11, seed: 1, quadra: env.SB.QUADRA });
   cb.estado({ id: 'p1', seq: 1, estado: { tipo: 'partida', v: 1, seq: 1, snap: motor.instantaneo(p), eventos: [] } });
 
   assert.equal(env.SB.emQuadra(), true);
@@ -308,4 +310,27 @@ test('Streetball runtime: humano substitui spot de CPU e fila vazia não inicia 
   const vazia = solo.published.filter((p) => p.tipo === 'fila').at(-1).fila;
   assert(Object.values(vazia.spots).every((id) => id == null), 'bots são removidos quando todos os humanos saem');
   solo.SB.leave();
+});
+
+test('Streetball runtime: snapshot ativa portão para espectador e libera ao encerrar ou sair da praça', () => {
+  const env = setupEnv({ host: false, meuId: 'visitante' });
+  env.SB.enter(env.game);
+  const cb = env.getCallbacks();
+  const partida = env.DL.StreetballLogica.criarPartida({ times: { A: ['p1'], B: ['p2'] }, quadra: env.SB.QUADRA });
+  cb.estado({ estado: { tipo: 'partida', seq: 1, snap: env.DL.StreetballLogica.instantaneo(partida), eventos: [] } });
+  env.SB.update(env.game, 0.016);
+  assert.equal(env.SB.emQuadra(), false);
+  assert.equal(env.game.locked, false);
+  const area = env.SB.AREA_QUADRA;
+  assert(area, 'runtime publica os limites visuais do alambrado');
+  assert(env.player.x > area.x1, 'visitante que estava dentro vai para a calçada');
+  assert.equal(env.game.scene.actorHits(env.player, 104, 120), true);
+  cb.estado({ estado: { tipo: 'encerrar', motivo: 'fim' } });
+  env.SB.update(env.game, 0.016);
+  assert.equal(Object.hasOwn(env.game.scene, 'actorHits'), false, 'fim reabre entrada');
+  cb.estado({ estado: { tipo: 'partida', seq: 2, snap: env.DL.StreetballLogica.instantaneo(partida), eventos: [] } });
+  env.SB.update(env.game, 0.016);
+  assert.equal(typeof env.game.scene.actorHits, 'function');
+  env.SB.leave();
+  assert.equal(Object.hasOwn(env.game.scene, 'actorHits'), false, 'sair não deixa filtro na cena');
 });

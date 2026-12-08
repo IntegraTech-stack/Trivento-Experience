@@ -18,6 +18,10 @@
   const BOT_IDS = ['cpu1', 'cpu2', 'cpu3', 'cpu4', 'cpu5'];
   const BOT_SKINS = ['rafael', 'julia', 'theo', 'aurora', 'caio'];
   const BOT_ESPERA_S = 4;
+  // a quadra do motor = meia quadra norte da praça (linhas 128 x 172.8: meio em y 150.4; aro N em y 70.4)
+  const QUADRA_PRACA = { w: 128, h: 86.4, aro: { x: 64, y: 6.4 }, raio2: 46, garrafao: { w: 36, h: 38 } };
+  // o interior do alambrado: durante a partida, quem não joga não entra (DL.StreetballPortao)
+  const AREA_QUADRA = { x0: 2 * T, y0: 3 * T, x1: 11.15 * T, y1: 15.6 * T };
   const ehBot = (id) => typeof id === 'string' && /^cpu[1-5]$/.test(id);
 
   // 6 blocos luminosos "Got Next" na calçada ao lado da quadra (x=12.6, y=4.4..11.6)
@@ -779,25 +783,27 @@
   /* ------------------------------------------------------------------ */
   /* Render 2.5D / HD-2D (DL.SB3D): quadra em perspectiva ao ar livre    */
   /* ------------------------------------------------------------------ */
-  // a meia quadra do motor no mundo (origem COURT_OX/COURT_OY) dentro do alambrado da praça (BASQ)
-  const W_BASQ = { x0: 2 * T, y0: 3 * T, x1: 11 * T, y1: 13 * T };
+  // a quadra da praça (praca.js: BASQ = alambrado, LBASQ = linhas); a meia quadra N é a do jogo
+  const W_BASQ = { x0: 2 * T, y0: 3 * T, x1: 11 * T, y1: 15.6 * T };
+  const W_LIN = { x0: 2.5 * T, y0: 4 * T, x1: 10.5 * T, y1: 14.8 * T };
   const W_CX = 6.5 * T;
   const SPRITE_ESC = 0.66;     // sprite pixel art em unidades do mundo (aro a 30, jogador ~20)
   const BOLA_R = 2.2;
   const COR = {
-    teal: '#1e7b82', tealEsc: '#17636a', madeira: '#d07a3c', tabua: 'rgba(110,52,18,0.22)', brilho: 'rgba(255,214,160,0.07)',
-    rosa: '#e0586f', rosaEsc: '#b8435a', linha: '#f4f1ea',
+    fora: '#2c4363', piso: '#7a4430', garrafao: '#8c5236', linha: '#c6cdd8', amarelo: 'rgba(240,200,70,0.55)',
+    azul: { topo: '#5a7eaa', lado: '#2e4a6e', frente: '#3d5f8a' }, branco: { topo: '#ffffff', lado: '#c9ced6', frente: '#e9edf2' },
+    rede: 'rgba(230,234,240,0.45)',
   };
   // câmera de transmissão (como a referência): atrás do meio da quadra, alta e inclinada, olhando a cesta norte
   const CAM_BROADCAST = { dist: 172, pitch: 0.72, yaw: 0, fov: 0.95 };
   const CAM_ALVO = [W_CX, 108, 6];
 
+  // a quadra é a MESMA da praça (praca.js: LBASQ/BASQ): quem joga e quem assiste vê o mesmo desenho
   function geoQuadra() {
     const motor = L();
-    const q = (motor && motor.QUADRA) || { w: 128, h: 96, aro: { x: 64, y: 8 }, raio2: 46, garrafao: { w: 36, h: 38 } };
     const aro = (motor && motor.ARO) || { z: 30, r: 3.4, tabY: -3, tabW: 11, tabZ0: 26, tabZ1: 42 };
-    const x0 = COURT_OX, y0 = COURT_OY, x1 = COURT_OX + q.w, ym = COURT_OY + q.h;
-    return { q, aro, x0, y0, x1, ym, y1: W_BASQ.y1 - 6, ax: COURT_OX + q.aro.x, ay: COURT_OY + q.aro.y };
+    const q = QUADRA_PRACA;
+    return { q, aro, x0: W_LIN.x0, y0: W_LIN.y0, x1: W_LIN.x1, y1: W_LIN.y1, ym: (W_LIN.y0 + W_LIN.y1) / 2, ax: W_CX };
   }
 
   function camInicialPraca() {
@@ -814,57 +820,59 @@
   }
 
   function desenharQuadra3D(c) {
-    const G = geoQuadra(), { q, x0, y0, x1, ym, y1, ax, ay } = G;
-    const gw = q.garrafao.w / 2, gh = q.garrafao.h;
-    // faixa teal dentro do alambrado e o piso de madeira laranja (tábuas no sentido do comprimento)
-    c.chao([[W_BASQ.x0, W_BASQ.y0, 0], [W_BASQ.x1, W_BASQ.y0, 0], [W_BASQ.x1, W_BASQ.y1, 0], [W_BASQ.x0, W_BASQ.y1, 0]], COR.tealEsc);
-    c.chao([[x0 - 4, y0 - 6, 0.02], [x1 + 4, y0 - 6, 0.02], [x1 + 4, y1 + 4, 0.02], [x0 - 4, y1 + 4, 0.02]], COR.teal);
-    c.chao([[x0, y0, 0.05], [x1, y0, 0.05], [x1, y1, 0.05], [x0, y1, 0.05]], COR.madeira);
-    for (let x = x0 + 6; x < x1; x += 6) c.linha([x, y0, 0.08], [x, y1, 0.08], COR.tabua, 1, { chao: true });
-    // áreas coloridas: garrafão, meia-lua do lance livre e círculo central
-    c.chao([[ax - gw, y0, 0.1], [ax + gw, y0, 0.1], [ax + gw, y0 + gh, 0.1], [ax - gw, y0 + gh, 0.1]], COR.rosa);
-    c.chao(semicirculo(ax, y0 + gh, gw, 0, Math.PI, 0.1), COR.rosa);
-    c.chao(semicirculo(W_CX, ym, 18, 0, Math.PI * 2, 0.1), COR.rosa);
-    c.chao(semicirculo(W_CX, ym, 6, 0, Math.PI * 2, 0.12), COR.rosaEsc);
-    // linhas brancas grossas
-    const L1 = COR.linha, lw = 2;
+    const { x0, y0, x1, y1, ym, ax } = geoQuadra();
+    const gw = 18, gh = 38, L1 = COR.linha, lw = 1.5;
+    // chão azul-escuro do alambrado e piso terracota, como na praça
+    c.chao([[W_BASQ.x0, W_BASQ.y0, 0], [W_BASQ.x1, W_BASQ.y0, 0], [W_BASQ.x1, W_BASQ.y1, 0], [W_BASQ.x0, W_BASQ.y1, 0]], COR.fora);
+    c.chao([[x0, y0, 0.05], [x1, y0, 0.05], [x1, y1, 0.05], [x0, y1, 0.05]], COR.piso);
     const seg = (a, b) => c.linha([a[0], a[1], 0.2], [b[0], b[1], 0.2], L1, lw, { chao: true });
-    seg([x0, y0], [x1, y0]); seg([x0, y0], [x0, y1]); seg([x1, y0], [x1, y1]); seg([x0, ym], [x1, ym]);
-    seg([ax - gw, y0], [ax - gw, y0 + gh]); seg([ax + gw, y0], [ax + gw, y0 + gh]); seg([ax - gw, y0 + gh], [ax + gw, y0 + gh]);
-    c.arcoChao(ax, y0 + gh, gw, 0, Math.PI, L1, lw);
-    c.arcoChao(W_CX, ym, 18, 0, Math.PI * 2, L1, lw);
-    // marcas do garrafão
-    for (const k of [10, 17, 24]) { seg([ax - gw - 3, y0 + k], [ax - gw, y0 + k]); seg([ax + gw, y0 + k], [ax + gw + 3, y0 + k]); }
-    // linha de 2 pontos (raio2 do motor): retas no canto até a altura do aro e o arco
-    const r2 = q.raio2;
-    seg([ax - r2, y0], [ax - r2, ay]); seg([ax + r2, y0], [ax + r2, ay]);
-    c.arcoChao(ax, ay, r2, 0, Math.PI, L1, lw);
-    // o meio-círculo sem tiro embaixo da cesta
-    c.arcoChao(ax, ay, 8, 0, Math.PI, L1, 1);
-    // brilho dos refletores no piso
-    c.luz(W_CX, y0 + 40, 90, 'rgba(255,214,160,1)', 0.14);
+    seg([x0, y0], [x1, y0]); seg([x0, y1], [x1, y1]); seg([x0, y0], [x0, y1]); seg([x1, y0], [x1, y1]);
+    seg([x0, ym], [x1, ym]);
+    c.arcoChao(ax, ym, 18, 0, Math.PI * 2, L1, lw);
+    for (const s of [1, -1]) { // s = 1: fim norte (a cesta do jogo); -1: fim sul
+      const by = s > 0 ? y0 : y1, ky = by + s * gh, ay = by + s * 6.4;
+      c.chao([[ax - gw, by, 0.1], [ax + gw, by, 0.1], [ax + gw, ky, 0.1], [ax - gw, ky, 0.1]], COR.garrafao);
+      seg([ax - gw, by], [ax - gw, ky]); seg([ax + gw, by], [ax + gw, ky]); seg([ax - gw, ky], [ax + gw, ky]);
+      c.arcoChao(ax, ky, gw, s > 0 ? 0 : Math.PI, s > 0 ? Math.PI : Math.PI * 2, L1, lw);
+      // linha de 2 pontos (retas do canto + arco em volta do aro) e o arco amarelo da praça
+      seg([ax - 46, by], [ax - 46, ay]); seg([ax + 46, by], [ax + 46, ay]);
+      c.arcoChao(ax, ay, 46, s > 0 ? 0 : Math.PI, s > 0 ? Math.PI : Math.PI * 2, L1, lw);
+      c.arcoChao(ax, by, 26, s > 0 ? 0 : Math.PI, s > 0 ? Math.PI : Math.PI * 2, COR.amarelo, lw);
+    }
+    // a luz do refletor no meio da quadra
+    c.luz(ax, y0 + 50, 100, 'rgba(215,228,255,1)', 0.12);
   }
 
-  function desenharCesta3D(c) {
-    const G = geoQuadra(), { aro, ax, ay, y0 } = G;
-    const tabY = ay + aro.tabY, posteY = y0 - 5;
-    // poste acolchoado com base, braço até a tabela
-    c.caixa(ax - 3.5, posteY - 3, 0, ax + 3.5, posteY + 1.5, 6, { topo: '#2a9d6a', lado: '#1d7a52', frente: '#23875c' });
-    c.caixa(ax - 1.6, posteY - 1.6, 6, ax + 1.6, posteY + 1.6, aro.tabZ1 + 2, { topo: '#2a9d6a', lado: '#1d7a52', frente: '#23875c' });
-    c.caixa(ax - 1.1, posteY, aro.tabZ1 - 3, ax + 1.1, tabY - 0.2, aro.tabZ1 - 1, { topo: '#2a9d6a', lado: '#1d7a52', frente: '#23875c' });
-    // tabela branca com o quadrado vermelho
-    c.parede(ax - aro.tabW, tabY, ax + aro.tabW, tabY, aro.tabZ0, aro.tabZ1, { cor: 'rgba(241,245,249,0.9)', contorno: '#1f2937', lw: 1 });
-    c.parede(ax - 4.5, tabY + 0.05, ax + 4.5, tabY + 0.05, aro.z, aro.z + 7, { contorno: '#ef4444', lw: 1.5, bias: -0.1 });
-    // aro laranja e rede
+  // a cesta da praça: trave de futsal branca com rede atrás da linha, poste azul, tabela branca com o
+  // quadrado laranja e o aro laranja (a tabela fica onde o motor bate a bola: aro.y + tabY)
+  function desenharCesta3D(c, fim) {
+    const { aro, ax, y0, y1 } = geoQuadra();
+    const out = fim === 'N' ? -1 : 1, yb = fim === 'N' ? y0 : y1, Y = (u) => yb + out * u;
+    const ay = Y(-6.4), tabY = ay - out * aro.tabY; // N: aro.y + tabY (o motor); S: espelhado
+    const caixa = (u0, u1, v0, v1, z0, z1, cor) => c.caixa(ax + v0, Math.min(Y(u0), Y(u1)), z0, ax + v1, Math.max(Y(u0), Y(u1)), z1, cor);
+    const ur = 0.5 * T, uPoste = 0.75 * T;
+    // trave de futsal (branca) e a rede dela
+    for (let i = 0; i <= 8; i++) c.linha([ax - 16 + i * 4, Y(ur), 0], [ax - 16 + i * 4, Y(ur), 13], COR.rede, 1);
+    for (let z = 3; z <= 12; z += 3) c.linha([ax - 16, Y(ur), z], [ax + 16, Y(ur), z], COR.rede, 1);
+    for (const v of [-16, 16]) c.linha([ax + v, Y(ur), 13], [ax + v, Y(0), 14], COR.rede, 1);
+    caixa(-1, 1, -17, -15, 0, 14, COR.branco); caixa(-1, 1, 15, 17, 0, 14, COR.branco); caixa(-1, 1, -17, 17, 13, 15, COR.branco);
+    // poste e braço azuis
+    caixa(uPoste - 1.5, uPoste + 1.5, -1.5, 1.5, 0, 40, COR.azul);
+    c.caixa(ax - 1, Math.min(Y(uPoste), tabY), 36, ax + 1, Math.max(Y(uPoste), tabY), 38, COR.azul);
+    // tabela branca com o quadrado laranja
+    c.caixa(ax - 8, tabY - 0.6, 27, ax + 8, tabY + 0.6, 40, COR.branco);
+    const fy = tabY - out * 0.7;
+    c.poligono([[ax - 3, fy, 34], [ax + 3, fy, 34], [ax + 3, fy, 29], [ax - 3, fy, 29]], { cor: '#e35d2a', bias: -0.2 });
+    c.poligono([[ax - 2, fy - out * 0.05, 33], [ax + 2, fy - out * 0.05, 33], [ax + 2, fy - out * 0.05, 30], [ax - 2, fy - out * 0.05, 30]], { cor: '#f4f6f9', bias: -0.25 });
+    // aro e redinha
     const pts = [], net = [];
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      pts.push([ax + Math.cos(a) * aro.r, ay + Math.sin(a) * aro.r, aro.z]);
-      net.push([ax + Math.cos(a) * aro.r * 0.6, ay + Math.sin(a) * aro.r * 0.6, aro.z - 7]);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      pts.push([ax + Math.cos(a) * 3.2, ay + Math.sin(a) * 3.2, aro.z]);
+      net.push([ax + Math.cos(a) * 2, ay + Math.sin(a) * 2, aro.z - 6]);
     }
-    for (let i = 0; i < 16; i += 2) c.linha(pts[i], net[i], 'rgba(241,245,249,0.8)', 1);
-    c.poligono(net, { contorno: 'rgba(241,245,249,0.7)', lw: 1, bias: -0.1 });
-    c.poligono(pts, { contorno: '#f97316', lw: 2.5, bias: -0.3 });
+    for (let i = 0; i < 12; i += 2) c.linha(pts[i], net[i], 'rgba(240,240,240,0.7)', 1);
+    c.poligono(pts, { contorno: '#ff6a2a', lw: 2, bias: -0.3 });
   }
 
   function desenharAtor3D(c, j) {
@@ -986,7 +994,8 @@
       try { cen.desenhar(c, animClock, gameRef); } catch (err) { if (!cenarioErro) { cenarioErro = true; console.warn('[streetball] cenário 3D', err); } }
     }
     desenharQuadra3D(c);
-    desenharCesta3D(c);
+    desenharCesta3D(c, 'S');
+    desenharCesta3D(c, 'N');
     desenharPlateia3D(c);
     for (const j of jogs) desenharAtor3D(c, j);
     if (bola) desenharBola3D(c, bola);
@@ -1249,7 +1258,7 @@
             saiuLocalmente = false;
             fimTimer = -1;
             motivoFim = 'fim';
-            partida = motor.criarPartida({ times: ev.times, alvo: 11, seed: Math.floor(animClock * 1000) || 1 });
+            partida = motor.criarPartida({ times: ev.times, alvo: 11, seed: Math.floor(animClock * 1000) || 1, quadra: QUADRA_PRACA });
             entradasRemotas.clear();
             botMem.clear();
             botEspera = 0;
@@ -1305,9 +1314,19 @@
     }
 
     if (partida) sincronizarAtoresOriginais();
+    atualizarPortao();
     atualizarHUD();
     if (emQuadra) renderBroadcast();
     else camIniciada = false;
+  }
+
+  // durante a partida, quem está de fora não entra no alambrado (e quem estava dentro vai para a calçada)
+  function atualizarPortao() {
+    const P = DL.StreetballPortao;
+    if (!P || typeof P.atualizar !== 'function' || !gameRef) return;
+    const ativa = !!(partida && partida.fase !== 'fim');
+    const jogo = ativa && partida.jogadores && partida.jogadores[meuId()] && !saiuLocalmente;
+    try { P.atualizar(gameRef, ativa && !jogo, AREA_QUADRA); } catch (err) { /* o portão é só proteção */ }
   }
 
   function overlay(g, sc) {
@@ -1333,6 +1352,9 @@
     interpBola = null;
     limparInputs();
     restaurarAtoresOcultos();
+    if (DL.StreetballPortao && typeof DL.StreetballPortao.limpar === 'function' && gameRef) {
+      try { DL.StreetballPortao.limpar(gameRef); } catch (err) { /* nada */ }
+    }
     if (sessao && typeof sessao.fechar === 'function') sessao.fechar();
     sessao = null;
     if (root) root.hidden = true;
@@ -1341,6 +1363,8 @@
 
   DL.Streetball = {
     SPOT_POS,
+    QUADRA: QUADRA_PRACA,
+    AREA_QUADRA,
     enter,
     update,
     overlay,

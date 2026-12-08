@@ -57,6 +57,7 @@ function setup() {
         vm.runInContext(read('minigames/streetball-3d.js'), context);
         vm.runInContext(read('minigames/streetball-cenario3d.js'), context);
         vm.runInContext(read('minigames/streetball-plateia.js'), context);
+        vm.runInContext(read('minigames/streetball-portao.js'), context);
         vm.runInContext(read('minigames/streetball.js'), context);
         const player = new DL.Actor(DL.LOOKS.player, 400, 400, 'down');
         const game = { player, locked: false, keys: new Set(), toast: noop,
