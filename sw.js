@@ -1,10 +1,18 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-08-origem-bh-praca-3';
+const RELEASE = '2026-12-08-origem-bh-praca-streetball-4';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
+    "/assets/css/streetball.css",
+    "/assets/css/streetball.css?v=sb-1",
+    "/assets/js/minigames/streetball-logica.js",
+    "/assets/js/minigames/streetball-logica.js?v=sb-1",
+    "/assets/js/online/streetball-rede.js",
+    "/assets/js/online/streetball-rede.js?v=sb-1",
+    "/assets/js/minigames/streetball.js",
+    "/assets/js/minigames/streetball.js?v=sb-1",
     "/assets/js/ui/mobile-orientation.js",
     "/assets/js/ui/pwa-notifications.js",
     "/assets/css/pwa-notifications.css",
@@ -19,6 +27,7 @@ const PRECACHE = [
     "/assets/js/minigames/ads-rede.js",
     "/assets/js/online/pingCheck.js",
     "/assets/js/online/realtimeManager.js",
+    "/assets/js/online/realtimeManager.js?v=sb-1",
     "/assets/js/online/jogadores-remotos.js",
     "/assets/js/emotes/emotes-logica.js",
     "/assets/js/emotes/emotes-render.js",
@@ -158,7 +167,7 @@ const PRECACHE = [
     "/assets/js/maps/rua-praca.js",
     "/assets/js/maps/rua-praca.js?v=praca-6",
     "/assets/js/maps/praca.js",
-    "/assets/js/maps/praca.js?v=praca-2",
+    "/assets/js/maps/praca.js?v=praca-3",
     "/assets/js/maps/rua.js",
     "/assets/js/maps/rua.js?v=praca-4",
     "/assets/js/maps/tony.js",

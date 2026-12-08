@@ -1040,6 +1040,10 @@
 
   function atualizaBasquete(dt, t) {
     const B = P.basquete, h = B.h, m = B.m, aro = CESTAS.N.aro;
+    const sbAtivo = !!(DL.Streetball && DL.Streetball.emPartida && DL.Streetball.emPartida());
+    if (h) h.hidden = sbAtivo;
+    if (m) m.hidden = sbAtivo;
+    if (sbAtivo) { B.bola = null; return; }
     B.t -= dt;
     if (B.fase === 'drible') {
       if (!vaiPara(h, B.alvo[0], B.alvo[1], 24, dt)) B.alvo = [lerp(4.6, 8.4, Math.random()) * T, lerp(5.6, 9.6, Math.random()) * T];
@@ -1154,8 +1158,10 @@
     const t = P.t;
     K.isoT(g, sc);
     const B = P.basquete;
-    if (B.bola) { const [x, y, z] = noArco(B.bola); bola(g, x, y, z, LARANJA); }
-    else if (B.fase === 'drible' || B.fase === 'mira') { const h = B.h, z = B.fase === 'mira' ? 20 : 2 + 11 * Math.abs(Math.sin(t * 7)); bola(g, h.x + 4, h.y + 3, z, LARANJA); }
+    if (!(DL.Streetball && DL.Streetball.emPartida && DL.Streetball.emPartida())) {
+      if (B.bola) { const [x, y, z] = noArco(B.bola); bola(g, x, y, z, LARANJA); }
+      else if (B.fase === 'drible' || B.fase === 'mira') { const h = B.h, z = B.fase === 'mira' ? 20 : 2 + 11 * Math.abs(Math.sin(t * 7)); bola(g, h.x + 4, h.y + 3, z, LARANJA); }
+    }
     { const V = P.volei, de = V.j[V.de], u = V.u, alvo = V.alvo || [V.j[V.para].x, V.j[V.para].y];
       bola(g, lerp(de.x, alvo[0], u), lerp(de.y, alvo[1], u), 14 + V.alto * 4 * u * (1 - u) + 6 * Math.sin(Math.PI * u), AMARELA); }
     { const F = P.futebol;
@@ -1415,6 +1421,7 @@
       missao('Praça Jovem: quadras, pista de skate, muro de grafite e convivência.', 'Para voltar à rua, passe por baixo do letreiro (ou E nele)');
       const pl = game.player;
       if (pl) { pl.dir = 'left'; sc.cam.x = pl.x; sc.cam.y = pl.y; }
+      if (DL.Streetball) DL.Streetball.enter(game);
     },
 
     update(game, dt) {
@@ -1437,6 +1444,11 @@
         });
       }
       atualizaPraca(game, dt);
+      if (DL.Streetball) DL.Streetball.update(game, dt);
+    },
+
+    key(game, ev) {
+      return !!(DL.Streetball && DL.Streetball.key(ev));
     },
 
     overlay(g, sc) {
@@ -1458,19 +1470,23 @@
         for (let i = 0; i < 3; i++) R(g, X - 3 + i * 3, Y - 2, 1, 1, Math.floor(st.t * 3) % 3 >= i ? '#3b4250' : '#b8bec7');
       }
       porCima(g, sc); // as bolas, o varal de lâmpadas e as latas de spray
+      if (DL.Streetball) DL.Streetball.overlay(g, sc);
     },
 
     useLabel(game, e) {
+      if (e && e.cesta && DL.Streetball && DL.Streetball.emPartida()) return null;
       if (e && e.id === 'SAIDA-PRACA') return 'Voltar para a rua';
       const r = rotulo(game, e);
       return r === undefined ? null : r;
     },
     use(game, e) {
+      if (e && e.cesta && DL.Streetball && DL.Streetball.emPartida()) return;
       if (e && e.id === 'SAIDA-PRACA') { game.goTo('rua'); return; }
       usa(game, e);
     },
 
     leave(game) {
+      if (DL.Streetball) DL.Streetball.leave(game);
       saiPraca(game);
       missao(null);
     },

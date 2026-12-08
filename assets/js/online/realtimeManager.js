@@ -25,6 +25,21 @@
   const emotesRecebidos = new Map();
   const INTERVALO_EMOTE = 1000;
   let ultimoEmote = -Infinity, emoteEnviado = false;
+  const streetballRates = new Map();
+  function streetballPacket(value) {
+    if (!ready || !channel || !salaAtual || !salaAtual.endsWith(':praca') ||
+        !value || !members.has(value.id) || value.sala !== salaAtual ||
+        (value.tipo === 'estado' && value.id !== host)) return null;
+    const wire = Online.Streetball;
+    return wire && wire.validarPacote ? wire.validarPacote(value) : null;
+  }
+  function streetballRate(p, direction) {
+    const key = direction + ':' + p.id + ':' + p.tipo, now = Date.now();
+    let r = streetballRates.get(key);
+    if (!r || now - r.t >= 1000) { r = { t: now, n: 0 }; streetballRates.set(key, r); }
+    const limit = p.tipo === 'pedido' ? 2 : p.tipo === 'estado' ? 25 : 40;
+    return ++r.n <= limit;
+  }
   const skinValida = (id) => DL.Avatar && DL.Avatar.lista().some((s) => s.id === id) ? id : 'player';
   const idOK = (v) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(v);
   const timeOK = (v) => Number.isSafeInteger(v) && v >= 0;
@@ -82,6 +97,7 @@
     members = next;
     elect();
     for (const [id, p] of previous) if (!next.has(id)) {
+      for (const key of streetballRates.keys()) if (key.split(':')[1] === id) streetballRates.delete(key);
       digitacoesRecebidas.delete(id);
       limparEmote(id);
       emit('saiu', Object.assign({}, p));
@@ -113,6 +129,7 @@
     }
   }
   function sair() {
+    streetballRates.clear();
     publicarDigitando(false); // best-effort no canal antigo, antes de removê-lo
     localDigitando = digitandoEnviado = false; ultimoDigitando = -Infinity;
     digitacoesRecebidas.clear();
@@ -216,6 +233,12 @@
         // Sem sender autenticado no SDK: só o membro indicado pelo id é usado.
         emit('chat_mensagem', { ...p, userId: autor, sala: salaAtual });
       });
+      c.on('broadcast', { event: 'streetball' }, (pacote) => {
+        if (!active()) return;
+        const p = streetballPacket(pacote && pacote.payload);
+        if (!p || p.id === userId || !streetballRate(p, 'rx')) return;
+        emit('streetball', p);
+      });
       c.on('broadcast', { event: 'estado' }, ({ payload: p }) => {
         if (!active() || !p || p.id !== host || !timeOK(p.t) || !Array.isArray(p.jogadores) ||
             p.jogadores.length > 1000 || !p.jogadores.every((id) => idOK(id) && members.has(id))) return;
@@ -225,6 +248,7 @@
         if (!active()) return;
         if (status === 'CLOSED') { sair(); return; }
         ready = status === 'SUBSCRIBED';
+        emit('conexao', { pronta: ready });
         if (ready) {
           retrack();
           lastPos = null; lastSent = -Infinity;
@@ -243,6 +267,11 @@
   Online.Realtime = {
     entrar, sair, permitido,
     publicarDigitando,
+    publicarStreetball(value) {
+      const p = streetballPacket(value);
+      if (!p || p.id !== userId || !streetballRate(p, 'tx')) return false;
+      send('streetball', p); return true;
+    },
     publicarEmote(emote, t = Date.now()) {
       const p = emotePayload({ id: userId, emote, t }), agora = Date.now();
       if (!p || !ready || !channel) return false;
@@ -262,6 +291,7 @@
       return token === generation && channel === c && status === 'ok';
     },
     sala: () => salaAtual, // sem o prefixo de transporte "venti:"
+    conectado: () => ready,
     atualizarAvatar() { if (retrack) retrack(); },
     souAutoridade: () => !!userId && host === userId,
     autoridade: () => host,

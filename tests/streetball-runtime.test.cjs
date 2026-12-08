@@ -1,0 +1,217 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+function makeClassList() {
+  const set = new Set();
+  return {
+    add: (...c) => c.forEach((x) => set.add(x)),
+    remove: (...c) => c.forEach((x) => set.delete(x)),
+    toggle: (x, f) => (f === undefined ? (set.has(x) ? set.delete(x) : set.add(x)) : f ? set.add(x) : set.delete(x)),
+    contains: (x) => set.has(x),
+  };
+}
+
+function makeEl() {
+  const attrs = {};
+  const listeners = {};
+  const el = {
+    hidden: false,
+    className: '',
+    classList: makeClassList(),
+    style: {},
+    textContent: '',
+    children: [],
+    dataset: {},
+    width: 640,
+    height: 360,
+    setAttribute(k, v) { attrs[k] = v; },
+    getAttribute(k) { return attrs[k]; },
+    addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
+    dispatch(ev, obj) { for (const fn of listeners[ev] || []) fn(obj); },
+    appendChild(c) { el.children.push(c); return c; },
+    getContext() {
+      return {
+        imageSmoothingEnabled: false,
+        fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, font: '', textAlign: 'left',
+        fillRect() {}, strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {},
+        closePath() {}, arc() {}, ellipse() {}, fill() {}, stroke() {}, fillText() {}, drawImage() {},
+      };
+    },
+    _sel: {},
+    querySelector(sel) {
+      if (!el._sel[sel]) el._sel[sel] = makeEl();
+      return el._sel[sel];
+    },
+  };
+  Object.defineProperty(el, 'innerHTML', {
+    get() { return ''; },
+    set() {},
+  });
+  return el;
+}
+
+function setupEnv({ host = true, meuId = 'p1' } = {}) {
+  const winListeners = {};
+  const docListeners = {};
+  const body = makeEl();
+  const rootParent = makeEl();
+  const document = {
+    body,
+    hidden: false,
+    createElement: () => makeEl(),
+    addEventListener(ev, fn) { (docListeners[ev] = docListeners[ev] || []).push(fn); },
+    dispatch(ev, obj) { for (const fn of docListeners[ev] || []) fn(obj); },
+  };
+  body.appendChild = rootParent.appendChild;
+
+  const sentCmds = [];
+  const published = [];
+  let callbacks = null;
+
+  const DL = {
+    T: 16,
+    R: () => {},
+    makeSheet: () => ({
+      up: { idle: { width: 22, height: 31 }, walk: [{ width: 22, height: 31 }, { width: 22, height: 31 }, { width: 22, height: 31 }, { width: 22, height: 31 }] },
+      down: { idle: { width: 22, height: 31 }, walk: [{ width: 22, height: 31 }, { width: 22, height: 31 }, { width: 22, height: 31 }, { width: 22, height: 31 }] },
+      left: { idle: { width: 22, height: 31 }, walk: [{ width: 22, height: 31 }, { width: 22, height: 31 }, { width: 22, height: 31 }, { width: 22, height: 31 }] },
+      right: { idle: { width: 22, height: 31 }, walk: [{ width: 22, height: 31 }, { width: 22, height: 31 }, { width: 22, height: 31 }, { width: 22, height: 31 }] },
+    }),
+    Online: {
+      Streetball: {
+        criar(cb) {
+          callbacks = cb;
+          return {
+            enviar(cmd) {
+              sentCmds.push(cmd);
+              if (host && cb && cb.comando) cb.comando({ id: meuId, seq: 1, comando: cmd });
+              return true;
+            },
+            publicar(st) { published.push(st); return true; },
+            pedirEstado() { return true; },
+            souAutoridade() { return host; },
+            meuId() { return meuId; },
+            jogadores() { return []; },
+            sala() { return 'sala:praca'; },
+            fechar() {},
+          };
+        },
+      },
+    },
+  };
+
+  const sandbox = {
+    window: { DL },
+    DL,
+    document,
+    console,
+    Math,
+    Date,
+    Set,
+    Map,
+    WeakMap,
+    Object,
+    Array,
+    Number,
+    String,
+    Boolean,
+  };
+  sandbox.window.addEventListener = (ev, fn) => { (winListeners[ev] = winListeners[ev] || []).push(fn); };
+  sandbox.window.dispatch = (ev, obj) => { for (const fn of winListeners[ev] || []) fn(obj); };
+
+  const logicaCode = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'minigames', 'streetball-logica.js'), 'utf8');
+  const runtimeCode = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'minigames', 'streetball.js'), 'utf8');
+  vm.runInNewContext(logicaCode, sandbox);
+  vm.runInNewContext(runtimeCode, sandbox);
+
+  const player = { x: 100, y: 100, hidden: false, look: {} };
+  const remoteInCourt = { x: 12.6 * 16, y: 4.4 * 16, hidden: false };
+  const remoteOutside = { x: 25 * 16, y: 25 * 16, hidden: false };
+  DL.Online.Remotos = { lista: () => [['p2', remoteInCourt], ['spectator', remoteOutside]] };
+  const game = {
+    player,
+    locked: false,
+    scene: { remoteActors: [remoteInCourt, remoteOutside] },
+  };
+
+  return { sandbox, DL, SB: DL.Streetball, game, player, remoteInCourt, remoteOutside, sentCmds, published, getCallbacks: () => callbacks, document, win: sandbox.window };
+}
+
+test('Streetball runtime: entrar nos spots, iniciar 1v1, esconder atores da quadra e sair por abandono', () => {
+  const env = setupEnv({ host: true, meuId: 'p1' });
+  env.SB.enter(env.game);
+  const cb = env.getCallbacks();
+
+  cb.membros([{ id: 'p1', apelido: 'P1' }, { id: 'p2', apelido: 'P2' }]);
+  // p1 entra no spot A1 via proximidade
+  env.player.x = env.SB.SPOT_POS.A1.x;
+  env.player.y = env.SB.SPOT_POS.A1.y;
+  env.SB.update(env.game, 0.016);
+  assert.equal(env.sentCmds.some((c) => c.tipo === 'spot' && c.spot === 'A1' && c.acao === 'entrar'), true);
+
+  // p2 entra no spot B1 via comando remoto
+  cb.comando({ id: 'p2', seq: 1, comando: { tipo: 'spot', spot: 'B1', acao: 'entrar' } });
+  // Avanca 5.1s para iniciar 1v1
+  for (let i = 0; i < 60; i++) env.SB.update(env.game, 0.1);
+
+  assert.equal(env.SB.emPartida(), true);
+  assert.equal(env.SB.emQuadra(), true);
+  assert.equal(env.game.locked, true);
+  assert.equal(env.player.hidden, true);
+  assert.equal(env.remoteInCourt.hidden, true);
+  assert.equal(env.remoteOutside.hidden, false);
+
+  // p1 aperta Escape para sair -> envia {tipo:'sair'} e host finaliza por abandono
+  env.SB.key({ type: 'keydown', code: 'Escape', repeat: false, preventDefault() {} });
+  assert.equal(env.sentCmds.some((c) => c.tipo === 'sair'), true);
+  assert.equal(env.SB.emQuadra(), false);
+  assert.equal(env.game.locked, false);
+  assert.equal(env.player.hidden, false);
+
+  // Apos 3.2s de abandono, host publica encerrar e restaura tudo
+  for (let i = 0; i < 35; i++) env.SB.update(env.game, 0.1);
+  assert.equal(env.published.some((p) => p.tipo === 'encerrar' && p.motivo === 'abandono'), true);
+  assert.equal(env.SB.emPartida(), false);
+  assert.equal(env.remoteInCourt.hidden, false);
+});
+
+test('Streetball runtime: perda de conexao libera locked e limpa estado', () => {
+  const env = setupEnv({ host: false, meuId: 'p2' });
+  env.SB.enter(env.game);
+  const cb = env.getCallbacks();
+
+  const motor = env.DL.StreetballLogica;
+  const p = motor.criarPartida({ times: { A: ['p1'], B: ['p2'] }, alvo: 11, seed: 1 });
+  cb.estado({ id: 'p1', seq: 1, estado: { tipo: 'partida', v: 1, seq: 1, snap: motor.instantaneo(p), eventos: [] } });
+
+  assert.equal(env.SB.emQuadra(), true);
+  assert.equal(env.game.locked, true);
+
+  cb.conexao(false);
+  assert.equal(env.SB.emQuadra(), false);
+  assert.equal(env.SB.emPartida(), false);
+  assert.equal(env.game.locked, false);
+  assert.equal(env.player.hidden, false);
+});
+
+test('Streetball runtime: desconexao de membro durante partida causa abandono', () => {
+  const env = setupEnv({ host: true, meuId: 'p1' });
+  env.SB.enter(env.game);
+  const cb = env.getCallbacks();
+
+  cb.membros([{ id: 'p1', apelido: 'P1' }, { id: 'p2', apelido: 'P2' }]);
+  env.player.x = env.SB.SPOT_POS.A1.x;
+  env.player.y = env.SB.SPOT_POS.A1.y;
+  cb.comando({ id: 'p1', seq: 1, comando: { tipo: 'spot', spot: 'A1', acao: 'entrar' } });
+  cb.comando({ id: 'p2', seq: 1, comando: { tipo: 'spot', spot: 'B1', acao: 'entrar' } });
+  for (let i = 0; i < 60; i++) env.SB.update(env.game, 0.1);
+  assert.equal(env.SB.emPartida(), true);
+
+  // p2 desconecta da sala
+  cb.membros([{ id: 'p1', apelido: 'P1' }]);
+  assert.equal(env.SB.emPartida(), false);
+  assert.equal(env.published.some((p) => p.tipo === 'partida' && p.eventos && p.eventos.some((e) => e.tipo === 'fim' && e.motivo === 'abandono')), true);
+});
