@@ -17,7 +17,14 @@
   let stopApp = null; // desliga o que o app aberto deixou ligado (ex.: o chat ao vivo)
   const apps = {
     tarefas: ['Tarefas', 'Atividades dos cursos', tasks],
-    amigos: ['Amigos', 'Protótipo local', friends],
+    amigos: ['Amigos', 'Contatos e quem está online', friends],
+    room: ['Trivento Room', 'Videochamada no jogo', () => {
+      // A sala fica num bloco próprio (não é apagado ao trocar de app): a chamada e o vídeo continuam.
+      if (!DL.Room) { view.appendChild(notice('A videochamada não está disponível agora.', true)); return; }
+      view.hidden = true;
+      DL.Room.mostrar();
+      stopApp = () => DL.Room.esconder();
+    }],
     chat: ['Chat global', 'Todos os jogadores', chat],
     suporte: ['Suporte', 'Protótipo local', support],
     nav: ['NAV', 'Portal do aluno', nav],
@@ -163,59 +170,92 @@
     });
     view.appendChild(cards);
   }
+  // Amigos = agenda de contatos (só você precisa adicionar). Quem está online vem do DL.Fone.
   function friends() {
-    view.appendChild(notice('Protótipo local: contatos ficam apenas neste navegador. Convites online ainda não são enviados.'));
-    const state = readList(keys.friends, 'contatos', (item) => typeof item === 'string');
-    message(state.error);
-    const form = el('form', 'phone__form phone__friend-form');
-    const input = el('input', 'phone__input');
-    input.type = 'text'; input.maxLength = 36; input.required = true;
-    input.autocomplete = 'off'; input.placeholder = 'Nome do contato';
-    input.setAttribute('aria-label', 'Nome do contato');
-    const add = el('button', 'phone__small-button', 'Adicionar');
-    add.type = 'submit'; add.disabled = !!state.error || state.data.length >= 100;
-    form.append(input, add);
-    const list = el('ul', 'phone__contact-list');
-    list.id = 'phoneContacts';
-    form.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const name = input.value.trim();
-      if (!name) return;
-      const current = readList(keys.friends, 'contatos', (item) => typeof item === 'string');
-      if (current.error) { message(current.error); return; }
-      if (current.data.length >= 100) { message('Limite de 100 contatos locais atingido.'); return; }
-      if (current.data.some((item) => item.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-        message('Esse contato já está na lista.'); return;
-      }
-      const error = saveList(keys.friends, 'contatos', current.data.concat(name));
-      if (error) { message(error); return; }
-      input.value = '';
-      message('Contato salvo localmente. Nenhum convite foi enviado.');
-      drawFriends();
-    });
-    view.append(form, list);
-    drawFriends();
-  }
-  function drawFriends() {
-    const list = view.querySelector('#phoneContacts');
-    if (!list) return;
-    list.replaceChildren();
-    const state = readList(keys.friends, 'contatos', (item) => typeof item === 'string');
-    if (state.error) return;
-    if (!state.data.length) { list.appendChild(el('li', 'phone__empty-list', 'Nenhum contato salvo.')); return; }
-    state.data.forEach((name) => {
-      const row = el('li', 'phone__contact'), label = el('span', '', name);
-      const remove = el('button', 'phone__remove-button', '×');
-      remove.type = 'button'; remove.setAttribute('aria-label', 'Remover ' + name);
-      remove.addEventListener('click', () => {
-        const current = readList(keys.friends, 'contatos', (item) => typeof item === 'string');
-        if (current.error) { message(current.error); return; }
-        const error = saveList(keys.friends, 'contatos', current.data.filter((item) => item !== name));
-        if (error) { message(error); return; }
-        drawFriends();
+    const F = DL.Fone, IC = DL.RoomIcones;
+    if (!F || !IC) { view.appendChild(notice('Os contatos não estão disponíveis agora.', true)); return; }
+    if (!(DL.Perfil && DL.Perfil.atual())) {
+      view.appendChild(notice('Faça seu cadastro para ver quem está online, salvar contatos e fazer videochamadas.'));
+      const join = el('button', 'phone__small-button', 'Fazer cadastro');
+      join.type = 'button';
+      join.addEventListener('click', () => {
+        close.click();
+        window.setTimeout(() => { if (DL.Perfil) DL.Perfil.abrirCadastro('Faça seu cadastro para salvar contatos.'); }, 340);
       });
-      row.append(label, remove); list.appendChild(row);
-    });
+      view.appendChild(join);
+      return;
+    }
+    F.conectar();
+    const box = el('div', 'room-amigos');
+    view.appendChild(box);
+    const retrato = (skin) => {
+      const c = el('canvas', 'room-avatar'); c.width = 32; c.height = 30; c.setAttribute('aria-hidden', 'true');
+      if (DL.Avatar) DL.Avatar.desenharRetrato(c, skin);
+      return c;
+    };
+    const mini = (icone, rotulo, cls) => {
+      const b = el('button', 'room-botao room-mini ' + (cls || '')); b.type = 'button';
+      b.appendChild(IC.el(icone)); b.setAttribute('aria-label', rotulo); b.title = rotulo;
+      return b;
+    };
+    function draw() {
+      if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+      box.replaceChildren();
+      if (!F.conectado()) box.appendChild(el('p', 'room-msg', 'Conectando ao servidor do jogo…'));
+      // meus contatos
+      const s1 = el('section', 'room-sec');
+      s1.appendChild(el('h2', '', 'Meus contatos'));
+      const ul = el('ul', 'room-lista');
+      const lista = F.contatos.listar();
+      if (!lista.length) ul.appendChild(el('li', 'room-vazio', 'Nenhum contato ainda. Toque em + ao lado de quem está online.'));
+      lista.sort((a, b) => Number(!!F.pessoa(b.id)) - Number(!!F.pessoa(a.id)) || a.apelido.localeCompare(b.apelido))
+        .forEach((c) => {
+          const p = F.pessoa(c.id);
+          const li = el('li', 'room-contato' + (p ? '' : ' is-offline'));
+          const txt = el('div', 'room-contato__txt');
+          const estado = !p ? 'offline' : p.estado === 'chamada' ? 'em chamada' : 'online';
+          txt.append(el('strong', '', p ? p.apelido : c.apelido),
+            el('small', 'room-contato__estado is-' + (!p ? 'offline' : p.estado), estado));
+          li.append(retrato(p ? p.skin : c.skin), txt);
+          if (p) {
+            const call = mini('video', 'Videochamada com ' + p.apelido, 'room-mini--verde');
+            call.addEventListener('click', () => {
+              renderApp('room');
+              if (DL.Room) DL.Room.ligar(p);
+            });
+            li.appendChild(call);
+          }
+          const rm = mini('remover', 'Remover ' + c.apelido + ' dos contatos', 'room-mini--apagado');
+          rm.addEventListener('click', () => { F.contatos.remover(c.id); });
+          li.appendChild(rm);
+          ul.appendChild(li);
+        });
+      s1.appendChild(ul);
+      // online agora (quem ainda não é contato)
+      const s2 = el('section', 'room-sec');
+      s2.appendChild(el('h2', '', 'Online agora'));
+      const ul2 = el('ul', 'room-lista');
+      const outros = F.online().filter((p) => !F.contatos.tem(p.id));
+      if (!outros.length) ul2.appendChild(el('li', 'room-vazio', F.conectado() ? 'Ninguém novo online agora.' : '…'));
+      outros.slice(0, 40).forEach((p) => {
+        const li = el('li', 'room-contato');
+        const txt = el('div', 'room-contato__txt');
+        txt.append(el('strong', '', p.apelido), el('small', 'room-contato__estado is-' + p.estado, p.estado === 'chamada' ? 'em chamada' : 'online'));
+        const add = mini('mais', 'Adicionar ' + p.apelido + ' aos contatos', 'room-mini--verde');
+        add.addEventListener('click', () => {
+          if (!F.contatos.adicionar(p)) message('Não foi possível salvar o contato (limite de 100).');
+          else message(p.apelido + ' foi adicionado aos seus contatos.');
+        });
+        li.append(retrato(p.skin), txt, add);
+        ul2.appendChild(li);
+      });
+      s2.appendChild(ul2);
+      box.append(s1, s2,
+        el('p', 'room-dica', 'Os contatos ficam salvos neste aparelho, na sua conta. A outra pessoa não precisa aceitar.'));
+    }
+    draw();
+    const off1 = F.on('online', draw), off2 = F.on('conexao', draw);
+    stopApp = () => { off1(); off2(); };
   }
   function chat() {
     const log = el('div', 'phone__messages');
@@ -435,8 +475,20 @@
     const icon = el('span', 'phone__app-icon phone__app-icon--reminders', '🔔'); icon.setAttribute('aria-hidden', 'true');
     button.append(icon, el('span', '', 'Lembretes')); (home.querySelector('.phone__apps') || home).appendChild(button);
   }
+  if (!home.querySelector('[data-phone-app="room"]') && DL.RoomIcones) {
+    const button = el('button', 'phone__app'); button.type = 'button'; button.dataset.phoneApp = 'room';
+    button.setAttribute('role', 'listitem');
+    const icon = el('span', 'phone__app-icon phone__app-icon--room'); icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = DL.RoomIcones.svg('app');
+    button.append(icon, el('span', '', 'Trivento Room'));
+    const grade = home.querySelector(".phone__apps") || home;
+    grade.insertBefore(button, grade.children[2] || null); // logo depois de Amigos
+  }
   home.querySelectorAll('[data-phone-app]').forEach((button) => {
     button.addEventListener('click', () => renderApp(button.dataset.phoneApp));
   });
   back.addEventListener('click', renderHome);
+  DL.Celular = Object.assign(DL.Celular || {}, {
+    abrirApp(id) { if (apps[id]) renderApp(id); },
+  });
 })();

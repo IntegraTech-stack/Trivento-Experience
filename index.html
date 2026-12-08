@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <!-- segurança: só scripts deste site; rede para Supabase e túneis dos polos -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:54321 ws://127.0.0.1:54321 https://*.trycloudflare.com wss://*.trycloudflare.com https://*.ngrok-free.app wss://*.ngrok-free.app; frame-src 'self' https://aluno.triventoeducacao.com.br; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:54321 ws://127.0.0.1:54321 https://*.trycloudflare.com wss://*.trycloudflare.com https://*.ngrok-free.app wss://*.ngrok-free.app; frame-src 'self' https://aluno.triventoeducacao.com.br https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Venti Experience</title>
   <link rel="stylesheet" href="assets/css/game.css?v=baloes-2">
@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="assets/css/datalab-netlab.css">
   <link rel="stylesheet" href="assets/css/celular.css?v=nav-pan-control-2">
   <link rel="stylesheet" href="assets/css/celular-temas.css">
+  <link rel="stylesheet" href="assets/css/room.css">
   <link rel="stylesheet" href="assets/css/vet.css">
   <link rel="stylesheet" href="assets/css/arquitetura-obra.css">
   <link rel="stylesheet" href="assets/css/minigames.css">
@@ -448,7 +449,7 @@
   <script src="assets/vendor/supabase.js"></script>
   <script src="/api/supabase-config"></script>
   <script src="assets/js/api/supabase.js"></script>
-  <script src="assets/js/ui/celular.js"></script>
+  <script src="assets/js/ui/celular.js?v=room-1"></script>
   <!-- o progresso do jogador (unidades liberadas): cache no localStorage, sincronizado com o Supabase -->
   <script src="assets/js/progresso.js"></script>
   <script src="assets/js/save.js"></script>
@@ -518,8 +519,13 @@
   <script src="assets/js/minigames/volei.js"></script>
   <script src="assets/js/maps/quadra-futsal.js"></script>
   <script src="assets/js/ui/pwa-notifications.js"></script>
+  <script src="assets/js/ui/room-icones.js"></script>
+  <script src="assets/js/online/fone.js"></script>
+  <script src="assets/js/online/ponte.js"></script>
+  <script src="assets/js/ui/room-youtube.js"></script>
+  <script src="assets/js/ui/room.js"></script>
   <script src="assets/js/celular-temas.js"></script>
-  <script src="assets/js/ui/celular-apps.js?v=nav-pan-control-3"></script>
+  <script src="assets/js/ui/celular-apps.js?v=room-1"></script>
   <!-- a rua da Faculdade Serra Dourada e do DataLab (depois da viagem) -->
   <script src="assets/js/maps/rua.js?v=baloes-1"></script>
   <script src="assets/js/maps/datalab-saida.js?v=dominio-2"></script>

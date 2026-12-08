@@ -27,7 +27,8 @@
     document.body.classList.remove('phone-open');
   }
   function open() {
-    if (opened || !canOpen()) return;
+    if (opened) return true;
+    if (!canOpen()) return false;
     clearTimeout(closeTimer);
     setPeek(false);
     returnFocus = document.activeElement;
@@ -40,6 +41,7 @@
     overlay.getBoundingClientRect();
     window.requestAnimationFrame(() => { if (opened) overlay.classList.add('is-visible'); });
     close.focus();
+    return true;
   }
   function shut() {
     if (!opened) return;
@@ -86,6 +88,10 @@
     open();
   });
   close.addEventListener('click', shut);
+  // Outros módulos (ex.: Trivento Room tocando) abrem e fecham o celular por aqui.
+  window.DL.Celular = Object.assign(window.DL.Celular || {}, {
+    abrir: open, fechar: shut, aberto: () => opened, podeAbrir: canOpen,
+  });
 
   // Mobile: botão próprio na HUD (o widget cortado do canto fica oculto via celular.css).
   // Criado aqui para não depender de markup extra no index.html.
