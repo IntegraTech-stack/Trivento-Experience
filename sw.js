@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-08-origem-bh-praca-streetball-4';
+const RELEASE = '2026-12-08-origem-bh-praca-streetball-5';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -12,7 +12,7 @@ const PRECACHE = [
     "/assets/js/online/streetball-rede.js",
     "/assets/js/online/streetball-rede.js?v=sb-1",
     "/assets/js/minigames/streetball.js",
-    "/assets/js/minigames/streetball.js?v=sb-1",
+    "/assets/js/minigames/streetball.js?v=sb-2",
     "/assets/js/ui/mobile-orientation.js",
     "/assets/js/ui/pwa-notifications.js",
     "/assets/css/pwa-notifications.css",

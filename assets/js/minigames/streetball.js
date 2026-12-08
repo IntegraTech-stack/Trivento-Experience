@@ -147,7 +147,7 @@
   function restaurarAtoresOcultos() {
     for (const [a, hidden] of atoresOcultos) a.hidden = hidden;
     atoresOcultos.clear();
-    if (gameRef && gameRef.player) gameRef.player.hidden = false;
+    if (gameRef && gameRef.player) gameRef.player.alpha = 1;
     const sc = gameRef && gameRef.scene;
     if (sc && sc.drawables) sc.drawables = sc.drawables.filter((a) => !a.streetballActor);
     atoresPartida.clear();
@@ -160,7 +160,9 @@
 
     if (gameRef.player) {
       const meuParticipante = !!(ativa && partida.jogadores && partida.jogadores[id] && !saiuLocalmente);
-      gameRef.player.hidden = meuParticipante;
+      // (alpha, não hidden: o game.js trata jogador "hidden" como cutscene e sai da sala online, o que
+      // derrubava a conexão e encerrava a partida assim que ela começava)
+      gameRef.player.alpha = meuParticipante ? 0 : 1;
     }
 
     if (!ativa) {

@@ -160,7 +160,10 @@ test('Streetball runtime: entrar nos spots, iniciar 1v1, esconder atores da quad
   assert.equal(env.SB.emPartida(), true);
   assert.equal(env.SB.emQuadra(), true);
   assert.equal(env.game.locked, true);
-  assert.equal(env.player.hidden, true);
+  // o jogador local some pela transparência, nunca por hidden: hidden faz o game.js sair da sala online
+  // (atualizarOnline trata como cutscene) e a partida caía com "Conexão perdida" assim que começava
+  assert.notEqual(env.player.hidden, true);
+  assert.equal(env.player.alpha, 0);
   assert.equal(env.remoteInCourt.hidden, true);
   assert.equal(env.remoteOutside.hidden, false);
 
@@ -169,7 +172,8 @@ test('Streetball runtime: entrar nos spots, iniciar 1v1, esconder atores da quad
   assert.equal(env.sentCmds.some((c) => c.tipo === 'sair'), true);
   assert.equal(env.SB.emQuadra(), false);
   assert.equal(env.game.locked, false);
-  assert.equal(env.player.hidden, false);
+  assert.notEqual(env.player.hidden, true);
+  assert.equal(env.player.alpha, 1);
 
   // Apos 3.2s de abandono, host publica encerrar e restaura tudo
   for (let i = 0; i < 35; i++) env.SB.update(env.game, 0.1);
@@ -194,7 +198,8 @@ test('Streetball runtime: perda de conexao libera locked e limpa estado', () => 
   assert.equal(env.SB.emQuadra(), false);
   assert.equal(env.SB.emPartida(), false);
   assert.equal(env.game.locked, false);
-  assert.equal(env.player.hidden, false);
+  assert.notEqual(env.player.hidden, true);
+  assert.equal(env.player.alpha, 1);
 });
 
 test('Streetball runtime: desconexao de membro durante partida causa abandono', () => {
