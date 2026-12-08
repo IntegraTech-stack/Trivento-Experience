@@ -14,6 +14,7 @@
     rua: 'Rua',
     lago: 'Lago',
     datalab: 'DataLab',
+    praca: 'Praça Jovem',
   };
 
   let root = null;

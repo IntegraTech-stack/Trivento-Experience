@@ -5,7 +5,7 @@
   const DL = window.DL || (window.DL = {});
   const Online = DL.Online || (DL.Online = {});
   const listeners = new Map();
-  const MAPAS_ONLINE = new Set(['aeroporto', 'faculdade', 'rua', 'lago', 'datalab', 'quadra-futsal']);
+  const MAPAS_ONLINE = new Set(['aeroporto', 'faculdade', 'rua', 'lago', 'datalab', 'quadra-futsal', 'praca']);
   // Salas da faculdade (faculdade-sala1..9, aulas, citologia, coordenação): cada uma vira o próprio canal,
   // então só quem está na mesma sala se vê.
   const mapaOnline = (mapaId) => typeof mapaId === 'string' &&

@@ -8,7 +8,7 @@
   const url = new URLSearchParams(location.search), minigame = url.get('minigame');
   const pedido = url.get('mapa') || (minigame ? 'faculdade-sala7' : null);
   const MAPAS_SAVE = new Set(['aeroporto', 'faculdade', 'rua', 'lago', 'datalab']);
-  const MAPAS_POS_INTRO = new Set(['faculdade', 'rua', 'lago', 'datalab']);
+  const MAPAS_POS_INTRO = new Set(['faculdade', 'rua', 'lago', 'datalab', 'praca']);
   const comecar = () => {
     if (DL.game.map) return;
     const filme = url.get('menu') !== '0' && DL.MAPS.confins ? 'confins' : 'aeroporto';

@@ -632,13 +632,15 @@
     spawn: [25, 50],
     spawnDir: 'down',
     rooms: [],
+    portals: (PR.PORTAL || []).map((p) => ({ tx: p.tx, ty: p.ty, to: 'praca' })),
     camera: { tilesWide: 26, minTilesHigh: 11, noBase: true, pixelH: 360, minS: 1 },
 
     enter(game) {
       const sc = game.scene, w = game.world, Pr = prepara(), L = DL.Lago && DL.Lago.L;
       const deDentro = !DL.chegada && st.deDentro;  // voltou da faculdade pela porta de vidro
       const doLab = !DL.chegada && st.doLab;        // voltou da sala do DataLab (aparece em frente à praça)
-      Object.assign(st, { t: 0, fase: DL.chegada ? 'chegada' : 'jogo', gente: [], clientes: [], filas: { 1: [], 2: [] }, grupos: [], sentados: [], falaT: 1.5, falaIdx: 0, falaT2: 2.1, falaIdx2: 0, msg: 0, deDentro: false, doLab: false, luzPorta: 0 });
+      const daPraca = !DL.chegada && st.daPraca;    // voltou da Praça Jovem (aparece na calçada em frente ao pórtico)
+      Object.assign(st, { t: 0, fase: DL.chegada ? 'chegada' : 'jogo', gente: [], clientes: [], filas: { 1: [], 2: [] }, grupos: [], sentados: [], falaT: 1.5, falaIdx: 0, falaT2: 2.1, falaIdx2: 0, msg: 0, deDentro: false, doLab: false, daPraca: false, luzPorta: 0 });
       DL.chegada = false;
       st.nav = new DL.NpcNavigation(sc, { canWalk: (x, y) => at(x / T, y / T) === 'K' });
       pintaChao(sc.floor);
@@ -721,6 +723,7 @@
       const pl = game.player;
       document.body.classList.toggle('in-cutscene', st.fase === 'chegada'); // (a missão e as dicas somem durante a cena, como na viagem)
       if (st.fase === 'chegada') { game.locked = true; pl.hidden = true; pl.x = SAIDA.x; pl.y = SAIDA.y; sc.cam.x = pl.x; sc.cam.y = pl.y; }
+      else if (daPraca) { pl.x = NA_PRACA.x; pl.y = NA_PRACA.y; pl.dir = 'right'; sc.cam.x = pl.x; sc.cam.y = pl.y; }
       else if (doLab) { pl.x = NA_PRACA.x; pl.y = NA_PRACA.y; pl.dir = 'left'; sc.cam.x = pl.x; sc.cam.y = pl.y; }
       else if (deDentro) { pl.x = NA_PORTA.x; pl.y = NA_PORTA.y; pl.dir = 'down'; sc.cam.x = pl.x; sc.cam.y = pl.y; }
       else { pl.x = SAIDA.x - 8; pl.y = SAIDA.y + 20; sc.cam.x = pl.x; sc.cam.y = pl.y; }
@@ -953,5 +956,16 @@
     lab.useLabel = function (game, e) { return e.id === 'PORTA-RUA' ? 'Sair para a rua' : rotulo.call(this, game, e); };
     lab.use = function (game, e) { return e.id === 'PORTA-RUA' ? game.goTo('rua') : usar.call(this, game, e); };
     lab.leave = function (game) { if (sairDe) sairDe.call(this, game); st.doLab = true; };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Ligação com a Praça Jovem (maps/praca.js, carregado antes)          */
+  /* Ao sair da praça para a rua, volta na calçada em frente ao pórtico. */
+  /* ------------------------------------------------------------------ */
+  const prc = DL.MAPS.praca;
+  if (prc && !prc._rua) {
+    prc._rua = true;
+    const sairDe = prc.leave;
+    prc.leave = function (game) { if (sairDe) sairDe.call(this, game); st.daPraca = true; };
   }
 })();

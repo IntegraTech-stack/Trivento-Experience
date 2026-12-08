@@ -16,7 +16,7 @@
   };
   let atual = null, versao = 0, mensagens = [], ids = new Set(), ritmos = new Map(), offs = [], sistema = 0;
   const salaValida = (v) => typeof v === 'string' &&
-    /^[^:\u0000-\u001f\u007f]{1,128}:(aeroporto|faculdade|rua|lago|datalab)$/.test(v);
+    /^[^:\u0000-\u001f\u007f]{1,128}:(aeroporto|faculdade|rua|lago|datalab|praca)$/.test(v);
   function emit(evento, dado) {
     for (const fn of listeners.get(evento) || []) {
       try { fn({ ...dado }); } catch (e) { console.warn('[ChatSala] listener:', e); }

@@ -64,6 +64,28 @@ async function setup({ offline = false, semPerfil = false } = {}) {
 }
 const chats = async (f) => (await f.S.historico()).filter((m) => m.tipo === 'chat');
 
+test('Praça Jovem usa canal próprio e descarta mensagens da Rua ao entrar e voltar', async () => {
+  const f = await setup();
+  const rua = await f.connect('rua');
+  f.receive(f.packet('outro:nonce-10000001', 'Na rua'));
+  assert.equal((await chats(f)).length, 1);
+  const praca = await f.connect('praca');
+  assert.equal(f.S.sala(), 'global:praca');
+  assert.notEqual(praca.name, rua.name);
+  assert.equal(rua.removed, true);
+  assert.equal((await chats(f)).length, 0);
+  f.receive(f.packet('outro:nonce-10000002', 'Mensagem antiga'), rua);
+  assert.equal((await chats(f)).length, 0);
+  f.receive(f.packet('outro:nonce-10000003', 'Na praça'));
+  assert.equal((await chats(f))[0].texto, 'Na praça');
+  assert.equal((await f.S.enviar('Olá da praça')).ok, true);
+  await f.connect('rua');
+  assert.equal(f.S.sala(), 'global:rua');
+  assert.equal(praca.removed, true);
+  f.receive(f.packet('outro:nonce-10000004', 'Praça antiga'), praca);
+  assert.equal((await chats(f)).length, 0);
+});
+
 test('contrato: um canal Broadcast, payload mínimo, eco local único e histórico só em memória', async () => {
   const f = await setup(), recebidas = []; f.S.on('mensagem', (m) => recebidas.push(m));
   assert.equal(f.channels.length, 1); assert.equal(f.c.config.config.broadcast.self, false);
