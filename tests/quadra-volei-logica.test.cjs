@@ -244,3 +244,27 @@ test('instantâneo: ida e volta, validação e entrada saneada', () => {
   assert.deepEqual(L.validarEntrada({ mx: 5, my: 'x', acao: 1, passe: true, extra: 1 }), { mx: 1, my: 0, correr: false, acao: false, passe: true, bloqueio: false });
   assert.equal(L.validarEntrada(null), null);
 });
+
+test('assistência: humano parado corre até a queda e devolve a bola; bots e partidas sem assist ficam iguais', () => {
+  const IA = require('../assets/js/minigames/quadra-volei-ia.js');
+  function joga(assist) {
+    const e = L.criarPartida({ times: { A: ['h1', 'h2'], B: ['cpu2', 'cpu4'] }, alvo: 15, seed: 5, assist });
+    const mem = {}, toques = { h: 0, cpu: 0 };
+    for (let i = 0; i < 60 * 90 && e.fase !== 'fim'; i++) {
+      const en = {};
+      for (const id of e.ordem) {
+        if (/^cpu/.test(id)) { mem[id] = mem[id] || {}; en[id] = IA.entrada(e, id, mem[id], 1 / 60); continue; }
+        const j = e.jogadores[id], sac = e.fase === 'saque' && e.sacador === id;
+        en[id] = { mx: 0, my: 0, acao: sac && (j.medidor === null || j.medidor < 0.8) };
+      }
+      for (const v of L.passo(e, en, 1 / 60)) if (v.tipo === 'toque') toques[/^cpu/.test(v.id) ? 'cpu' : 'h']++;
+    }
+    return { e, toques };
+  }
+  const com = joga(true), sem = joga(false);
+  assert.equal(com.e.assist, true);
+  assert.equal(L.criarPartida({ times: { A: ['a'], B: ['b'] } }).assist, false);
+  assert.ok(com.toques.h >= 20, 'humanos assistidos tocam: ' + com.toques.h);
+  assert.equal(sem.toques.h, 0);
+  assert.ok(com.e.placar.A > 0);
+});

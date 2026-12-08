@@ -283,6 +283,7 @@
           <span><kbd>F</kbd>Manchete / Levantamento / Largada</span>
           <span><kbd>Shift+F</kbd>Peixinho</span>
           <span><kbd>Ctrl</kbd>Bloqueio</span>
+          <span><kbd>AUTO</kbd>Sem tecla: corre e toca sozinho</span>
         </div>
       </div>
       <div class="qv-result" data-qv-result hidden>
@@ -1331,7 +1332,7 @@
             saiuLocalmente = false;
             fimTimer = -1;
             motivoFim = 'fim';
-            partida = motor.criarPartida({ times: ev.times, alvo: 15, seed: Math.floor(animClock * 1000) || 1, quadra: QUADRA_PADRAO });
+            partida = motor.criarPartida({ times: ev.times, alvo: 15, seed: Math.floor(animClock * 1000) || 1, quadra: QUADRA_PADRAO, assist: true });
             entradasRemotas.clear();
             botMem.clear();
             botEspera = 0;

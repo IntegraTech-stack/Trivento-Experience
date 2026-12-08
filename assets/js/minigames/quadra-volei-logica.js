@@ -38,6 +38,10 @@
     pertoRede: 20, pertoBloqueio: 14, peixeV: 110, peixeT: 0.45, travaPeixe: 0.5,
     prepara: 1.5, ponto: 1.6, zMaxBola: 200, zMaxJog: 40,
   };
+  // assistência (só humanos, quando a partida é criada com assist: true): corre sozinho até a queda,
+  // toca sozinho na bola baixa ao alcance, corta sozinho no ar, alcance maior e saque sem erro grosseiro
+  const ASSIST = { alcance: 1.4, alturaChao: 8, alcanceAr: 1.35, zAr: 8, buffer: 0.45, chegou: 2.5, corrida: 18 };
+  const ehBot = (id) => /^cpu[1-5]$/.test(id);
   const ID = /^[a-zA-Z0-9_-]{1,128}$/;
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -84,7 +88,7 @@
     const times = op.times || {}, e = {
       v: VERSAO, fase: 'preparando', faseT: C.prepara, t: 0, alvo: op.alvo === 21 ? 21 : 15,
       placar: { A: 0, B: 0 }, saque: 'A', sacador: null, vencedor: null, iniciou: false,
-      rng: (op.seed >>> 0) || 1, quadra: quadraDe(op.quadra),
+      rng: (op.seed >>> 0) || 1, quadra: quadraDe(op.quadra), assist: op.assist === true,
       toques: { time: null, n: 0, ultimo: null }, ultimoGolpe: null,
       bola: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, modo: 'mao' }, queda: null,
       jogadores: {}, ordem: [], times: { A: [], B: [] }, rodizio: { A: 0, B: -1 }, prev: {},
@@ -97,6 +101,31 @@
     return e;
   }
   const solo = (e, time) => e.times[time].length <= 1;
+  const assistido = (e, j) => !!(e.assist && j && !ehBot(j.id));
+  // de quem é a bola: o jogador do time mais perto do ponto de queda (humano ou bot)
+  function responsavel(e, time) {
+    const q = e.queda;
+    if (!q) return null;
+    // quem acabou de tocar não pode tocar de novo (exceto sozinho no time): a bola é do companheiro
+    const fora = e.toques.time === time && !solo(e, time) ? e.toques.ultimo : null;
+    let melhor = null, dm = 1e9;
+    for (const id of e.times[time]) {
+      if (id === fora) continue;
+      const o = e.jogadores[id], d = dist(o.x, o.y, q.x, q.y);
+      if (d < dm) { dm = d; melhor = o; }
+    }
+    return melhor;
+  }
+  // assistência de movimento: sem tecla, o responsável vai até onde a bola vai cair (no meu lado e dentro)
+  function entradaAssistida(e, j, inp) {
+    if (!assistido(e, j) || e.fase !== 'jogando' || Math.hypot(inp.mx, inp.my) > 0.05) return inp;
+    const q = e.queda, b = e.bola;
+    if (!q || b.modo !== 'voo' || ladoDe(e, q.y) !== j.time || !dentro(e, q.x, q.y) || responsavel(e, j.time) !== j) return inp;
+    const dx = q.x - j.x, dy = q.y - j.y, d = Math.hypot(dx, dy);
+    if (d < ASSIST.chegou) return inp;
+    const k = Math.min(1, d / 8);
+    return Object.assign({}, inp, { mx: (dx / d) * k, my: (dy / d) * k, correr: inp.correr || d > ASSIST.corrida });
+  }
   // saque do time `time`: o sacador da vez atrás da linha de fundo, os outros espalhados
   function posicionar(e, time) {
     const q = e.quadra, ids = e.times[time];
@@ -152,7 +181,7 @@
       return ev;
     }
     if (e.fase === 'saque') e.faseT -= dt;
-    for (const id of e.ordem) jogador(e, e.jogadores[id], ins[id], e.prev[id] || entradaVazia(), dt, ev);
+    for (const id of e.ordem) jogador(e, e.jogadores[id], entradaAssistida(e, e.jogadores[id], ins[id]), e.prev[id] || entradaVazia(), dt, ev);
     separa(e);
     if (e.fase === 'saque') {
       const s = e.jogadores[e.sacador];
@@ -227,7 +256,7 @@
       j.vz = C.puloAtaque; j.z = 0.01; j.anim = 'spike_jump'; j.animT = 1; j.medidor = 0; j.quer = null; j.estamina = Math.max(0, j.estamina - C.estPulo);
       return;
     }
-    if (aperta('acao') || aperta('passe')) { j.quer = 'passe'; j.pronto = C.buffer; j.anim = 'bump_receive'; j.animT = C.buffer; }
+    if (aperta('acao') || aperta('passe')) { const bf = assistido(e, j) ? ASSIST.buffer : C.buffer; j.quer = 'passe'; j.pronto = bf; j.anim = 'bump_receive'; j.animT = bf; }
   }
   function move(e, j, dx, dy) {
     const L = limites(e, j.time);
@@ -272,7 +301,7 @@
     let tx = q.w * (0.15 + rnd(e) * 0.7);
     const ty = adv === 'B' ? q.rede + (q.h - q.rede) * fundo : q.rede - q.rede * fundo;
     let folga = viagem ? 3 : 6;
-    if (erro > 0.45 && rnd(e) < erro) {           // saque muito fora do tempo: na rede ou fora
+    if (erro > 0.45 && !assistido(e, j) && rnd(e) < erro) {           // saque muito fora do tempo: na rede ou fora
       if (rnd(e) < 0.5) folga = -8; else { tx = rnd(e) < 0.5 ? -10 : q.w + 10; }
     }
     b.z = viagem ? 30 : 16;
@@ -346,14 +375,24 @@
     }
     let melhor = null, dm = 1e9;
     for (const id of e.ordem) {
-      const j = e.jogadores[id];
-      if (j.cd > 0 || !j.quer || j.pronto <= 0) continue;
+      const j = e.jogadores[id], as = assistido(e, j);
+      if (j.cd > 0) continue;
       if (ladoDe(e, b.y) !== j.time && Math.abs(b.y - e.quadra.rede) > 2) continue;
       const d = dist(j.x, j.y, b.x, b.y);
+      const alc = C.alcance * (as ? ASSIST.alcance : 1), zChao = C.alturaChao + (as ? ASSIST.alturaChao : 0);
+      const alcAr = C.alcanceAr * (as ? ASSIST.alcanceAr : 1), zAr = as ? ASSIST.zAr : 0;
+      const noAr = b.z >= j.z + 10 - zAr && b.z <= j.z + 44 + zAr;
+      if (as && (!j.quer || j.pronto <= 0) && b.vz <= 0) {
+        // toque automático: no ar de ataque corta sozinho; no chão, manchete/levantamento na bola baixa ao alcance
+        if (j.anim === 'spike_jump' && j.z > 0 && d <= alcAr && noAr) { j.quer = 'cortada'; j.pronto = 0.12; j.mx = j.mx || 0; }
+        else if (j.z <= 0 && j.peixe <= 0 && j.travado <= 0 && d <= alc && b.z <= zChao &&
+          !(e.toques.time === j.time && e.toques.ultimo === j.id && !solo(e, j.time))) { j.quer = 'passe'; j.pronto = 0.05; }
+      }
+      if (!j.quer || j.pronto <= 0) continue;
       let ok;
-      if (j.quer === 'cortada' || j.quer === 'largada') ok = d <= C.alcanceAr && b.z >= j.z + 10 && b.z <= j.z + 44;
+      if (j.quer === 'cortada' || j.quer === 'largada') ok = d <= alcAr && noAr;
       else if (j.quer === 'peixinho') ok = d <= C.alcancePeixe && b.z <= 14;
-      else ok = d <= C.alcance && b.z <= C.alturaChao;
+      else ok = d <= alc && b.z <= zChao;
       if (ok && d < dm) { dm = d; melhor = j; }
     }
     if (melhor) toca(e, melhor, ev);
@@ -477,7 +516,7 @@
   }
 
   const API = Object.freeze({
-    VERSAO, SPOTS: SB.SPOTS, ANIMS, FASES, MODOS_BOLA, GOLPES, MOTIVOS, VERDE, QUADRA, C,
+    ASSIST, VERSAO, SPOTS: SB.SPOTS, ANIMS, FASES, MODOS_BOLA, GOLPES, MOTIVOS, VERDE, QUADRA, C,
     novaFila: SB.novaFila, ocuparSpot: SB.ocuparSpot, liberarSpot: SB.liberarSpot, passoFila: SB.passoFila, validarFila: SB.validarFila,
     criarPartida, passo, instantaneo, aplicarInstantaneo, validarEntrada, validarInstantaneo, ladoDe, dentro,
   });
