@@ -22,14 +22,18 @@
   const DRIBLES = ['cross', 'pernas', 'costas', 'giro'];
   const DIRS = ['up', 'down', 'left', 'right'];
   const VERDE = [0.78, 0.9];                 // a janela do "green release" no shot meter
-  const QUADRA = { w: 96, h: 64, aro: { x: 48, y: 6 }, raio2: 38, garrafao: { w: 28, h: 30 } };
+  // meia quadra (y = 0 é a linha de fundo com a cesta; y = h é o meio da quadra)
+  const QUADRA = { w: 128, h: 96, aro: { x: 64, y: 8 }, raio2: 46, garrafao: { w: 36, h: 38 } };
+  // o aro e a tabela em 3D (relativos a quadra.aro): a bola bate no ferro e na tabela de verdade
+  const ARO = { z: 30, r: 3.4, bolaR: 1.7, tabY: -3, tabW: 11, tabZ0: 26, tabZ1: 42 };
   const C = {
-    raio: 4,                 // metade do corpo (para a borda e para não ficar um dentro do outro)
-    andar: 42, correr: 64, marcar: 34, marcarLado: 50,
-    estCorrer: 0.28, estDrible: 0.12, estBandeja: 0.25, regen: 0.18,
+    raio: 4.5,               // metade do corpo (para a borda e para não ficar um dentro do outro)
+    andar: 56, correr: 84, marcar: 46, marcarLado: 66,
+    acel: 430, freio: 560,   // inércia: ninguém para nem arranca no seco
+    estCorrer: 0.26, estDrible: 0.12, estBandeja: 0.25, regen: 0.18,
     medidor: 1.25, medidorMax: 1.15,
-    passeV: 190, alcanceRoubo: 13, alcanceToco: 13, cdRoubo: 1.2, contestar: 16,
-    gravBola: 220, gravPulo: 300,
+    passeV: 230, alcanceRoubo: 14, alcanceToco: 15, cdRoubo: 1.2, contestar: 18,
+    gravBola: 220, gravPulo: 300, quique: 0.62, ferro: 0.5, tabela: 0.6,
     prepara: 1.5, cesta: 1.3,
   };
   const ID = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -104,7 +108,7 @@
       garrafao: Object.assign({}, QUADRA.garrafao, q.garrafao) };
   }
   function novoJogador(id, time) {
-    return { id, time, x: 0, y: 0, z: 0, vz: 0, dir: 'up', estamina: 1, anim: 'idle', animT: 0, medidor: null,
+    return { id, time, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, dir: 'up', estamina: 1, anim: 'idle', animT: 0, medidor: null,
       cdRoubo: 0, travado: 0, ultimoRoubo: -9, cansado: false };
   }
   function criarPartida(op) {
@@ -125,10 +129,10 @@
   const doTimeP = (e, t) => e.ordem.filter((id) => e.jogadores[id].time === t).map((id) => e.jogadores[id]);
   // o ataque no topo (fora da linha de 2), a defesa entre eles e a cesta; a bola com o primeiro do ataque
   function posicionar(e, ataque) {
-    const q = e.quadra, LADO = [0, -26, 26];
+    const q = e.quadra, LADO = [0, -0.27 * q.w, 0.27 * q.w];
     e.posse = ataque; e.limpar = false;
-    doTimeP(e, ataque).forEach((j, i) => Object.assign(j, { x: q.w / 2 + LADO[i], y: q.h - 6 - (i ? 6 : 0), z: 0, vz: 0, dir: 'up', anim: 'idle_ball', animT: 0, medidor: null, travado: 0 }));
-    doTimeP(e, outro(ataque)).forEach((j, i) => Object.assign(j, { x: q.w / 2 + LADO[i] * 0.85, y: q.h - 24 - (i ? 4 : 0), z: 0, vz: 0, dir: 'down', anim: 'defense_stance', animT: 0, medidor: null, travado: 0 }));
+    doTimeP(e, ataque).forEach((j, i) => Object.assign(j, { x: q.w / 2 + LADO[i], y: q.h - 8 - (i ? 10 : 0), z: 0, vx: 0, vy: 0, vz: 0, dir: 'up', anim: 'idle_ball', animT: 0, medidor: null, travado: 0 }));
+    doTimeP(e, outro(ataque)).forEach((j, i) => Object.assign(j, { x: q.w / 2 + LADO[i] * 0.85, y: q.h - 34 - (i ? 4 : 0), z: 0, vx: 0, vy: 0, vz: 0, dir: 'down', anim: 'defense_stance', animT: 0, medidor: null, travado: 0 }));
     const dono = doTimeP(e, ataque)[0];
     Object.assign(e.bola, { dono: dono ? dono.id : null, modo: 'dominada', vx: 0, vy: 0, vz: 0, z: 0 });
     if (dono) { e.bola.x = dono.x; e.bola.y = dono.y; }
@@ -170,7 +174,7 @@
       e.faseT -= dt;
       for (const id of e.ordem) { const j = e.jogadores[id]; pula(j, dt); j.animT -= dt; if (j.animT <= 0 && j.z <= 0) j.anim = j.id === e.bola.dono ? 'idle_ball' : j.time === e.posse ? 'idle' : 'defense_stance'; }
       if (e.bola.modo === 'dominada') segueDono(e);
-      else soltaFisica(e, dt);
+      else soltaFisica(e, dt, ev);
       if (e.faseT <= 0) {
         if (e.fase === 'cesta') posicionar(e, e.posse);
         e.fase = 'jogando';
@@ -203,7 +207,7 @@
     const aperta = (k) => inp[k] && !pr[k], solta = (k) => !inp[k] && pr[k];
     j.animT -= dt; j.cdRoubo -= dt;
     pula(j, dt);
-    if (j.travado > 0) { j.travado -= dt; j.anim = 'desequilibrado'; j.medidor = null; return; }
+    if (j.travado > 0) { j.travado -= dt; j.anim = 'desequilibrado'; j.medidor = null; freia(e, j, dt, 0, 0); return; }
     const comBola = b.dono === j.id && b.modo === 'dominada';
     const ocupado = j.animT > 0 && ['shoot_jump', 'dunk_leap', 'pass', 'block_jump'].includes(j.anim);
     // andar
@@ -218,9 +222,9 @@
     let vx = 0, vy = 0;
     if (anda) {
       if (marcando) { vx = mx * C.marcarLado; vy = my * C.marcar; }
-      else { const v = correndo ? C.correr : C.andar; vx = mx * v; vy = my * v; }
-      j.x = clamp(j.x + vx * dt, C.raio, q.w - C.raio); j.y = clamp(j.y + vy * dt, C.raio, q.h - C.raio);
+      else { const v = (correndo ? C.correr : C.andar) * (comBola ? 0.94 : 1) * (j.cansado ? 0.85 : 1); vx = mx * v; vy = my * v; }
     }
+    freia(e, j, dt, vx, vy);
     if (correndo) j.estamina = Math.max(0, j.estamina - C.estCorrer * dt);
     else if (!(j.animT > 0 && j.anim.indexOf('dribble') === 0)) j.estamina = Math.min(1, j.estamina + C.regen * dt);
     if (marcando) j.dir = dirDe(b.x - j.x, b.y - j.y, j.dir);
@@ -248,16 +252,27 @@
     if (j.animT <= 0 && j.travado <= 0 && j.z <= 0) j.anim = marcando ? 'defense_stance' : anda ? 'run' : 'idle';
   }
 
+  // inércia: a velocidade vai até o alvo com aceleração limitada (o tranco do drible passa do limite e cai)
+  function freia(e, j, dt, tx, ty) {
+    const q = e.quadra, dx = tx - (j.vx || 0), dy = ty - (j.vy || 0), d = Math.hypot(dx, dy);
+    const a = (Math.hypot(tx, ty) > 1 ? C.acel : C.freio) * dt;
+    if (d <= a) { j.vx = tx; j.vy = ty; } else { j.vx += (dx / d) * a; j.vy += (dy / d) * a; }
+    if (j.z > 0) { j.vx *= 0.98; j.vy *= 0.98; }
+    j.x += j.vx * dt; j.y += j.vy * dt;
+    if (j.x < C.raio || j.x > q.w - C.raio) { j.x = clamp(j.x, C.raio, q.w - C.raio); j.vx = 0; }
+    if (j.y < C.raio || j.y > q.h - C.raio) { j.y = clamp(j.y, C.raio, q.h - C.raio); j.vy = 0; }
+  }
+
   // o drible: um tranco curto para o lado (ou um giro); o marcador colado pode cair ("ankle breaker")
   function drible(e, j, tipo, ev) {
     const q = e.quadra, giro = tipo === 'giro';
     j.anim = giro ? 'dribble_spin' : 'dribble_cross'; j.animT = giro ? 0.45 : 0.35;
     j.estamina = Math.max(0, j.estamina - C.estDrible * (giro ? 1.4 : 1));
     const { m, d } = marcador(e, j); // (quem estava marcando antes do tranco)
-    const lado = j.x < q.w / 2 ? 1 : -1, passo = giro ? 10 : tipo === 'cross' ? 8 : 6;
-    j.x = clamp(j.x + lado * passo, C.raio, q.w - C.raio);
-    if (giro) j.y = clamp(j.y - 6, C.raio, q.h - C.raio);
-    if (!m || d > 16 || m.travado > 0) return;
+    // o tranco vai para o lado oposto ao do marcador (ou para o meio, sem marcador), e o giro também avança
+    const lado = m && d < 24 ? (m.x > j.x ? -1 : 1) : (j.x < q.w / 2 ? 1 : -1), forca = giro ? 125 : tipo === 'cross' ? 120 : 100;
+    j.vx = lado * forca; j.vy = giro ? -70 : (j.vy || 0) * 0.3;
+    if (!m || d > 18 || m.travado > 0) return;
     // errou o tempo: tentou roubar agora há pouco ou estava fora de base
     let chance = 0.14 + (e.t - m.ultimoRoubo < 0.5 ? 0.45 : 0) + (m.anim === 'defense_stance' ? -0.06 : 0.08) + (giro ? 0.06 : 0);
     if (j.estamina < 0.2) chance *= 0.5;
@@ -268,23 +283,36 @@
     const d = distAro(e, j.x, j.y), verde = m >= VERDE[0] && m <= VERDE[1], qual = verde ? 1 : Math.max(0, 1 - Math.abs(m - 0.84) * 2.2);
     const base = d < 14 ? 0.72 : d > e.quadra.raio2 ? 0.42 : 0.55, ct = contestacao(e, j);
     const p = verde ? 0.93 - 0.35 * ct : base * (0.45 + 0.55 * qual) * (1 - 0.55 * ct);
-    lanca(e, j, { cai: rnd(e) < p, pontos: pontosDe(e, j.x, j.y), dur: 0.6 + d / 160, z0: 22, bloqueavel: 0.3, verde, enterrada: false });
+    lanca(e, j, { cai: rnd(e) < p, pontos: pontosDe(e, j.x, j.y), dur: 0.7 + d / 170, z0: 22, bloqueavel: 0.3, verde, enterrada: false });
     j.anim = 'shoot_jump'; j.animT = 0.55; j.vz = 95; j.medidor = null;
     ev.push({ tipo: 'arremesso', id: j.id, green: verde, dist: Math.round(d) });
   }
   function bandeja(e, j, ev) {
     const q = e.quadra, ct = contestacao(e, j), { d: dm } = marcador(e, j), enterrada = dm > 12 && j.estamina >= 0.5;
     j.estamina = Math.max(0, j.estamina - C.estBandeja);
-    j.x = clamp(lerp(j.x, q.aro.x, 0.5), C.raio, q.w - C.raio); j.y = clamp(lerp(j.y, q.aro.y + 8, 0.5), C.raio, q.h - C.raio);
+    // a passada: ele avança rumo ao aro (com inércia) e solta a bola no alto
+    const ax = q.aro.x - j.x, ay = q.aro.y + 7 - j.y, L = Math.hypot(ax, ay) || 1;
+    j.vx = (ax / L) * 90; j.vy = (ay / L) * 90;
     j.dir = 'up';
-    lanca(e, j, { cai: rnd(e) < (enterrada ? 0.96 : 0.78 - 0.4 * ct), pontos: 1, dur: enterrada ? 0.35 : 0.45, z0: 26, bloqueavel: 0.25, verde: false, enterrada });
+    lanca(e, j, { cai: rnd(e) < (enterrada ? 0.96 : 0.78 - 0.4 * ct), pontos: 1, dur: enterrada ? 0.32 : 0.5, z0: 26, bloqueavel: 0.25, verde: false, enterrada });
     j.anim = enterrada ? 'dunk_leap' : 'shoot_jump'; j.animT = 0.6; j.vz = enterrada ? 150 : 110;
     ev.push({ tipo: 'arremesso', id: j.id, green: false, dist: Math.round(distAro(e, j.x, j.y)), bandeja: true, enterrada });
   }
+  // o arremesso é balístico: mira um ponto no plano do aro (no centro se "cai", no ferro/tabela se não) e
+  // a física decide o resto (o ferro pode cuspir um tiro bom ou deixar cair um torto)
   function lanca(e, j, o) {
     const b = e.bola, a = e.quadra.aro;
-    Object.assign(b, { modo: 'arremesso', dono: null, atirador: j.id, time: j.time, de: [j.x, j.y, o.z0], alvo: [a.x, a.y, 30], t: 0,
-      dur: o.dur, cai: o.cai, pontos: o.pontos, bloqueavel: o.bloqueavel, verde: o.verde, enterrada: o.enterrada });
+    let ex = 0, ey = 0;
+    if (o.enterrada && o.cai) { ex = 0; ey = 0.3; }
+    else {
+      const ang = rnd(e) * Math.PI * 2;
+      const raio = o.cai ? rnd(e) * 0.9 : ARO.r + 0.9 + rnd(e) * 1.8;
+      ex = Math.cos(ang) * raio; ey = Math.sin(ang) * raio * 1.2; // erro mais na profundidade (curto/longo)
+    }
+    const de = [j.x, j.y - 1, o.z0 + j.z], alvo = [a.x + ex, a.y + ey, ARO.z + 0.5], T = o.dur;
+    Object.assign(b, { modo: 'arremesso', dono: null, atirador: j.id, time: j.time, t: 0, dur: T, cai: o.cai, pontos: o.pontos,
+      bloqueavel: o.bloqueavel, verde: o.verde, enterrada: o.enterrada, marcou: false, ferro: false, x: de[0], y: de[1], z: de[2],
+      vx: (alvo[0] - de[0]) / T, vy: (alvo[1] - de[1]) / T, vz: (alvo[2] - de[2] + 0.5 * C.gravBola * T * T) / T });
   }
 
   function passa(e, j, alvoId, ev, picado) {
@@ -315,8 +343,7 @@
     if (!at || dist(at.x, at.y, j.x, j.y) > C.alcanceToco) return;
     const chance = b.enterrada ? 0.35 : b.verde ? 0.3 : 0.6;
     if (rnd(e) >= chance) return;
-    Object.assign(b, { modo: 'solta', dono: null, x: lerp(b.de[0], b.alvo[0], b.t / b.dur), y: lerp(b.de[1], b.alvo[1], b.t / b.dur), z: 26,
-      vx: (j.x < at.x ? 1 : -1) * (30 + rnd(e) * 30), vy: 30 + rnd(e) * 30, vz: 40 });
+    Object.assign(b, { modo: 'solta', dono: null, vx: (j.x < at.x ? -1 : 1) * (30 + rnd(e) * 30), vy: 35 + rnd(e) * 30, vz: 30 });
     ev.push({ tipo: 'toco', id: j.id, de: at.id });
   }
   function rouba(e, j, ev) {
@@ -346,32 +373,76 @@
     b.x = j.x + lado; b.y = j.y + 1;
     b.z = j.medidor !== null ? 18 + j.z : Math.abs(Math.sin(e.t * (corre ? 12 : 8))) * (corre ? 10 : 9);
   }
-  function soltaFisica(e, dt) {
-    const b = e.bola, q = e.quadra;
-    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vz -= C.gravBola * dt;
-    if (b.z <= 0) { b.z = 0; b.vz = Math.abs(b.vz) > 12 ? -b.vz * 0.55 : 0; b.vx *= 0.8; b.vy *= 0.8; }
+  // a bola no ar: gravidade, chão (quica e perde força), alambrado, ferro (toro), tabela e a cesta
+  // (desce pelo plano do aro por dentro). Sub-passos para não atravessar o ferro.
+  function soltaFisica(e, dt, ev) {
+    const b = e.bola, n = 3, h = dt / n;
+    for (let i = 0; i < n; i++) passoBola(e, b, h, ev);
+  }
+  function passoBola(e, b, dt, ev) {
+    const q = e.quadra, a = q.aro, R = ARO.r, rb = ARO.bolaR;
+    const zAntes = b.z;
+    b.vz -= C.gravBola * dt;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    // chão
+    if (b.z <= 0) {
+      b.z = 0;
+      if (b.vz < -14) { b.vz = -b.vz * C.quique; b.vx *= 0.86; b.vy *= 0.86; }
+      else { b.vz = 0; const f = Math.max(0, 1 - 2.2 * dt); b.vx *= f; b.vy *= f; }
+    }
+    // alambrado (a bola não sai da meia quadra)
     if (b.x < 2 || b.x > q.w - 2) { b.x = clamp(b.x, 2, q.w - 2); b.vx = -b.vx * 0.6; }
     if (b.y < 2 || b.y > q.h - 2) { b.y = clamp(b.y, 2, q.h - 2); b.vy = -b.vy * 0.6; }
+    // tabela: plano em y = aro.y + tabY, de frente para a quadra
+    const ty = a.y + ARO.tabY;
+    if (b.y - rb < ty && b.y > ty - 4 && b.vy < 0 && Math.abs(b.x - a.x) < ARO.tabW && b.z > ARO.tabZ0 && b.z < ARO.tabZ1) {
+      b.y = ty + rb; b.vy = -b.vy * C.tabela; b.vx *= 0.9;
+    }
+    // ferro: o ponto do círculo do aro mais perto da bola
+    const hx = b.x - a.x, hy = b.y - a.y, hd = Math.hypot(hx, hy);
+    if (Math.abs(b.z - ARO.z) < rb + 1 && Math.abs(hd - R) < rb + 1) {
+      const ux = hd > 1e-6 ? hx / hd : 1, uy = hd > 1e-6 ? hy / hd : 0;
+      const cx = a.x + ux * R, cy = a.y + uy * R;
+      let nx = b.x - cx, ny = b.y - cy, nz = b.z - ARO.z;
+      const d = Math.hypot(nx, ny, nz);
+      if (d < rb && d > 1e-6) {
+        nx /= d; ny /= d; nz /= d;
+        b.x = cx + nx * rb; b.y = cy + ny * rb; b.z = ARO.z + nz * rb;
+        const vn = b.vx * nx + b.vy * ny + b.vz * nz;
+        if (vn < 0) {
+          b.vx -= (1 + C.ferro) * vn * nx; b.vy -= (1 + C.ferro) * vn * ny; b.vz -= (1 + C.ferro) * vn * nz;
+          b.vx *= 0.92; b.vy *= 0.92;
+          if (ev && b.modo === 'arremesso' && !b.ferro) { b.ferro = true; ev.push({ tipo: 'ferro', id: b.atirador }); }
+        }
+      }
+    }
+    // cesta: desceu pelo plano do aro por dentro
+    if (zAntes >= ARO.z && b.z < ARO.z && b.vz < 0 && Math.hypot(b.x - a.x, b.y - a.y) < R - 0.4) {
+      if (b.modo === 'arremesso' && !b.marcou) marcaCesta(e, b, ev);
+      // a rede segura a bola: cai quase reto
+      b.vx *= 0.25; b.vy *= 0.25; b.vz = Math.max(b.vz * 0.5, -30);
+    }
+  }
+  function marcaCesta(e, b, ev) {
+    b.marcou = true;
+    e.placar[b.time] += b.pontos;
+    if (ev) ev.push({ tipo: 'cesta', id: b.atirador, time: b.time, pontos: b.pontos, enterrada: !!b.enterrada });
+    b.modo = 'solta';
+    if (e.placar[b.time] >= e.alvo) { e.fase = 'fim'; e.vencedor = b.time; if (ev) ev.push({ tipo: 'fim', vencedor: b.time }); return; }
+    e.fase = 'cesta'; e.faseT = C.cesta; e.posse = outro(b.time); e.limpar = false;
   }
   function bola(e, dt, ev) {
     const b = e.bola, q = e.quadra;
     if (b.modo === 'dominada') { if (b.dono) segueDono(e); return; }
     if (b.modo === 'arremesso') {
       b.t += dt;
-      const u = clamp(b.t / b.dur, 0, 1);
-      b.x = lerp(b.de[0], b.alvo[0], u); b.y = lerp(b.de[1], b.alvo[1], u); b.z = lerp(b.de[2], b.alvo[2], u) + 26 * 4 * u * (1 - u);
-      if (u < 1) return;
-      if (b.cai) {
-        e.placar[b.time] += b.pontos;
-        ev.push({ tipo: 'cesta', id: b.atirador, time: b.time, pontos: b.pontos, enterrada: !!b.enterrada });
-        Object.assign(b, { modo: 'solta', x: q.aro.x, y: q.aro.y, z: 26, vx: 0, vy: 8, vz: -10 });
-        if (e.placar[b.time] >= e.alvo) { e.fase = 'fim'; e.vencedor = b.time; ev.push({ tipo: 'fim', vencedor: b.time }); return; }
-        e.fase = 'cesta'; e.faseT = C.cesta; e.posse = outro(b.time); e.limpar = false;
-        return;
+      soltaFisica(e, dt, ev);
+      if (b.modo !== 'arremesso') return; // caiu: marcaCesta já trocou o modo
+      // errou: já desceu abaixo do aro (ou demorou demais no ferro) sem entrar -> rebote
+      if ((b.vz < 0 && b.z < ARO.z - 5 && b.t > b.dur * 0.5) || b.t > b.dur + 2.5) {
+        b.modo = 'solta';
+        ev.push({ tipo: 'errou', id: b.atirador });
       }
-      ev.push({ tipo: 'errou', id: b.atirador });
-      const a = rnd(e) * Math.PI - Math.PI / 2, v = 40 + rnd(e) * 30; // espirra para o lado da quadra
-      Object.assign(b, { modo: 'solta', x: q.aro.x, y: q.aro.y + 2, z: 30, vx: Math.sin(a) * v, vy: Math.abs(Math.cos(a)) * v, vz: 50 });
       return;
     }
     if (b.modo === 'passe') {
@@ -390,7 +461,7 @@
       return;
     }
     // solta: quica; quem chega pega (pulando alcança mais alto e mais longe: o rebote)
-    soltaFisica(e, dt);
+    soltaFisica(e, dt, ev);
     let pega = null, melhor = 1e9;
     for (const id of e.ordem) {
       const j = e.jogadores[id];
@@ -412,10 +483,16 @@
       const a = e.jogadores[e.ordem[i]], c = e.jogadores[e.ordem[k]];
       let dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy);
       if (d >= min) continue;
-      if (d < 1e-6) { dx = 1; dy = 0; d = 1; }
-      const p = (min - d) / 2;
-      a.x = clamp(a.x - (dx / d) * p, C.raio, q.w - C.raio); a.y = clamp(a.y - (dy / d) * p, C.raio, q.h - C.raio);
-      c.x = clamp(c.x + (dx / d) * p, C.raio, q.w - C.raio); c.y = clamp(c.y + (dy / d) * p, C.raio, q.h - C.raio);
+      let pen = min - d;
+      if (d < 1e-6) { dx = 1; dy = 0; d = 1; pen = min; } // no mesmo ponto: separa pela distância inteira
+      // contato: quem está em postura de defesa (ou parado) segura a posição; quem vem correndo é que desvia
+      const firme = (j) => (j.anim === 'defense_stance' ? 3 : 1) * (Math.hypot(j.vx || 0, j.vy || 0) < 8 ? 1.5 : 1);
+      const fa = firme(a), fc = firme(c), ka = fc / (fa + fc), kc = fa / (fa + fc), p = pen;
+      a.x = clamp(a.x - (dx / d) * p * ka, C.raio, q.w - C.raio); a.y = clamp(a.y - (dy / d) * p * ka, C.raio, q.h - C.raio);
+      c.x = clamp(c.x + (dx / d) * p * kc, C.raio, q.w - C.raio); c.y = clamp(c.y + (dy / d) * p * kc, C.raio, q.h - C.raio);
+      // e perdem a velocidade de encontro
+      const nx = dx / d, ny = dy / d, rel = ((c.vx || 0) - (a.vx || 0)) * nx + ((c.vy || 0) - (a.vy || 0)) * ny;
+      if (rel < 0) { a.vx += nx * rel * ka; a.vy += ny * rel * ka; c.vx -= nx * rel * kc; c.vy -= ny * rel * kc; }
     }
   }
 
@@ -488,7 +565,7 @@
   }
 
   const API = Object.freeze({
-    VERSAO, SPOTS, ANIMS, FASES, VERDE, QUADRA, C,
+    VERSAO, SPOTS, ANIMS, FASES, VERDE, QUADRA, ARO, C,
     novaFila, ocuparSpot, liberarSpot, passoFila,
     criarPartida, passo, instantaneo, aplicarInstantaneo, validarEntrada, validarInstantaneo, validarFila,
     distAro, pontosDe,

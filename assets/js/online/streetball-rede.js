@@ -10,7 +10,7 @@
     const roomOK = (v) => typeof v === 'string' && /^[^:\u0000-\u001f\u007f]{1,128}:praca$/.test(v);
     const object = (v) => v && typeof v === 'object' && !Array.isArray(v);
     const EVENTS = new Set(eventos || ['inicio', 'arremesso', 'cesta', 'errou', 'toco', 'roubo', 'ankle',
-      'rebote', 'passe', 'interceptado', 'limpar', 'fim']);
+      'rebote', 'passe', 'interceptado', 'limpar', 'fim', 'ferro']);
     function clone(v, limit) {
       try { const s = JSON.stringify(v); return s && s.length <= limit ? JSON.parse(s) : null; } catch (_) { return null; }
     }

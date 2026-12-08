@@ -128,7 +128,7 @@ function setupEnv({ host = true, meuId = 'p1' } = {}) {
   const logicaCode = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'minigames', 'streetball-logica.js'), 'utf8');
   const runtimeCode = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'minigames', 'streetball.js'), 'utf8');
   vm.runInNewContext(logicaCode, sandbox);
-  for (const name of ['streetball-3d.js', 'streetball-cenario3d.js', 'streetball-plateia.js']) {
+  for (const name of ['streetball-ia.js', 'streetball-3d.js', 'streetball-cenario3d.js', 'streetball-plateia.js']) {
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../assets/js/minigames', name), 'utf8'), sandbox);
   }
   const cenas = [];
@@ -149,7 +149,7 @@ function setupEnv({ host = true, meuId = 'p1' } = {}) {
   return { sandbox, DL, SB: DL.Streetball, game, player, remoteInCourt, remoteOutside, sentCmds, published, cenas, getCallbacks: () => callbacks, document, win: sandbox.window };
 }
 
-test('Streetball runtime: câmera mantém quadra inteira e pista visíveis após transição e zoom', () => {
+test('Streetball runtime: câmera mantém meia quadra e tabela visíveis após transição e zoom', () => {
   const env = setupEnv();
   const avisos = [];
   env.sandbox.console = { ...console, warn: (...args) => avisos.push(args) };
@@ -164,8 +164,8 @@ test('Streetball runtime: câmera mantém quadra inteira e pista visíveis após
   const cena = env.cenas[0];
   assert(!cena.emTransicao());
   function conferir() {
-    for (const [x, y] of [[32, 48], [176, 48], [176, 208], [32, 208], [320, 140]]) {
-      const p = cena.projetar(x, y, 0);
+    for (const [x, y, z] of [[40, 64, 0], [168, 64, 0], [168, 160, 0], [40, 160, 0], [104, 69, 42]]) {
+      const p = cena.projetar(x, y, z);
       assert(p && p.sx >= 0 && p.sx <= cena.canvas.width && p.sy >= 0 && p.sy <= cena.canvas.height,
         `ponto da praça ${x},${y} deve permanecer visível`);
     }
@@ -258,4 +258,54 @@ test('Streetball runtime: desconexao de membro durante partida causa abandono', 
   cb.membros([{ id: 'p1', apelido: 'P1' }]);
   assert.equal(env.SB.emPartida(), false);
   assert.equal(env.published.some((p) => p.tipo === 'partida' && p.eventos && p.eventos.some((e) => e.tipo === 'fim' && e.motivo === 'abandono')), true);
+});
+
+test('Streetball runtime: fila solo recebe CPU, simula IA no host e mantém a sessão sem Presence de bot', () => {
+  const env = setupEnv();
+  env.SB.enter(env.game);
+  const cb = env.getCallbacks();
+  cb.membros([{ id: 'p1', apelido: 'P1' }]);
+  Object.assign(env.player, env.SB.SPOT_POS.A1);
+  for (let i = 0; i < 110; i++) env.SB.update(env.game, 0.1);
+  assert.equal(env.SB.emQuadra(), true, 'um humano consegue iniciar com CPU');
+  const atual = () => env.published.filter((p) => p.tipo === 'partida').at(-1).snap;
+  const inicial = atual();
+  const bot = inicial.j.find((j) => /^cpu[1-5]$/.test(j[0]));
+  assert(bot, 'CPU integra o mesmo snapshot da partida');
+  cb.membros([{ id: 'p1', apelido: 'P1' }]);
+  assert.equal(env.SB.emPartida(), true, 'CPU não exige membro Presence');
+  for (let i = 0; i < 20; i++) env.SB.update(env.game, 0.1);
+  const depois = atual().j.find((j) => j[0] === bot[0]);
+  assert(Math.hypot(depois[2] - bot[2], depois[3] - bot[3]) > 1, 'IA move o defensor');
+  assert(env.DL.StreetballLogica.validarInstantaneo(atual()));
+  env.SB.leave();
+});
+
+test('Streetball runtime: humano substitui spot de CPU e fila vazia não inicia partida fantasma', () => {
+  const env = setupEnv();
+  env.SB.enter(env.game);
+  const cb = env.getCallbacks();
+  cb.membros([{ id: 'p1' }, { id: 'p2' }]);
+  Object.assign(env.player, env.SB.SPOT_POS.A1);
+  for (let i = 0; i < 46; i++) env.SB.update(env.game, 0.1);
+  const fila = env.published.filter((p) => p.tipo === 'fila').at(-1).fila;
+  const spot = Object.keys(fila.spots).find((k) => /^cpu[1-5]$/.test(fila.spots[k]));
+  assert(spot);
+  cb.comando({ id: 'p2', comando: { tipo: 'spot', spot, acao: 'entrar' } });
+  for (let i = 0; i < 65; i++) env.SB.update(env.game, 0.1);
+  const snap = env.published.filter((p) => p.tipo === 'partida').at(-1).snap;
+  assert.deepEqual(Array.from(snap.j, (j) => j[0]).sort(), ['p1', 'p2']);
+  env.SB.leave();
+
+  const solo = setupEnv();
+  solo.SB.enter(solo.game);
+  Object.assign(solo.player, solo.SB.SPOT_POS.A1);
+  for (let i = 0; i < 46; i++) solo.SB.update(solo.game, 0.1);
+  solo.SB.key({ type: 'keydown', code: 'Escape', repeat: false, preventDefault() {} });
+  Object.assign(solo.player, { x: 300, y: 300 });
+  for (let i = 0; i < 120; i++) solo.SB.update(solo.game, 0.1);
+  assert.equal(solo.SB.emPartida(), false);
+  const vazia = solo.published.filter((p) => p.tipo === 'fila').at(-1).fila;
+  assert(Object.values(vazia.spots).every((id) => id == null), 'bots são removidos quando todos os humanos saem');
+  solo.SB.leave();
 });

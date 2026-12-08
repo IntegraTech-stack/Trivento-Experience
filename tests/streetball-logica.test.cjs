@@ -251,3 +251,62 @@ test('determinismo, instantâneo e validação', () => {
   assert.equal(L.validarFila({ spots: { A1: 'u', A2: 'u' } }), null, 'mesmo jogador em dois spots');
   assert.ok(L.ANIMS.includes(x.jogadores.a1.anim));
 });
+
+test('física: bola quica com perda de energia e rebate na tabela e no ferro', () => {
+  const e = pronta(['a'], ['b']), b = e.bola, aro = e.quadra.aro;
+  Object.assign(b, { modo: 'solta', dono: null, x: 10, y: e.quadra.h - 10, z: 0.1, vx: 8, vy: 0, vz: -30 });
+  L.passo(e, {}, DT);
+  assert(b.vz > 0 && b.vz < 30, 'chão devolve parte da velocidade vertical');
+  Object.assign(b, { modo: 'solta', x: aro.x, y: aro.y + L.ARO.tabY + 2,
+    z: (L.ARO.tabZ0 + L.ARO.tabZ1) / 2, vx: 0, vy: -60, vz: 0 });
+  L.passo(e, {}, DT);
+  assert(b.vy > 0 && b.vy < 60, 'tabela devolve a bola para a quadra');
+  Object.assign(b, { modo: 'arremesso', atirador: 'a', time: 'A', pontos: 1, t: 0, dur: 1,
+    marcou: false, ferro: false, x: aro.x + L.ARO.r, y: aro.y,
+    z: L.ARO.z + L.ARO.bolaR + 0.1, vx: 0, vy: 0, vz: -20 });
+  const ev = L.passo(e, {}, DT);
+  assert(ev.some((v) => v.tipo === 'ferro'));
+  assert(b.vz > 0, 'contato na parte superior do aro rebate a bola para cima');
+  assert.equal(e.placar.A, 0);
+});
+
+test('física: cesta exige descida por dentro do aro, marca só uma vez e gera snapshots válidos', () => {
+  function tiro(x, vz) {
+    const e = pronta(['a'], ['b']), q = e.quadra;
+    Object.assign(e.bola, { modo: 'arremesso', dono: null, atirador: 'a', time: 'A', pontos: 2,
+      t: 0, dur: 1, marcou: false, x: q.aro.x + x, y: q.aro.y, z: L.ARO.z + (vz < 0 ? 0.1 : -0.1), vx: 0, vy: 0, vz });
+    return e;
+  }
+  const dentro = tiro(0, -20);
+  const ev = L.passo(dentro, {}, DT);
+  assert.equal(dentro.placar.A, 2);
+  assert.equal(ev.filter((v) => v.tipo === 'cesta').length, 1);
+  roda(dentro, {}, 0.5);
+  assert.equal(dentro.placar.A, 2, 'bola na rede não pontua de novo');
+  assert(L.validarInstantaneo(L.instantaneo(dentro)));
+  const fora = tiro(L.ARO.r + L.ARO.bolaR + 2, -20);
+  assert(!L.passo(fora, {}, DT).some((v) => v.tipo === 'cesta'));
+  const subindo = tiro(0, 20);
+  assert(!L.passo(subindo, {}, DT).some((v) => v.tipo === 'cesta'));
+  assert.equal(subindo.placar.A, 0, 'passagem de baixo para cima não é cesta');
+});
+
+test('movimento acelera, freia e separa corpos sem atravessar limites', () => {
+  const e = pronta(['a'], ['b']), j = e.jogadores.a;
+  Object.assign(j, { x: 20, y: 70, vx: 0, vy: 0 });
+  Object.assign(e.jogadores.b, { x: 110, y: 30 });
+  L.passo(e, { a: { mx: 1 } }, DT);
+  assert(j.vx > 0 && j.vx < L.C.andar, 'arranque gradual');
+  roda(e, { a: { mx: 1 } }, 0.3);
+  const x = j.x;
+  L.passo(e, {}, DT);
+  assert(j.x > x && j.vx > 0, 'soltar controle freia sem parada instantânea');
+  roda(e, {}, 0.3);
+  assert.equal(j.vx, 0);
+  Object.assign(j, { x: e.quadra.w / 2, y: e.quadra.h / 2 });
+  Object.assign(e.jogadores.b, { x: j.x, y: j.y });
+  L.passo(e, {}, DT);
+  assert(Math.hypot(j.x - e.jogadores.b.x, j.y - e.jogadores.b.y) >= L.C.raio * 2 - 0.01);
+  roda(e, { a: { mx: 1, my: 1, correr: true } }, 3);
+  assert(j.x <= e.quadra.w - L.C.raio && j.y <= e.quadra.h - L.C.raio);
+});

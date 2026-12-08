@@ -11,9 +11,14 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, k) => a + (b - a) * k;
 
-  // Origem da quadra de basquete no mundo da Praça Jovem (LBASQ x0=3.5, y0=4)
-  const COURT_OX = 3.5 * T;
+  // Origem da meia quadra do motor (128 x 96) no mundo da Praça Jovem: centrada no eixo das quadras (CX = 6.5)
+  const COURT_OX = 2.5 * T;
   const COURT_OY = 4.0 * T;
+  // Bots: completam o lado menor da fila quando alguém espera sozinho (só o host os controla)
+  const BOT_IDS = ['cpu1', 'cpu2', 'cpu3', 'cpu4', 'cpu5'];
+  const BOT_SKINS = ['rafael', 'julia', 'theo', 'aurora', 'caio'];
+  const BOT_ESPERA_S = 4;
+  const ehBot = (id) => typeof id === 'string' && /^cpu[1-5]$/.test(id);
 
   // 6 blocos luminosos "Got Next" na calçada ao lado da quadra (x=12.6, y=4.4..11.6)
   const SPOT_POS = {
@@ -74,6 +79,8 @@
   const interpJogadores = new Map();
   let interpBola = null;
   let lastDt = 1 / 60;
+  let botEspera = 0;
+  const botMem = new Map();    // id do bot -> memória da IA (DL.StreetballIA)
   const hudCache = {
     queueHidden: null, queueText: '', queueCountHidden: null, queueCount: '',
     emQuadra: null, scoreA: '', scoreB: '', posse: '', mode: '', clock: '',
@@ -117,6 +124,10 @@
   }
 
   function lookDe(id) {
+    if (ehBot(id)) {
+      const lk = DL.Avatar && DL.Avatar.look ? DL.Avatar.look(BOT_SKINS[Number(id.slice(3)) - 1]) : null;
+      if (lk) return lk;
+    }
     if (id === meuId() && gameRef && gameRef.player && gameRef.player.look) return gameRef.player.look;
     const p = perfis.get(id);
     if (p && p.skin && DL.Avatar && DL.Avatar.look) return DL.Avatar.look(p.skin);
@@ -134,6 +145,7 @@
   }
 
   function nomeDe(id) {
+    if (ehBot(id)) return 'CPU ' + id.slice(3);
     if (id === meuId()) {
       const p = DL.Perfil && DL.Perfil.atual ? DL.Perfil.atual() : null;
       return (p && p.apelido) || 'Você';
@@ -408,8 +420,50 @@
 
   function entrarNoSpot(spot) {
     if (meuSpot || emQuadra || partida || spotCooldown > 0) return;
-    if (fila && fila.spots && fila.spots[spot]) return;
+    if (fila && fila.spots && fila.spots[spot] && !ehBot(fila.spots[spot])) return;
     enviarComando({ tipo: 'spot', spot, acao: 'entrar' });
+  }
+
+  // host: completa o lado menor da fila com bots depois de BOT_ESPERA_S e tira os que sobram quando chega gente
+  function ajustarBotsFila(dt) {
+    if (!fila || !fila.spots) return false;
+    const lados = { A: ['A1', 'A2', 'A3'], B: ['B1', 'B2', 'B3'] };
+    const humanos = { A: 0, B: 0 }, bots = { A: [], B: [] };
+    for (const t of ['A', 'B']) for (const k of lados[t]) {
+      const id = fila.spots[k];
+      if (!id) continue;
+      if (ehBot(id)) bots[t].push(k); else humanos[t]++;
+    }
+    const n = Math.max(humanos.A, humanos.B);
+    let mudou = false;
+    for (const t of ['A', 'B']) {
+      while (bots[t].length && (n === 0 || humanos[t] + bots[t].length > n)) { fila.spots[bots[t].pop()] = null; mudou = true; }
+    }
+    if (n === 0 || humanos.A + bots.A.length === humanos.B + bots.B.length) { botEspera = 0; return mudou; }
+    botEspera += dt;
+    if (botEspera < BOT_ESPERA_S) return mudou;
+    botEspera = 0;
+    const usados = new Set(Object.values(fila.spots));
+    for (const t of ['A', 'B']) {
+      let precisa = n - humanos[t] - bots[t].length;
+      for (const k of lados[t]) {
+        if (precisa <= 0) break;
+        if (fila.spots[k]) continue;
+        const id = BOT_IDS.find((b) => !usados.has(b));
+        if (!id) break;
+        fila.spots[k] = id; usados.add(id); precisa--; mudou = true;
+      }
+    }
+    if (mudou) mostrarToast('CPU entrou para completar o time');
+    return mudou;
+  }
+
+  function entradaBot(id) {
+    const IA = DL.StreetballIA;
+    if (!IA || typeof IA.entrada !== 'function') return ENTRADA_NEUTRA;
+    let mem = botMem.get(id);
+    if (!mem) { mem = {}; botMem.set(id, mem); }
+    try { return IA.entrada(partida, id, mem, 1 / 60) || ENTRADA_NEUTRA; } catch (err) { return ENTRADA_NEUTRA; }
   }
 
   function sairDoSpot() {
@@ -519,11 +573,13 @@
 
   function processarComandoHost(remetenteId, cmd) {
     const motor = L();
-    if (!souHost() || !motor || !cmd || typeof cmd.tipo !== 'string') return;
+    if (!souHost() || !motor || !cmd || typeof cmd.tipo !== 'string' || ehBot(remetenteId)) return;
     if (cmd.tipo === 'spot') {
       if (partida) return;
       if (!fila) fila = motor.novaFila();
       if (cmd.acao === 'entrar' && SPOT_POS[cmd.spot]) {
+        // um humano sempre tira o bot do spot (o bot é recolocado pelo ajuste, se ainda faltar alguém)
+        if (ehBot(fila.spots[cmd.spot]) && !Object.values(fila.spots).includes(remetenteId)) fila.spots[cmd.spot] = null;
         const res = motor.ocuparSpot(fila, cmd.spot, remetenteId);
         if (res && res.ok) {
           sincronizarMeuSpotComFila();
@@ -723,18 +779,26 @@
   /* ------------------------------------------------------------------ */
   /* Render 2.5D / HD-2D (DL.SB3D): quadra em perspectiva ao ar livre    */
   /* ------------------------------------------------------------------ */
-  // a quadra no mundo da praça (tiles de praca.js): alambrado BASQ, linhas LBASQ, cestas N e S
+  // a meia quadra do motor no mundo (origem COURT_OX/COURT_OY) dentro do alambrado da praça (BASQ)
   const W_BASQ = { x0: 2 * T, y0: 3 * T, x1: 11 * T, y1: 13 * T };
-  const W_LIN = { x0: 3.5 * T, y0: 4 * T, x1: 9.5 * T, y1: 12 * T };
   const W_CX = 6.5 * T;
-  const ARO_Z = 28;
-  const SPRITE_ESC = 0.62;     // sprite pixel art em unidades do mundo (aro a 28, jogador ~19)
-  const BOLA_R = 2.4;
-  // câmera de transmissão: atrás/acima da cesta sul, um pouco a sudoeste, olhando para o norte-nordeste —
-  // mostra a quadra inteira, o muro norte (TRIVENTO VIBE) no fundo, o muro oeste (ESPORTE/AMIGOS) à esquerda,
-  // os spots e a pista de skate à direita e a calçada em volta
-  const CAM_BROADCAST = { dist: 280, pitch: 0.55, yaw: 0.35, fov: 1.0 };
-  const CAM_ALVO = [130, 120, 8];
+  const SPRITE_ESC = 0.66;     // sprite pixel art em unidades do mundo (aro a 30, jogador ~20)
+  const BOLA_R = 2.2;
+  const COR = {
+    teal: '#1e7b82', tealEsc: '#17636a', madeira: '#d07a3c', tabua: 'rgba(110,52,18,0.22)', brilho: 'rgba(255,214,160,0.07)',
+    rosa: '#e0586f', rosaEsc: '#b8435a', linha: '#f4f1ea',
+  };
+  // câmera de transmissão (como a referência): atrás do meio da quadra, alta e inclinada, olhando a cesta norte
+  const CAM_BROADCAST = { dist: 172, pitch: 0.72, yaw: 0, fov: 0.95 };
+  const CAM_ALVO = [W_CX, 108, 6];
+
+  function geoQuadra() {
+    const motor = L();
+    const q = (motor && motor.QUADRA) || { w: 128, h: 96, aro: { x: 64, y: 8 }, raio2: 46, garrafao: { w: 36, h: 38 } };
+    const aro = (motor && motor.ARO) || { z: 30, r: 3.4, tabY: -3, tabW: 11, tabZ0: 26, tabZ1: 42 };
+    const x0 = COURT_OX, y0 = COURT_OY, x1 = COURT_OX + q.w, ym = COURT_OY + q.h;
+    return { q, aro, x0, y0, x1, ym, y1: W_BASQ.y1 - 6, ax: COURT_OX + q.aro.x, ay: COURT_OY + q.aro.y };
+  }
 
   function camInicialPraca() {
     // começa parecida com a praça isométrica (alta, inclinada a 45°) em cima do jogador: o corte é contínuo
@@ -743,52 +807,64 @@
     return { alvo: [x, y, 0], dist: 260, pitch: 1.08, yaw: -Math.PI / 4, fov: 0.8 };
   }
 
-  function desenharQuadra3D(c) {
-    // piso do alambrado e piso da quadra (terracota da praça)
-    c.chao([[W_BASQ.x0, W_BASQ.y0, 0], [W_BASQ.x1, W_BASQ.y0, 0], [W_BASQ.x1, W_BASQ.y1, 0], [W_BASQ.x0, W_BASQ.y1, 0]], '#6a3a2a');
-    c.chao([[W_LIN.x0, W_LIN.y0, 0.05], [W_LIN.x1, W_LIN.y0, 0.05], [W_LIN.x1, W_LIN.y1, 0.05], [W_LIN.x0, W_LIN.y1, 0.05]], '#7a4430');
-    const gW = 14, gH = 30;
-    for (const fim of ['N', 'S']) {
-      const yb = fim === 'N' ? W_LIN.y0 : W_LIN.y1, s = fim === 'N' ? 1 : -1;
-      c.chao([[W_CX - gW, yb, 0.1], [W_CX + gW, yb, 0.1], [W_CX + gW, yb + s * gH, 0.1], [W_CX - gW, yb + s * gH, 0.1]], '#8c5236');
-    }
-    const L1 = '#e6e8ec', lw = 1.2;
-    const seg = (a, b) => c.linha([a[0], a[1], 0.2], [b[0], b[1], 0.2], L1, lw, { chao: true });
-    const { x0, y0, x1, y1 } = W_LIN, ym = (y0 + y1) / 2;
-    seg([x0, y0], [x1, y0]); seg([x1, y0], [x1, y1]); seg([x1, y1], [x0, y1]); seg([x0, y1], [x0, y0]);
-    seg([x0, ym], [x1, ym]);
-    c.arcoChao(W_CX, ym, 14, 0, Math.PI * 2, L1, lw);
-    for (const fim of ['N', 'S']) {
-      const yb = fim === 'N' ? y0 : y1, s = fim === 'N' ? 1 : -1;
-      seg([W_CX - gW, yb], [W_CX - gW, yb + s * gH]); seg([W_CX + gW, yb], [W_CX + gW, yb + s * gH]);
-      seg([W_CX - gW, yb + s * gH], [W_CX + gW, yb + s * gH]);
-      c.arcoChao(W_CX, yb + s * gH, 14, fim === 'N' ? 0 : Math.PI, fim === 'N' ? Math.PI : Math.PI * 2, L1, lw);
-      // linha de 2 pontos (raio2 do motor, em volta do aro)
-      const ay = yb + s * 6;
-      const a0 = fim === 'N' ? 0.12 * Math.PI : 1.12 * Math.PI;
-      c.arcoChao(W_CX, ay, 38, a0, a0 + 0.76 * Math.PI, L1, lw);
-    }
+  function semicirculo(cx, cy, r, a0, a1, z) {
+    const pts = [];
+    for (let i = 0; i <= 16; i++) { const a = a0 + (a1 - a0) * (i / 16); pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r, z]); }
+    return pts;
   }
 
-  function desenharCesta3D(c, fim) {
-    const s = fim === 'N' ? 1 : -1;
-    const yb = fim === 'N' ? W_LIN.y0 : W_LIN.y1;
-    const ay = yb + s * 6, tabY = yb + s * 2.2, posteY = yb - s * 4;
-    // poste e braço
-    c.caixa(W_CX - 1.2, Math.min(posteY, posteY - s * 2.4), 0, W_CX + 1.2, Math.max(posteY, posteY - s * 2.4), 38, { topo: '#3b4252', lado: '#2a303c', frente: '#323946' });
-    c.caixa(W_CX - 0.9, Math.min(posteY, tabY), 34, W_CX + 0.9, Math.max(posteY, tabY), 36, { topo: '#3b4252', lado: '#2a303c' });
-    // tabela (transparente, com o quadrado vermelho)
-    c.parede(W_CX - 11, tabY, W_CX + 11, tabY, 26, 41, { cor: 'rgba(226,232,240,0.82)', contorno: '#94a3b8', lw: 1 });
-    c.parede(W_CX - 4, tabY + s * 0.05, W_CX + 4, tabY + s * 0.05, 28, 34, { contorno: '#ef4444', lw: 1.2, bias: -0.1 });
-    // aro e rede
+  function desenharQuadra3D(c) {
+    const G = geoQuadra(), { q, x0, y0, x1, ym, y1, ax, ay } = G;
+    const gw = q.garrafao.w / 2, gh = q.garrafao.h;
+    // faixa teal dentro do alambrado e o piso de madeira laranja (tábuas no sentido do comprimento)
+    c.chao([[W_BASQ.x0, W_BASQ.y0, 0], [W_BASQ.x1, W_BASQ.y0, 0], [W_BASQ.x1, W_BASQ.y1, 0], [W_BASQ.x0, W_BASQ.y1, 0]], COR.tealEsc);
+    c.chao([[x0 - 4, y0 - 6, 0.02], [x1 + 4, y0 - 6, 0.02], [x1 + 4, y1 + 4, 0.02], [x0 - 4, y1 + 4, 0.02]], COR.teal);
+    c.chao([[x0, y0, 0.05], [x1, y0, 0.05], [x1, y1, 0.05], [x0, y1, 0.05]], COR.madeira);
+    for (let x = x0 + 6; x < x1; x += 6) c.linha([x, y0, 0.08], [x, y1, 0.08], COR.tabua, 1, { chao: true });
+    // áreas coloridas: garrafão, meia-lua do lance livre e círculo central
+    c.chao([[ax - gw, y0, 0.1], [ax + gw, y0, 0.1], [ax + gw, y0 + gh, 0.1], [ax - gw, y0 + gh, 0.1]], COR.rosa);
+    c.chao(semicirculo(ax, y0 + gh, gw, 0, Math.PI, 0.1), COR.rosa);
+    c.chao(semicirculo(W_CX, ym, 18, 0, Math.PI * 2, 0.1), COR.rosa);
+    c.chao(semicirculo(W_CX, ym, 6, 0, Math.PI * 2, 0.12), COR.rosaEsc);
+    // linhas brancas grossas
+    const L1 = COR.linha, lw = 2;
+    const seg = (a, b) => c.linha([a[0], a[1], 0.2], [b[0], b[1], 0.2], L1, lw, { chao: true });
+    seg([x0, y0], [x1, y0]); seg([x0, y0], [x0, y1]); seg([x1, y0], [x1, y1]); seg([x0, ym], [x1, ym]);
+    seg([ax - gw, y0], [ax - gw, y0 + gh]); seg([ax + gw, y0], [ax + gw, y0 + gh]); seg([ax - gw, y0 + gh], [ax + gw, y0 + gh]);
+    c.arcoChao(ax, y0 + gh, gw, 0, Math.PI, L1, lw);
+    c.arcoChao(W_CX, ym, 18, 0, Math.PI * 2, L1, lw);
+    // marcas do garrafão
+    for (const k of [10, 17, 24]) { seg([ax - gw - 3, y0 + k], [ax - gw, y0 + k]); seg([ax + gw, y0 + k], [ax + gw + 3, y0 + k]); }
+    // linha de 2 pontos (raio2 do motor): retas no canto até a altura do aro e o arco
+    const r2 = q.raio2;
+    seg([ax - r2, y0], [ax - r2, ay]); seg([ax + r2, y0], [ax + r2, ay]);
+    c.arcoChao(ax, ay, r2, 0, Math.PI, L1, lw);
+    // o meio-círculo sem tiro embaixo da cesta
+    c.arcoChao(ax, ay, 8, 0, Math.PI, L1, 1);
+    // brilho dos refletores no piso
+    c.luz(W_CX, y0 + 40, 90, 'rgba(255,214,160,1)', 0.14);
+  }
+
+  function desenharCesta3D(c) {
+    const G = geoQuadra(), { aro, ax, ay, y0 } = G;
+    const tabY = ay + aro.tabY, posteY = y0 - 5;
+    // poste acolchoado com base, braço até a tabela
+    c.caixa(ax - 3.5, posteY - 3, 0, ax + 3.5, posteY + 1.5, 6, { topo: '#2a9d6a', lado: '#1d7a52', frente: '#23875c' });
+    c.caixa(ax - 1.6, posteY - 1.6, 6, ax + 1.6, posteY + 1.6, aro.tabZ1 + 2, { topo: '#2a9d6a', lado: '#1d7a52', frente: '#23875c' });
+    c.caixa(ax - 1.1, posteY, aro.tabZ1 - 3, ax + 1.1, tabY - 0.2, aro.tabZ1 - 1, { topo: '#2a9d6a', lado: '#1d7a52', frente: '#23875c' });
+    // tabela branca com o quadrado vermelho
+    c.parede(ax - aro.tabW, tabY, ax + aro.tabW, tabY, aro.tabZ0, aro.tabZ1, { cor: 'rgba(241,245,249,0.9)', contorno: '#1f2937', lw: 1 });
+    c.parede(ax - 4.5, tabY + 0.05, ax + 4.5, tabY + 0.05, aro.z, aro.z + 7, { contorno: '#ef4444', lw: 1.5, bias: -0.1 });
+    // aro laranja e rede
     const pts = [], net = [];
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      pts.push([W_CX + Math.cos(a) * 3.2, ay + Math.sin(a) * 3.2, ARO_Z]);
-      net.push([W_CX + Math.cos(a) * 2, ay + Math.sin(a) * 2, ARO_Z - 6]);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      pts.push([ax + Math.cos(a) * aro.r, ay + Math.sin(a) * aro.r, aro.z]);
+      net.push([ax + Math.cos(a) * aro.r * 0.6, ay + Math.sin(a) * aro.r * 0.6, aro.z - 7]);
     }
-    for (let i = 0; i < 14; i += 2) c.linha(pts[i], net[i], 'rgba(241,245,249,0.75)', 1);
-    c.poligono(pts, { contorno: '#f97316', lw: 2, bias: -0.2 });
+    for (let i = 0; i < 16; i += 2) c.linha(pts[i], net[i], 'rgba(241,245,249,0.8)', 1);
+    c.poligono(net, { contorno: 'rgba(241,245,249,0.7)', lw: 1, bias: -0.1 });
+    c.poligono(pts, { contorno: '#f97316', lw: 2.5, bias: -0.3 });
   }
 
   function desenharAtor3D(c, j) {
@@ -839,7 +915,6 @@
 
   function desenharBola3D(c, b) {
     let bz = b.z || 0;
-    if (b.modo === 'dominada') bz = 2 + Math.abs(Math.sin(animClock * 11)) * 8;
     const wx = COURT_OX + b.x, wy = COURT_OY + b.y;
     const sr = BOLA_R * (1 - clamp(bz / 90, 0, 0.6));
     c.discoChao(wx, wy, sr * 1.2, sr * 0.7, { cor: 'rgba(0,0,0,0.42)' });
@@ -879,22 +954,28 @@
     const c = cena3d;
     const dt = clamp(lastDt, 0.001, 0.1);
     const kInterp = 1 - Math.exp(-24 * dt);
-    const kCam = 1 - Math.exp(-3 * dt);
+    const kCam = 1 - Math.exp(-3.2 * dt);
     const bola = posInterpoladaBola(partida.bola, kInterp);
+    const jogs = Object.values(partida.jogadores || {}).map((j) => posInterpoladaJogador(j, kInterp));
 
-    // o alvo segue a bola de leve, sem sair da meia quadra
-    const bx = bola ? COURT_OX + bola.x : W_CX, by = bola ? COURT_OY + bola.y : COURT_OY + 34;
-    const alvo = [CAM_ALVO[0] + (bx - W_CX) * 0.2, CAM_ALVO[1] + clamp(by - (COURT_OY + 34), -30, 30) * 0.2, CAM_ALVO[2]];
+    // câmera dinâmica: segue a bola (sem sair da meia quadra) e se afasta o bastante para caberem todos
+    const bx = bola ? COURT_OX + bola.x : W_CX, by = bola ? COURT_OY + bola.y : CAM_ALVO[1];
+    let minX = bx, maxX = bx, minY = by, maxY = by;
+    for (const j of jogs) {
+      const wx = COURT_OX + j.x, wy = COURT_OY + j.y;
+      minX = Math.min(minX, wx); maxX = Math.max(maxX, wx); minY = Math.min(minY, wy); maxY = Math.max(maxY, wy);
+    }
+    const cx = (minX + maxX) / 2 * 0.5 + bx * 0.5, cy = (minY + maxY) / 2 * 0.5 + by * 0.5;
+    const alvo = [lerp(W_CX, cx, 0.5), clamp(lerp(CAM_ALVO[1], cy, 0.55), COURT_OY + 24, COURT_OY + 70), CAM_ALVO[2]];
+    const arremesso = bola && bola.modo === 'arremesso';
+    const distAlvo = clamp(Math.max(CAM_BROADCAST.dist, (maxX - minX) * 1.2 + 70, (maxY - minY) * 1.5 + 80), 150, 250) * (arremesso ? 0.93 : 1);
     if (!camIniciada) {
       camIniciada = true;
       c.transicao(camInicialPraca(), 0);
-      c.transicao(Object.assign({ alvo }, CAM_BROADCAST), 1.6);
+      c.transicao(Object.assign({ alvo }, CAM_BROADCAST, { dist: distAlvo }), 1.6);
     } else {
       c.seguir(alvo, kCam);
-      if (!c.emTransicao()) {
-        const alvoDist = CAM_BROADCAST.dist * (bola && bola.modo === 'arremesso' ? 0.94 : 1);
-        c.camera.dist = lerp(c.camera.dist, alvoDist, kCam);
-      }
+      if (!c.emTransicao()) c.camera.dist = lerp(c.camera.dist, distAlvo, kCam * 0.8);
     }
 
     c.comecar(dt);
@@ -905,10 +986,9 @@
       try { cen.desenhar(c, animClock, gameRef); } catch (err) { if (!cenarioErro) { cenarioErro = true; console.warn('[streetball] cenário 3D', err); } }
     }
     desenharQuadra3D(c);
-    desenharCesta3D(c, 'N');
-    desenharCesta3D(c, 'S');
+    desenharCesta3D(c);
     desenharPlateia3D(c);
-    for (const j of Object.values(partida.jogadores || {})) desenharAtor3D(c, posInterpoladaJogador(j, kInterp));
+    for (const j of jogs) desenharAtor3D(c, j);
     if (bola) desenharBola3D(c, bola);
     c.terminar();
   }
@@ -1052,7 +1132,7 @@
             // Se algum participante desconectou durante partida ativa, finaliza por abandono
             if (partida && partida.fase !== 'fim' && ativos.size > 0) {
               for (const pid of Object.keys(partida.jogadores || {})) {
-                if (pid !== 'local' && !ativos.has(pid)) {
+                if (pid !== 'local' && !ehBot(pid) && !ativos.has(pid)) {
                   finalizarPorAbandonoHost(pid);
                   break;
                 }
@@ -1062,7 +1142,7 @@
               let mudou = false;
               for (const k of SPOT_KEYS) {
                 const occ = fila.spots[k];
-                if (occ && occ !== 'local' && !ativos.has(occ)) {
+                if (occ && occ !== 'local' && !ehBot(occ) && !ativos.has(occ)) {
                   motor.liberarSpot(fila, occ);
                   mudou = true;
                 }
@@ -1125,7 +1205,7 @@
           for (const key of SPOT_KEYS) {
             const sp = SPOT_POS[key];
             if (Math.hypot(pl.x - sp.x, pl.y - sp.y) <= ENTER_RADIUS) {
-              if (!fila || !fila.spots[key]) {
+              if (!fila || !fila.spots[key] || ehBot(fila.spots[key])) {
                 entrarNoSpot(key);
                 break;
               }
@@ -1159,9 +1239,9 @@
     if (souHost() && motor) {
       if (partida && partida.espectador) encerrarPartidaHost('autoridade');
       if (!partida && fila) {
+        let mudouFila = ajustarBotsFila(dt);
         const evs = motor.passoFila(fila, dt) || [];
         accumSendFila += dt;
-        let mudouFila = false;
         for (const ev of evs) {
           if (ev.tipo === 'contagem' || ev.tipo === 'cancelada') mudouFila = true;
           if (ev.tipo === 'iniciar') {
@@ -1171,8 +1251,10 @@
             motivoFim = 'fim';
             partida = motor.criarPartida({ times: ev.times, alvo: 11, seed: Math.floor(animClock * 1000) || 1 });
             entradasRemotas.clear();
-    interpJogadores.clear();
-    interpBola = null;
+            botMem.clear();
+            botEspera = 0;
+            interpJogadores.clear();
+            interpBola = null;
             verificarParticipacaoLocal();
             sincronizarAtoresOriginais();
             publicarFila();
@@ -1198,6 +1280,7 @@
             accumStep -= 1 / 60;
             const mapEntradas = {};
             for (const pid of Object.keys(partida.jogadores || {})) {
+              if (ehBot(pid)) { mapEntradas[pid] = entradaBot(pid); continue; }
               const rec = entradasRemotas.get(pid);
               mapEntradas[pid] = rec && (animClock - rec.at <= INPUT_TIMEOUT_S) ? rec.e : ENTRADA_NEUTRA;
             }

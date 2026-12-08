@@ -53,6 +53,7 @@ function setup() {
             { idle: { width: 22, height: 31 }, walk: Array(4).fill({ width: 22, height: 31 }) }])),
           charFrame: () => { framesBuilt++; return { width: 22, height: 31 }; }, isoKit: { isoT: noop } });
         vm.runInContext(read('engine/scene.js'), context);
+        vm.runInContext(read('minigames/streetball-ia.js'), context);
         vm.runInContext(read('minigames/streetball-3d.js'), context);
         vm.runInContext(read('minigames/streetball-cenario3d.js'), context);
         vm.runInContext(read('minigames/streetball-plateia.js'), context);
@@ -125,6 +126,10 @@ test('streetball: snapshots, fila e eventos vêm do host; espectadores recebem e
   const p = h.sent.at(-1).packet.payload;
   guest.channels.at(-1).fire('broadcast', 'streetball', { payload: { ...p, id: 'guest', seq: p.seq + 1 } });
   assert.equal(guest.received.estados.length, count + 1, 'non-authority state rejected');
+  const ferro = partida(host); ferro.seq += 2;
+  ferro.eventos = [{ tipo: 'ferro', id: 'host' }];
+  assert.equal(host.session.publicar(ferro), true, 'colisão no aro não pode invalidar snapshot');
+  assert.equal(guest.received.estados.at(-1).estado.eventos[0].tipo, 'ferro');
 });
 test('streetball: frequência limitada, saída/troca de sala e fechamento descartam callbacks antigos', async () => {
   const h = setup(), host = await h.add('host'), guest = await h.add('guest');
