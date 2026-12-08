@@ -200,7 +200,8 @@
   function restaurarUniformeJogador() {
     if (!uniformeTemporario) return;
     const salvo = uniformeTemporario;
-    const lookAtual = DL.Avatar && typeof DL.Avatar.atual === 'function' && typeof DL.Avatar.look === 'function'
+    const lookAtual = DL.Avatar && typeof DL.Avatar.meuLook === 'function' ? DL.Avatar.meuLook()
+      : DL.Avatar && typeof DL.Avatar.atual === 'function' && typeof DL.Avatar.look === 'function'
       ? DL.Avatar.look(DL.Avatar.atual())
       : salvo.lookOriginal;
     const look = lookAtual || salvo.lookOriginal;

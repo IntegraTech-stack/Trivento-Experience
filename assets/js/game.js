@@ -332,7 +332,7 @@
           : this.world.spawn;
       const dir = (spawn && !Array.isArray(spawn) && spawn.dir) ? spawn.dir : (def.spawnDir || 'down');
       this._restoringSave = !!(spawn && !Array.isArray(spawn) && spawn.fromSave);
-      this.player = this.scene.addPlayer(DL.Avatar ? DL.Avatar.look(DL.Avatar.atual()) : DL.LOOKS.player, sp.x, sp.y, dir);
+      this.player = this.scene.addPlayer(DL.Avatar ? (DL.Avatar.meuLook ? DL.Avatar.meuLook() : DL.Avatar.look(DL.Avatar.atual())) : DL.LOOKS.player, sp.x, sp.y, dir);
       this._onlineMapa = undefined;
       this.atualizarOnline();
       if (DL.Online) {

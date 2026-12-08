@@ -23,12 +23,24 @@
   function gravar(id, uid) {
     try { localStorage.setItem(KEY, JSON.stringify({ skin: id, userId: uid || null })); } catch (_) { /* sem armazenamento */ }
   }
-  function aplicar(id) {
-    atual = normalizar(id); revisao++;
-    const actor = DL.game && DL.game.player, look = looks.get(atual);
+  // o visual com a camisa da atlética por cima (atleticas.js), quando o jogador está vestindo uma
+  function comCamisa(look, atletica, num) {
+    const A = DL.Atleticas;
+    return atletica && A && typeof A.vestir === 'function' ? A.vestir(look, atletica, num) : look;
+  }
+  function meuLook() {
+    const A = DL.Atleticas, eu = A && A.atual ? A.atual() : null;
+    return comCamisa(looks.get(atual), A && A.camisaVestida ? A.camisaVestida() : null, eu && eu.numero);
+  }
+  function vestirAtor() {
+    const actor = DL.game && DL.game.player, look = meuLook();
     if (actor && actor.look !== look) {
       actor.look = look; actor.sheet = DL.makeSheet(look); actor._poseCache = null;
     }
+  }
+  function aplicar(id) {
+    atual = normalizar(id); revisao++;
+    vestirAtor();
     const R = DL.Online && DL.Online.Realtime;
     if (R && R.atualizarAvatar) R.atualizarAvatar();
     if (DL.PerfilPainel && typeof DL.PerfilPainel.atualizar === 'function') DL.PerfilPainel.atualizar();
@@ -47,7 +59,12 @@
   DL.Avatar = {
     lista: () => catalogo.map(({ id, nome }) => ({ id, nome })),
     atual: () => atual,
-    look: (id) => looks.get(normalizar(id)),
+    // look(id) = o visual do catálogo; look(id, atletica, numero) = com a camisa daquela atlética vestida
+    look: (id, atletica, num) => comCamisa(looks.get(normalizar(id)), atletica, num),
+    // o visual do próprio jogador agora (skin + camisa, se estiver vestindo)
+    meuLook,
+    // troca só a roupa do boneco (a camisa mudou); não mexe na skin escolhida
+    reaplicar() { vestirAtor(); if (DL.PerfilPainel && typeof DL.PerfilPainel.atualizar === 'function') DL.PerfilPainel.atualizar(); },
     desenharRetrato(canvas, id) {
       if (!canvas || typeof canvas.getContext !== 'function') return;
       const g = canvas.getContext('2d');

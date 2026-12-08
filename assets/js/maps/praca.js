@@ -9,6 +9,9 @@
      · MEIO: pista de SKATE — um BOWL (duas bacias com a coroa pintada no fundo) e a parte de street com
        quarter pipe, funbox, corrimão e ledges; arquibancada virada para a pista
      · SUL: a convivência (mesas de piquenique, pingue-pongue e um varal de lâmpadas)
+     · ARENA DAS ATLÉTICAS (o fundo sul, depois de um canteiro): o paredão com os bandeirões gigantes de cada
+       atlética, o muro com o letreiro, o brasão no chão com a torcida e a barraca de filiação
+       (maps/praca-atleticas.js). Do pórtico até lá há uma trilha pintada no chão.
      · ENTRADA: canteiros com arbustos, postes de luz, banco, bicicletário, bebedouro e o letreiro de néon
        "PRAÇA JOVEM" por dentro; o jogador nasce aqui, de costas para o pórtico (que volta para a rua)
 
@@ -37,8 +40,8 @@
   const PX = 4, PY = 1;                 // pista de skate (x, y)
   const CVX = 4, CVY = 6;               // convivência (x, y)
   const FX = 7, FY = 1;                 // a frente / entrada (x, y)
-  const W = 31, H = 46;                 // o mapa inteiro (com a borda)
-  const PRACA = { x0: 1, y0: 2, x1: 30, y1: 45 };
+  const W = 31, H = 59;                 // o mapa inteiro (com a borda)
+  const PRACA = { x0: 1, y0: 2, x1: 30, y1: 58 };
   const MURO_N = { x0: 1, y0: 2, x1: 30, y1: 3, h: 46 };    // o muro do fundo norte (pintado do lado sul)
   const MURO_O = { x0: 1, y0: 3, x1: 2, y1: 43, h: 46 };    // o muro do fundo oeste (pintado do lado leste)
   // a quadra de basquete é a mesma do Streetball (meia quadra 128 de largura): linhas 128 x 172.8
@@ -46,7 +49,11 @@
   const VOLEI = { x0: 2, y0: 13 + OV, x1: 11, y1: 21 + OV }, LVOLEI = { x0: 3.5, y0: 14 + OV, x1: 9.5, y1: 20 + OV }, REDE_Y = 17 + OV;
   const CAMPO = { x0: 2, y0: 21 + OC, x1: 11, y1: 36 + OC }, LCAMPO = { x0: 3, y0: 22 + OC, x1: 10, y1: 35 + OC };
   const PISTA = { x0: 12 + PX, y0: 3 + PY, x1: 20 + PX, y1: 31 + PY };
-  const CANTEIRO_SUL = 43;              // daqui para baixo é canteiro (com as árvores)
+  const CANTEIRO_SUL = 57;              // daqui para baixo é canteiro (baixo: nada alto na frente da câmera)
+  // a Arena das Atléticas (λ) e o canteiro entre ela e a praça, com uma passagem de cada lado
+  // (o paredão de bandeirões fica na beira sul do canteiro: atrás dele não anda ninguém, então ele não tapa nada)
+  const ARENA = { x0: 2, y0: 46, x1: 29, y1: 57 };
+  const SEBE = { y0: 43, y1: 46, oeste: 5, leste: 25 };   // canteiro em y0 ≤ ty < y1, menos tx < oeste e tx ≥ leste
   const FRENTE_X = 29;                  // a última coluna: canteiro, menos a passagem do pórtico
   const PASSAGEM = { y0: 21, y1: 26 };  // as linhas da passagem embaixo do letreiro (y0 ≤ ty < y1)
   const CX = 6.5;                       // o eixo das três quadras do fundo
@@ -65,6 +72,8 @@
     if (y < MURO_N.y1 || x < MURO_O.x1) return 'X';
     if (x > FRENTE_X) return y > PASSAGEM.y0 && y < PASSAGEM.y1 ? 'ρ' : 'J';
     if (y > CANTEIRO_SUL) return 'J';
+    if (y > SEBE.y0 && y < SEBE.y1) return x < SEBE.oeste || x > SEBE.leste ? 'ρ' : 'J';
+    if (y > ARENA.y0) return 'λ';
     if (dentro(BASQ, x, y)) return 'θ';
     if (dentro(VOLEI, x, y)) return 'ψ';
     if (dentro(CAMPO, x, y)) return 'γ';
@@ -79,7 +88,7 @@
   const PORTAIS = [];
   for (let ty = PASSAGEM.y0; ty < PASSAGEM.y1; ty++) PORTAIS.push({ tx: FRENTE_X, ty, to: 'rua' });
   const SPAWN = [27, 23];               // dentro, logo depois do letreiro, de costas para o pórtico
-  const CHAO = { 'ρ': '#4a4d5b', 'θ': '#2c4363', 'ψ': '#7d6e52', 'γ': '#2e5631', 'σ': '#565b68', 'β': '#565b68', X: '#171a22', J: '#1b3327' };
+  const CHAO = { 'λ': '#3e3a4e', 'ρ': '#4a4d5b', 'θ': '#2c4363', 'ψ': '#7d6e52', 'γ': '#2e5631', 'σ': '#565b68', 'β': '#565b68', X: '#171a22', J: '#1b3327' };
   for (const k in CHAO) DL.FLOORS[k] = (g, px, py) => R(g, px, py, T, T, CHAO[k]);
   const SOLIDOS = { X: 1, J: 1, 'β': 1 };
 
@@ -720,7 +729,9 @@
     add({ id: 'PRACA-SOM', kind: 'praca-som', tx: 15 + PX, ty: 3 + PY, solid: true, isoH: 14, drawIso: desenha });
     for (const [i, tx, ty] of [[1, 19 + FX, 27 + FY]]) add({ id: 'PRACA-BANCO-' + i, kind: 'praca-banco', rotulo: 'Sentar no banco', face: 'O', tx, ty, solid: true, isoH: 16, useDist: 22, drawIso: emPe });
     // árvores na entrada e no canteiro do sul
-    for (const [tx, ty, r] of [[20 + FX, 15 + FY, 14], [20 + FX, 26 + FY, 14], [25, 44, 14], [14, 44, 15], [6, 44, 14]]) add({ kind: 'praca-arvore', tx, ty, solid: true, raio: r, isoH: 90, drawIso: emPe });
+    for (const [tx, ty, r] of [[20 + FX, 15 + FY, 14], [20 + FX, 26 + FY, 14], [24, 44, 14], [14, 44, 15], [6, 44, 14]]) add({ kind: 'praca-arvore', tx, ty, solid: true, raio: r, isoH: 90, drawIso: emPe });
+    // a Arena das Atléticas (paredão de bandeirões, muro com o letreiro, barraca)
+    if (DL.PracaAtleticas) DL.PracaAtleticas.itens(add);
   }
   const emPe = (g, sc, e) => KIT.emPe(g, sc, e);
 
@@ -852,6 +863,7 @@
       }
     }
     R(g, PISTA.x1 * T - 1, PISTA.y0 * T, 1, (PISTA.y1 - PISTA.y0) * T, '#a08a3a'); // a borda amarela da pista
+    if (DL.PracaAtleticas) DL.PracaAtleticas.pintaChao(g, at); // o piso da arena, o brasão e a trilha até lá
   }
   function pocas(poca) {
     poca(CX * T, 9.4 * T, 110, '215,228,255', 0.13);        // os refletores nas quadras
@@ -861,6 +873,7 @@
     poca((17 + CVX) * T, (33.5 + CVY) * T, 70, '255,190,120', 0.13);   // o varal de lâmpadas
     poca((22 + FX) * T, (23 + FY) * T, 50, '255,95,184', 0.1);         // o néon do letreiro na passagem
     poca((21.6 + FX) * T, (23 + FY) * T, 34, '79,240,255', 0.08);
+    if (DL.PracaAtleticas) DL.PracaAtleticas.pocas(poca);
   }
 
   /* ------------------------------------------------------------------ */
@@ -971,6 +984,7 @@
       st.sentados.push({ a, s });
     }
     st.grupos.push({ membros: GRUPO.map((m) => ator(sc, m.look, m.x, m.y, m.dir, 'conversation')), fala: 0, t: 1 + Math.random() * 2, pausa: false });
+    if (DL.PracaAtleticas) DL.PracaAtleticas.entra(game, sc, ator);
   }
 
   // põe o boneco em cima do shape, virado para onde anda; no ar, abre os braços e o shape gira
@@ -1002,6 +1016,7 @@
     P.t += dt;
     const t = P.t, pl = game.player;
     for (const k of P.skatistas) avancarSkatista(k, dt);
+    if (DL.PracaAtleticas) DL.PracaAtleticas.atualiza(game, dt);
     atualizaBasquete(dt, t);
     atualizaVolei(dt);
     atualizaFutebol(dt, t);
@@ -1025,7 +1040,7 @@
     }
     if (!P.aviso && P.t > 0.9 && !game.locked) {
       P.aviso = true;
-      game.toast('Praça Jovem · quadras, bowl de skate e muro de grafite. Aperte E perto das coisas para usar.', 'ok');
+      game.toast('Praça Jovem · quadras, bowl de skate, muro de grafite e, no fundo, a Arena das Atléticas (siga a trilha colorida). Aperte E perto das coisas para usar.', 'ok');
     }
   }
   function spray(a, muro, cor) {
@@ -1226,6 +1241,7 @@
       if (e.skate) return e.skate === 'bowl' ? 'Andar de skate no bowl' : 'Andar de skate no street';
     }
     if (e.id === 'PRACA-BEBEDOURO') return 'Beber água';
+    if (DL.PracaAtleticas) { const r = DL.PracaAtleticas.rotulo(game, e); if (r !== undefined) return ocupado() ? null : r; }
     if (e.kind && e.kind.indexOf('praca-') === 0) return null;
     return undefined;
   }
@@ -1248,6 +1264,7 @@
       game.toast('Água gelada! Bom para continuar jogando.', 'ok');
       return true;
     }
+    if (DL.PracaAtleticas && !ocupado() && DL.PracaAtleticas.usa(game, e)) return true;
     return !!(e.kind && e.kind.indexOf('praca-') === 0);
   }
 
@@ -1359,6 +1376,7 @@
     const pl = game && game.player;
     if (P.ride || P.spray) { if (pl) { pl.z = 0; pl.pose = null; } if (game) game.locked = false; }
     P.ride = null; P.spray = null; P.bola = null; P.on = false;
+    if (DL.PracaAtleticas) DL.PracaAtleticas.sai();
   }
 
   function prepara() {
@@ -1431,7 +1449,7 @@
       entraPraca(game, st);
       const saida = w.byId['SAIDA-PRACA'];
       if (saida) { saida.ix = (21.7 + FX) * T; saida.iy = (22.5 + FY) * T; }
-      missao('Praça Jovem: quadras, pista de skate, muro de grafite e convivência.', 'Para voltar à rua, passe por baixo do letreiro (ou E nele)');
+      missao('Praça Jovem: quadras, pista de skate, muro de grafite, convivência e a Arena das Atléticas.', 'Para voltar à rua, passe por baixo do letreiro (ou E nele)');
       const pl = game.player;
       if (pl) { pl.dir = 'left'; sc.cam.x = pl.x; sc.cam.y = pl.y; }
       if (DL.Streetball) DL.Streetball.enter(game);
@@ -1487,6 +1505,7 @@
         for (let i = 0; i < 3; i++) R(g, X - 3 + i * 3, Y - 2, 1, 1, Math.floor(st.t * 3) % 3 >= i ? '#3b4250' : '#b8bec7');
       }
       porCima(g, sc); // as bolas, o varal de lâmpadas e as latas de spray
+      if (DL.PracaAtleticas) { K.isoT(g, sc); DL.PracaAtleticas.overlay(g, sc); }
       if (DL.Streetball) DL.Streetball.overlay(g, sc);
       if (DL.QuadraVolei) DL.QuadraVolei.overlay(g, sc);
       if (DL.QuadraFutebol) DL.QuadraFutebol.overlay(g, sc);
@@ -1552,5 +1571,6 @@
     },
     // os blocos da sala e o quanto cada um andou em relação ao desenho antigo (que é o tamanho da fachada)
     ZONAS: { OV, OC, PX, PY, CVX, CVY, FX, FY, CERCA_X },
+    ARENA, SEBE,
   };
 })();

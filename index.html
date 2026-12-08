@@ -53,6 +53,7 @@
   <link rel="stylesheet" href="assets/css/pwa.css">
   <link rel="stylesheet" href="assets/css/pwa-notifications.css">
   <link rel="stylesheet" href="assets/css/perfil-painel.css">
+  <link rel="stylesheet" href="assets/css/atleticas.css?v=atl-2">
   <link rel="stylesheet" href="assets/css/chat-sala.css">
   <link rel="stylesheet" href="assets/css/emotes.css">
   <link rel="stylesheet" href="assets/css/mg-padrao.css">
@@ -440,7 +441,7 @@
   </section>
   <script src="assets/js/ui/pwa-install.js"></script>
   <script src="assets/js/ui/mobile-orientation.js"></script>
-  <script src="assets/js/engine/sprites.js"></script>
+  <script src="assets/js/engine/sprites.js?v=atl-2"></script>
   <script src="assets/js/engine/moveis.js"></script>
   <script src="assets/js/engine/scene.js?v=online-1"></script>
   <script src="assets/js/engine/npc-navigation.js?v=npc-contact-stable-3"></script>
@@ -450,7 +451,7 @@
   <!-- as nuvens que fecham na chegada e abrem no lago (as mesmas nos dois) -->
   <script src="assets/js/engine/nuvens.js"></script>
   <script src="assets/js/engine/world.js"></script>
-  <script src="assets/js/game.js?v=online-1"></script>
+  <script src="assets/js/game.js?v=atl-2"></script>
   <!-- Supabase: biblioteca (versão fixa, assets/vendor/VERSOES.md), config pública e cliente (sessão anônima) -->
   <script src="assets/vendor/supabase.js"></script>
   <script src="/api/supabase-config"></script>
@@ -464,13 +465,15 @@
   <script src="assets/js/chat.js"></script>
   <script src="assets/js/online/pingCheck.js"></script>
   <script src="assets/js/academico.js"></script>
-  <script src="assets/js/online/realtimeManager.js?v=hv-1"></script>
-  <script src="assets/js/online/jogadores-remotos.js"></script>
+  <!-- as atléticas (clãs): catálogo provisório, filiação na conta e a camisa (antes do avatar, que a veste) -->
+  <script src="assets/js/atleticas.js?v=atl-2"></script>
+  <script src="assets/js/online/realtimeManager.js?v=atl-2"></script>
+  <script src="assets/js/online/jogadores-remotos.js?v=atl-2"></script>
   <!-- emotes e danças: lógica (catálogo, cooldown, broadcast player_emote) -> desenho no sprite -> menu da HUD -->
   <script src="assets/js/emotes/emotes-logica.js"></script>
   <script src="assets/js/emotes/emotes-render.js"></script>
   <script src="assets/js/ui/emotes-menu.js"></script>
-  <script src="assets/js/avatar.js"></script>
+  <script src="assets/js/avatar.js?v=atl-2"></script>
   <script src="assets/js/chat-sala.js"></script>
   <script src="assets/js/ui/chat-sala-ui.js"></script>
   <script src="assets/js/ui/ranking.js"></script>
@@ -495,7 +498,7 @@
   <script src="assets/js/maps/datalab-arte.js"></script>
   <script src="assets/js/maps/datalab-sala.js"></script>
   <script src="assets/js/maps/datalab.js"></script>
-  <script src="assets/js/maps/arte.js"></script>
+  <script src="assets/js/maps/arte.js?v=atl-2"></script>
   <script src="assets/js/maps/abertura-pecas.js"></script>
   <script src="assets/js/maps/abertura.js"></script>
   <!-- parte 0: o Lago da Prefeitura (o cenário antes; lago.js por último) -->
@@ -525,7 +528,7 @@
   <script src="assets/js/minigames/xadrez.js"></script>
   <script src="assets/js/minigames/volei-logica.js"></script>
   <script src="assets/js/minigames/volei.js"></script>
-  <script src="assets/js/maps/quadra-futsal.js"></script>
+  <script src="assets/js/maps/quadra-futsal.js?v=atl-2"></script>
   <script src="assets/js/ui/pwa-notifications.js"></script>
   <script src="assets/js/ui/room-icones.js"></script>
   <script src="assets/js/online/fone.js"></script>
@@ -553,7 +556,9 @@
   <script src="assets/js/online/quadra-futebol-rede.js?v=qf-1"></script>
   <script src="assets/js/minigames/quadra-futebol.js?v=qf-1"></script>
   <script src="assets/js/maps/rua-praca.js?v=praca-6"></script>
-  <script src="assets/js/maps/praca.js?v=sb6-1"></script>
+  <!-- o Espaço das Atléticas: carrega antes da praça, que chama os ganchos dele -->
+  <script src="assets/js/maps/praca-atleticas.js?v=atl-2"></script>
+  <script src="assets/js/maps/praca.js?v=atl-2"></script>
   <script src="assets/js/maps/rua.js?v=praca-4"></script>
   <script src="assets/js/maps/datalab-saida.js?v=dominio-2"></script>
   <script src="assets/js/maps/datalab-ads.js"></script>
@@ -615,7 +620,8 @@
   <!-- o menu inicial e a tela de login (depois do voo: usa o céu e as nuvens do menu) -->
   <script src="assets/js/ui/login.js"></script>
   <script src="assets/js/ui/perfil-painel.js"></script>
-  <script src="assets/js/ui/perfil-publico.js"></script>
+  <script src="assets/js/ui/perfil-publico.js?v=atl-2"></script>
+  <script src="assets/js/ui/atleticas-painel.js?v=atl-2"></script>
   <script src="assets/js/ui/menu.js"></script>
   <script src="assets/js/main.js"></script>
 </body>

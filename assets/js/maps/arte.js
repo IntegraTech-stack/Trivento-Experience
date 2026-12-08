@@ -30,14 +30,14 @@
     ',': ['...', '...', '...', '.#.', '#..'], ':': ['...', '.#.', '...', '.#.', '...'], '>':['#..', '.#.', '..#', '.#.', '#..'], '<': ['..#', '.#.', '#..', '.#.', '..#'],
     '2': ['##.', '..#', '.#.', '#..', '###'], '4': ['#.#', '#.#', '###', '..#', '..#'], '1': ['.#.', '##.', '.#.', '.#.', '###'], '0': ['###', '#.#', '#.#', '#.#', '###'],
   };
-  const SEM_ACENTO = { 'Ã': 'A', 'Á': 'A', 'Ç': 'C', 'Í': 'I', 'É': 'E', 'Ó': 'O' };
+  const SEM_ACENTO = { 'Ã': 'A', 'Á': 'A', 'Ç': 'C', 'Í': 'I', 'É': 'E', 'Ó': 'O', 'Ú': 'U' };
   // escreve em pixels; k = tamanho do pixel; Ã e Á ganham o acento por cima, Ç a cedilha
   function text(g, str, x, y, k, col) {
     for (const ch of str) {
       const rows = FONT[SEM_ACENTO[ch] || ch];
       if (rows) rows.forEach((row, j) => { for (let i = 0; i < 3; i++) if (row[i] === '#') R(g, x + i * k, y + j * k, k, k, col); });
       if (ch === 'Ã') { R(g, x, y - 2 * k, k, k, col); R(g, x + k, y - 3 * k, k, k, col); R(g, x + 2 * k, y - 2 * k, k, k, col); }
-      if (ch === 'Á' || ch === 'Í' || ch === 'É' || ch === 'Ó') { R(g, x + k, y - 2 * k, k, k, col); R(g, x + 2 * k, y - 3 * k, k, k, col); }
+      if (ch === 'Á' || ch === 'Í' || ch === 'É' || ch === 'Ó' || ch === 'Ú') { R(g, x + k, y - 2 * k, k, k, col); R(g, x + 2 * k, y - 3 * k, k, k, col); }
       if (ch === 'Ç') R(g, x + k, y + 5 * k, k, k, col);
       x += 4 * k;
     }

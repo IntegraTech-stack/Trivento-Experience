@@ -67,8 +67,10 @@
         !['jogador', 'polo'].includes(p.papel) || !timeOK(p.desde) ||
         (p.visivel !== undefined && typeof p.visivel !== 'boolean')) return null;
     const tag = DL.Academico ? DL.Academico.normalizar(p) : { curso: null, periodo: null };
+    // a atlética (clã) e se está com a camisa: só ids do catálogo local (atleticas.js)
+    const clube = DL.Atleticas ? DL.Atleticas.normalizar(p) : { atletica: null, camisa: false };
     return { id, apelido: p.apelido.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 18) || 'Visitante',
-      look: 'player', skin: skinValida(p.skin), papel: p.papel, desde: p.desde, visivel: p.visivel !== false, ...tag };
+      look: 'player', skin: skinValida(p.skin), papel: p.papel, desde: p.desde, visivel: p.visivel !== false, ...tag, ...clube };
   }
   function position(p) {
     if (!p || !idOK(p.id) || !numberOK(p.x) || !numberOK(p.y) ||
@@ -106,7 +108,8 @@
     for (const [id, p] of next) if (!previous.has(id)) emit('entrou', Object.assign({}, p, { minha: id === userId }));
     for (const [id, p] of next) {
       const old = previous.get(id);
-      if (old && (old.skin !== p.skin || old.apelido !== p.apelido || old.curso !== p.curso || old.periodo !== p.periodo)) emit('atualizou', Object.assign({}, p, { minha: id === userId }));
+      if (old && (old.skin !== p.skin || old.apelido !== p.apelido || old.curso !== p.curso || old.periodo !== p.periodo ||
+          old.atletica !== p.atletica || old.camisa !== p.camisa)) emit('atualizou', Object.assign({}, p, { minha: id === userId }));
     }
   }
   function send(event, payload) {
@@ -186,10 +189,11 @@
         if (!active() || !ready) return;
         const perfil = DL.Perfil && DL.Perfil.atual();
         const tag = DL.Academico ? DL.Academico.atual() : {};
+        const clube = DL.Atleticas ? DL.Atleticas.atual() : {};
         const p = presence(userId, { apelido: perfil && perfil.apelido || 'Visitante', look: 'player',
           skin: DL.Avatar && DL.Avatar.atual(), papel: 'jogador', desde,
-          visivel: typeof document === 'undefined' || document.visibilityState === 'visible', ...tag });
-        try { Promise.resolve(c.track({ apelido: p.apelido, look: p.look, skin: p.skin, papel: p.papel, desde, visivel: p.visivel, curso: p.curso, periodo: p.periodo })).catch(() => {}); } catch (_) { /* offline */ }
+          visivel: typeof document === 'undefined' || document.visibilityState === 'visible', ...tag, atletica: clube.atletica, camisa: clube.camisa });
+        try { Promise.resolve(c.track({ apelido: p.apelido, look: p.look, skin: p.skin, papel: p.papel, desde, visivel: p.visivel, curso: p.curso, periodo: p.periodo, atletica: p.atletica, camisa: p.camisa })).catch(() => {}); } catch (_) { /* offline */ }
       };
       for (const event of ['sync', 'join', 'leave']) c.on('presence', { event }, () => { if (active()) sync(c); });
       c.on('broadcast', { event: 'pos' }, ({ payload }) => {

@@ -66,6 +66,19 @@
   const FW = 22, FH = 31, AX = 11, AY = 29;
   DL.CHAR = { FW, FH, AX, AY };
 
+  // (atlética) o número nas costas da camisa: algarismos de 3 x 4 px (dois cabem nos 8 px do tronco)
+  const DIG_CAMISA = { 0: ['###', '#.#', '#.#', '###'], 1: ['.#.', '##.', '.#.', '.#.'], 2: ['##.', '..#', '.#.', '###'], 3: ['###', '.##', '..#', '###'],
+    4: ['#.#', '#.#', '###', '..#'], 5: ['###', '##.', '..#', '##.'], 6: ['#..', '###', '#.#', '###'], 7: ['###', '..#', '.#.', '.#.'],
+    8: ['###', '###', '#.#', '###'], 9: ['###', '#.#', '###', '..#'] };
+  function numeroCamisa(g, n, cx, y, cor) {
+    const s = String(Math.max(0, Math.min(99, n | 0)));
+    let x = cx - (s.length === 2 ? 4 : 2);
+    for (const ch of s) {
+      DIG_CAMISA[ch].forEach((row, j) => { for (let i = 0; i < 3; i++) if (row[i] === '#') R(g, x + i, y + j, 1, 1, cor); });
+      x += 4;
+    }
+  }
+
   function drawChar(g, dir, pose, L, closed) {
     const ax = AX, ay = AY;
     const side = dir === 'right';
@@ -132,6 +145,7 @@
         R(g, x, ty + 1 + dy, 2, 5, shirt);
         R(g, x, ty + 1 + dy, 2, 1, shirtL);
         if (L.listras) R(g, x < ax ? x + 1 : x, ty + 1 + dy, 1, 5, L.listras);
+        if (L.camisa) R(g, x, ty + 3 + dy, 2, 1, L.camisa.faixa); // (atlética) a barra da manga
         hand(x, ty + 6 + dy, 2, 2);
         R(g, x, ty + 7 + dy, 2, 1, handD);
       };
@@ -188,7 +202,11 @@
         R(g, ax + 4, ty + 1 + ry, 2, 1, shirtL);
         R(g, ax + 6, ty + 3 + ry, 1, 2, shirtD);
       }
-      if (dir === 'down') {
+      if (dir === 'down' && L.camisa) {
+        // (atlética) camisa oficial de frente: gola em V e a faixa no peito
+        R(g, ax - 4 - gd, ty + 4, 8 + 2 * gd, 2, L.camisa.faixa);
+        R(g, ax - 2, ty, 4, 1, L.camisa.gola); R(g, ax - 1, ty + 1, 2, 1, L.camisa.gola);
+      } else if (dir === 'down') {
         R(g, ax - 2, ty, 4, 1, shirtD);
         if (L.vest) {
           R(g, ax - 4, ty + 1, 2, 6, L.vest);
@@ -203,6 +221,11 @@
           R(g, ax - 2, ty + 3, 4, 3, '#f1f1ee');
           R(g, ax - 2, ty + 3, 4, 1, L.badge);
         }
+      } else if (L.camisa) {
+        // (atlética) de costas: a gola, os ombros na cor da faixa e o número
+        R(g, ax - 4 - gd, ty, 8 + 2 * gd, 1, L.camisa.faixa);
+        R(g, ax - 2, ty, 4, 1, L.camisa.gola);
+        numeroCamisa(g, L.camisa.n, ax, ty + 2, L.camisa.numero);
       } else {
         R(g, ax - 3, ty, 6, 2, shirtD);
         if (L.vest) R(g, ax - 4, ty + 3, 8, 1, shade(L.vest, 0.35));
@@ -219,6 +242,7 @@
       R(g, ax - 3, ty + 7, 6, 1, shirtD);
       if (gd) { R(g, ax - 4, ty + 2, 1, 6, shirtD); R(g, ax + 3, ty + 2, 1, 6, shirt); R(g, ax + 4, ty + 3, 1, 4, shirtL); R(g, ax + 3, ty + 7, 1, 1, shirtD); } // a barriga
       if (L.listras) for (let x = ax - 2; x < ax + 3 + gd; x += 2) R(g, x, ty + (x > ax + 2 ? 2 : 0), 1, x > ax + 2 ? 5 : 7, L.listras);
+      if (L.camisa) { R(g, ax - 3, ty + 4, 6 + gd, 2, L.camisa.faixa); R(g, ax - 1, ty, 3, 1, L.camisa.gola); } // (atlética) de lado
       if (L.vest) R(g, ax - 3, ty + 4, 6, 1, shade(L.vest, 0.35));
       if (L.badge) R(g, ax + 2, ty + 3, 1, 2, L.badge);
       if (sit) {

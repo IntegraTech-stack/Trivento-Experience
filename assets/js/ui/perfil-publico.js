@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const DL = window.DL || (window.DL = {});
-  let overlay, nome, retrato, tag, fecharBtn, focoAntes, jogoAntes, idAtual = null;
+  let overlay, nome, retrato, tag, clube, fecharBtn, focoAntes, jogoAntes, idAtual = null;
   function fechar() {
     if (!overlay || overlay.hidden) return;
     overlay.hidden = true;
@@ -15,6 +15,10 @@
     nome.textContent = p.apelido || 'Jogador';
     if (DL.Avatar) DL.Avatar.desenharRetrato(retrato, p.skin);
     if (DL.Academico) DL.Academico.badge(tag, p);
+    // a atlética (clã) do jogador, com as cores dela
+    const a = DL.Atleticas && DL.Atleticas.get(p.atletica);
+    clube.hidden = !a;
+    if (a) { clube.textContent = a.completo; clube.style.setProperty('--atl-a', a.cores.fundo); clube.style.setProperty('--atl-b', a.cores.borda); }
   }
   function montar() {
     if (overlay) return;
@@ -27,11 +31,12 @@
     overlay.innerHTML = '<section class="perfil-publico__card">' +
       '<button class="perfil-publico__fechar" type="button" aria-label="Fechar perfil público">X</button>' +
       '<canvas class="perfil-publico__avatar" width="96" height="90" aria-hidden="true"></canvas>' +
-      '<h2 id="perfilPublicoNome"></h2><span class="academico-badge"></span></section>';
+      '<h2 id="perfilPublicoNome"></h2><span class="academico-badge"></span><span class="atl-badge" hidden></span></section>';
     document.body.appendChild(overlay);
     nome = overlay.querySelector('h2');
     retrato = overlay.querySelector('canvas');
-    tag = overlay.querySelector('span');
+    tag = overlay.querySelector('.academico-badge');
+    clube = overlay.querySelector('.atl-badge');
     fecharBtn = overlay.querySelector('button');
     fecharBtn.addEventListener('click', fechar);
     overlay.addEventListener('click', (e) => { if (e.target === overlay) fechar(); });

@@ -14,9 +14,15 @@
     remotos.delete(id);
   }
   R.on('saiu', (p) => remove(p.id));
+  // a skin do catálogo e, se estiver vestindo, a camisa da atlética (com o número fixo daquela conta)
+  function lookDe(member) {
+    if (!DL.Avatar) return DL.LOOKS.player;
+    const A = DL.Atleticas, atl = member.camisa && A ? A.valida(member.atletica) : null;
+    return DL.Avatar.look(member.skin, atl, atl && A ? A.numero(member.id) : undefined);
+  }
   function atualizar(r, member) {
     // Somente IDs do catálogo local chegam ao sprite; nunca objetos vindos da rede.
-    const look = DL.Avatar ? DL.Avatar.look(member.skin) : DL.LOOKS.player;
+    const look = lookDe(member);
     if (r.actor.look !== look) {
       r.actor.look = look; r.actor.sheet = DL.makeSheet(look); r.actor._poseCache = null;
     }
@@ -32,7 +38,7 @@
     if (!member) return;
     let r = remotos.get(p.id);
     if (!r) {
-      const actor = new DL.Actor(DL.Avatar ? DL.Avatar.look(member.skin) : DL.LOOKS.player, p.x, p.y, p.dir);
+      const actor = new DL.Actor(lookDe(member), p.x, p.y, p.dir);
       actor.navIgnore = true;
       r = { actor, packets: [], apelido: member.apelido, lastT: -1 };
       remotos.set(p.id, r);
@@ -63,7 +69,7 @@
       }
       for (const [id, r] of remotos) if (r.actor === actor && !actor.hidden) {
         const p = R.jogadores().find((m) => m.id === id && !m.minha);
-        return p ? { id: p.id, apelido: p.apelido, skin: p.skin, curso: p.curso, periodo: p.periodo } : null;
+        return p ? { id: p.id, apelido: p.apelido, skin: p.skin, curso: p.curso, periodo: p.periodo, atletica: p.atletica || null } : null;
       }
       return null;
     },

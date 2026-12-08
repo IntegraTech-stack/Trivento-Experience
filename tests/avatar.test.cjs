@@ -50,7 +50,7 @@ function setup({ user = { id: 'local', user_metadata: {} }, offline = false, cac
       removeItem(key) { if (blockedStorage) throw Error('blocked'); storage.delete(key); },
     },
   });
-  for (const name of ['engine/world.js', 'engine/scene.js', 'avatar.js', 'online/realtimeManager.js', 'online/jogadores-remotos.js']) vm.runInContext(read(name), context);
+  for (const name of ['engine/world.js', 'engine/scene.js', 'atleticas.js', 'avatar.js', 'online/realtimeManager.js', 'online/jogadores-remotos.js']) vm.runInContext(read(name), context);
   DL.renderFloor = () => ({}); DL.Scene.prototype.resize = function () {};
   function scene() {
     const sc = new DL.Scene({ getContext: () => ({}) }, { world: { W: 20, H: 20, items: [] } });
@@ -66,7 +66,7 @@ function setup({ user = { id: 'local', user_metadata: {} }, offline = false, cac
 const member = (skin) => ({ apelido: 'Remoto', look: 'player', papel: 'jogador', desde: 1, skin });
 (async () => {
   const t = setup(); await flush(); const { A, DL, R } = t;
-  assert.deepEqual(Object.keys(A).sort(), ['lista', 'atual', 'look', 'desenharPreview', 'desenharRetrato', 'aplicar', 'salvar', 'carregar', 'resetar'].sort());
+  assert.deepEqual(Object.keys(A).sort(), ['lista', 'atual', 'look', 'meuLook', 'reaplicar', 'desenharPreview', 'desenharRetrato', 'aplicar', 'salvar', 'carregar', 'resetar'].sort());
   const list = A.lista(); assert(list.length >= 6 && list.length <= 10);
   assert.equal(new Set(list.map((s) => s.id)).size, list.length);
   assert.equal(A.atual(), 'player');
@@ -132,6 +132,23 @@ const member = (skin) => ({ apelido: 'Remoto', look: 'player', papel: 'jogador',
   c.state.remote = [member({ shirt: 'evil' })]; c.sync();
   assert.equal(R.jogadores()[0].skin, 'player'); assert.equal(remote.look, A.look('player'));
   c.state.remote = [member('__proto__')]; c.sync(); assert.equal(remote.look, A.look('player'));
+  // atléticas: a camisa vestida chega pelo Presence (só ids do catálogo; o número vem da conta do outro)
+  const At = DL.Atleticas;
+  c.state.remote = [{ ...member('rafael'), atletica: 'mare', camisa: true }]; c.sync();
+  assert.equal(remote.look, A.look('rafael', 'mare', At.numero('remote')), 'os outros veem a camisa da atlética');
+  assert.equal(remote.look.camisa.n, At.numero('remote'));
+  assert.equal(R.jogadores()[0].atletica, 'mare');
+  c.state.remote = [{ ...member('rafael'), atletica: 'inventada', camisa: true }]; c.sync();
+  assert.equal(remote.look, A.look('rafael')); assert.equal(R.jogadores()[0].atletica, null);
+  c.state.remote = [{ ...member('rafael'), atletica: 'mare', camisa: false }]; c.sync();
+  assert.equal(remote.look, A.look('rafael'), 'filiado com a camisa guardada usa a roupa da skin');
+  const skinAntes = A.atual();
+  await At.filiar('selva'); await flush();
+  assert.equal(c.tracks.at(-1).atletica, 'selva'); assert.equal(c.tracks.at(-1).camisa, true);
+  assert.equal(DL.game.player.look, A.meuLook()); assert.equal(DL.game.player.look.camisa.n, At.numero('local'));
+  assert.equal(A.atual(), skinAntes, 'vestir a camisa não troca a skin escolhida');
+  await At.sair(); await flush();
+  assert.equal(DL.game.player.look, A.look(A.atual())); assert.equal(c.tracks.at(-1).atletica, null);
   t.auth('SIGNED_OUT', null); await flush(); assert.equal(A.atual(), 'player'); assert(!t.storage.has('venti-avatar'));
   R.sair();
   const restored = setup({ user: { id: 'local', user_metadata: {} }, cache: { userId: 'local', skin: 'caio' } });

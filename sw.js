@@ -1,10 +1,27 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-08-host-visivel-1';
+const RELEASE = '2026-12-08-atleticas-3';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
+    "/assets/css/atleticas.css?v=atl-2",
+    "/assets/js/atleticas.js?v=atl-2",
+    "/assets/js/maps/praca-atleticas.js?v=atl-2",
+    "/assets/js/ui/atleticas-painel.js?v=atl-2",
+    "/assets/js/online/realtimeManager.js?v=atl-2",
+    "/assets/js/online/jogadores-remotos.js?v=atl-2",
+    "/assets/js/avatar.js?v=atl-2",
+    "/assets/js/engine/sprites.js?v=atl-2",
+    "/assets/js/game.js?v=atl-2",
+    "/assets/js/maps/arte.js?v=atl-2",
+    "/assets/js/maps/quadra-futsal.js?v=atl-2",
+    "/assets/js/maps/praca.js?v=atl-2",
+    "/assets/js/ui/perfil-publico.js?v=atl-2",
+    "/assets/css/atleticas.css",
+    "/assets/js/atleticas.js",
+    "/assets/js/maps/praca-atleticas.js",
+    "/assets/js/ui/atleticas-painel.js",
     "/assets/js/minigames/quadra-volei-ia.js?v=qv3d-1",
     "/assets/js/minigames/quadra-volei.js?v=qv3d-1",
     "/assets/js/minigames/quadra-volei-logica.js?v=qv3d-1",

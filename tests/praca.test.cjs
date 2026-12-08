@@ -23,7 +23,7 @@ const context = vm.createContext({ window: { DL, addEventListener: noop },
   performance: { now: () => 0 }, setTimeout, clearTimeout });
 for (const file of ['engine/sprites.js', 'engine/moveis.js', 'engine/world.js', 'engine/scene.js',
   'engine/iso.js', 'engine/npc-navigation.js', 'maps/arte.js', 'maps/abertura-pecas.js',
-  'maps/rua-praca.js', 'maps/praca.js', 'maps/rua.js']) {
+  'atleticas.js', 'maps/rua-praca.js', 'maps/praca-atleticas.js', 'maps/praca.js', 'maps/rua.js']) {
   vm.runInContext(read('assets/js/' + file), context, { filename: file });
 }
 const plaza = DL.MAPS.praca, street = DL.MAPS.rua;

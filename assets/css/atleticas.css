@@ -1,0 +1,119 @@
+/* Espaço das Atléticas (ui/atleticas-painel.js) — no estilo Sunset Pixel do perfil.
+   Cada cartão usa as cores da atlética: --atl-a (pano) e --atl-b (borda). */
+.atl[hidden] { display: none; }
+.atl {
+  position: fixed; inset: 0; z-index: 49;
+  display: grid; place-items: center; padding: 20px;
+  background: rgba(43, 20, 41, .72);
+  color: #FFE8A3; font: 13px/1.5 var(--font, monospace);
+}
+.atl__card {
+  position: relative; display: grid; gap: 14px;
+  width: min(560px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto;
+  box-sizing: border-box; padding: 22px 22px 18px;
+  border: 4px solid #FFD166;
+  background: linear-gradient(#5D2E46, #4A2545);
+  box-shadow: inset 0 3px #FFE8A3, 0 0 0 3px #2B1429, 0 7px #9E4716;
+  overscroll-behavior: contain;
+}
+.atl canvas { image-rendering: crisp-edges; image-rendering: pixelated; }
+.atl__fechar {
+  position: absolute; top: 10px; right: 10px;
+  width: 44px; height: 44px; border: 2px solid #2B1429; border-radius: 0;
+  background: linear-gradient(#FFE8A3 0 3px, #F4A261 3px 50%, #F28430 50%);
+  color: #2B1429; box-shadow: 0 3px #9E4716;
+  font: 700 16px/1 var(--font, monospace); cursor: pointer;
+}
+.atl__topo { padding-right: 52px; }
+.atl h2 { margin: 0; font-size: 18px; color: #FFD166; text-shadow: 2px 2px #2B1429; }
+.atl__topo p { margin: 4px 0 0; color: #F6D9B5; }
+.atl.is-detalhe .atl__topo p { display: none; }
+
+/* a lista */
+.atl__lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.atl__item {
+  position: relative; width: 100%; min-height: 100%;
+  display: grid; grid-template-columns: 46px minmax(0, 1fr); grid-template-rows: auto auto auto; column-gap: 10px; align-items: center;
+  padding: 10px; box-sizing: border-box; text-align: left; cursor: pointer;
+  border: 3px solid var(--atl-b); border-radius: 0;
+  background: linear-gradient(90deg, var(--atl-a) 0 6px, #3A1B36 6px);
+  color: #FFE8A3; font: inherit; box-shadow: 0 3px #2B1429;
+  transition: transform .12s, filter .12s;
+}
+.atl__item:hover, .atl__item:focus-visible { transform: translateY(-2px); filter: brightness(1.15); }
+.atl__item:focus-visible, .atl__btn:focus-visible, .atl__fechar:focus-visible { outline: 2px solid #FFE8A3; outline-offset: 3px; }
+.atl__item canvas { grid-row: 1 / 4; width: 46px; height: 58px; }
+.atl__item-nome { font-weight: 700; color: #FFD166; }
+.atl__item-mascote, .atl__item-online { font-size: 11px; color: #F6D9B5; }
+.atl__item.is-minha { box-shadow: 0 0 0 2px #FFD166, 0 3px #2B1429; }
+.atl__selo {
+  position: absolute; top: -9px; right: 8px; padding: 0 6px;
+  background: #FFD166; color: #2B1429; font-size: 10px; font-weight: 700; box-shadow: 1px 2px #2B1429;
+}
+.atl__minha {
+  display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  padding: 8px 10px; border: 3px solid var(--atl-b); background: linear-gradient(90deg, var(--atl-a) 0 6px, #3A1B36 6px);
+}
+.atl__minha canvas { width: 64px; height: 64px; }
+.atl__minha strong { display: block; color: #FFD166; }
+.atl__minha span { font-size: 11px; color: #F6D9B5; }
+.atl__nota { margin: 0; font-size: 10px; color: #C9A78F; text-align: center; }
+
+/* o detalhe de uma atlética */
+.atl__detalhe { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.atl__vitrine { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 14px; }
+.atl__bandeirao { width: 92px; height: 116px; filter: drop-shadow(3px 4px 0 #2B1429); }
+.atl__camisas { display: flex; gap: 10px; }
+.atl__camisas figure { margin: 0; display: grid; justify-items: center; gap: 2px; }
+.atl__camisas canvas { width: 110px; height: 110px; background: #3A1B36; border: 3px solid var(--atl-b); box-shadow: 0 3px #2B1429; }
+.atl__camisas figcaption { font-size: 10px; color: #F6D9B5; }
+.atl h3 { margin: 4px 0 0; font-size: 17px; color: #FFD166; text-shadow: 2px 2px #2B1429; }
+.atl__lema { margin: 0; font-style: italic; color: #FFE8A3; }
+.atl__info { margin: 0; font-size: 11px; color: #F6D9B5; }
+.atl__festa {
+  margin: 0; padding: 6px 10px; width: 100%; box-sizing: border-box;
+  background: var(--atl-a); border: 3px solid var(--atl-b); color: #fff; font-weight: 700; text-shadow: 1px 1px #2B1429;
+  animation: atl-festa .5s steps(4) 2;
+}
+@keyframes atl-festa { 50% { transform: scale(1.04); } }
+.atl__aviso { margin: 0 0 4px; width: 100%; color: #FFD166; }
+.atl__acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; width: 100%; }
+.atl__btn {
+  min-height: 40px; padding: 6px 14px; border: 2px solid #2B1429; border-radius: 0; cursor: pointer;
+  background: linear-gradient(#FFE8A3 0 3px, #F4A261 3px 50%, #F28430 50%);
+  color: #2B1429; box-shadow: 0 3px #9E4716; font: 700 12px/1.2 var(--font, monospace);
+}
+.atl__btn--forte { background: linear-gradient(#ffffff55 0 3px, var(--atl-a) 3px); color: #fff; border-color: var(--atl-b); text-shadow: 1px 1px #2B1429; box-shadow: 0 3px #2B1429; }
+.atl__btn--leve { background: transparent; color: #F6D9B5; box-shadow: none; border-color: #9E4716; }
+.atl__btn:active { transform: translateY(2px); box-shadow: 0 1px #9E4716; }
+.atl__status { margin: 0; min-height: 1em; font-size: 11px; color: #FFD166; text-align: center; }
+.atl__status:empty { display: none; }
+body:has(.atl.is-open) .chat-sala, body:has(.atl.is-open) .perfil-hud-btn { visibility: hidden; pointer-events: none; }
+
+@media (max-width: 520px) {
+  .atl__lista { grid-template-columns: minmax(0, 1fr); }
+  .atl__camisas canvas { width: 84px; height: 84px; }
+  .atl__bandeirao { width: 69px; height: 87px; }
+  .atl__minha { grid-template-columns: 48px minmax(0, 1fr); }
+  .atl__minha canvas { width: 48px; height: 48px; }
+  .atl__minha .atl__btn { grid-column: 1 / -1; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .atl { padding: max(6px, env(safe-area-inset-top)) 10px max(6px, env(safe-area-inset-bottom)); }
+  .atl__card { max-height: calc(100dvh - 12px); padding: 12px 14px; gap: 8px; font-size: 11px; }
+  .atl__camisas canvas { width: 72px; height: 72px; }
+  .atl__bandeirao { width: 58px; height: 73px; }
+  .atl__item { padding: 6px; }
+  .atl__item canvas { width: 34px; height: 43px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atl__item, .atl__festa { transition: none; animation: none; }
+}
+
+/* a atlética no perfil público de outro jogador */
+.atl-badge[hidden] { display: none; }
+.atl-badge {
+  display: inline-block; padding: 4px 8px; margin-top: -10px;
+  border: 2px solid var(--atl-b, #FFD166); background: var(--atl-a, #4A2545); color: #fff;
+  box-shadow: 1px 2px 0 #2B1429; font: 700 10px/1.5 var(--font, monospace); text-shadow: 1px 1px #2B1429;
+}
