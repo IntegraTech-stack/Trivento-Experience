@@ -857,12 +857,16 @@
     for (let i = 0; i <= 8; i++) c.linha([ax - 16 + i * 4, Y(ur), 0], [ax - 16 + i * 4, Y(ur), 13], COR.rede, 1);
     for (let z = 3; z <= 12; z += 3) c.linha([ax - 16, Y(ur), z], [ax + 16, Y(ur), z], COR.rede, 1);
     for (const v of [-16, 16]) c.linha([ax + v, Y(ur), 13], [ax + v, Y(0), 14], COR.rede, 1);
-    caixa(-1, 1, -17, -15, 0, 14, COR.branco); caixa(-1, 1, 15, 17, 0, 14, COR.branco); caixa(-1, 1, -17, 17, 13, 15, COR.branco);
+    // trave de futsal com postes redondos e travessão
+    for (const v of [-16, 16]) c.cilindro(ax + v, Y(0), 0, 15, 1, { cor: '#eef1f5', contorno: '#2b3442', lw: 1 });
+    caixa(-0.8, 0.8, -16, 16, 13.4, 15, Object.assign({ contorno: '#2b3442', lw: 1 }, COR.branco));
     // poste e braço azuis
     c.cilindro(ax, Y(uPoste), 0, 40, 1.8, { cor: COR.azul.frente, contorno: '#1b2a40', lw: 1 });
-    c.caixa(ax - 1, Math.min(Y(uPoste), tabY), 36, ax + 1, Math.max(Y(uPoste), tabY), 38, COR.azul);
+    c.caixa(ax - 1, Math.min(Y(uPoste), tabY), 36, ax + 1, Math.max(Y(uPoste), tabY), 38, Object.assign({ contorno: '#1b2a40', lw: 1 }, COR.azul));
     // tabela branca com o quadrado laranja
-    c.caixa(ax - 8, tabY - 0.6, 27, ax + 8, tabY + 0.6, 40, Object.assign({ contorno: '#2b3442', lw: 1 }, COR.branco));
+    // tabela de cantos arredondados (com a borda de trás um pouco maior, dá a espessura)
+    c.placa(ax - 8.4, ax + 8.4, tabY + out * 0.6, 26.6, 40.4, { cor: '#c9ced6', contorno: '#2b3442', lw: 1, bias: 0.1 }, 2.4);
+    c.placa(ax - 8, ax + 8, tabY - out * 0.6, 27, 40, { cor: '#ffffff', contorno: '#2b3442', lw: 1 }, 2.2);
     const fy = tabY - out * 0.7;
     c.poligono([[ax - 3, fy, 34], [ax + 3, fy, 34], [ax + 3, fy, 29], [ax - 3, fy, 29]], { cor: '#e35d2a', bias: -0.2 });
     c.poligono([[ax - 2, fy - out * 0.05, 33], [ax + 2, fy - out * 0.05, 33], [ax + 2, fy - out * 0.05, 30], [ax - 2, fy - out * 0.05, 30]], { cor: '#f4f6f9', bias: -0.25 });

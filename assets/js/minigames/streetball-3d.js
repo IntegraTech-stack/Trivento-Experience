@@ -285,7 +285,10 @@
       const pe = cena.projetar(x, y, z || 0);
       if (!pe) return null;
       const chao = cena.projetar(x, y, 0);
-      const esc = (o.escala || 1) * pe.k;
+      // de perto (2,5x ou mais) a escala do sprite é inteira: cada pixel do desenho vira um bloco igual, sem
+      // pixels tortos; abaixo disso fica a escala exata (a perspectiva continua contínua entre perto e longe)
+      const bruto = (o.escala || 1) * pe.k;
+      const esc = o.nitido !== false && bruto >= 2.5 ? Math.round(bruto) : bruto;
       const w = img ? img.width * esc : 10 * esc, h = img ? img.height * esc : 18 * esc;
       const ancY = o.ancoraY == null ? 1 : o.ancoraY;
       const sx = pe.sx - w / 2 + (o.dx || 0) * pe.k, sy = pe.sy - h * ancY;
@@ -316,6 +319,30 @@
         if (o.depois) o.depois(g, { sx: pe.sx, sy: pe.sy, topo: sy, k: pe.k, w, h });
       } });
       return { sx: pe.sx, sy: pe.sy, topo: sy, k: pe.k, w, h };
+    };
+    /* placa vertical de cantos arredondados no plano y (tabelas): os 4 cantos projetados e arredondados */
+    cena.placa = function (x0, x1, y, z0, z1, estilo, raio) {
+      const e = estiloDe(estilo);
+      const cs = [[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]].map(paraCamera);
+      if (cs.some((q) => q[2] < NEAR)) return;
+      const s = cs.map(tela), d = (cs[0][2] + cs[2][2]) / 2, r = Math.max(1, (raio || 2) * s[0].k);
+      cena._obj.push({ d: d + (e.bias || 0), fn: () => {
+        g.globalAlpha = e.alpha == null ? 1 : e.alpha;
+        g.beginPath();
+        const n = s.length;
+        const meio = (a, b) => ({ sx: (a.sx + b.sx) / 2, sy: (a.sy + b.sy) / 2 });
+        const m0 = meio(s[n - 1], s[0]);
+        g.moveTo(m0.sx, m0.sy);
+        for (let i = 0; i < n; i++) {
+          const p = s[i], q = s[(i + 1) % n], m = meio(p, q);
+          if (g.arcTo) g.arcTo(p.sx, p.sy, m.sx, m.sy, r); else g.lineTo(p.sx, p.sy);
+          g.lineTo(m.sx, m.sy);
+        }
+        if (g.closePath) g.closePath();
+        if (e.cor) { g.fillStyle = e.cor; g.fill(); }
+        if (e.contorno) { g.strokeStyle = e.contorno; g.lineWidth = e.lw || 1; g.stroke(); }
+        g.globalAlpha = 1;
+      } });
     };
     /* cilindro em pé (postes): retângulo de pontas redondas virado para a câmera, com sombra lateral */
     cena.cilindro = function (x, y, z0, z1, raio, estilo) {
@@ -357,11 +384,13 @@
         // resolução baixa e esticada (pixel art): ~1/2 da tela, no máx. 640 de largura
         const cw = canvas.clientWidth || canvas.width, ch = canvas.clientHeight || canvas.height;
         if (cw && ch) {
-          const esc = Math.max(1, Math.ceil(cw / 640));
+          // resolução interna maior (até ~960 de largura): personagens mais nítidos
+          const esc = Math.max(1, Math.round(cw / 960));
           const w = Math.round(cw / esc), h = Math.round(ch / esc);
           if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; if (g) g.imageSmoothingEnabled = false; }
         }
       }
+      if (g) g.imageSmoothingEnabled = false; // alguns navegadores voltam ao padrão: garante pixel nítido
       atualizarCamera(dt || 0);
       cena._chao.length = 0; cena._luzes.length = 0; cena._obj.length = 0; cena._hud.length = 0;
     };

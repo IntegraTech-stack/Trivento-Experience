@@ -1,7 +1,7 @@
 /* Trivento Experience — Cenário 3D / 2.5D da Praça Jovem ao redor da quadra de Streetball.
    Usa a API DL.SB3D (streetball-3d.js) em coordenadas do mundo da praça (px, T = 16).
    Desenha APENAS o entorno (a quadra e as cestas são desenhadas pelo streetball.js):
-   calçada cinza-azulada da praça, muros com as texturas exatas da praça (DL.Praca.arte.muroTextura),
+   calçada texturizada da praça, muros com as texturas exatas da praça (DL.Praca.arte.muroTextura),
    alambrado azul-escuro em losango com postes arredondados, postes de luz com lanterna redonda,
    pista de skate e quadra de vôlei em estética cartunesca com contornos escuros. */
 (function () {
@@ -72,10 +72,90 @@
     return c;
   }
 
+  // Textura sutil de lajotas pixel art para a calçada cinza-azulada da praça
+  function criaTexturaCalcada() {
+    const w = 96, h = 96;
+    const c = criaCanvas(w, h);
+    if (!c) return null;
+    const g = c.getContext('2d');
+
+    g.fillStyle = '#4a4d5b';
+    g.fillRect(0, 0, w, h);
+    const passo = 16;
+    for (let y = 0; y < h; y += passo) {
+      for (let x = 0; x < w; x += passo) {
+        const hash = ((x * 7 + y * 13) % 11);
+        if (hash < 3) {
+          g.fillStyle = 'rgba(255,255,255,0.035)';
+          g.fillRect(x + 1, y + 1, passo - 2, passo - 2);
+        } else if (hash > 8) {
+          g.fillStyle = 'rgba(15,23,42,0.07)';
+          g.fillRect(x + 1, y + 1, passo - 2, passo - 2);
+        }
+        g.fillStyle = 'rgba(15,23,42,0.16)';
+        g.fillRect(x, y, passo, 1);
+        g.fillRect(x, y, 1, passo);
+        // Pontinhos sutis de grão de asfalto/concreto
+        if ((hash % 2) === 0) {
+          g.fillStyle = 'rgba(255,255,255,0.04)';
+          g.fillRect(x + 4 + (hash % 5), y + 5 + (hash % 4), 2, 2);
+        }
+      }
+    }
+    return c;
+  }
+
+  // Textura sutil de areia para a quadra de vôlei
+  function criaTexturaAreia() {
+    const w = 64, h = 64;
+    const c = criaCanvas(w, h);
+    if (!c) return null;
+    const g = c.getContext('2d');
+
+    g.fillStyle = '#7d6e52';
+    g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 4) {
+      for (let x = 0; x < w; x += 4) {
+        const v = (x * 11 + y * 17) % 13;
+        if (v < 3) {
+          g.fillStyle = 'rgba(255, 236, 195, 0.08)';
+          g.fillRect(x, y, 2, 1);
+        } else if (v > 10) {
+          g.fillStyle = 'rgba(45, 34, 18, 0.1)';
+          g.fillRect(x + 1, y + 1, 2, 1);
+        }
+      }
+    }
+    return c;
+  }
+
+  // Textura sutil de concreto para a pista de skate
+  function criaTexturaPista() {
+    const w = 64, h = 64;
+    const c = criaCanvas(w, h);
+    if (!c) return null;
+    const g = c.getContext('2d');
+
+    g.fillStyle = '#565b68';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(15, 23, 42, 0.14)';
+    for (let i = 0; i < w; i += 32) {
+      g.fillRect(i, 0, 1, h);
+      g.fillRect(0, i, w, 1);
+    }
+    g.fillStyle = 'rgba(255, 255, 255, 0.04)';
+    g.fillRect(6, 10, 10, 2);
+    g.fillRect(38, 44, 12, 2);
+    return c;
+  }
+
   function initCache() {
     if (CACHE) return CACHE;
     CACHE = {
       tela: criaTexturaAlambrado(),
+      calcada: criaTexturaCalcada(),
+      areia: criaTexturaAreia(),
+      pista: criaTexturaPista(),
       fallbackN: criaFallbackMuro((MURO_N.x1 - MURO_N.x0), MURO_N.h, '#585c66'),
       fallbackO: criaFallbackMuro((MURO_O.y1 - MURO_O.y0), MURO_O.h, '#50545e'),
     };
@@ -105,20 +185,20 @@
     }
   }
 
-  function desenharChaoPraca(cena) {
+  function desenharChaoPraca(cena, tex) {
+    const estCalcada = tex.calcada ? { img: tex.calcada, div: 4 } : '#4a4d5b';
+    const estAreia = tex.areia ? { img: tex.areia, div: 4 } : '#7d6e52';
+    const estPista = tex.pista ? { img: tex.pista, div: 4 } : '#565b68';
+
     // Calçada cinza-azulada da praça APENAS fora de BASQ e VOLEI (para não competir no sort de _chao)
-    // Norte de BASQ (y: 2..3)
-    cena.chao([[1 * T, 2 * T, -0.18], [30 * T, 2 * T, -0.18], [30 * T, BASQ.y0, -0.18], [1 * T, BASQ.y0, -0.18]], '#4a4d5b');
-    // Oeste de BASQ e VOLEI (x: 1..2)
-    cena.chao([[1 * T, BASQ.y0, -0.18], [BASQ.x0, BASQ.y0, -0.18], [BASQ.x0, 34 * T, -0.18], [1 * T, 34 * T, -0.18]], '#4a4d5b');
-    // Leste de BASQ e VOLEI (x: 11..30)
-    cena.chao([[BASQ.x1, BASQ.y0, -0.18], [30 * T, BASQ.y0, -0.18], [30 * T, 34 * T, -0.18], [BASQ.x1, 34 * T, -0.18]], '#4a4d5b');
-    // Corredor entre BASQ e VOLEI (y: 15.6..16) e sul de VOLEI (y: 24..34)
-    cena.chao([[BASQ.x0, BASQ.y1, -0.18], [BASQ.x1, BASQ.y1, -0.18], [BASQ.x1, VOLEI.y0, -0.18], [BASQ.x0, VOLEI.y0, -0.18]], '#4a4d5b');
-    cena.chao([[BASQ.x0, VOLEI.y1, -0.18], [BASQ.x1, VOLEI.y1, -0.18], [BASQ.x1, 34 * T, -0.18], [BASQ.x0, 34 * T, -0.18]], '#4a4d5b');
+    cena.chao([[1 * T, 2 * T, -0.18], [30 * T, 2 * T, -0.18], [30 * T, BASQ.y0, -0.18], [1 * T, BASQ.y0, -0.18]], estCalcada);
+    cena.chao([[1 * T, BASQ.y0, -0.18], [BASQ.x0, BASQ.y0, -0.18], [BASQ.x0, 34 * T, -0.18], [1 * T, 34 * T, -0.18]], estCalcada);
+    cena.chao([[BASQ.x1, BASQ.y0, -0.18], [30 * T, BASQ.y0, -0.18], [30 * T, 34 * T, -0.18], [BASQ.x1, 34 * T, -0.18]], estCalcada);
+    cena.chao([[BASQ.x0, BASQ.y1, -0.18], [BASQ.x1, BASQ.y1, -0.18], [BASQ.x1, VOLEI.y0, -0.18], [BASQ.x0, VOLEI.y0, -0.18]], estCalcada);
+    cena.chao([[BASQ.x0, VOLEI.y1, -0.18], [BASQ.x1, VOLEI.y1, -0.18], [BASQ.x1, 34 * T, -0.18], [BASQ.x0, 34 * T, -0.18]], estCalcada);
 
     // Quadra de Vôlei de Areia (ao sul da quadra de basquete)
-    cena.chao([[VOLEI.x0, VOLEI.y0, -0.08], [VOLEI.x1, VOLEI.y0, -0.08], [VOLEI.x1, VOLEI.y1, -0.08], [VOLEI.x0, VOLEI.y1, -0.08]], '#7d6e52');
+    cena.chao([[VOLEI.x0, VOLEI.y0, -0.08], [VOLEI.x1, VOLEI.y0, -0.08], [VOLEI.x1, VOLEI.y1, -0.08], [VOLEI.x0, VOLEI.y1, -0.08]], estAreia);
     const lv0x = 3.5 * T, lv1x = 9.5 * T, lv0y = (14 + OV) * T, lv1y = (20 + OV) * T, redeY = (17 + OV) * T;
     cena.linha([lv0x, lv0y, -0.04], [lv1x, lv0y, -0.04], 'rgba(241,245,249,0.55)', 1.2, { chao: true });
     cena.linha([lv1x, lv0y, -0.04], [lv1x, lv1y, -0.04], 'rgba(241,245,249,0.55)', 1.2, { chao: true });
@@ -127,7 +207,7 @@
     cena.linha([lv0x, redeY, -0.04], [lv1x, redeY, -0.04], 'rgba(241,245,249,0.35)', 1.2, { chao: true });
 
     // Pista de Skate (ao leste)
-    cena.chao([[PISTA.x0, PISTA.y0, -0.08], [PISTA.x1, PISTA.y0, -0.08], [PISTA.x1, PISTA.y1, -0.08], [PISTA.x0, PISTA.y1, -0.08]], '#565b68');
+    cena.chao([[PISTA.x0, PISTA.y0, -0.08], [PISTA.x1, PISTA.y0, -0.08], [PISTA.x1, PISTA.y1, -0.08], [PISTA.x0, PISTA.y1, -0.08]], estPista);
     cena.discoChao((16 + PX) * T, (21.6 + PY) * T, 2.5 * T, 3.3 * T, { cor: '#3c414d', contorno: '#1e293b', lw: 1.5 });
   }
 
@@ -218,6 +298,10 @@
     // Alambrado Leste da quadra de basquete (BASQ y: 3..15.6 tiles, portão aberto y: 7..9)
     desenharTrechoAlambrado(cena, tex, CERCA_X, 3.1 * T, CERCA_X, 7 * T);
     desenharTrechoAlambrado(cena, tex, CERCA_X, 9 * T, CERCA_X, BASQ.y1);
+    // Balizadores arredondados no portão de entrada
+    posteRedondo(cena, CERCA_X + 0.5, 7 * T, 0, 23.5, 1.15, { cor: '#64748b', contorno: '#0f172a', lw: 1.5 });
+    posteRedondo(cena, CERCA_X + 0.5, 9 * T, 0, 23.5, 1.15, { cor: '#64748b', contorno: '#0f172a', lw: 1.5 });
+
     // Alambrado Sul da quadra de basquete
     desenharTrechoAlambrado(cena, tex, BASQ.x0, BASQ.y1, CERCA_X, BASQ.y1);
     // Alambrado Norte da quadra de vôlei
@@ -228,6 +312,12 @@
     const H = 56;
     cena.discoChao(x, y, 2.8, 1.8, { cor: 'rgba(0,0,0,0.42)' });
 
+    // Base arredondada do poste
+    posteRedondo(cena, x, y, 0, 3, 2, {
+      cor: '#475569',
+      contorno: '#0f172a',
+      lw: 1.6,
+    });
     // Poste cilíndrico arredondado com contorno cartoon escuro
     posteRedondo(cena, x, y, 0, H, 1.2, {
       cor: '#3b4252',
@@ -262,6 +352,7 @@
   }
 
   function desenharPistaSkate(cena) {
+    // Quarter pipe com bordas arredondadas no topo (coping)
     cena.caixa((12 + PX) * T, (4.2 + PY) * T, 0, (14 + PX) * T, (11.8 + PY) * T, 18, {
       topo: '#7b808e',
       lado: '#4d525e',
@@ -269,6 +360,10 @@
       contorno: '#111827',
       lw: 1.5,
     });
+    cena.linha([(14 + PX) * T, (4.2 + PY) * T, 18], [(14 + PX) * T, (11.8 + PY) * T, 18], '#0f172a', 3.4);
+    cena.linha([(14 + PX) * T, (4.2 + PY) * T, 18], [(14 + PX) * T, (11.8 + PY) * T, 18], '#cbd5e1', 1.6);
+
+    // Funbox com cantos arredondados
     cena.caixa((15.5 + PX) * T, (6.2 + PY) * T, 0, (18.5 + PX) * T, (7.8 + PY) * T, 7, {
       topo: '#868b98',
       lado: '#555a66',
@@ -282,6 +377,7 @@
     cena.linha([(15.2 + PX) * T, (10.4 + PY) * T, 6], [(19.4 + PX) * T, (10.4 + PY) * T, 6], '#0f172a', 3.4);
     cena.linha([(15.2 + PX) * T, (10.4 + PY) * T, 6], [(19.4 + PX) * T, (10.4 + PY) * T, 6], '#e2e8f0', 1.8);
 
+    // Arquibancada da pista
     cena.caixa((11.5 + PX) * T, (30 + PY) * T, 0, (13.2 + PX) * T, (35 + PY) * T, 12, {
       topo: '#2f6fd0',
       lado: '#646872',
@@ -289,13 +385,20 @@
       contorno: '#111827',
       lw: 1.5,
     });
+
+    // Lixeira cilíndrica arredondada perto da pista
+    posteRedondo(cena, (12.3 + PX) * T, (17.3 + PY) * T, 0, 9.5, 3.2, {
+      cor: '#eab308',
+      contorno: '#0f172a',
+      lw: 1.6,
+    });
   }
 
   function desenhar(cena, t) {
     if (!cena) return;
     const tex = initCache();
 
-    desenharChaoPraca(cena);
+    desenharChaoPraca(cena, tex);
     desenharMuros(cena, tex);
     desenharAlambrados(cena, tex);
     desenharPistaSkate(cena);
