@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-08-volei-3d-1';
+const RELEASE = '2026-12-08-host-visivel-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -86,7 +86,7 @@ const PRECACHE = [
     "/assets/js/minigames/ads-rede.js",
     "/assets/js/online/pingCheck.js",
     "/assets/js/online/realtimeManager.js",
-    "/assets/js/online/realtimeManager.js?v=sb-1",
+    "/assets/js/online/realtimeManager.js?v=hv-1",
     "/assets/js/online/jogadores-remotos.js",
     "/assets/js/emotes/emotes-logica.js",
     "/assets/js/emotes/emotes-render.js",

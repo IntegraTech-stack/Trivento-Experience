@@ -64,10 +64,11 @@
   }
   function presence(id, p) {
     if (!idOK(id) || !p || typeof p.apelido !== 'string' || p.look !== 'player' ||
-        !['jogador', 'polo'].includes(p.papel) || !timeOK(p.desde)) return null;
+        !['jogador', 'polo'].includes(p.papel) || !timeOK(p.desde) ||
+        (p.visivel !== undefined && typeof p.visivel !== 'boolean')) return null;
     const tag = DL.Academico ? DL.Academico.normalizar(p) : { curso: null, periodo: null };
     return { id, apelido: p.apelido.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 18) || 'Visitante',
-      look: 'player', skin: skinValida(p.skin), papel: p.papel, desde: p.desde, ...tag };
+      look: 'player', skin: skinValida(p.skin), papel: p.papel, desde: p.desde, visivel: p.visivel !== false, ...tag };
   }
   function position(p) {
     if (!p || !idOK(p.id) || !numberOK(p.x) || !numberOK(p.y) ||
@@ -81,7 +82,7 @@
   }
   function elect() {
     const sorted = Array.from(members.values()).sort((a, b) =>
-      Number(b.papel === 'polo') - Number(a.papel === 'polo') || a.desde - b.desde || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      Number(b.visivel) - Number(a.visivel) || Number(b.papel === 'polo') - Number(a.papel === 'polo') || a.desde - b.desde || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const next = sorted.length ? sorted[0].id : null;
     if (next !== host) { host = next; emit('autoridade', host); }
   }
@@ -186,8 +187,9 @@
         const perfil = DL.Perfil && DL.Perfil.atual();
         const tag = DL.Academico ? DL.Academico.atual() : {};
         const p = presence(userId, { apelido: perfil && perfil.apelido || 'Visitante', look: 'player',
-          skin: DL.Avatar && DL.Avatar.atual(), papel: 'jogador', desde, ...tag });
-        try { Promise.resolve(c.track({ apelido: p.apelido, look: p.look, skin: p.skin, papel: p.papel, desde, curso: p.curso, periodo: p.periodo })).catch(() => {}); } catch (_) { /* offline */ }
+          skin: DL.Avatar && DL.Avatar.atual(), papel: 'jogador', desde,
+          visivel: typeof document === 'undefined' || document.visibilityState === 'visible', ...tag });
+        try { Promise.resolve(c.track({ apelido: p.apelido, look: p.look, skin: p.skin, papel: p.papel, desde, visivel: p.visivel, curso: p.curso, periodo: p.periodo })).catch(() => {}); } catch (_) { /* offline */ }
       };
       for (const event of ['sync', 'join', 'leave']) c.on('presence', { event }, () => { if (active()) sync(c); });
       c.on('broadcast', { event: 'pos' }, ({ payload }) => {
@@ -324,6 +326,9 @@
     },
   };
   window.addEventListener('pagehide', sair);
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('visibilitychange', () => { if (retrack) retrack(); });
+  }
   if (DL.Supa) Promise.resolve(DL.Supa.pronto).then((s) => {
     if (!s || !s.client.auth || !s.client.auth.onAuthStateChange) return;
     let conta = s.user && s.user.id;

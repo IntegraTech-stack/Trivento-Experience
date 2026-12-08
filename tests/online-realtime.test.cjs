@@ -5,6 +5,8 @@ const code = fs.readFileSync('assets/js/online/realtimeManager.js', 'utf8');
 function setup({ offline = false, ping, session } = {}) {
   let now = 10000, interval, removed = 0;
   const channels = [];
+  const documentHandlers = {};
+  const document = { visibilityState: 'visible', addEventListener(event, fn) { documentHandlers[event] = fn; } };
   const client = {
     channel(name, config) {
       const handlers = {}, c = { name, config, state: {}, sent: [], tracks: [],
@@ -22,9 +24,9 @@ function setup({ offline = false, ping, session } = {}) {
   const DL = { Supa: { pronto: session || Promise.resolve(offline ? null : { client, user: { id: 'local' } }) },
     Perfil: { atual: () => ({ apelido: 'local' }) } };
   if (ping) DL.Online = { PingCheck: { escolherPolo: ping } };
-  vm.runInNewContext(code, { window: { DL, addEventListener() {} }, console,
+  vm.runInNewContext(code, { window: { DL, addEventListener() {} }, document, console,
     Date: { now: () => now }, setInterval(fn) { interval = fn; return 1; }, clearInterval() { interval = null; } });
-  return { DL, R: DL.Online.Realtime, channels, tick: () => interval && interval(), advance: (n) => { now += n; }, removed: () => removed };
+  return { DL, R: DL.Online.Realtime, channels, document, visibility: () => documentHandlers.visibilitychange(), tick: () => interval && interval(), advance: (n) => { now += n; }, removed: () => removed };
 }
 const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel, apelido, look: 'player' });
 // Integra??o de remotos com a Scene real: desenho, interpola??o e refreshWorld.
@@ -88,6 +90,42 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
   console.log('online-remotos: Actor, interpola??o, refresh, nomes, remo??o e troca de cena OK');
 }
 (async () => {
+  // A aba vis?vel assume a simula??o; sem vis?veis a ordem hist?rica permanece.
+  {
+    const t = setup(), R = t.R;
+    await R.entrar('praca'); const c = t.channels[0];
+    c.status('SUBSCRIBED');
+    assert.equal(c.tracks.at(-1).visivel, true);
+    c.state = { antigo: [{ ...member(1, 'polo'), visivel: true }],
+      local: [{ ...member(10000), visivel: true }] };
+    const hosts = []; R.on('autoridade', (id) => hosts.push(id));
+    c.fire('presence', 'sync'); assert.equal(R.autoridade(), 'antigo');
+    c.state.antigo[0].visivel = false;
+    c.fire('presence', 'sync'); assert.equal(R.autoridade(), 'local');
+    assert(R.souAutoridade(), 'cliente vis?vel assume o host oculto');
+    c.state.local[0].visivel = false;
+    c.fire('presence', 'sync'); assert.equal(R.autoridade(), 'antigo');
+    assert.deepEqual(hosts, ['antigo', 'local', 'antigo']);
+    delete c.state.local[0].visivel;
+    c.fire('presence', 'sync'); assert.equal(R.autoridade(), 'local', 'Presence legado ? vis?vel');
+    assert.equal(R.jogadores().find((p) => p.id === 'local').visivel, true);
+    for (const visivel of ['true', 1, null, {}]) {
+      c.state.invalido = [{ ...member(0, 'polo'), visivel }];
+      c.fire('presence', 'sync');
+      assert(!R.jogadores().some((p) => p.id === 'invalido'));
+    }
+    t.document.visibilityState = 'hidden'; t.visibility();
+    assert.equal(c.tracks.at(-1).visivel, false);
+    t.document.visibilityState = 'visible'; t.visibility();
+    assert.equal(c.tracks.at(-1).visivel, true);
+    assert.equal(c.tracks.at(-1).desde, 10000, 'retrack mant?m antiguidade');
+    c.status('CHANNEL_ERROR'); const n = c.tracks.length;
+    t.document.visibilityState = 'hidden'; t.visibility();
+    assert.equal(c.tracks.length, n, 'sem assinatura n?o envia Presence');
+    c.status('SUBSCRIBED'); assert.equal(c.tracks.at(-1).visivel, false);
+    R.sair(); t.visibility(); assert.equal(c.tracks.length, n + 1, 'sa?da remove retrack');
+  }
+
   // Integracao real game -> Realtime -> Presence -> atores da Scene.
   {
     const t = setup(), { DL, R } = t;
