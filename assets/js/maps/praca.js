@@ -1094,6 +1094,10 @@
   }
   function atualizaFutebol(dt, t) {
     const F = P.futebol;
+    const qfAtivo = !!(DL.QuadraFutebol && DL.QuadraFutebol.emPartida && DL.QuadraFutebol.emPartida());
+    for (const a of F.j) if (a) a.hidden = qfAtivo;
+    for (const a of F.gk) if (a) a.hidden = qfAtivo;
+    if (qfAtivo) return;
     F.t -= dt; F.chute -= dt;
     F.j.forEach((a, i) => {
       if (!vaiPara(a, F.alvo[i][0], F.alvo[i][1], i === F.dono ? 22 : 18, dt)) F.alvo[i] = [lerp(LCAMPO.x0 + 0.8, LCAMPO.x1 - 0.8, Math.random()) * T, lerp(LCAMPO.y0 + 2.5, LCAMPO.y1 - 2.5, Math.random()) * T];
@@ -1169,9 +1173,11 @@
       const V = P.volei, de = V.j[V.de], u = V.u, alvo = V.alvo || [V.j[V.para].x, V.j[V.para].y];
       bola(g, lerp(de.x, alvo[0], u), lerp(de.y, alvo[1], u), 14 + V.alto * 4 * u * (1 - u) + 6 * Math.sin(Math.PI * u), AMARELA);
     }
-    { const F = P.futebol;
+    if (!(DL.QuadraFutebol && DL.QuadraFutebol.emPartida && DL.QuadraFutebol.emPartida())) {
+      const F = P.futebol;
       if (F.bola) { const [x, y, z] = noArco(F.bola); bola(g, x, y, z, BRANCA); }
-      else { const d = F.dono >= 0 ? F.j[F.dono] : F.gk[-1 - F.dono]; bola(g, d.x + 3, d.y + 3, F.dono >= 0 ? 0 : 14, BRANCA); } }
+      else { const d = F.dono >= 0 ? F.j[F.dono] : F.gk[-1 - F.dono]; bola(g, d.x + 3, d.y + 3, F.dono >= 0 ? 0 : 14, BRANCA); }
+    }
     { const per = 1.1, f = (P.pingue.t % (2 * per)) / per, ida = f < 1, u = ida ? f : f - 1, xa = (15.3 + CVX) * T, xb = (16.7 + CVX) * T;
       const x = ida ? lerp(xa, xb, u) : lerp(xb, xa, u), y = (35.5 + CVY) * T + Math.sin(t * 2.3) * 3, z = 11 + 6 * Math.abs(Math.sin(u * Math.PI * 2));
       const X = Math.round(IX(x, y)), Y = Math.round(IY(x, y, z)); R(g, X, Y - 1, 2, 2, '#ffffff'); }
@@ -1428,6 +1434,7 @@
       if (pl) { pl.dir = 'left'; sc.cam.x = pl.x; sc.cam.y = pl.y; }
       if (DL.Streetball) DL.Streetball.enter(game);
       if (DL.QuadraVolei) DL.QuadraVolei.enter(game);
+      if (DL.QuadraFutebol) DL.QuadraFutebol.enter(game);
     },
 
     update(game, dt) {
@@ -1452,10 +1459,11 @@
       atualizaPraca(game, dt);
       if (DL.Streetball) DL.Streetball.update(game, dt);
       if (DL.QuadraVolei) DL.QuadraVolei.update(game, dt);
+      if (DL.QuadraFutebol) DL.QuadraFutebol.update(game, dt);
     },
 
     key(game, ev) {
-      return !!(DL.Streetball && DL.Streetball.key(ev)) || !!(DL.QuadraVolei && DL.QuadraVolei.key(ev));
+      return !!(DL.Streetball && DL.Streetball.key(ev)) || !!(DL.QuadraVolei && DL.QuadraVolei.key(ev)) || !!(DL.QuadraFutebol && DL.QuadraFutebol.key(ev));
     },
 
     overlay(g, sc) {
@@ -1479,16 +1487,19 @@
       porCima(g, sc); // as bolas, o varal de lâmpadas e as latas de spray
       if (DL.Streetball) DL.Streetball.overlay(g, sc);
       if (DL.QuadraVolei) DL.QuadraVolei.overlay(g, sc);
+      if (DL.QuadraFutebol) DL.QuadraFutebol.overlay(g, sc);
     },
 
     useLabel(game, e) {
       if (e && e.cesta && DL.Streetball && DL.Streetball.emPartida()) return null;
+      if (e && e.id === 'PRACA-CHUTE' && DL.QuadraFutebol && DL.QuadraFutebol.emPartida()) return null;
       if (e && e.id === 'SAIDA-PRACA') return 'Voltar para a rua';
       const r = rotulo(game, e);
       return r === undefined ? null : r;
     },
     use(game, e) {
       if (e && e.cesta && DL.Streetball && DL.Streetball.emPartida()) return;
+      if (e && e.id === 'PRACA-CHUTE' && DL.QuadraFutebol && DL.QuadraFutebol.emPartida()) return;
       if (e && e.id === 'SAIDA-PRACA') { game.goTo('rua'); return; }
       usa(game, e);
     },
@@ -1496,6 +1507,7 @@
     leave(game) {
       if (DL.Streetball) DL.Streetball.leave(game);
       if (DL.QuadraVolei) DL.QuadraVolei.leave(game);
+      if (DL.QuadraFutebol) DL.QuadraFutebol.leave(game);
       saiPraca(game);
       missao(null);
     },

@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-08-origem-bh-praca-quadra-volei-1';
+const RELEASE = '2026-12-08-origem-bh-praca-quadra-futebol-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -21,6 +21,14 @@ const PRECACHE = [
     "/assets/js/online/quadra-volei-rede.js?v=qv-1",
     "/assets/js/minigames/quadra-volei.js",
     "/assets/js/minigames/quadra-volei.js?v=qv-1",
+    "/assets/css/quadra-futebol.css",
+    "/assets/css/quadra-futebol.css?v=qf-1",
+    "/assets/js/minigames/quadra-futebol-logica.js",
+    "/assets/js/minigames/quadra-futebol-logica.js?v=qf-1",
+    "/assets/js/online/quadra-futebol-rede.js",
+    "/assets/js/online/quadra-futebol-rede.js?v=qf-1",
+    "/assets/js/minigames/quadra-futebol.js",
+    "/assets/js/minigames/quadra-futebol.js?v=qf-1",
     "/assets/js/ui/mobile-orientation.js",
     "/assets/js/ui/pwa-notifications.js",
     "/assets/css/pwa-notifications.css",

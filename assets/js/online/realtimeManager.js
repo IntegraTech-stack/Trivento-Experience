@@ -233,7 +233,7 @@
         // Sem sender autenticado no SDK: só o membro indicado pelo id é usado.
         emit('chat_mensagem', { ...p, userId: autor, sala: salaAtual });
       });
-      for (const [event, sport] of [['streetball', 'Streetball'], ['quadra_volei', 'QuadraVolei']]) {
+      for (const [event, sport] of [['streetball', 'Streetball'], ['quadra_volei', 'QuadraVolei'], ['quadra_futebol', 'QuadraFutebol']]) {
         c.on('broadcast', { event }, (pacote) => {
           if (!active()) return;
           const p = courtPacket(pacote && pacote.payload, sport);
@@ -278,6 +278,11 @@
       const p = courtPacket(value, 'QuadraVolei');
       if (!p || p.id !== userId || !courtRate(p, 'tx', 'QuadraVolei')) return false;
       send('quadra_volei', p); return true;
+    },
+    publicarQuadraFutebol(value) {
+      const p = courtPacket(value, 'QuadraFutebol');
+      if (!p || p.id !== userId || !courtRate(p, 'tx', 'QuadraFutebol')) return false;
+      send('quadra_futebol', p); return true;
     },
     publicarEmote(emote, t = Date.now()) {
       const p = emotePayload({ id: userId, emote, t }), agora = Date.now();
