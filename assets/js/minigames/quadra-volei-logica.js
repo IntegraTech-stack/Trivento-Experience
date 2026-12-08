@@ -40,7 +40,11 @@
   };
   // assistência (só humanos, quando a partida é criada com assist: true): corre sozinho até a queda,
   // toca sozinho na bola baixa ao alcance, corta sozinho no ar, alcance maior e saque sem erro grosseiro
-  const ASSIST = { alcance: 1.4, alturaChao: 8, alcanceAr: 1.35, zAr: 8, buffer: 0.45, chegou: 2.5, corrida: 18 };
+  const ASSIST = {
+    alcance: 1.15, alturaChao: 4, alcanceAr: 1.15, zAr: 4, buffer: 0.4,   // alcance/altura um pouco maiores
+    chegou: 2.5, vel: 0.9, corrida: 1e9,  // corre sozinho até a queda, mais devagar que o jogador (sem sprint)
+    falha: 0.15, erroAuto: 22,            // o toque automático às vezes não sai e é mais torto que o manual
+  };
   const ehBot = (id) => /^cpu[1-5]$/.test(id);
   const ID = /^[a-zA-Z0-9_-]{1,128}$/;
 
@@ -123,7 +127,7 @@
     if (!q || b.modo !== 'voo' || ladoDe(e, q.y) !== j.time || !dentro(e, q.x, q.y) || responsavel(e, j.time) !== j) return inp;
     const dx = q.x - j.x, dy = q.y - j.y, d = Math.hypot(dx, dy);
     if (d < ASSIST.chegou) return inp;
-    const k = Math.min(1, d / 8);
+    const k = Math.min(1, d / 8) * ASSIST.vel;
     return Object.assign({}, inp, { mx: (dx / d) * k, my: (dy / d) * k, correr: inp.correr || d > ASSIST.corrida });
   }
   // saque do time `time`: o sacador da vez atrás da linha de fundo, os outros espalhados
@@ -256,7 +260,7 @@
       j.vz = C.puloAtaque; j.z = 0.01; j.anim = 'spike_jump'; j.animT = 1; j.medidor = 0; j.quer = null; j.estamina = Math.max(0, j.estamina - C.estPulo);
       return;
     }
-    if (aperta('acao') || aperta('passe')) { const bf = assistido(e, j) ? ASSIST.buffer : C.buffer; j.quer = 'passe'; j.pronto = bf; j.anim = 'bump_receive'; j.animT = bf; }
+    if (aperta('acao') || aperta('passe')) { const bf = assistido(e, j) ? ASSIST.buffer : C.buffer; j.auto = false; j.quer = 'passe'; j.pronto = bf; j.anim = 'bump_receive'; j.animT = bf; }
   }
   function move(e, j, dx, dy) {
     const L = limites(e, j.time);
@@ -386,7 +390,11 @@
         // toque automático: no ar de ataque corta sozinho; no chão, manchete/levantamento na bola baixa ao alcance
         if (j.anim === 'spike_jump' && j.z > 0 && d <= alcAr && noAr) { j.quer = 'cortada'; j.pronto = 0.12; j.mx = j.mx || 0; }
         else if (j.z <= 0 && j.peixe <= 0 && j.travado <= 0 && d <= alc && b.z <= zChao &&
-          !(e.toques.time === j.time && e.toques.ultimo === j.id && !solo(e, j.time))) { j.quer = 'passe'; j.pronto = 0.05; }
+          !(e.toques.time === j.time && e.toques.ultimo === j.id && !solo(e, j.time))) {
+          // a cada bola o toque automático pode falhar (o jogador "não chega"): aí só apertando a tecla
+          if (rnd(e) < ASSIST.falha) j.cd = 0.6;
+          else { j.quer = 'passe'; j.pronto = 0.05; j.auto = true; }
+        }
       }
       if (!j.quer || j.pronto <= 0) continue;
       let ok;
@@ -406,7 +414,8 @@
     return true;
   }
   function toca(e, j, ev) {
-    const q = e.quadra, b = e.bola, quer = j.quer;
+    const q = e.quadra, b = e.bola, quer = j.quer, auto = j.auto === true;
+    j.auto = false;
     if (!conta(e, j, ev)) return;
     const n = e.toques.n, rede = q.rede, lado = j.time === 'A' ? -1 : 1;   // lado: sinal do meu lado em relação à rede
     let golpe;
@@ -438,7 +447,7 @@
     } else {
       // manchete/peixinho: sobe a bola no meu lado, rumo ao meio perto da rede (o peixinho é mais torto)
       golpe = quer === 'peixinho' ? 'peixinho' : 'manchete';
-      const erro = golpe === 'peixinho' ? 26 : 12;
+      const erro = golpe === 'peixinho' ? 26 : auto ? ASSIST.erroAuto : 12;
       const tx = clamp(q.w / 2 + (rnd(e) - 0.5) * erro, 6, q.w - 6), ty = rede + lado * (12 + rnd(e) * erro * 0.5);
       lanca(e, tx, ty, golpe === 'peixinho' ? 1.4 : 1.2, 24);
       if (golpe === 'manchete') { j.anim = 'bump_receive'; j.animT = 0.35; }

@@ -266,5 +266,6 @@ test('assistência: humano parado corre até a queda e devolve a bola; bots e pa
   assert.equal(L.criarPartida({ times: { A: ['a'], B: ['b'] } }).assist, false);
   assert.ok(com.toques.h >= 20, 'humanos assistidos tocam: ' + com.toques.h);
   assert.equal(sem.toques.h, 0);
-  assert.ok(com.e.placar.A > 0);
+  // sem tecla nenhuma a assistência ajuda, mas não ganha sozinha: os dois lados pontuam
+  assert.ok(com.e.placar.A > 0 && com.e.placar.B > 0, JSON.stringify(com.e.placar));
 });
