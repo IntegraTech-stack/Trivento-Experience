@@ -13,6 +13,7 @@
 
   const EQUIPE = [
     { id: 'orlando-gama', nome: 'Orlando Gama', cargo: 'Diretor', unidade: '', foto: 'assets/img/equipe/orlando-gama.png', mapa: ['faculdade-coordenacao', 'faculdade'], npc: 93 }, // (dentro da coordenação e no corredor, entrando e saindo pela porta laranja)
+    { id: 'fernanda-teixeira', nome: 'Fernanda Teixeira', cargo: 'Coordenadora', unidade: '', foto: 'assets/img/equipe/fernanda-teixeira.png', mapa: 'faculdade-coordenacao', npc: 96 }, // (na coordenação, ao lado do diretor)
   ];
 
   // a cor da etiqueta de cada cargo (quem não estiver aqui usa o rosa da Trivento)

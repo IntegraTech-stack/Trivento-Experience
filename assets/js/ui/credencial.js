@@ -132,14 +132,26 @@
   /* O crachá na tela-base (176 × 238)                                   */
   /* ------------------------------------------------------------------ */
   const FOTOS = new Map(); // o retrato de cada pessoa (carregado uma vez)
-  const C0 = 6, C1 = 166, T0 = 12, T1 = 232; // o cartão (sem a sombra)
-  let MASCARA = null; // onde o cartão é (para o brilho de holograma)
+  const C0 = 6, C1 = 166, T0 = 12, T1B = 232; // o cartão (sem a sombra); T1B = a base dele com o nome numa linha só
   function cantos(g, x0, y0, x1, y1, cor) { // um retângulo de cantos arredondados (raio 3, em pixel)
     R(g, x0 + 3, y0, x1 - x0 - 6, y1 - y0, cor); R(g, x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2, cor); R(g, x0, y0 + 3, x1 - x0, y1 - y0 - 6, cor);
     R(g, x0 + 2, y0 + 1, 1, 1, cor); R(g, x1 - 3, y0 + 1, 1, 1, cor); R(g, x0 + 2, y1 - 2, 1, 1, cor); R(g, x1 - 3, y1 - 2, 1, 1, cor);
   }
+  // o nome: grande (2×) numa linha; se não couber, grande em duas linhas (o crachá cresce); senão, menor
+  function linhasDoNome(nome) {
+    const caber = C1 - C0 - 12;
+    if (largura(nome, 'G') * 2 <= caber) return { k: 2, linhas: [nome] };
+    const partes = nome.split(' ');
+    for (let i = partes.length - 1; i > 0; i--) {
+      const a = partes.slice(0, i).join(' '), b = partes.slice(i).join(' ');
+      if (largura(a, 'G') * 2 <= caber && largura(b, 'G') * 2 <= caber) return { k: 2, linhas: [a, b] };
+    }
+    return { k: 1, linhas: [nome] };
+  }
+  const MASCARAS = new Map();
   function pintaBase(p, ator, indice) {
-    const c = mk(CW, CH), g = c.getContext('2d');
+    const N = linhasDoNome(String(p.nome).toUpperCase()), extra = (N.linhas.length - 1) * (7 * N.k + 3);
+    const T1 = T1B + extra, c = mk(CW, CH + extra), g = c.getContext('2d');
     g.imageSmoothingEnabled = false;
     // a sombra dura de 2 pixels, a borda escura, o cartão e a borda clara (volume)
     cantos(g, C0 + 2, T0 + 2, C1 + 2, T1 + 2, 'rgba(0,0,0,0.55)');
@@ -186,9 +198,8 @@
     }
     // o NOME (grande; se não couber, menor) e o CARGO numa etiqueta da cor dele
     let ty = py + PS + 10;
-    const nome = String(p.nome).toUpperCase(), k2 = largura(nome, 'G') * 2 <= C1 - C0 - 12 ? 2 : 1;
-    escreve(g, nome, Math.round((CW - largura(nome, 'G') * k2) / 2), ty, 'G', TINTA, '#c9ccd1', k2);
-    ty += 7 * k2 + 6;
+    for (const l of N.linhas) { escreve(g, l, Math.round((CW - largura(l, 'G') * N.k) / 2), ty, 'G', TINTA, '#c9ccd1', N.k); ty += 7 * N.k + 3; }
+    ty += 3;
     const cargo = String(p.cargo || '').toUpperCase(), cor = DL.Equipe.corDoCargo(p.cargo), cw = largura(cargo, 'G') + 12, cx = Math.round((CW - cw) / 2);
     R(g, cx + 1, ty, cw - 2, 13, cor); R(g, cx, ty + 1, cw, 11, cor); R(g, cx + 1, ty, cw - 2, 1, DL.shade(cor, 0.25)); R(g, cx + 1, ty + 12, cw - 2, 1, DL.shade(cor, -0.35));
     escreve(g, cargo, cx + 6, ty + 3, 'G', '#ffffff', DL.shade(cor, -0.4));
@@ -202,7 +213,7 @@
     for (let i = 0, x = C1 - 62; x < C1 - 8; i++) { const w = hash(p.id + ':' + i) > 0.62 ? 2 : 1; R(g, x, ry, w, 10, TINTA); x += w + (hash(i + '/' + p.id) > 0.55 ? 2 : 1); }
     R(g, C0, T1 - 4, C1 - C0, 2, ROSA); R(g, C0 + 2, T1 - 2, C1 - C0 - 4, 1, ROSA_ESC);
     // a máscara do cartão, para o brilho de holograma só passar por cima dele
-    if (!MASCARA) { MASCARA = mk(CW, CH); cantos(MASCARA.getContext('2d'), C0, T0, C1, T1, '#ffffff'); }
+    if (!MASCARAS.has(c.height)) { const m = mk(CW, c.height); cantos(m.getContext('2d'), C0, T0, C1, T1, '#ffffff'); MASCARAS.set(c.height, m); }
     return c;
   }
 
@@ -215,10 +226,11 @@
     if (!painel) return;
     const dpr = window.devicePixelRatio || 1;
     // k: quantos pixels de CSS por pixel de arte (o maior que couber); M: quantos pixels FÍSICOS (inteiro)
-    const k = Math.max(1, Math.min(4, Math.floor((window.innerHeight - 150) / CH), Math.floor((window.innerWidth - 6) / CW)));
+    const BH = base ? base.height : CH;
+    const k = Math.max(1, Math.min(4, Math.floor((window.innerHeight - 150) / BH), Math.floor((window.innerWidth - 6) / CW)));
     M = Math.max(1, Math.round(k * dpr));
-    cv.width = CW * M; cv.height = CH * M;
-    cv.style.width = (CW * M) / dpr + 'px'; cv.style.height = (CH * M) / dpr + 'px';
+    cv.width = CW * M; cv.height = BH * M;
+    cv.style.width = (CW * M) / dpr + 'px'; cv.style.height = (BH * M) / dpr + 'px';
     painel.style.setProperty('--crd-p', (M / dpr) + 'px');
     botao();
     desenha(performance.now());
@@ -228,17 +240,17 @@
     const g = cv.getContext('2d');
     g.imageSmoothingEnabled = false;
     // o brilho de holograma: uma faixa diagonal clara que atravessa o cartão a cada 5 s (1 s de passagem)
-    const ciclo = 5, dur = 1.1, t = ((agora - t0) / 1000) % ciclo, pas = !calmo() && t < dur;
-    if (!pas) { g.drawImage(base, 0, 0, CW, CH, 0, 0, CW * M, CH * M); return; }
-    if (!quadro) quadro = mk(CW, CH);
+    const ciclo = 5, dur = 1.1, t = ((agora - t0) / 1000) % ciclo, pas = !calmo() && t < dur, BH = base.height;
+    if (!pas) { g.drawImage(base, 0, 0, CW, BH, 0, 0, CW * M, BH * M); return; }
+    if (!quadro || quadro.height !== BH) quadro = mk(CW, BH);
     const q = quadro.getContext('2d');
     q.imageSmoothingEnabled = false;
-    q.clearRect(0, 0, CW, CH); q.drawImage(base, 0, 0);
-    const brilho = mk(CW, CH), b = brilho.getContext('2d'), pos = -60 + (t / dur) * (CW + 120);
-    for (let y = 0; y < CH; y++) { const x = Math.round(pos - y * 0.55); R(b, x, y, 6, 1, 'rgba(255,255,255,0.16)'); R(b, x + 7, y, 2, 1, 'rgba(190,240,255,0.14)'); }
-    b.globalCompositeOperation = 'destination-in'; b.drawImage(MASCARA, 0, 0);
+    q.clearRect(0, 0, CW, BH); q.drawImage(base, 0, 0);
+    const brilho = mk(CW, BH), b = brilho.getContext('2d'), pos = -60 + (t / dur) * (CW + 120);
+    for (let y = 0; y < BH; y++) { const x = Math.round(pos - y * 0.55); R(b, x, y, 6, 1, 'rgba(255,255,255,0.16)'); R(b, x + 7, y, 2, 1, 'rgba(190,240,255,0.14)'); }
+    b.globalCompositeOperation = 'destination-in'; b.drawImage(MASCARAS.get(BH), 0, 0);
     q.drawImage(brilho, 0, 0);
-    g.drawImage(quadro, 0, 0, CW, CH, 0, 0, CW * M, CH * M);
+    g.drawImage(quadro, 0, 0, CW, BH, 0, 0, CW * M, BH * M);
   }
   function anima(agora) { if (!aberta()) return; desenha(agora); raf = requestAnimationFrame(anima); }
   // o botão FECHAR na mesma fonte pixel, em escala inteira (o estilo é o dos botões de pixel do jogo)
