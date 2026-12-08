@@ -105,6 +105,7 @@
       g.font = 'bold 12px sans-serif'; g.textAlign = 'center';
       g.lineWidth = 3; g.strokeStyle = '#17202b'; g.fillStyle = '#ffffff';
       for (const r of remotos.values()) {
+        if (r.actor.hidden || r.actor.alpha === 0) continue;
         const p = sc.worldToScreen(r.actor.x, r.actor.y, 38);
         g.strokeText(r.apelido, p.x, p.y); g.fillText(r.apelido, p.x, p.y);
       }

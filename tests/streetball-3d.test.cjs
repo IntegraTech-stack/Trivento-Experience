@@ -1,0 +1,51 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { criar } = require('../assets/js/minigames/streetball-3d.js');
+
+function scene() {
+  const draws = [];
+  const noop = () => {};
+  const g = new Proxy({ drawImage: (img, ...args) => draws.push({ img, args }) },
+    { get: (o, k) => k in o ? o[k] : noop });
+  return { cena: criar({ width: 640, height: 360, getContext: () => g }), draws };
+}
+
+test('perspectiva afunila o fundo e projeta altura real acima do chão', () => {
+  const { cena } = scene();
+  cena.comecar(0);
+  const fundo = cena.projetar(152, 70, 0).sx - cena.projetar(56, 70, 0).sx;
+  const frente = cena.projetar(152, 128, 0).sx - cena.projetar(56, 128, 0).sx;
+  assert(frente > fundo);
+  assert(cena.projetar(104, 100, 24).sy < cena.projetar(104, 100, 0).sy);
+  assert.equal(cena.projetar(104, 1000, 0), null, 'pontos atrás da câmera são descartados');
+});
+
+test('transição interpola pan, zoom e inclinação até o destino', () => {
+  const { cena } = scene();
+  const antes = { ...cena.camera, alvo: [...cena.camera.alvo] };
+  const destino = { alvo: [120, 120, 5], dist: 220, pitch: 0.9, yaw: 0.3, fov: 1 };
+  cena.transicao(destino, 1);
+  cena.comecar(0.5);
+  assert(cena.emTransicao());
+  assert(cena.camera.dist > antes.dist && cena.camera.dist < destino.dist);
+  assert(cena.camera.pitch > antes.pitch && cena.camera.pitch < destino.pitch);
+  assert(cena.camera.alvo[0] > antes.alvo[0] && cena.camera.alvo[0] < destino.alvo[0]);
+  cena.comecar(0.5);
+  assert(!cena.emTransicao());
+  assert.deepEqual(cena.camera, destino);
+});
+
+test('billboards permanecem em pé e objetos próximos ocluem os distantes', () => {
+  const { cena, draws } = scene();
+  const perto = { width: 22, height: 31 }, longe = { width: 22, height: 31 };
+  cena.comecar(0);
+  const a = cena.billboard(perto, 104, 128, 0);
+  const b = cena.billboard(longe, 104, 70, 0);
+  cena.terminar();
+  assert.equal(draws[0].img, longe);
+  assert.equal(draws[1].img, perto);
+  assert(a.h > b.h);
+  assert(Math.abs(a.w / a.h - 22 / 31) < 1e-10);
+  assert.equal(a.topo, a.sy - a.h);
+  for (const d of draws) assert(d.args.every(Number.isFinite));
+});

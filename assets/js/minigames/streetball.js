@@ -62,7 +62,9 @@
   let listenersGlobais = false;
   let shakeT = 0;
   let toastTimer = 0;
-  let cam2k = { x: 48, y: 34, zoom: 1.0 };
+  let cena3d = null;           // DL.SB3D (renderer 2.5D)
+  let camIniciada = false;
+  let cenarioErro = false;
   let animClock = 0;
   let perfis = new Map();      // id -> { apelido, skin }
   const sheetCache = new WeakMap();
@@ -83,7 +85,6 @@
   let root = null;
   let broadcastEl = null;
   let canvas = null;
-  let ctx = null;
   let hudEl = null;
   let scoreAEl = null;
   let scoreBEl = null;
@@ -257,8 +258,7 @@
 
     broadcastEl = root.querySelector('[data-sb-broadcast]');
     canvas = root.querySelector('[data-sb-canvas]');
-    ctx = canvas.getContext('2d');
-    if (ctx) ctx.imageSmoothingEnabled = false;
+    canvas.style.imageRendering = 'pixelated';
     hudEl = root.querySelector('[data-sb-hud]');
     scoreAEl = root.querySelector('[data-sb-score-a]');
     scoreBEl = root.querySelector('[data-sb-score-b]');
@@ -694,108 +694,6 @@
     return cache.get(key);
   }
 
-  function desenharAtor2K(g, j, sx, sy, scale) {
-    const look = lookDe(j.id);
-    const frame = frameDeAtor(look, j.dir, j.anim, animClock);
-    const zLift = (j.z || 0) * scale;
-    const wobble = j.anim === 'desequilibrado' ? Math.sin(animClock * 26) * 3 : 0;
-
-    // Sombra no chão
-    g.fillStyle = 'rgba(0,0,0,0.38)';
-    g.beginPath();
-    g.ellipse(sx, sy + 2, 7 * scale, 3 * scale, 0, 0, Math.PI * 2);
-    g.fill();
-
-    // Anel de time no chão (estilo 2K Park)
-    g.strokeStyle = j.time === 'A' ? '#60a5fa' : '#fb923c';
-    g.lineWidth = j.id === meuId() ? 2.5 : 1.5;
-    g.beginPath();
-    g.ellipse(sx, sy + 2, 9 * scale, 4 * scale, 0, 0, Math.PI * 2);
-    g.stroke();
-
-    // Aura de postura defensiva
-    if (j.anim === 'defense_stance') {
-      g.strokeStyle = 'rgba(56, 189, 248, 0.75)';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(sx, sy - 6 * scale, 11 * scale, 0, Math.PI * 2);
-      g.stroke();
-    }
-
-    // Sprite do personagem
-    if (frame) {
-      const w = frame.width * scale;
-      const h = frame.height * scale;
-      g.drawImage(frame, Math.round(sx - w / 2 + wobble), Math.round(sy - h + 4 * scale - zLift), w, h);
-    } else {
-      R(g, Math.round(sx - 5 * scale + wobble), Math.round(sy - 18 * scale - zLift), 10 * scale, 18 * scale, j.time === 'A' ? '#3b82f6' : '#f97316');
-    }
-
-    // Efeitos visuais de drible / toco / ankle
-    if (j.anim === 'dribble_spin') {
-      g.strokeStyle = 'rgba(250, 204, 21, 0.7)';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(sx, sy - 8 * scale, 10 * scale, animClock * 10, animClock * 10 + Math.PI * 1.3);
-      g.stroke();
-    } else if (j.anim === 'block_jump') {
-      g.strokeStyle = 'rgba(248, 113, 113, 0.85)';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(sx, sy - 22 * scale - zLift);
-      g.lineTo(sx, sy - 30 * scale - zLift);
-      g.stroke();
-    } else if (j.anim === 'desequilibrado') {
-      g.fillStyle = '#facc15';
-      g.fillText('★', Math.round(sx - 4 + Math.sin(animClock * 12) * 6), Math.round(sy - 24 * scale));
-    }
-
-    // Nome acima do jogador
-    g.font = 'bold 9px monospace';
-    g.textAlign = 'center';
-    g.fillStyle = 'rgba(0,0,0,0.65)';
-    const nome = nomeDe(j.id);
-    g.fillText(nome, Math.round(sx) + 1, Math.round(sy - 24 * scale - zLift) + 1);
-    g.fillStyle = j.id === meuId() ? '#fef08a' : '#f8fafc';
-    g.fillText(nome, Math.round(sx), Math.round(sy - 24 * scale - zLift));
-
-    // Shot Meter estilo 2K ao lado do arremessador (usa L.VERDE e L.C.medidorMax do motor)
-    if (j.medidor != null && j.medidor >= 0) {
-      const motor = L();
-      const medMax = (motor && motor.C && motor.C.medidorMax) || 1.15;
-      const verde = (motor && motor.VERDE) || [0.78, 0.9];
-      const mx = Math.round(sx + 15 * scale);
-      const my = Math.round(sy - 24 * scale - zLift);
-      const mw = 7;
-      const mh = 34;
-      R(g, mx - 1, my - 1, mw + 2, mh + 2, '#090d16');
-      R(g, mx, my, mw, mh, '#1e293b');
-      const gTop = Math.round(my + mh * (1 - clamp(verde[1] / medMax, 0, 1)));
-      const gBot = Math.round(my + mh * (1 - clamp(verde[0] / medMax, 0, 1)));
-      const gH = Math.max(4, gBot - gTop);
-      R(g, mx, gTop, mw, gH, '#22c55e');
-      const fillH = Math.round(clamp(j.medidor / medMax, 0, 1) * mh);
-      const inGreen = j.medidor >= verde[0] && j.medidor <= verde[1];
-      R(g, mx, my + mh - fillH, mw, fillH, inGreen ? '#4ade80' : '#facc15');
-    }
-  }
-
-  function desenharBola(g, x, y, z, scale) {
-    const r = Math.max(3, 3.2 * scale);
-    g.fillStyle = 'rgba(0,0,0,0.4)';
-    g.beginPath();
-    g.ellipse(x, y + 2, r * 1.1, r * 0.5, 0, 0, Math.PI * 2);
-    g.fill();
-    const by = y - z * scale;
-    g.fillStyle = '#ea580c';
-    g.beginPath();
-    g.arc(x, by, r, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = '#431407';
-    g.lineWidth = 1;
-    g.stroke();
-  }
-
   function posInterpoladaJogador(j, k) {
     if (souHost()) return j;
     let cur = interpJogadores.get(j.id);
@@ -822,79 +720,197 @@
     return Object.assign({}, b, interpBola);
   }
 
-  function renderBroadcast() {
-    if (!emQuadra || !partida || !ctx || !canvas) return;
-    const cw = canvas.width;
-    const ch = canvas.height;
-    const q = { w: 96, h: 64, aro: { x: 48, y: 6 }, raio2: 38, garrafao: { w: 28, h: 30 } };
-    const kInterp = 1 - Math.exp(-24 * clamp(lastDt, 0.001, 0.1));
-    const kCam = 1 - Math.exp(-10 * clamp(lastDt, 0.001, 0.1));
+  /* ------------------------------------------------------------------ */
+  /* Render 2.5D / HD-2D (DL.SB3D): quadra em perspectiva ao ar livre    */
+  /* ------------------------------------------------------------------ */
+  // a quadra no mundo da praça (tiles de praca.js): alambrado BASQ, linhas LBASQ, cestas N e S
+  const W_BASQ = { x0: 2 * T, y0: 3 * T, x1: 11 * T, y1: 13 * T };
+  const W_LIN = { x0: 3.5 * T, y0: 4 * T, x1: 9.5 * T, y1: 12 * T };
+  const W_CX = 6.5 * T;
+  const ARO_Z = 28;
+  const SPRITE_ESC = 0.62;     // sprite pixel art em unidades do mundo (aro a 28, jogador ~19)
+  const BOLA_R = 2.4;
+  // câmera de transmissão: atrás/acima da cesta sul, um pouco a sudoeste, olhando para o norte-nordeste —
+  // mostra a quadra inteira, o muro norte (TRIVENTO VIBE) no fundo, o muro oeste (ESPORTE/AMIGOS) à esquerda,
+  // os spots e a pista de skate à direita e a calçada em volta
+  const CAM_BROADCAST = { dist: 280, pitch: 0.55, yaw: 0.35, fov: 1.0 };
+  const CAM_ALVO = [130, 120, 8];
 
-    const bola = posInterpoladaBola(partida.bola, kInterp);
-    const alvoX = bola ? bola.x : 48;
-    const alvoY = bola ? bola.y : 34;
-    cam2k.x = lerp(cam2k.x, clamp(alvoX, 34, 62), kCam);
-    cam2k.y = lerp(cam2k.y, clamp(alvoY, 22, 46), kCam);
-    const targetZoom = bola && bola.modo === 'arremesso' ? 1.07 : 1.0;
-    cam2k.zoom = lerp(cam2k.zoom, targetZoom, kCam);
+  function camInicialPraca() {
+    // começa parecida com a praça isométrica (alta, inclinada a 45°) em cima do jogador: o corte é contínuo
+    const pl = gameRef && gameRef.player;
+    const x = pl ? pl.x : SPOT_POS.A3.x, y = pl ? pl.y : SPOT_POS.A3.y;
+    return { alvo: [x, y, 0], dist: 260, pitch: 1.08, yaw: -Math.PI / 4, fov: 0.8 };
+  }
 
-    const shakeX = shakeT > 0 ? (Math.random() - 0.5) * 8 : 0;
-    const shakeY = shakeT > 0 ? (Math.random() - 0.5) * 8 : 0;
-
-    R(ctx, 0, 0, cw, ch, '#0c1220');
-
-    const baseScale = Math.min((cw - 80) / q.w, (ch - 90) / q.h) * cam2k.zoom;
-    const ox = clamp(cw / 2 - cam2k.x * baseScale, 30, cw - 30 - q.w * baseScale) + shakeX;
-    const oy = clamp(ch / 2 - cam2k.y * baseScale + 18, 44, ch - 18 - q.h * baseScale) + shakeY;
-    const toX = (x) => ox + x * baseScale;
-    const toY = (y) => oy + y * baseScale;
-
-    // Calçada ao redor
-    R(ctx, toX(-12), toY(-10), (q.w + 24) * baseScale, (q.h + 18) * baseScale, '#282d3c');
-    // Paleta original da quadra na Praça Jovem (praca.js): terracota #7a4430 + garrafão #8c5236 + linhas #e6e8ec
-    R(ctx, toX(0), toY(0), q.w * baseScale, q.h * baseScale, '#7a4430');
-    R(ctx, toX(1), toY(1), (q.w - 2) * baseScale, (q.h - 2) * baseScale, '#824933');
-
-    const gx0 = (q.w - q.garrafao.w) / 2;
-    R(ctx, toX(gx0), toY(0), q.garrafao.w * baseScale, q.garrafao.h * baseScale, '#8c5236');
-
-    ctx.strokeStyle = '#e6e8ec';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(toX(0), toY(0), q.w * baseScale, q.h * baseScale);
-    ctx.strokeRect(toX(gx0), toY(0), q.garrafao.w * baseScale, q.garrafao.h * baseScale);
-
-    ctx.beginPath();
-    ctx.arc(toX(q.w / 2), toY(q.garrafao.h), (q.garrafao.w / 2) * baseScale, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(toX(q.aro.x), toY(q.aro.y), q.raio2 * baseScale, 0.12 * Math.PI, 0.88 * Math.PI);
-    ctx.stroke();
-
-    const ax = toX(q.aro.x);
-    const ay = toY(q.aro.y);
-    R(ctx, ax - 18, ay - 26, 36, 16, '#e2e8f0');
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(ax - 7, ay - 19, 14, 9);
-    ctx.strokeStyle = '#f97316';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(ax, ay - 8, 7, 0, Math.PI * 2);
-    ctx.stroke();
-
-    const lista = Object.values(partida.jogadores || {}).map((j) => posInterpoladaJogador(j, kInterp)).sort((a, b) => a.y - b.y);
-    for (const j of lista) {
-      desenharAtor2K(ctx, j, toX(j.x), toY(j.y), baseScale / 3.1);
+  function desenharQuadra3D(c) {
+    // piso do alambrado e piso da quadra (terracota da praça)
+    c.chao([[W_BASQ.x0, W_BASQ.y0, 0], [W_BASQ.x1, W_BASQ.y0, 0], [W_BASQ.x1, W_BASQ.y1, 0], [W_BASQ.x0, W_BASQ.y1, 0]], '#6a3a2a');
+    c.chao([[W_LIN.x0, W_LIN.y0, 0.05], [W_LIN.x1, W_LIN.y0, 0.05], [W_LIN.x1, W_LIN.y1, 0.05], [W_LIN.x0, W_LIN.y1, 0.05]], '#7a4430');
+    const gW = 14, gH = 30;
+    for (const fim of ['N', 'S']) {
+      const yb = fim === 'N' ? W_LIN.y0 : W_LIN.y1, s = fim === 'N' ? 1 : -1;
+      c.chao([[W_CX - gW, yb, 0.1], [W_CX + gW, yb, 0.1], [W_CX + gW, yb + s * gH, 0.1], [W_CX - gW, yb + s * gH, 0.1]], '#8c5236');
     }
+    const L1 = '#e6e8ec', lw = 1.2;
+    const seg = (a, b) => c.linha([a[0], a[1], 0.2], [b[0], b[1], 0.2], L1, lw, { chao: true });
+    const { x0, y0, x1, y1 } = W_LIN, ym = (y0 + y1) / 2;
+    seg([x0, y0], [x1, y0]); seg([x1, y0], [x1, y1]); seg([x1, y1], [x0, y1]); seg([x0, y1], [x0, y0]);
+    seg([x0, ym], [x1, ym]);
+    c.arcoChao(W_CX, ym, 14, 0, Math.PI * 2, L1, lw);
+    for (const fim of ['N', 'S']) {
+      const yb = fim === 'N' ? y0 : y1, s = fim === 'N' ? 1 : -1;
+      seg([W_CX - gW, yb], [W_CX - gW, yb + s * gH]); seg([W_CX + gW, yb], [W_CX + gW, yb + s * gH]);
+      seg([W_CX - gW, yb + s * gH], [W_CX + gW, yb + s * gH]);
+      c.arcoChao(W_CX, yb + s * gH, 14, fim === 'N' ? 0 : Math.PI, fim === 'N' ? Math.PI : Math.PI * 2, L1, lw);
+      // linha de 2 pontos (raio2 do motor, em volta do aro)
+      const ay = yb + s * 6;
+      const a0 = fim === 'N' ? 0.12 * Math.PI : 1.12 * Math.PI;
+      c.arcoChao(W_CX, ay, 38, a0, a0 + 0.76 * Math.PI, L1, lw);
+    }
+  }
 
-    if (bola) {
-      let bz = bola.z || 0;
-      if (bola.modo === 'dominada') {
-        bz = Math.abs(Math.sin(animClock * 11)) * 7;
+  function desenharCesta3D(c, fim) {
+    const s = fim === 'N' ? 1 : -1;
+    const yb = fim === 'N' ? W_LIN.y0 : W_LIN.y1;
+    const ay = yb + s * 6, tabY = yb + s * 2.2, posteY = yb - s * 4;
+    // poste e braço
+    c.caixa(W_CX - 1.2, Math.min(posteY, posteY - s * 2.4), 0, W_CX + 1.2, Math.max(posteY, posteY - s * 2.4), 38, { topo: '#3b4252', lado: '#2a303c', frente: '#323946' });
+    c.caixa(W_CX - 0.9, Math.min(posteY, tabY), 34, W_CX + 0.9, Math.max(posteY, tabY), 36, { topo: '#3b4252', lado: '#2a303c' });
+    // tabela (transparente, com o quadrado vermelho)
+    c.parede(W_CX - 11, tabY, W_CX + 11, tabY, 26, 41, { cor: 'rgba(226,232,240,0.82)', contorno: '#94a3b8', lw: 1 });
+    c.parede(W_CX - 4, tabY + s * 0.05, W_CX + 4, tabY + s * 0.05, 28, 34, { contorno: '#ef4444', lw: 1.2, bias: -0.1 });
+    // aro e rede
+    const pts = [], net = [];
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      pts.push([W_CX + Math.cos(a) * 3.2, ay + Math.sin(a) * 3.2, ARO_Z]);
+      net.push([W_CX + Math.cos(a) * 2, ay + Math.sin(a) * 2, ARO_Z - 6]);
+    }
+    for (let i = 0; i < 14; i += 2) c.linha(pts[i], net[i], 'rgba(241,245,249,0.75)', 1);
+    c.poligono(pts, { contorno: '#f97316', lw: 2, bias: -0.2 });
+  }
+
+  function desenharAtor3D(c, j) {
+    const look = lookDe(j.id);
+    const frame = frameDeAtor(look, j.dir, j.anim, animClock);
+    const wx = COURT_OX + j.x, wy = COURT_OY + j.y, wz = j.z || 0;
+    const eu = j.id === meuId();
+    const wob = j.anim === 'desequilibrado' ? Math.sin(animClock * 26) * 1.5 : 0;
+    const p = c.billboard(frame, wx, wy, wz, {
+      escala: SPRITE_ESC, dx: wob, raioSombra: 6, cor: j.time === 'A' ? '#3b82f6' : '#f97316',
+      anel: j.time === 'A' ? '#60a5fa' : '#fb923c', raioAnel: 8, larguraAnel: eu ? 3 : 2,
+    });
+    if (!p) return;
+    const nome = nomeDe(j.id), anim = j.anim, medidor = j.medidor;
+    c.sobre((g) => {
+      const topo = p.topo;
+      if (anim === 'defense_stance') {
+        g.strokeStyle = 'rgba(56,189,248,0.75)'; g.lineWidth = 1.5;
+        g.beginPath(); g.arc(p.sx, topo + p.h * 0.55, p.w * 0.75, 0, Math.PI * 2); g.stroke();
+      } else if (anim === 'dribble_spin') {
+        g.strokeStyle = 'rgba(250,204,21,0.7)'; g.lineWidth = 1.5;
+        g.beginPath(); g.arc(p.sx, topo + p.h * 0.5, p.w * 0.7, animClock * 10, animClock * 10 + Math.PI * 1.3); g.stroke();
+      } else if (anim === 'desequilibrado') {
+        g.fillStyle = '#facc15'; g.font = 'bold 8px monospace'; g.textAlign = 'center';
+        g.fillText('★', Math.round(p.sx + Math.sin(animClock * 12) * 5), Math.round(topo - 9));
       }
-      desenharBola(ctx, toX(bola.x), toY(bola.y), bz, baseScale / 3.1);
+      g.font = 'bold 7px monospace'; g.textAlign = 'center';
+      g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillText(nome, Math.round(p.sx) + 1, Math.round(topo - 2) + 1);
+      g.fillStyle = eu ? '#fef08a' : '#f8fafc'; g.fillText(nome, Math.round(p.sx), Math.round(topo - 2));
+      // Shot meter 2K ao lado de quem arremessa (L.VERDE e L.C.medidorMax do motor)
+      if (medidor != null && medidor >= 0) {
+        const motor = L();
+        const medMax = (motor && motor.C && motor.C.medidorMax) || 1.15;
+        const verde = (motor && motor.VERDE) || [0.78, 0.9];
+        const mh = Math.max(16, Math.round(p.h * 0.9)), mw = 4;
+        const mx = Math.round(p.sx + p.w * 0.6 + 2), my = Math.round(topo);
+        R(g, mx - 1, my - 1, mw + 2, mh + 2, '#090d16');
+        R(g, mx, my, mw, mh, '#1e293b');
+        const gTop = Math.round(my + mh * (1 - clamp(verde[1] / medMax, 0, 1)));
+        const gBot = Math.round(my + mh * (1 - clamp(verde[0] / medMax, 0, 1)));
+        R(g, mx, gTop, mw, Math.max(2, gBot - gTop), '#22c55e');
+        const fillH = Math.round(clamp(medidor / medMax, 0, 1) * mh);
+        const inGreen = medidor >= verde[0] && medidor <= verde[1];
+        R(g, mx, my + mh - fillH, mw, fillH, inGreen ? '#4ade80' : '#facc15');
+      }
+    });
+  }
+
+  function desenharBola3D(c, b) {
+    let bz = b.z || 0;
+    if (b.modo === 'dominada') bz = 2 + Math.abs(Math.sin(animClock * 11)) * 8;
+    const wx = COURT_OX + b.x, wy = COURT_OY + b.y;
+    const sr = BOLA_R * (1 - clamp(bz / 90, 0, 0.6));
+    c.discoChao(wx, wy, sr * 1.2, sr * 0.7, { cor: 'rgba(0,0,0,0.42)' });
+    c.custom(wx, wy, bz + BOLA_R, (g, p) => {
+      const r = Math.max(1.5, BOLA_R * p.k);
+      g.fillStyle = '#ea580c'; g.beginPath(); g.arc(p.sx, p.sy, r, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#431407'; g.lineWidth = Math.max(0.6, r * 0.25);
+      g.beginPath(); g.arc(p.sx, p.sy, r, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.moveTo(p.sx - r, p.sy); g.lineTo(p.sx + r, p.sy); g.stroke();
+    }, -0.5);
+  }
+
+  function desenharPlateia3D(c) {
+    const P = DL.SB3DPlateia;
+    if (!P || typeof P.lista !== 'function') return;
+    let lista = [];
+    try { lista = P.lista(gameRef, partida) || []; } catch (err) { lista = []; }
+    for (const v of lista) {
+      if (!v || !Number.isFinite(v.x) || !Number.isFinite(v.y)) continue;
+      const anim = v.moving ? 'run' : 'idle';
+      const frame = v.look ? frameDeAtor(v.look, v.dir, anim, animClock + (v.x % 7) * 0.13) : null;
+      const p = c.billboard(frame, v.x, v.y, v.z || 0, { escala: SPRITE_ESC, raioSombra: 5 });
+      if (p && v.nome) {
+        const nome = String(v.nome).slice(0, 16);
+        c.sobre((g) => {
+          g.font = '6px monospace'; g.textAlign = 'center';
+          g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillText(nome, Math.round(p.sx) + 1, Math.round(p.topo - 2) + 1);
+          g.fillStyle = 'rgba(226,232,240,0.9)'; g.fillText(nome, Math.round(p.sx), Math.round(p.topo - 2));
+        });
+      }
     }
+  }
+
+  function renderBroadcast() {
+    if (!emQuadra || !partida || !canvas || !DL.SB3D) return;
+    if (!cena3d) cena3d = DL.SB3D.criar(canvas);
+    const c = cena3d;
+    const dt = clamp(lastDt, 0.001, 0.1);
+    const kInterp = 1 - Math.exp(-24 * dt);
+    const kCam = 1 - Math.exp(-3 * dt);
+    const bola = posInterpoladaBola(partida.bola, kInterp);
+
+    // o alvo segue a bola de leve, sem sair da meia quadra
+    const bx = bola ? COURT_OX + bola.x : W_CX, by = bola ? COURT_OY + bola.y : COURT_OY + 34;
+    const alvo = [CAM_ALVO[0] + (bx - W_CX) * 0.2, CAM_ALVO[1] + clamp(by - (COURT_OY + 34), -30, 30) * 0.2, CAM_ALVO[2]];
+    if (!camIniciada) {
+      camIniciada = true;
+      c.transicao(camInicialPraca(), 0);
+      c.transicao(Object.assign({ alvo }, CAM_BROADCAST), 1.6);
+    } else {
+      c.seguir(alvo, kCam);
+      if (!c.emTransicao()) {
+        const alvoDist = CAM_BROADCAST.dist * (bola && bola.modo === 'arremesso' ? 0.94 : 1);
+        c.camera.dist = lerp(c.camera.dist, alvoDist, kCam);
+      }
+    }
+
+    c.comecar(dt);
+    if (shakeT > 0) { c.camera.alvo[0] += (Math.random() - 0.5) * 2; c.camera.alvo[2] += (Math.random() - 0.5) * 2; }
+    c.ceu('#060914', '#18203d');
+    const cen = DL.SB3DCenario;
+    if (cen && typeof cen.desenhar === 'function') {
+      try { cen.desenhar(c, animClock, gameRef); } catch (err) { if (!cenarioErro) { cenarioErro = true; console.warn('[streetball] cenário 3D', err); } }
+    }
+    desenharQuadra3D(c);
+    desenharCesta3D(c, 'N');
+    desenharCesta3D(c, 'S');
+    desenharPlateia3D(c);
+    for (const j of Object.values(partida.jogadores || {})) desenharAtor3D(c, posInterpoladaJogador(j, kInterp));
+    if (bola) desenharBola3D(c, bola);
+    c.terminar();
   }
 
   /* ------------------------------------------------------------------ */
@@ -1208,6 +1224,7 @@
     if (partida) sincronizarAtoresOriginais();
     atualizarHUD();
     if (emQuadra) renderBroadcast();
+    else camIniciada = false;
   }
 
   function overlay(g, sc) {

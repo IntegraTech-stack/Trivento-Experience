@@ -42,7 +42,9 @@ function setup() {
       mount() {
         const dom = criarDom(), noop = () => {};
         let framesBuilt = 0;
-        const drawing = new Proxy({}, { get: (target, key) => key in target ? target[key] : noop });
+        const gradient = () => ({ addColorStop: noop });
+        const drawing = new Proxy({ createLinearGradient: gradient, createRadialGradient: gradient },
+          { get: (target, key) => key in target ? target[key] : noop });
         dom.El.prototype.getContext = () => drawing;
         dom.document.addEventListener = noop;
         context.document = dom.document;
@@ -51,6 +53,9 @@ function setup() {
             { idle: { width: 22, height: 31 }, walk: Array(4).fill({ width: 22, height: 31 }) }])),
           charFrame: () => { framesBuilt++; return { width: 22, height: 31 }; }, isoKit: { isoT: noop } });
         vm.runInContext(read('engine/scene.js'), context);
+        vm.runInContext(read('minigames/streetball-3d.js'), context);
+        vm.runInContext(read('minigames/streetball-cenario3d.js'), context);
+        vm.runInContext(read('minigames/streetball-plateia.js'), context);
         vm.runInContext(read('minigames/streetball.js'), context);
         const player = new DL.Actor(DL.LOOKS.player, 400, 400, 'down');
         const game = { player, locked: false, keys: new Set(), toast: noop,
@@ -134,6 +139,28 @@ test('streetball: frequência limitada, saída/troca de sala e fechamento descar
   assert.equal(host.session.enviar(spot()), false);
   guest.session.fechar(); assert.equal(guest.session.enviar(spot()), false);
   guest.pagehide(); assert.equal(guest.R.sala(), null);
+});
+
+test('streetball: posições da praça continuam nos dois sentidos enquanto a partida transmite snapshots', async () => {
+  const h = setup(), host = await h.add('host'), guest = await h.add('guest');
+  const spectator = await h.add('spectator');
+  const vistasHost = [], vistasEspectador = [];
+  host.R.on('pos', (p) => vistasHost.push(p));
+  spectator.R.on('pos', (p) => vistasEspectador.push(p));
+  host.session.publicar(partida(host));
+  spectator.R.publicarPosicao({ x: 210, y: 100, dir: 'right', moving: true });
+  host.R.publicarPosicao({ x: 104, y: 90, dir: 'down', moving: true, alpha: 0 });
+  assert.equal(vistasHost.at(-1).id, 'spectator');
+  assert.equal(vistasEspectador.at(-1).id, 'host');
+  h.advance(120);
+  spectator.R.publicarPosicao({ x: 220, y: 110, dir: 'right', moving: true });
+  const snapshot = partida(host); snapshot.seq++;
+  host.session.publicar(snapshot);
+  assert.equal(vistasHost.at(-1).x, 220);
+  assert.equal(vistasHost.at(-1).y, 110);
+  assert.equal(spectator.received.estados.filter((p) => p.estado.tipo === 'partida').length, 2);
+  assert.equal(guest.R.conectado(), true);
+  assert.equal(host.R.sala(), spectator.R.sala());
 });
 test('streetball: eleição do novo host invalida estado anterior e pacotes grandes/inválidos', async () => {
   const h = setup(), host = await h.add('host'), guest = await h.add('guest');

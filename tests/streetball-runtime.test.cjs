@@ -37,7 +37,10 @@ function makeEl() {
         imageSmoothingEnabled: false,
         fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, font: '', textAlign: 'left',
         fillRect() {}, strokeRect() {}, beginPath() {}, moveTo() {}, lineTo() {},
-        closePath() {}, arc() {}, ellipse() {}, fill() {}, stroke() {}, fillText() {}, drawImage() {},
+        closePath() {}, arc() {}, ellipse() {}, fill() {}, stroke() {}, fillText() {}, strokeText() {}, drawImage() {},
+        save() {}, restore() {}, setTransform() {}, clip() {}, translate() {}, scale() {},
+        createLinearGradient: () => ({ addColorStop() {} }),
+        createRadialGradient: () => ({ addColorStop() {} }),
       };
     },
     _sel: {},
@@ -125,6 +128,12 @@ function setupEnv({ host = true, meuId = 'p1' } = {}) {
   const logicaCode = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'minigames', 'streetball-logica.js'), 'utf8');
   const runtimeCode = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'minigames', 'streetball.js'), 'utf8');
   vm.runInNewContext(logicaCode, sandbox);
+  for (const name of ['streetball-3d.js', 'streetball-cenario3d.js', 'streetball-plateia.js']) {
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../assets/js/minigames', name), 'utf8'), sandbox);
+  }
+  const cenas = [];
+  const criarCena = DL.SB3D.criar;
+  DL.SB3D.criar = (canvas) => { const cena = criarCena(canvas); cenas.push(cena); return cena; };
   vm.runInNewContext(runtimeCode, sandbox);
 
   const player = { x: 100, y: 100, hidden: false, look: {} };
@@ -137,8 +146,38 @@ function setupEnv({ host = true, meuId = 'p1' } = {}) {
     scene: { remoteActors: [remoteInCourt, remoteOutside] },
   };
 
-  return { sandbox, DL, SB: DL.Streetball, game, player, remoteInCourt, remoteOutside, sentCmds, published, getCallbacks: () => callbacks, document, win: sandbox.window };
+  return { sandbox, DL, SB: DL.Streetball, game, player, remoteInCourt, remoteOutside, sentCmds, published, cenas, getCallbacks: () => callbacks, document, win: sandbox.window };
 }
+
+test('Streetball runtime: câmera mantém quadra inteira e pista visíveis após transição e zoom', () => {
+  const env = setupEnv();
+  const avisos = [];
+  env.sandbox.console = { ...console, warn: (...args) => avisos.push(args) };
+  env.SB.enter(env.game);
+  const cb = env.getCallbacks();
+  cb.membros([{ id: 'p1' }, { id: 'p2' }]);
+  Object.assign(env.player, env.SB.SPOT_POS.A1);
+  env.SB.update(env.game, 0.016);
+  cb.comando({ id: 'p2', comando: { tipo: 'spot', spot: 'B1', acao: 'entrar' } });
+  for (let i = 0; i < 100; i++) env.SB.update(env.game, 0.1);
+  assert.equal(env.cenas.length, 1);
+  const cena = env.cenas[0];
+  assert(!cena.emTransicao());
+  function conferir() {
+    for (const [x, y] of [[32, 48], [176, 48], [176, 208], [32, 208], [320, 140]]) {
+      const p = cena.projetar(x, y, 0);
+      assert(p && p.sx >= 0 && p.sx <= cena.canvas.width && p.sy >= 0 && p.sy <= cena.canvas.height,
+        `ponto da praça ${x},${y} deve permanecer visível`);
+    }
+  }
+  conferir();
+  env.SB.key({ type: 'keydown', code: 'Space', repeat: false, preventDefault() {} });
+  for (let i = 0; i < 8; i++) env.SB.update(env.game, 0.1);
+  env.SB.key({ type: 'keyup', code: 'Space', preventDefault() {} });
+  for (let i = 0; i < 8; i++) { env.SB.update(env.game, 0.1); conferir(); }
+  assert.equal(avisos.length, 0, 'cenário deve executar sem erros ocultados pelo fallback');
+  env.SB.leave();
+});
 
 test('Streetball runtime: entrar nos spots, iniciar 1v1, esconder atores da quadra e sair por abandono', () => {
   const env = setupEnv({ host: true, meuId: 'p1' });
