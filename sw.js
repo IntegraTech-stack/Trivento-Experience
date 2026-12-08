@@ -1,10 +1,18 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-08-streetball-quadra-unificada-1';
+const RELEASE = '2026-12-08-streetball-cartoon-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
+    "/assets/js/minigames/streetball-portao.js?v=sb6-1",
+    "/assets/js/minigames/streetball-3d.js?v=sb6-1",
+    "/assets/js/minigames/streetball-cenario3d.js?v=sb6-1",
+    "/assets/js/minigames/streetball-ia.js?v=sb6-1",
+    "/assets/js/minigames/streetball-plateia.js?v=sb6-1",
+    "/assets/js/minigames/streetball.js?v=sb6-1",
+    "/assets/css/streetball.css?v=sb6-1",
+    "/assets/js/maps/praca.js?v=sb6-1",
     "/assets/js/minigames/streetball-portao.js",
     "/assets/js/minigames/streetball-portao.js?v=sb5-1",
     "/assets/js/minigames/streetball-ia.js?v=sb5-1",
@@ -286,7 +294,7 @@ const PRECACHE = [
 const STATIC_PATHS = new Set(PRECACHE.map((path) => new URL(path, self.location.origin).pathname));
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  // Destino fixo do próprio jogo: dados de notificações não podem abrir URLs externas.
+  // Destino fixo do prÃ³prio jogo: dados de notificaÃ§Ãµes nÃ£o podem abrir URLs externas.
   event.waitUntil((async () => {
     const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const tab = tabs.find((client) => {
@@ -324,7 +332,7 @@ self.addEventListener('fetch', (event) => {
         if (!response.redirected && response.type === 'basic') await cache.put('/index.html', response.clone()).catch(() => {});
         return response;
       } catch (_) {
-        return (await cache.match('/index.html')) || new Response('Sem conexão. Conecte-se e tente novamente.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+        return (await cache.match('/index.html')) || new Response('Sem conexÃ£o. Conecte-se e tente novamente.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
       } finally { clearTimeout(timer); }
     })());
     return;

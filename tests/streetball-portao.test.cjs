@@ -5,6 +5,17 @@ const path = require('node:path');
 const vm = require('node:vm');
 const AREA = { x0: 32, y0: 48, x1: 178.4, y1: 249.6 };
 
+test('visitante reposicionado dentro depois do update consegue sair sem reiniciar', () => {
+  const { sc, game, player, P } = setup();
+  P.atualizar(game, true, AREA);
+  Object.assign(player, { x: 170, y: 130 });
+  for (let i = 0; i < 20; i++) sc.moveActor(player, 2, 0);
+  assert(player.x > AREA.x1 + 5);
+  for (let i = 0; i < 30; i++) sc.moveActor(player, -2, 0);
+  assert(player.x >= AREA.x1 + 5, 'sair não autoriza reentrada');
+  P.limpar(game);
+});
+
 function setup() {
   const DL = { T: 16 };
   const context = vm.createContext({ window: { DL } });

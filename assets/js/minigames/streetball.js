@@ -84,6 +84,7 @@
   let interpBola = null;
   let lastDt = 1 / 60;
   let botEspera = 0;
+  let fimCliente = 0;
   const botMem = new Map();    // id do bot -> memória da IA (DL.StreetballIA)
   const hudCache = {
     queueHidden: null, queueText: '', queueCountHidden: null, queueCount: '',
@@ -790,7 +791,8 @@
   const SPRITE_ESC = 0.66;     // sprite pixel art em unidades do mundo (aro a 30, jogador ~20)
   const BOLA_R = 2.2;
   const COR = {
-    fora: '#2c4363', piso: '#7a4430', garrafao: '#8c5236', linha: '#c6cdd8', amarelo: 'rgba(240,200,70,0.55)',
+    // amostradas da print da praça à noite (piso, garrafão e chão do alambrado como aparecem na tela)
+    fora: '#33496b', piso: '#8d5846', garrafao: '#9b6248', linha: '#d4d9e2', amarelo: 'rgba(240,200,70,0.6)',
     azul: { topo: '#5a7eaa', lado: '#2e4a6e', frente: '#3d5f8a' }, branco: { topo: '#ffffff', lado: '#c9ced6', frente: '#e9edf2' },
     rede: 'rgba(230,234,240,0.45)',
   };
@@ -840,7 +842,7 @@
       c.arcoChao(ax, by, 26, s > 0 ? 0 : Math.PI, s > 0 ? Math.PI : Math.PI * 2, COR.amarelo, lw);
     }
     // a luz do refletor no meio da quadra
-    c.luz(ax, y0 + 50, 100, 'rgba(215,228,255,1)', 0.12);
+    c.luz(ax, y0 + 50, 100, 'rgba(215,228,255,1)', 0.05);
   }
 
   // a cesta da praça: trave de futsal branca com rede atrás da linha, poste azul, tabela branca com o
@@ -857,10 +859,10 @@
     for (const v of [-16, 16]) c.linha([ax + v, Y(ur), 13], [ax + v, Y(0), 14], COR.rede, 1);
     caixa(-1, 1, -17, -15, 0, 14, COR.branco); caixa(-1, 1, 15, 17, 0, 14, COR.branco); caixa(-1, 1, -17, 17, 13, 15, COR.branco);
     // poste e braço azuis
-    caixa(uPoste - 1.5, uPoste + 1.5, -1.5, 1.5, 0, 40, COR.azul);
+    c.cilindro(ax, Y(uPoste), 0, 40, 1.8, { cor: COR.azul.frente, contorno: '#1b2a40', lw: 1 });
     c.caixa(ax - 1, Math.min(Y(uPoste), tabY), 36, ax + 1, Math.max(Y(uPoste), tabY), 38, COR.azul);
     // tabela branca com o quadrado laranja
-    c.caixa(ax - 8, tabY - 0.6, 27, ax + 8, tabY + 0.6, 40, COR.branco);
+    c.caixa(ax - 8, tabY - 0.6, 27, ax + 8, tabY + 0.6, 40, Object.assign({ contorno: '#2b3442', lw: 1 }, COR.branco));
     const fy = tabY - out * 0.7;
     c.poligono([[ax - 3, fy, 34], [ax + 3, fy, 34], [ax + 3, fy, 29], [ax - 3, fy, 29]], { cor: '#e35d2a', bias: -0.2 });
     c.poligono([[ax - 2, fy - out * 0.05, 33], [ax + 2, fy - out * 0.05, 33], [ax + 2, fy - out * 0.05, 30], [ax - 2, fy - out * 0.05, 30]], { cor: '#f4f6f9', bias: -0.25 });
@@ -872,6 +874,7 @@
       net.push([ax + Math.cos(a) * 2, ay + Math.sin(a) * 2, aro.z - 6]);
     }
     for (let i = 0; i < 12; i += 2) c.linha(pts[i], net[i], 'rgba(240,240,240,0.7)', 1);
+    c.poligono(pts, { contorno: '#7a2a10', lw: 3.5, bias: -0.29 });
     c.poligono(pts, { contorno: '#ff6a2a', lw: 2, bias: -0.3 });
   }
 
@@ -883,7 +886,7 @@
     const wob = j.anim === 'desequilibrado' ? Math.sin(animClock * 26) * 1.5 : 0;
     const p = c.billboard(frame, wx, wy, wz, {
       escala: SPRITE_ESC, dx: wob, raioSombra: 6, cor: j.time === 'A' ? '#3b82f6' : '#f97316',
-      anel: j.time === 'A' ? '#60a5fa' : '#fb923c', raioAnel: 8, larguraAnel: eu ? 3 : 2,
+      anel: j.time === 'A' ? '#60a5fa' : '#fb923c', raioAnel: 8, larguraAnel: eu ? 4 : 3, contorno: '#14141c',
     });
     if (!p) return;
     const nome = nomeDe(j.id), anim = j.anim, medidor = j.medidor;
@@ -927,11 +930,15 @@
     const sr = BOLA_R * (1 - clamp(bz / 90, 0, 0.6));
     c.discoChao(wx, wy, sr * 1.2, sr * 0.7, { cor: 'rgba(0,0,0,0.42)' });
     c.custom(wx, wy, bz + BOLA_R, (g, p) => {
-      const r = Math.max(1.5, BOLA_R * p.k);
-      g.fillStyle = '#ea580c'; g.beginPath(); g.arc(p.sx, p.sy, r, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#431407'; g.lineWidth = Math.max(0.6, r * 0.25);
-      g.beginPath(); g.arc(p.sx, p.sy, r, 0, Math.PI * 2); g.stroke();
+      // bola cartoon: contorno grosso, gomos e um brilho
+      const r = Math.max(2, BOLA_R * p.k);
+      g.fillStyle = '#f97316'; g.beginPath(); g.arc(p.sx, p.sy, r, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#3b1206'; g.lineWidth = Math.max(0.8, r * 0.18);
       g.beginPath(); g.moveTo(p.sx - r, p.sy); g.lineTo(p.sx + r, p.sy); g.stroke();
+      g.beginPath(); g.ellipse(p.sx, p.sy, r * 0.45, r, 0, 0, Math.PI * 2); g.stroke();
+      g.lineWidth = Math.max(1, r * 0.32);
+      g.beginPath(); g.arc(p.sx, p.sy, r, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.arc(p.sx - r * 0.38, p.sy - r * 0.4, r * 0.22, 0, Math.PI * 2); g.fill();
     }, -0.5);
   }
 
@@ -944,7 +951,7 @@
       if (!v || !Number.isFinite(v.x) || !Number.isFinite(v.y)) continue;
       const anim = v.moving ? 'run' : 'idle';
       const frame = v.look ? frameDeAtor(v.look, v.dir, anim, animClock + (v.x % 7) * 0.13) : null;
-      const p = c.billboard(frame, v.x, v.y, v.z || 0, { escala: SPRITE_ESC, raioSombra: 5 });
+      const p = c.billboard(frame, v.x, v.y, v.z || 0, { escala: SPRITE_ESC, raioSombra: 5, contorno: '#14141c' });
       if (p && v.nome) {
         const nome = String(v.nome).slice(0, 16);
         c.sobre((g) => {
@@ -1313,6 +1320,11 @@
       }
     }
 
+    // cliente: se o "encerrar" do host se perder depois do fim, não fica preso na quadra (destrava sozinho)
+    if (!souHost() && partida && partida.fase === 'fim') {
+      fimCliente += dt;
+      if (fimCliente > FIM_RESET_S + 3) aplicarEstadoRemoto({ estado: { tipo: 'encerrar', motivo: 'fim' } });
+    } else fimCliente = 0;
     if (partida) sincronizarAtoresOriginais();
     atualizarPortao();
     atualizarHUD();

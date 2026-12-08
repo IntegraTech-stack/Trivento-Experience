@@ -28,6 +28,24 @@
     return { f, r, u, olho };
   }
 
+  // silhueta de uma imagem numa cor (para o contorno cartoon dos sprites), guardada por imagem
+  const silhuetas = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+  function silhueta(img, cor) {
+    let m = silhuetas && silhuetas.get(img);
+    if (m && m[cor]) return m[cor];
+    if (typeof document === 'undefined' || !document.createElement) return img;
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d');
+    if (!g) return img;
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = cor; g.fillRect(0, 0, c.width, c.height);
+    if (!m) { m = {}; if (silhuetas) silhuetas.set(img, m); }
+    m[cor] = c;
+    return c;
+  }
+
   function criar(canvas) {
     const g = canvas && canvas.getContext ? canvas.getContext('2d') : null;
     if (g) g.imageSmoothingEnabled = false;
@@ -163,7 +181,9 @@
       g.save();
       g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.lineTo(Cc[0], Cc[1]); g.closePath(); g.clip();
       g.setTransform(ma, mb, mc, md, me, mf);
-      g.drawImage(img, 0, 0);
+      const su = Math.max(0, Math.floor(Math.min(u0, u1, u2)) - 1), sv = Math.max(0, Math.floor(Math.min(v0, v1, v2)) - 1);
+      const sw = Math.min(img.width, Math.ceil(Math.max(u0, u1, u2)) + 1) - su, sh = Math.min(img.height, Math.ceil(Math.max(v0, v1, v2)) + 1) - sv;
+      if (sw > 0 && sh > 0) g.drawImage(img, su, sv, sw, sh, su, sv, sw, sh);
       g.restore();
     }
 
@@ -192,11 +212,13 @@
       const b = cena._b || base(cena.camera), olho = b.olho;
       const pc = paraCamera([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]);
       const faces = [];
-      if (olho[2] > z1) faces.push([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], topo);
-      if (olho[1] > y1) faces.push([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], frente);
-      if (olho[1] < y0) faces.push([[x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [x0, y0, z0]], frente);
-      if (olho[0] > x1) faces.push([[x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [x1, y0, z0]], lado);
-      if (olho[0] < x0) faces.push([[x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]], lado);
+      const borda = c.contorno ? { contorno: c.contorno, lw: c.lw || 1 } : {};
+      const est = (cor) => Object.assign({ cor }, borda);
+      if (olho[2] > z1) faces.push([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], est(topo));
+      if (olho[1] > y1) faces.push([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], est(frente));
+      if (olho[1] < y0) faces.push([[x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [x0, y0, z0]], est(frente));
+      if (olho[0] > x1) faces.push([[x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [x1, y0, z0]], est(lado));
+      if (olho[0] < x0) faces.push([[x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]], est(lado));
       const proj = [];
       for (let i = 0; i < faces.length; i += 2) {
         const pp = projetarPoligono(faces[i]);
@@ -284,12 +306,40 @@
       }
       cena._obj.push({ d: pe.d + (o.bias || 0), fn: () => {
         g.globalAlpha = o.alpha == null ? 1 : o.alpha;
+        if (img && o.contorno) { // contorno escuro do sprite (cartoon): a silhueta deslocada para os 4 lados
+          const sil = silhueta(img, o.contorno), ox = Math.max(1, Math.round(w / img.width));
+          for (const [dx, dy] of [[-ox, 0], [ox, 0], [0, -ox], [0, ox]]) g.drawImage(sil, Math.round(sx) + dx, Math.round(sy) + dy, Math.round(w), Math.round(h));
+        }
         if (img) g.drawImage(img, Math.round(sx), Math.round(sy), Math.round(w), Math.round(h));
         else { g.fillStyle = o.cor || '#94a3b8'; g.fillRect(Math.round(sx), Math.round(sy), Math.round(w), Math.round(h)); }
         g.globalAlpha = 1;
         if (o.depois) o.depois(g, { sx: pe.sx, sy: pe.sy, topo: sy, k: pe.k, w, h });
       } });
       return { sx: pe.sx, sy: pe.sy, topo: sy, k: pe.k, w, h };
+    };
+    /* cilindro em pé (postes): retângulo de pontas redondas virado para a câmera, com sombra lateral */
+    cena.cilindro = function (x, y, z0, z1, raio, estilo) {
+      const e = estiloDe(estilo);
+      const a = cena.projetar(x, y, z0), b = cena.projetar(x, y, z1);
+      if (!a || !b) return null;
+      const w = Math.max(1.5, raio * 2 * (a.k + b.k) / 2);
+      cena._obj.push({ d: (a.d + b.d) / 2 + (e.bias || 0), fn: () => {
+        const top = Math.min(a.sy, b.sy), h = Math.abs(a.sy - b.sy), x0 = (a.sx + b.sx) / 2 - w / 2, r = Math.min(w / 2, 6);
+        g.globalAlpha = e.alpha == null ? 1 : e.alpha;
+        // retângulo de pontas redondas (só moveTo/lineTo/arc: funciona em qualquer canvas)
+        const yt = top - r * 0.5, yb = top + h;
+        g.beginPath();
+        g.moveTo(x0, yb); g.lineTo(x0, yt + r);
+        if (g.arc) g.arc(x0 + w / 2, yt + r, w / 2, Math.PI, 0); else g.lineTo(x0 + w, yt + r);
+        g.lineTo(x0 + w, yb);
+        if (g.closePath) g.closePath();
+        g.fillStyle = e.cor || '#475569'; g.fill();
+        if (e.sombra !== false) { g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x0 + w * 0.62, top + r * 0.3, w * 0.38 - 0.5, Math.max(0, h - r * 0.3)); }
+        if (e.brilho !== false) { g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(x0 + w * 0.18, top + r * 0.3, Math.max(1, w * 0.16), Math.max(0, h - r)); }
+        if (e.contorno) { g.strokeStyle = e.contorno; g.lineWidth = e.lw || 1; g.stroke(); }
+        g.globalAlpha = 1;
+      } });
+      return { a, b, w };
     };
     /* desenho livre ordenado por profundidade no ponto (x,y,z): fn(g, projeção) */
     cena.custom = function (x, y, z, fn, bias) {

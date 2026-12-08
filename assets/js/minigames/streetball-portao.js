@@ -72,8 +72,11 @@
       estado = { scene: sc, original: sc.actorHits,
         descritor: Object.getOwnPropertyDescriptor(sc, 'actorHits'), ativo: true };
       estado.filtro = function (ator, x, y) {
+        const saindo = estado.ativo && ator === estado.player && dentro(estado.area, ator.x, ator.y) &&
+          Math.min(x - estado.area.x0 + 5, estado.area.x1 + 5 - x, y - estado.area.y0 - 0.5, estado.area.y1 + 4 - y) <
+          Math.min(ator.x - estado.area.x0 + 5, estado.area.x1 + 5 - ator.x, ator.y - estado.area.y0 - 0.5, estado.area.y1 + 4 - ator.y);
         if (estado.ativo && ator === estado.player && Number.isFinite(ator.x) && Number.isFinite(ator.y) &&
-            (dentro(estado.area, x, y) || cruza(estado.area, ator.x, ator.y, x, y))) return true;
+            !saindo && (dentro(estado.area, x, y) || cruza(estado.area, ator.x, ator.y, x, y))) return true;
         return typeof estado.original === 'function' ? estado.original.call(this, ator, x, y) :
           typeof this.hits === 'function' ? this.hits(x, y) : false;
       };
