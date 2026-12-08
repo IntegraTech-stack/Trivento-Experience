@@ -69,11 +69,11 @@
     const q = normalizarQuadra(quadra);
     const fundo = q.gol.fundo;
 
-    // Zoom tipo referência (~1/3 a ~45% do comprimento do campo visível na horizontal)
-    const spanYVisivel = clamp(q.h * 0.44, 72, 108);
+    // Câmera mais afastada para dar boa leitura do campo e dos companheiros
+    const spanYVisivel = clamp(q.h * 0.70, 124, 166);
     const escalaH = W / spanYVisivel;
-    const escalaV = H / (q.w * 0.86);
-    const escala = Math.max(escalaH, escalaV * 0.72);
+    const escalaV = H / (q.w * 1.12);
+    const escala = Math.max(escalaH, escalaV * 0.68);
 
     const alvoX = Number.isFinite(focoX) ? focoX : q.w * 0.5;
     const alvoY = Number.isFinite(focoY) ? focoY : q.h * 0.5;

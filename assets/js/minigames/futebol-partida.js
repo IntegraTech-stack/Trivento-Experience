@@ -840,6 +840,11 @@
     }
     g.fillStyle = 'rgba(0,0,0,0.35)';
     g.beginPath(); g.ellipse(chao.x, chao.y + 1, raio * 1.2, raio * 0.5, 0, 0, Math.PI * 2); g.fill();
+    // anel indicador pulsante no chão para localizar a bola com facilidade
+    const pulsoBola = 0.55 + 0.45 * Math.sin(animClock * 6);
+    g.strokeStyle = 'rgba(250, 204, 21, ' + (0.45 + 0.4 * pulsoBola).toFixed(2) + ')';
+    g.lineWidth = Math.max(1.2, raio * 0.32);
+    g.beginPath(); g.ellipse(chao.x, chao.y + 1, raio * (1.85 + 0.3 * pulsoBola), raio * (0.8 + 0.15 * pulsoBola), 0, 0, Math.PI * 2); g.stroke();
     g.fillStyle = '#f8fafc';
     g.beginPath(); g.arc(p.x, p.y - raio * 0.6, raio, 0, Math.PI * 2); g.fill();
     const giro = Math.sin(animClock * 17) * raio * 0.45;
@@ -848,6 +853,67 @@
     g.strokeStyle = '#0b1220';
     g.lineWidth = Math.max(1.5, raio * 0.35);
     g.beginPath(); g.arc(p.x, p.y - raio * 0.6, raio, 0, Math.PI * 2); g.stroke();
+    // pequena seta acima da bola
+    const setaBy = p.y - raio * 2.1 + Math.sin(animClock * 5) * 2;
+    g.fillStyle = '#facc15';
+    g.beginPath();
+    g.moveTo(p.x, setaBy + raio * 0.65);
+    g.lineTo(p.x - raio * 0.55, setaBy);
+    g.lineTo(p.x + raio * 0.55, setaBy);
+    g.closePath();
+    g.fill();
+  }
+
+  /* Indicador na borda da tela quando a bola sai do campo de visão. */
+  function desenharIndicadorBola(g) {
+    const pos = vis && vis.bola;
+    if (!pos) return;
+    const alvo = cam.toS(pos.x, pos.y, pos.z || 0);
+    const padX = 34, padTop = 78, padBot = 84;
+    if (alvo.x >= padX && alvo.x <= tamanho.cw - padX && alvo.y >= padTop && alvo.y <= tamanho.ch - padBot) return;
+    const cx0 = tamanho.cw * 0.5, cy0 = tamanho.ch * 0.5;
+    const dx = alvo.x - cx0, dy = alvo.y - cy0;
+    const ang = Math.atan2(dy, dx);
+    const maxX = Math.max(20, tamanho.cw * 0.5 - padX);
+    const maxYTop = Math.max(20, cy0 - padTop);
+    const maxYBot = Math.max(20, tamanho.ch - padBot - cy0);
+    const cos = Math.cos(ang), sin = Math.sin(ang);
+    const tx = Math.abs(cos) > 1e-4 ? maxX / Math.abs(cos) : Infinity;
+    const ty = sin < -1e-4 ? maxYTop / (-sin) : sin > 1e-4 ? maxYBot / sin : Infinity;
+    const t = Math.min(tx, ty);
+    const ix = cx0 + cos * t;
+    const iy = cy0 + sin * t;
+    const u = Math.max(1, tamanho.ch / 360);
+    const r = 11 * u;
+
+    g.save();
+    // seta apontando para a bola
+    g.save();
+    g.translate(ix + cos * (r + 5 * u), iy + sin * (r + 5 * u));
+    g.rotate(ang);
+    g.fillStyle = '#facc15';
+    g.strokeStyle = '#090d16';
+    g.lineWidth = 1.6 * u;
+    g.beginPath();
+    g.moveTo(6 * u, 0);
+    g.lineTo(-4 * u, -5 * u);
+    g.lineTo(-4 * u, 5 * u);
+    g.closePath();
+    g.fill(); g.stroke();
+    g.restore();
+
+    // badge circular com ícone da bola
+    g.fillStyle = 'rgba(17, 24, 39, 0.9)';
+    g.strokeStyle = '#facc15';
+    g.lineWidth = 2 * u;
+    g.beginPath(); g.arc(ix, iy, r, 0, Math.PI * 2); g.fill(); g.stroke();
+
+    const br = r * 0.52;
+    g.fillStyle = '#f8fafc';
+    g.beginPath(); g.arc(ix, iy, br, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#0f172a';
+    g.fillRect(Math.round(ix - br * 0.28), Math.round(iy - br * 0.28), Math.max(2, br * 0.56), Math.max(2, br * 0.56));
+    g.restore();
   }
 
   /* Seta "Gol XXm" apontando para o gol que o meu time ataca (como na referência),
@@ -985,6 +1051,7 @@
       else desenharAtor(g, item);
     }
     desenharSetaGol(g);
+    desenharIndicadorBola(g);
     desenharFaixas(g, e);
   }
 
