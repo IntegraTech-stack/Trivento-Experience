@@ -373,8 +373,10 @@
     };
     cena.terminar = function () {
       if (!g) return;
-      // chão: longe -> perto; marcações (camada 1) por cima do piso
-      cena._chao.sort((a, b) => (a.camada || 0) - (b.camada || 0) || b.d - a.d);
+      // o chão é plano: pinta na ORDEM em que foi desenhado (entorno -> quadra -> linhas), não pela profundidade
+      // do centro (um polígono grande de calçada tinha o centro mais perto e cobria a quadra)
+      cena._chao.forEach((it, i) => { it.seq = i; });
+      cena._chao.sort((a, b) => (a.camada || 0) - (b.camada || 0) || a.seq - b.seq);
       for (const it of cena._chao) it.fn();
       for (const fn of cena._luzes) fn();
       cena._obj.sort((a, b) => b.d - a.d);

@@ -106,8 +106,16 @@
   }
 
   function desenharChaoPraca(cena) {
-    // Calçada cinza-azulada da praça (mesma cor '#4a4d5b' de praca.js)
-    cena.chao([[1 * T, 2 * T, -0.18], [30 * T, 2 * T, -0.18], [30 * T, 34 * T, -0.18], [1 * T, 34 * T, -0.18]], '#4a4d5b');
+    // Calçada cinza-azulada da praça APENAS fora de BASQ e VOLEI (para não competir no sort de _chao)
+    // Norte de BASQ (y: 2..3)
+    cena.chao([[1 * T, 2 * T, -0.18], [30 * T, 2 * T, -0.18], [30 * T, BASQ.y0, -0.18], [1 * T, BASQ.y0, -0.18]], '#4a4d5b');
+    // Oeste de BASQ e VOLEI (x: 1..2)
+    cena.chao([[1 * T, BASQ.y0, -0.18], [BASQ.x0, BASQ.y0, -0.18], [BASQ.x0, 34 * T, -0.18], [1 * T, 34 * T, -0.18]], '#4a4d5b');
+    // Leste de BASQ e VOLEI (x: 11..30)
+    cena.chao([[BASQ.x1, BASQ.y0, -0.18], [30 * T, BASQ.y0, -0.18], [30 * T, 34 * T, -0.18], [BASQ.x1, 34 * T, -0.18]], '#4a4d5b');
+    // Corredor entre BASQ e VOLEI (y: 15.6..16) e sul de VOLEI (y: 24..34)
+    cena.chao([[BASQ.x0, BASQ.y1, -0.18], [BASQ.x1, BASQ.y1, -0.18], [BASQ.x1, VOLEI.y0, -0.18], [BASQ.x0, VOLEI.y0, -0.18]], '#4a4d5b');
+    cena.chao([[BASQ.x0, VOLEI.y1, -0.18], [BASQ.x1, VOLEI.y1, -0.18], [BASQ.x1, 34 * T, -0.18], [BASQ.x0, 34 * T, -0.18]], '#4a4d5b');
 
     // Quadra de Vôlei de Areia (ao sul da quadra de basquete)
     cena.chao([[VOLEI.x0, VOLEI.y0, -0.08], [VOLEI.x1, VOLEI.y0, -0.08], [VOLEI.x1, VOLEI.y1, -0.08], [VOLEI.x0, VOLEI.y1, -0.08]], '#7d6e52');
