@@ -2,8 +2,8 @@
    Usa a API DL.SB3D (streetball-3d.js) em coordenadas do mundo da praça (px, T = 16).
    Desenha APENAS o entorno (a quadra e as cestas são desenhadas pelo streetball.js):
    calçada cinza-azulada da praça, muros com as texturas exatas da praça (DL.Praca.arte.muroTextura),
-   alambrado azul-escuro em losango com portão leste aberto, postes de luz com lanterna,
-   pista de skate e quadra de vôlei. Sem bancos nem árvores fora da quadra. */
+   alambrado azul-escuro em losango com postes arredondados, postes de luz com lanterna redonda,
+   pista de skate e quadra de vôlei em estética cartunesca com contornos escuros. */
 (function () {
   'use strict';
 
@@ -46,15 +46,14 @@
     return c;
   }
 
-  // Tela do alambrado no estilo da praça (losangos em tom cinza/azul-escuro, bem transparente)
   function criaTexturaAlambrado() {
     const w = 64, h = 24;
     const c = criaCanvas(w, h);
     if (!c) return null;
     const g = c.getContext('2d');
 
-    g.strokeStyle = 'rgba(148, 163, 184, 0.34)';
-    g.lineWidth = 1;
+    g.strokeStyle = 'rgba(148, 163, 184, 0.36)';
+    g.lineWidth = 1.2;
     for (let x = -h; x < w + h; x += 6) {
       g.beginPath();
       g.moveTo(x, 0);
@@ -66,9 +65,9 @@
       g.stroke();
     }
     g.fillStyle = '#9aa3ad';
-    g.fillRect(0, 0, w, 1.5);
-    g.fillStyle = 'rgba(100, 116, 139, 0.55)';
-    g.fillRect(0, h - 1, w, 1);
+    g.fillRect(0, 0, w, 2);
+    g.fillStyle = 'rgba(15, 23, 42, 0.55)';
+    g.fillRect(0, h - 1.5, w, 1.5);
 
     return c;
   }
@@ -92,6 +91,20 @@
     return fallback;
   }
 
+  function posteRedondo(cena, x, y, z0, z1, raio, opts) {
+    if (typeof cena.cilindro === 'function') {
+      cena.cilindro(x, y, z0, z1, raio, opts);
+    } else {
+      cena.caixa(x - raio, y - raio, z0, x + raio, y + raio, z1, {
+        topo: opts.cor,
+        lado: opts.cor,
+        frente: opts.cor,
+        contorno: opts.contorno,
+        lw: opts.lw,
+      });
+    }
+  }
+
   function desenharChaoPraca(cena) {
     // Calçada cinza-azulada da praça (mesma cor '#4a4d5b' de praca.js)
     cena.chao([[1 * T, 2 * T, -0.18], [30 * T, 2 * T, -0.18], [30 * T, 34 * T, -0.18], [1 * T, 34 * T, -0.18]], '#4a4d5b');
@@ -99,31 +112,35 @@
     // Quadra de Vôlei de Areia (ao sul da quadra de basquete)
     cena.chao([[VOLEI.x0, VOLEI.y0, -0.08], [VOLEI.x1, VOLEI.y0, -0.08], [VOLEI.x1, VOLEI.y1, -0.08], [VOLEI.x0, VOLEI.y1, -0.08]], '#7d6e52');
     const lv0x = 3.5 * T, lv1x = 9.5 * T, lv0y = (14 + OV) * T, lv1y = (20 + OV) * T, redeY = (17 + OV) * T;
-    cena.linha([lv0x, lv0y, -0.04], [lv1x, lv0y, -0.04], 'rgba(241,245,249,0.55)', 1, { chao: true });
-    cena.linha([lv1x, lv0y, -0.04], [lv1x, lv1y, -0.04], 'rgba(241,245,249,0.55)', 1, { chao: true });
-    cena.linha([lv1x, lv1y, -0.04], [lv0x, lv1y, -0.04], 'rgba(241,245,249,0.55)', 1, { chao: true });
-    cena.linha([lv0x, lv1y, -0.04], [lv0x, lv0y, -0.04], 'rgba(241,245,249,0.55)', 1, { chao: true });
-    cena.linha([lv0x, redeY, -0.04], [lv1x, redeY, -0.04], 'rgba(241,245,249,0.35)', 1, { chao: true });
+    cena.linha([lv0x, lv0y, -0.04], [lv1x, lv0y, -0.04], 'rgba(241,245,249,0.55)', 1.2, { chao: true });
+    cena.linha([lv1x, lv0y, -0.04], [lv1x, lv1y, -0.04], 'rgba(241,245,249,0.55)', 1.2, { chao: true });
+    cena.linha([lv1x, lv1y, -0.04], [lv0x, lv1y, -0.04], 'rgba(241,245,249,0.55)', 1.2, { chao: true });
+    cena.linha([lv0x, lv1y, -0.04], [lv0x, lv0y, -0.04], 'rgba(241,245,249,0.55)', 1.2, { chao: true });
+    cena.linha([lv0x, redeY, -0.04], [lv1x, redeY, -0.04], 'rgba(241,245,249,0.35)', 1.2, { chao: true });
 
     // Pista de Skate (ao leste)
     cena.chao([[PISTA.x0, PISTA.y0, -0.08], [PISTA.x1, PISTA.y0, -0.08], [PISTA.x1, PISTA.y1, -0.08], [PISTA.x0, PISTA.y1, -0.08]], '#565b68');
-    cena.discoChao((16 + PX) * T, (21.6 + PY) * T, 2.5 * T, 3.3 * T, { cor: '#3c414d', contorno: '#94a3b8', lw: 1 });
+    cena.discoChao((16 + PX) * T, (21.6 + PY) * T, 2.5 * T, 3.3 * T, { cor: '#3c414d', contorno: '#1e293b', lw: 1.5 });
   }
 
   function desenharMuros(cena, tex) {
     const imgN = obterMuroTextura('N', tex.fallbackN);
     const imgO = obterMuroTextura('O', tex.fallbackO);
 
-    // Muro Norte (oeste -> leste, mesmo acabamento e grafite da praça)
+    // Muro Norte com contorno cartoon escuro
     cena.caixa(MURO_N.x0, MURO_N.y0, 0, MURO_N.x1, MURO_N.y1, MURO_N.h, {
       topo: '#9a9da5',
       lado: '#6c6f77',
       frente: '#7b7e86',
+      contorno: '#111827',
+      lw: 1.6,
     });
-    cena.caixa(MURO_N.x0 - 1, MURO_N.y0 - 1, MURO_N.h, MURO_N.x1 + 1, MURO_N.y1 + 1, MURO_N.h + 2, {
+    cena.caixa(MURO_N.x0 - 1, MURO_N.y0 - 1, MURO_N.h, MURO_N.x1 + 1, MURO_N.y1 + 1, MURO_N.h + 2.5, {
       topo: '#b8bbc2',
       lado: '#7c7f87',
       frente: '#8e9199',
+      contorno: '#111827',
+      lw: 1.6,
     });
     if (imgN) {
       cena.parede(MURO_N.x0, MURO_N.y1 + 0.15, MURO_N.x1, MURO_N.y1 + 0.15, 0, MURO_N.h, {
@@ -133,16 +150,20 @@
       });
     }
 
-    // Muro Oeste (sul -> norte, mesma orientação de praca.js para alinhar AMIGOS/rostos/GOL)
+    // Muro Oeste (sul -> norte) com contorno cartoon escuro
     cena.caixa(MURO_O.x0, MURO_O.y0, 0, MURO_O.x1, MURO_O.y1, MURO_O.h, {
       topo: '#9a9da5',
       lado: '#6c6f77',
       frente: '#7b7e86',
+      contorno: '#111827',
+      lw: 1.6,
     });
-    cena.caixa(MURO_O.x0 - 1, MURO_O.y0 - 1, MURO_O.h, MURO_O.x1 + 1, MURO_O.y1 + 1, MURO_O.h + 2, {
+    cena.caixa(MURO_O.x0 - 1, MURO_O.y0 - 1, MURO_O.h, MURO_O.x1 + 1, MURO_O.y1 + 1, MURO_O.h + 2.5, {
       topo: '#b8bbc2',
       lado: '#7c7f87',
       frente: '#8e9199',
+      contorno: '#111827',
+      lw: 1.6,
     });
     if (imgO) {
       cena.parede(MURO_O.x1 + 0.15, MURO_O.y1, MURO_O.x1 + 0.15, MURO_O.y0, 0, MURO_O.h, {
@@ -151,6 +172,13 @@
         bias: -0.2,
       });
     }
+
+    // Pilar arredondado suavizando o encontro dos muros N e O
+    posteRedondo(cena, MURO_O.x1, MURO_N.y1, 0, MURO_N.h + 3, 2, {
+      cor: '#8e9199',
+      contorno: '#111827',
+      lw: 1.8,
+    });
   }
 
   function desenharTrechoAlambrado(cena, tex, x0, y0, x1, y1) {
@@ -158,9 +186,11 @@
     const vert = Math.abs(x0 - x1) < 0.1;
     cena.parede(x0, y0, x1, y1, 0, H, tex.tela
       ? { img: tex.tela, alpha: 0.62, div: 4 }
-      : { cor: 'rgba(100,116,139,0.22)', contorno: '#9aa3ad', lw: 1 });
+      : { cor: 'rgba(100,116,139,0.22)', contorno: '#1e293b', lw: 1.4 });
 
-    cena.linha([x0, y0, H], [x1, y1, H], '#9aa3ad', 1.4);
+    // Barra superior com contorno escuro + tubo metálico
+    cena.linha([x0, y0, H], [x1, y1, H], '#0f172a', 3.2);
+    cena.linha([x0, y0, H], [x1, y1, H], '#cbd5e1', 1.6);
 
     const len = vert ? Math.abs(y1 - y0) : Math.abs(x1 - x0);
     const passos = Math.max(1, Math.round(len / T));
@@ -168,10 +198,10 @@
       const k = i / passos;
       const px = x0 + (x1 - x0) * k;
       const py = y0 + (y1 - y0) * k;
-      cena.caixa(px - 0.7, py - 0.7, 0, px + 0.7, py + 0.7, H + 1.2, {
-        topo: '#6a707c',
-        lado: '#3a3f4a',
-        frente: '#4a505c',
+      posteRedondo(cena, px, py, 0, H + 1.5, 0.9, {
+        cor: '#525b6b',
+        contorno: '#0f172a',
+        lw: 1.4,
       });
     }
   }
@@ -188,26 +218,39 @@
 
   function desenharPosteRefletor(cena, x, y, miraX, miraY, t) {
     const H = 56;
-    cena.discoChao(x, y, 2.4, 1.5, { cor: 'rgba(0,0,0,0.36)' });
-    // Poste escuro fino (estilo da praça)
-    cena.caixa(x - 0.9, y - 0.9, 0, x + 0.9, y + 0.9, H, {
-      topo: '#4b5563',
-      lado: '#242933',
-      frente: '#2e3440',
-    });
-    const dx = miraX - x, dy = miraY - y;
-    const len = Math.hypot(dx, dy) || 1;
-    const bx = x + (dx / len) * 3.2, by = y + (dy / len) * 3.2;
-    // Cabeça escura com lanterna quente voltada para a quadra
-    cena.caixa(bx - 2, by - 2, H - 1.5, bx + 2, by + 2, H + 1.5, {
-      topo: '#334155',
-      lado: '#1e293b',
-      frente: '#fef08a',
+    cena.discoChao(x, y, 2.8, 1.8, { cor: 'rgba(0,0,0,0.42)' });
+
+    // Poste cilíndrico arredondado com contorno cartoon escuro
+    posteRedondo(cena, x, y, 0, H, 1.2, {
+      cor: '#3b4252',
+      contorno: '#0f172a',
+      lw: 1.8,
     });
 
-    const pulso = 0.22 + 0.025 * Math.sin((t || 0) * 1.6 + x * 0.05);
+    const dx = miraX - x, dy = miraY - y;
+    const len = Math.hypot(dx, dy) || 1;
+    const bx = x + (dx / len) * 3.5, by = y + (dy / len) * 3.5;
+
+    // Braço do poste e lanterna arredondada
+    cena.linha([x, y, H - 1], [bx, by, H], '#0f172a', 3);
+    cena.linha([x, y, H - 1], [bx, by, H], '#475569', 1.6);
+
+    posteRedondo(cena, bx, by, H - 2.2, H + 0.4, 2.2, {
+      cor: '#fef08a',
+      contorno: '#0f172a',
+      lw: 1.4,
+      sombra: false,
+      brilho: true,
+    });
+    posteRedondo(cena, bx, by, H + 0.2, H + 2.6, 2.6, {
+      cor: '#1e293b',
+      contorno: '#090d16',
+      lw: 1.6,
+    });
+
+    const pulso = 0.24 + 0.025 * Math.sin((t || 0) * 1.6 + x * 0.05);
     cena.luz(miraX, miraY, 64, '#ffd28a', pulso);
-    cena.luz(x, y, 22, '#ffe0a6', 0.14);
+    cena.luz(x, y, 24, '#ffe0a6', 0.15);
   }
 
   function desenharPistaSkate(cena) {
@@ -215,21 +258,28 @@
       topo: '#7b808e',
       lado: '#4d525e',
       frente: '#5c6270',
+      contorno: '#111827',
+      lw: 1.5,
     });
     cena.caixa((15.5 + PX) * T, (6.2 + PY) * T, 0, (18.5 + PX) * T, (7.8 + PY) * T, 7, {
       topo: '#868b98',
       lado: '#555a66',
       frente: '#646a78',
+      contorno: '#111827',
+      lw: 1.4,
     });
-    cena.caixa((15.2 + PX) * T, (10.3 + PY) * T, 0, (19.4 + PX) * T, (10.5 + PY) * T, 6, {
-      topo: '#cbd5e1',
-      lado: '#64748b',
-      frente: '#94a3b8',
-    });
+    // Corrimão arredondado com postes cilíndricos
+    posteRedondo(cena, (15.4 + PX) * T, (10.4 + PY) * T, 0, 6, 0.7, { cor: '#94a3b8', contorno: '#0f172a', lw: 1.2 });
+    posteRedondo(cena, (19.2 + PX) * T, (10.4 + PY) * T, 0, 6, 0.7, { cor: '#94a3b8', contorno: '#0f172a', lw: 1.2 });
+    cena.linha([(15.2 + PX) * T, (10.4 + PY) * T, 6], [(19.4 + PX) * T, (10.4 + PY) * T, 6], '#0f172a', 3.4);
+    cena.linha([(15.2 + PX) * T, (10.4 + PY) * T, 6], [(19.4 + PX) * T, (10.4 + PY) * T, 6], '#e2e8f0', 1.8);
+
     cena.caixa((11.5 + PX) * T, (30 + PY) * T, 0, (13.2 + PX) * T, (35 + PY) * T, 12, {
       topo: '#2f6fd0',
       lado: '#646872',
       frente: '#7a7e8a',
+      contorno: '#111827',
+      lw: 1.5,
     });
   }
 

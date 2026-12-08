@@ -1,13 +1,14 @@
-/* Trivento Experience — Streetball Online 2K Park (Praça Jovem)
-   HUD de placar, countdown da fila, barra de estamina, shot meter,
-   visão 2K Broadcast (quadra reta) e barra de controles. */
+/* Trivento Experience — Streetball Online 2.5D (Praça Jovem)
+   HUD cartunesco e arredondado (bordas grossas escuras, sombra sólida e cantos suaves),
+   sem moldura ao redor da quadra e preservando todos os data-sb-*. */
 
 .sb-root {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 42;
-  font-family: 'Press Start 2P', 'Silkscreen', 'Courier New', monospace;
+  font-family: 'Fredoka', 'Nunito', 'Trebuchet MS', system-ui, -apple-system, sans-serif;
+  font-weight: 800;
   color: #f8fafc;
   user-select: none;
 }
@@ -16,7 +17,7 @@
   display: none;
 }
 
-/* ---------- Broadcast 2K Canvas (Tela Cheia ao Ar Livre) ---------- */
+/* ---------- Broadcast 2.5D Canvas (Tela Cheia ao Ar Livre) ---------- */
 .sb-broadcast {
   position: fixed;
   inset: 0;
@@ -51,21 +52,20 @@
   will-change: contents;
 }
 
-/* ---------- Top Scoreboard HUD (Arcade 2.5D estilo referência) ---------- */
+/* ---------- Top Scoreboard HUD (Cartoon Arredondado) ---------- */
 .sb-hud {
   position: fixed;
-  top: 10px;
+  top: 12px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  align-items: stretch;
-  gap: 4px;
-  padding: 4px 6px;
-  border-radius: 6px;
-  background: rgba(9, 13, 24, 0.78);
-  backdrop-filter: blur(4px);
-  border: 2px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 22px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 3px solid #0f172a;
+  box-shadow: 0 5px 0 #0f172a, 0 10px 24px rgba(0, 0, 0, 0.45);
   pointer-events: auto;
   z-index: 45;
 }
@@ -78,37 +78,33 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 12px;
-  border-radius: 4px;
-  font-size: 10px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 2.5px solid #0f172a;
+  box-shadow: 0 3px 0 #0f172a;
+  font-size: 12px;
   letter-spacing: 0.04em;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
-  transform: skewX(-8deg);
-}
-
-.sb-team > * {
-  transform: skewX(8deg);
+  text-shadow: 0 2px 0 rgba(15, 23, 42, 0.7);
 }
 
 .sb-team--a {
-  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
-  border: 1px solid #93c5fd;
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
   color: #eff6ff;
 }
 
 .sb-team--b {
-  background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
-  border: 1px solid #fca5a5;
+  background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
   color: #fef2f2;
 }
 
 .sb-team.is-posse {
-  box-shadow: 0 0 14px rgba(250, 204, 21, 0.72);
+  box-shadow: 0 3px 0 #0f172a, 0 0 16px rgba(250, 204, 21, 0.8);
   border-color: #facc15;
 }
 
 .sb-score {
-  font-size: 18px;
+  font-size: 20px;
+  line-height: 1;
   color: #ffffff;
   min-width: 24px;
   text-align: center;
@@ -120,31 +116,33 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 3px 12px;
-  min-width: 108px;
-  border-radius: 4px;
+  padding: 4px 14px;
+  min-width: 112px;
+  border-radius: 16px;
   background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 2.5px solid #0f172a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .sb-mode {
-  font-size: 8px;
+  font-size: 10px;
   color: #facc15;
   text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .sb-clock {
-  font-size: 11px;
+  font-size: 12px;
   color: #f8fafc;
 }
 
 .sb-clear-tag {
-  font-size: 8px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(234, 179, 8, 0.25);
-  border: 1px solid #facc15;
-  color: #fef08a;
+  font-size: 9px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #facc15;
+  border: 2px solid #0f172a;
+  color: #0f172a;
 }
 
 .sb-clear-tag[hidden] {
@@ -152,36 +150,45 @@
 }
 
 .sb-leave-btn {
-  margin-left: 6px;
-  padding: 6px 9px;
-  border-radius: 6px;
-  border: 1px solid rgba(248, 113, 113, 0.5);
-  background: rgba(127, 29, 29, 0.55);
-  color: #fecaca;
+  margin-left: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 2.5px solid #0f172a;
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  box-shadow: 0 3px 0 #0f172a;
+  color: #ffffff;
   font-family: inherit;
-  font-size: 9px;
+  font-weight: 800;
+  font-size: 11px;
   cursor: pointer;
+  transition: transform 0.08s ease;
 }
 
 .sb-leave-btn:hover {
-  background: rgba(185, 28, 28, 0.78);
+  transform: translateY(-1px);
+  background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+}
+
+.sb-leave-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0f172a;
 }
 
 /* ---------- Queue / Got Next Banner ---------- */
 .sb-queue-banner {
   position: fixed;
-  top: 16px;
+  top: 14px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 9px 16px;
-  border-radius: 10px;
-  background: rgba(10, 15, 28, 0.9);
-  border: 2px solid rgba(250, 204, 21, 0.6);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
-  font-size: 10px;
+  gap: 10px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 3px solid #0f172a;
+  box-shadow: 0 5px 0 #0f172a, 0 0 0 2px #facc15;
+  font-size: 12px;
   color: #fef9c3;
   pointer-events: auto;
   z-index: 44;
@@ -192,28 +199,30 @@
 }
 
 .sb-queue-count {
-  padding: 4px 8px;
-  border-radius: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
   background: #f97316;
-  color: #0b0f1a;
-  font-size: 12px;
-  font-weight: 700;
+  border: 2px solid #0f172a;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
 }
 
 /* ---------- Event Toast (Green Release / Block / Ankle / Dunk) ---------- */
 .sb-toast {
   position: fixed;
-  top: 78px;
+  top: 82px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 7px 14px;
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.92);
-  border: 2px solid #22c55e;
-  color: #bbf7d0;
-  font-size: 11px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: #16a34a;
+  border: 3px solid #0f172a;
+  box-shadow: 0 4px 0 #0f172a;
+  color: #ffffff;
+  font-size: 13px;
   letter-spacing: 0.04em;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 2px 0 rgba(15, 23, 42, 0.65);
   z-index: 46;
   pointer-events: none;
 }
@@ -223,13 +232,14 @@
 }
 
 .sb-toast.is-gold {
-  border-color: #facc15;
-  color: #fef08a;
+  background: #eab308;
+  color: #0f172a;
+  text-shadow: none;
 }
 
 .sb-toast.is-red {
-  border-color: #ef4444;
-  color: #fecaca;
+  background: #dc2626;
+  color: #ffffff;
 }
 
 /* ---------- Bottom Controls & Stamina Bar ---------- */
@@ -241,8 +251,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  max-width: min(560px, 92vw);
+  gap: 6px;
+  max-width: min(580px, 92vw);
   z-index: 45;
   pointer-events: none;
 }
@@ -255,25 +265,27 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 9px;
-  border-radius: 6px;
-  background: rgba(10, 14, 24, 0.64);
-  backdrop-filter: blur(3px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  font-size: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 2.5px solid #0f172a;
+  box-shadow: 0 3px 0 #0f172a;
+  font-size: 10px;
 }
 
 .sb-stamina-bar {
-  width: 132px;
-  height: 8px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.14);
+  width: 140px;
+  height: 10px;
+  border-radius: 999px;
+  background: #1e293b;
+  border: 2px solid #0f172a;
   overflow: hidden;
 }
 
 .sb-stamina-fill {
   height: 100%;
   width: 100%;
+  border-radius: 999px;
   background: linear-gradient(90deg, #22c55e, #84cc16);
   transition: width 0.06s linear;
 }
@@ -286,24 +298,28 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: rgba(10, 14, 24, 0.52);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 7px;
-  color: rgba(203, 213, 225, 0.85);
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.68);
+  border: 2px solid #0f172a;
+  box-shadow: 0 3px 0 rgba(15, 23, 42, 0.8);
+  font-size: 10px;
+  font-weight: 700;
+  color: rgba(241, 245, 249, 0.92);
 }
 
 .sb-keys kbd {
   display: inline-block;
-  padding: 2px 5px;
-  margin-right: 3px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.14);
-  color: #fef08a;
+  padding: 2px 7px;
+  margin-right: 4px;
+  border-radius: 999px;
+  background: #334155;
+  border: 1.5px solid #0f172a;
+  color: #fde047;
   font-family: inherit;
-  font-size: 8px;
+  font-weight: 800;
+  font-size: 9px;
 }
 
 /* ---------- End of Match Modal ---------- */
@@ -312,11 +328,11 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  padding: 20px 26px;
-  border-radius: 12px;
-  background: rgba(10, 14, 26, 0.96);
-  border: 2px solid #facc15;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+  padding: 22px 28px;
+  border-radius: 24px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 3px solid #0f172a;
+  box-shadow: 0 8px 0 #0f172a, 0 0 0 3px #facc15, 0 22px 50px rgba(0, 0, 0, 0.72);
   text-align: center;
   z-index: 48;
   pointer-events: auto;
@@ -328,23 +344,30 @@
 
 .sb-result h3 {
   margin: 0 0 10px;
-  font-size: 14px;
+  font-size: 18px;
   color: #facc15;
+  text-shadow: 0 2px 0 #0f172a;
 }
 
 .sb-result p {
-  margin: 0 0 14px;
-  font-size: 11px;
+  margin: 0 0 16px;
+  font-size: 13px;
   color: #e2e8f0;
 }
 
 .sb-result button {
-  padding: 8px 14px;
-  border-radius: 7px;
-  border: 1px solid #facc15;
-  background: #f97316;
-  color: #0b0f1a;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 2.5px solid #0f172a;
+  background: linear-gradient(180deg, #fb923c 0%, #f97316 100%);
+  box-shadow: 0 4px 0 #0f172a;
+  color: #ffffff;
   font-family: inherit;
-  font-size: 10px;
+  font-weight: 800;
+  font-size: 12px;
   cursor: pointer;
+}
+
+.sb-result button:hover {
+  transform: translateY(-1px);
 }
