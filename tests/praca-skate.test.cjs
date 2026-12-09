@@ -57,7 +57,15 @@ test('bowl removido, pista ampliada e área dos aparelhos conectada à entrada',
   assert.ok(!world.tiles.includes('β'));
   assert.ok(!world.items.some(e=>/bowl/i.test(e.id||'')));
   assert.equal(world.tiles[20*world.W+24],'σ','antiga academia agora é pista');
-  assert.equal(world.tiles[34*world.W+12],'α','academia ocupa a antiga arquibancada');
+  assert.equal(world.tiles[34*world.W+22],'α','academia ocupa o espaço vazio ao sul da pista');
+  for(let y=32;y<37;y++)for(let x=12;x<18;x++)assert.equal(world.tiles[y*world.W+x],'ρ','antiga academia volta a ser calçada');
+  const gates=new Set(['22,32','19,34','25,34']);
+  for(let y=32;y<37;y++)for(let x=19;x<26;x++) {
+    const edge=x===19||x===25||y===32||y===36,gate=gates.has(x+','+y),k=y*world.W+x;
+    assert.equal(world.tiles[k],edge&&!gate?'Φ':'α','grade sólida só no anel, com aberturas nos portões');
+    if(edge&&!gate)assert.equal(world.solid[k],1);
+    if(gate)assert.equal(world.solid[k],0,'portão não é bloqueado por aparelho');
+  }
   assert.ok(!world.items.some(e=>/ARQUIBANCADA/.test(e.id||'')),'arquibancada e seus assentos removidos');
   for (const [x,y] of [[20,21],[20,25],[20,30]]) assert.equal(world.tiles[y*world.W+x],'σ','antigas bacias são piso plano');
   const seen=new Set(), queue=[[Math.floor(world.spawn.x/16),Math.floor(world.spawn.y/16)]];
@@ -67,15 +75,15 @@ test('bowl removido, pista ampliada e área dos aparelhos conectada à entrada',
     seen.add(k);queue.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]);
   }
   world.tiles.forEach((tile,k)=>{if((tile==='σ'||tile==='α')&&!world.solid[k])assert.ok(seen.has(k),'todo piso livre da pista/academia é alcançável');});
-  for(const y of [34,36]) for(let x=12;x<18;x++) {
-    const k=y*world.W+x;
-    if(!world.solid[k])assert.ok(seen.has(k),'corredores sul dos aparelhos livres');
+  for(const [x,y] of [[22,32],[19,34],[25,34]]) {
+    assert.ok(seen.has(y*world.W+x),'portão alcançável desde a entrada');
+    assert.ok(!h.scene.hits((x+.5)*16,(y+.6)*16),'os pés passam pelo portão');
   }
-  for(const suffix of ['BARRA','PARALELAS','CAMINHADA','SUPINO','ROTACAO','ABDOMINAL','PLACA']) {
+  for(const suffix of ['BARRA','PARALELAS','REMADA','ROTACAO','SUPINO','AGACHAMENTO','HALTERES','LEGPRESS','BICICLETA','ABDOMINAL','CAMINHADA','SACO','PLACA']) {
     const e=world.byId['PRACA-ACAD-'+suffix];assert.ok(e,suffix+' existe');
     assert.ok(Number.isFinite(e.ix)&&Number.isFinite(e.iy));
     assert.ok(!h.scene.hits(e.ix,e.iy),suffix+' pode ser usado sem ficar preso');
-    assert.ok(e.tx>=12&&e.tx<18&&e.ty>=32&&e.ty<37,suffix+' está na nova academia');
+    assert.ok(e.tx>=19&&e.tx<26&&e.ty>=32&&e.ty<37,suffix+' está na nova academia');
     assert.ok(seen.has(Math.floor(e.iy/16)*world.W+Math.floor(e.ix/16)),suffix+' tem ponto de interação alcançável');
   }
   for(const id of ['PRACA-KICKER','PRACA-PIRAMIDE','PRACA-RAIL','PRACA-CAIXOTE']) assert.ok(world.byId[id],id+' integrado');
@@ -153,7 +161,8 @@ test('assets e cache não carregam o antigo runtime 3D', () => {
   const html=read('index.html'),sw=read('sw.js'),scenery=read('assets/js/minigames/streetball-cenario3d.js');
   assert.ok(!/skate-bowl|sk3d/.test(html+sw));assert.ok(!/modoSkate/.test(scenery));
   for(const file of ['assets/js/minigames/skate-bowl.js','assets/js/minigames/skate-bowl-cenario3d.js','assets/css/skate-bowl.css','tests/skate-bowl.test.cjs'])assert.equal(fs.existsSync(path.join(root,file)),false);
-  for(const file of ['assets/js/maps/praca.js','assets/js/maps/praca-academia.js','assets/css/skate-praca.css','assets/js/minigames/streetball-cenario3d.js','assets/js/online/realtimeManager.js','assets/js/online/jogadores-remotos.js']) {assert.ok(html.includes(file+'?v=acad-2'));assert.ok(sw.includes('/'+file+'?v=acad-2'));}
+  for(const file of ['assets/js/maps/praca.js','assets/js/maps/praca-academia.js','assets/js/minigames/streetball-cenario3d.js']) {assert.ok(html.includes(file+'?v=acad-3'));assert.ok(sw.includes('/'+file+'?v=acad-3'));}
+  for(const file of ['assets/css/skate-praca.css','assets/js/online/realtimeManager.js','assets/js/online/jogadores-remotos.js']) {assert.ok(html.includes(file+'?v=acad-2'));assert.ok(sw.includes('/'+file+'?v=acad-2'));}
   assert.ok(html.indexOf('maps/praca-academia.js')<html.indexOf('maps/praca.js'));
 });
 
@@ -193,4 +202,41 @@ test('estado público distingue guardar, carregar e andar sem expor estado inter
   p.z=500;assert.equal(s.z,9.3,'snapshot não muda a física local');
   s.z=0;h.move(26,18);h.tick();assert.equal(h.DL.PracaSkate.publico(),null);
   h.map.leave(h.game);assert.equal(h.DL.PracaSkate.publico(),null);
+});
+
+test('doze exercícios distintos ficam acessíveis, animam e completam séries com repetições', () => {
+  const h=setup(),names=['BARRA','PARALELAS','REMADA','ROTACAO','SUPINO','AGACHAMENTO','HALTERES','LEGPRESS','BICICLETA','ABDOMINAL','CAMINHADA','SACO'];
+  const labels=new Set(),completed=new Set(),animations=new Set();
+  for(const name of names) {
+    const e=h.world.byId['PRACA-ACAD-'+name];assert.ok(e,name+' existe');
+    h.move(e.ix/16,e.iy/16);h.tick();
+    assert.ok(!h.scene.hits(h.player.x,h.player.y),name+' tem ponto de uso livre');
+    const label=h.map.useLabel(h.game,e);assert.ok(label,name+' tem rótulo');labels.add(label);
+    const before=h.messages.length;h.map.use(h.game,e);assert.equal(h.game.locked,true,name+' começa a série');
+    const frames=[];
+    for(let i=0;i<35;i++) {
+      h.tick(.1);
+      if(i<25)frames.push([h.player.pose,Math.round(h.player.z*10)/10,h.player.dir]);
+      h.map.overlay(h.drawing,h.scene);
+      assert.ok(Number.isFinite(h.player.z),name+' não gera altura inválida');
+    }
+    animations.add(JSON.stringify(frames));
+    assert.equal(h.game.locked,false,name+' devolve controle');
+    assert.equal(h.player.pose,null);assert.equal(h.player.z,0);
+    const messages=h.messages.slice(before).map(m=>String(m[0]));
+    assert.ok(messages.length>=2,name+' informa início e conclusão');
+    const result=messages.find(m=>/\d+\s+repetições/.test(m));
+    assert.ok(result,name+' informa quantidade de repetições');completed.add(result);
+  }
+  assert.equal(labels.size,12,'cada exercício tem um rótulo próprio');
+  assert.equal(completed.size,12,'cada série identifica o exercício concluído');
+  assert.ok(animations.size>=6,'variedade de movimentos, não só troca dos rótulos');
+  const plaque=h.world.byId['PRACA-ACAD-PLACA'];h.map.use(h.game,plaque);assert.equal(h.game.locked,false,'ler placa não inicia exercício');
+  const npcs=h.scene.drawables.filter(a=>a instanceof h.DL.Actor&&a!==h.player&&a.x>20*16&&a.x<25*16&&a.y>33*16&&a.y<36*16);
+  assert.ok(npcs.length>=3,'três NPCs treinam dentro da academia');
+  for(const a of npcs)for(const name of names) {
+    const e=h.world.byId['PRACA-ACAD-'+name];
+    assert.ok(Math.hypot(a.x-e.ix,a.y-e.iy)>=5,'NPC não ocupa ponto de uso de aparelho livre');
+  }
+  h.map.leave(h.game);
 });

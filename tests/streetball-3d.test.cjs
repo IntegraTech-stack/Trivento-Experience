@@ -84,3 +84,22 @@ test('cenário usa as imagens originais dos muros da praça sem repetir ou espel
   assert(n[0][0] < n[0][2] && n[0][1] === n[0][3], 'grafite norte vai de oeste para leste');
   assert(o[0][1] > o[0][3] && o[0][0] === o[0][2], 'grafite oeste vai de sul para norte');
 });
+
+test('academia de fundo fica ao sul da pista, com grade azul e três entradas abertas', () => {
+  const DL={T:16};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../assets/js/minigames/streetball-cenario3d.js'),'utf8'),{window:{DL}});
+  for(const quadra of ['basquete','volei']) {
+    const floors=[],rails=[];
+    const c=new Proxy({chao:(pts,style)=>floors.push({pts,style}),linha:(a,b,cor)=>{if(cor==='#2785c7')rails.push([a,b]);}},
+      {get:(o,k)=>o[k]||(()=>{})});
+    DL.SB3DCenario.desenhar(c,0,null,{quadra});
+    const gym=floors.filter(f=>f.style==='#355b54');assert.equal(gym.length,1);
+    assert.deepEqual(Array.from(gym[0].pts,p=>Array.from(p)),[[304,512,-.04],[416,512,-.04],[416,592,-.04],[304,592,-.04]]);
+    assert.ok(rails.length>0,'grade azul aparece no fundo');
+    for(const [a,b] of rails) {
+      const crosses=(v0,v1,lo,hi)=>Math.min(v0,v1)<hi&&Math.max(v0,v1)>lo;
+      if(a[1]===512&&b[1]===512)assert.ok(!crosses(a[0],b[0],352,368),'portão norte aberto');
+      if(a[0]===304&&b[0]===304||a[0]===416&&b[0]===416)assert.ok(!crosses(a[1],b[1],544,560),'portões laterais abertos');
+    }
+  }
+});

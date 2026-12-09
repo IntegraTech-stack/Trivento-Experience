@@ -50,10 +50,21 @@
   const VOLEI = { x0: 2, y0: 13 + OV, x1: 11, y1: 21 + OV }, LVOLEI = { x0: 3.5, y0: 14 + OV, x1: 9.5, y1: 20 + OV }, REDE_Y = 17 + OV;
   const CAMPO = { x0: 2, y0: 21 + OC, x1: 11, y1: 36 + OC }, LCAMPO = { x0: 3, y0: 22 + OC, x1: 10, y1: 35 + OC };
   const PISTA = { x0: 12 + PX, y0: 3 + PY, x1: 21 + PX, y1: 31 + PY };
-  // a academia ao ar livre, ao sul da pista, onde era a arquibancada: piso de borracha, aparelhos em maps/praca-academia.js
-  const ACAD = { x0: 12, y0: 32, x1: 18, y1: 37 };
-  const APARELHOS = [['BARRA', 13, 33], ['PARALELAS', 15, 33], ['CAMINHADA', 17, 33], ['SUPINO', 13, 35], ['ROTACAO', 15, 35], ['ABDOMINAL', 17, 35], ['PLACA', 12, 36]]
-    .map(([n, tx, ty]) => ({ id: 'PRACA-ACAD-' + n, tx, ty, ix: (tx + 0.5) * T, iy: (ty + 1.6) * T }));
+  // a academia ao ar livre: plataforma cercada por uma grade (anel Φ, sólido) ao sul da pista, acima do varal da
+  // convivência; aparelhos no anel, virados para dentro, e três portões. Desenho em maps/praca-academia.js
+  const ACAD = { x0: 19, y0: 32, x1: 26, y1: 37 };
+  const PORTOES = [[22, 32], [19, 34], [25, 34]];
+  const APARELHOS = [
+    ['BARRA', 20, 32, 'N'], ['PARALELAS', 21, 32, 'N'], ['REMADA', 23, 32, 'N'], ['ROTACAO', 24, 32, 'N'],
+    ['SUPINO', 20, 36, 'S'], ['AGACHAMENTO', 21, 36, 'S'], ['HALTERES', 22, 36, 'S'], ['LEGPRESS', 23, 36, 'S'], ['BICICLETA', 24, 36, 'S'],
+    ['ABDOMINAL', 19, 33, 'O'], ['CAMINHADA', 19, 35, 'O'], ['SACO', 25, 33, 'L'], ['PLACA', 25, 35, 'L'],
+  ].map(([nome, tx, ty, face]) => ({
+    id: 'PRACA-ACAD-' + nome, nome, tx, ty, face,
+    ix: face === 'N' || face === 'S' ? (tx + 0.5) * T : face === 'O' ? 20.4 * T : 24.6 * T,
+    iy: face === 'N' ? 33.6 * T : face === 'S' ? 35.7 * T : (ty + 0.6) * T,
+  }));
+  const naGrade = (tx, ty) => tx >= ACAD.x0 && tx < ACAD.x1 && ty >= ACAD.y0 && ty < ACAD.y1 &&
+    (tx === ACAD.x0 || tx === ACAD.x1 - 1 || ty === ACAD.y0 || ty === ACAD.y1 - 1) && !PORTOES.some(([x, y]) => x === tx && y === ty);
   // os obstáculos do sul da pista (desenho em praca-academia.js, física aqui): perfis em x, z em px
   const OBST_SUL = [
     { id: 'PRACA-KICKER', tipo: 'kicker', x0: 14 + PX, y0: 18.4 + PY, x1: 15.5 + PX, y1: 20 + PY, h: 8 },
@@ -83,7 +94,7 @@
     if (dentro(BASQ, x, y)) return 'θ';
     if (dentro(VOLEI, x, y)) return 'ψ';
     if (dentro(CAMPO, x, y)) return 'γ';
-    if (dentro(ACAD, x, y)) return 'α';
+    if (dentro(ACAD, x, y)) return naGrade(Math.floor(x), Math.floor(y)) ? 'Φ' : 'α';
     if (dentro(PISTA, x, y)) return 'σ';
     return 'ρ';
   }
@@ -94,9 +105,9 @@
   const PORTAIS = [];
   for (let ty = PASSAGEM.y0; ty < PASSAGEM.y1; ty++) PORTAIS.push({ tx: FRENTE_X, ty, to: 'rua' });
   const SPAWN = [27, 23];               // dentro, logo depois do letreiro, de costas para o pórtico
-  const CHAO = { 'λ': '#3e3a4e', 'ρ': '#4a4d5b', 'θ': '#2c4363', 'ψ': '#7d6e52', 'γ': '#2e5631', 'σ': '#565b68', 'α': '#3d5a4c', X: '#171a22', J: '#1b3327' };
+  const CHAO = { 'λ': '#3e3a4e', 'ρ': '#4a4d5b', 'θ': '#2c4363', 'ψ': '#7d6e52', 'γ': '#2e5631', 'σ': '#565b68', 'α': '#3d5a4c', 'Φ': '#3d5a4c', X: '#171a22', J: '#1b3327' };
   for (const k in CHAO) DL.FLOORS[k] = (g, px, py) => R(g, px, py, T, T, CHAO[k]);
-  const SOLIDOS = { X: 1, J: 1 };
+  const SOLIDOS = { X: 1, J: 1, 'Φ': 1 };
 
   /* ------------------------------------------------------------------ */
   /* Ferramentas de desenho (as mesmas da rua, para a sala não depender dela) */
@@ -621,7 +632,7 @@
   // a mureta verde da entrada (deixa livre a passagem embaixo do letreiro)
   const CANTEIROS = [{ y0: 4, y1: 8 }, { y0: 10, y1: 13 }, { y0: 15, y1: 20 }, { y0: 27, y1: 32 }, { y0: 33, y1: 37 }, { y0: 38, y1: 42 }];
   const LEDGES = { 'PRACA-LEDGE-1': { x0: 15 + PX, y0: 12.7 + PY, x1: 19.5 + PX, y1: 13.3 + PY, h: 6 }, 'PRACA-LEDGE-2': { x0: 12.6 + PX, y0: 13.2 + PY, x1: 13.2 + PX, y1: 16.2 + PY, h: 5 } };
-  const GEO_SUL = { T, PX, PY, PISTA: Object.assign({}, PISTA), ACAD: Object.assign({}, ACAD), OBST: OBST_SUL.map((o) => Object.assign({}, o)), APARELHOS: APARELHOS.map((o) => Object.assign({}, o)) };
+  const GEO_SUL = { T, PX, PY, PISTA: Object.assign({}, PISTA), ACAD: Object.assign({}, ACAD), OBST: OBST_SUL.map((o) => Object.assign({}, o)), APARELHOS: APARELHOS.map((o) => Object.assign({}, o)), PORTOES: PORTOES.map((p) => p.slice()) };
   const VARAL_POSTES = [[14, 31], [19, 31], [14, 36], [19, 36]].map(([x, y]) => [x + CVX, y + CVY]);
   const VARAL = [[[14.5, 31.5], [19.5, 31.5]], [[14.5, 31.5], [19.5, 36.5]], [[19.5, 31.5], [14.5, 36.5]], [[14.5, 36.5], [19.5, 36.5]]].map((l) => l.map(([x, y]) => [x + CVX, y + CVY]));
   function itens(items) {
@@ -770,7 +781,7 @@
         for (let i = 0; i < 4; i++) R(g, px + Math.floor(hash(tx * 3 + ty * 19 + i) * 15), py + Math.floor(hash(tx * 23 + ty * 7 + i) * 14), 1, 2, '#22402f');
       } else if (k === 'ρ') {
         for (let j = 0; j < T; j += 2) for (let i = 0; i < T; i += 2) { const X = px + i, Y = py + j; if (pedra(X, Y)) R(g, X, Y, 2, 2, '#5c5f6d'); else if (hash(X * 13 + Y * 7) > 0.92) R(g, X, Y, 1, 1, '#42454f'); }
-      } else if (k === 'α') {
+      } else if (k === 'α' || k === 'Φ') {
         // borracha da academia: placas com junta e grânulos coloridos
         R(g, px, py, T, 1, '#33503f'); R(g, px, py, 1, T, '#33503f');
         for (let i = 0; i < 7; i++) R(g, px + 2 + Math.floor(hash(tx * 11 + ty * 3 + i) * 12), py + 2 + Math.floor(hash(tx * 5 + ty * 17 + i) * 12), 1, 1, i % 3 === 0 ? '#c9b24a' : i % 3 === 1 ? '#5f8fbf' : '#4a7060');
@@ -825,7 +836,6 @@
       }
     }
     R(g, PISTA.x1 * T - 1, PISTA.y0 * T, 1, (PISTA.y1 - PISTA.y0) * T, '#a08a3a'); // a borda amarela da pista
-    { const ax = ACAD.x0 * T, ay = ACAD.y0 * T; moldura(g, ax, ay, ACAD.x1 * T - 1, ACAD.y1 * T, '#c9b24a'); } // a borda da academia
     if (DL.PracaAcademia && DL.PracaAcademia.pintaChao) DL.PracaAcademia.pintaChao(g, at);
     if (DL.PracaAtleticas) DL.PracaAtleticas.pintaChao(g, at); // o piso da arena, o brasão e a trilha até lá
   }

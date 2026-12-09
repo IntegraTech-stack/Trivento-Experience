@@ -285,7 +285,7 @@
 
     // Pista ampliada e piso de borracha da academia, sem a antiga bacia.
     cena.chao([[PISTA.x0, PISTA.y0, -0.08], [PISTA.x1, PISTA.y0, -0.08], [PISTA.x1, PISTA.y1, -0.08], [PISTA.x0, PISTA.y1, -0.08]], estPista);
-    cena.chao([[12 * T, 32 * T, -0.04], [18 * T, 32 * T, -0.04], [18 * T, 37 * T, -0.04], [12 * T, 37 * T, -0.04]], '#355b54');
+    cena.chao([[19 * T, 32 * T, -0.04], [26 * T, 32 * T, -0.04], [26 * T, 37 * T, -0.04], [19 * T, 37 * T, -0.04]], '#355b54');
   }
 
   function desenharMuros(cena, tex) {
@@ -500,6 +500,14 @@
     desenharMuros(cena, tex);
     desenharAlambrados(cena, tex, modoVolei);
     desenharPistaSkate(cena);
+    // Academia ao sul da pista, cercada em azul com os três acessos abertos.
+    for (const [x0, y0, x1, y1] of [[19,32,22,32],[23,32,26,32],[19,37,26,37],
+      [19,32,19,34],[19,35,19,37],[26,32,26,34],[26,35,26,37]]) {
+      for (const z of [4, 10]) cena.linha([x0*T,y0*T,z],[x1*T,y1*T,z],'#2785c7',2);
+      const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0));
+      for(let i=0;i<=n;i++) posteRedondo(cena,(x0+(x1-x0)*i/n)*T,(y0+(y1-y0)*i/n)*T,0,12,0.8,
+        {cor:'#2785c7',contorno:'#153b60',lw:1});
+    }
 
     // Postes de luz da praça (sem bancos nem árvores do lado de fora)
     desenharPosteRefletor(cena, 11.4 * T, 5.2 * T, 6.5 * T, 6.8 * T, t);
