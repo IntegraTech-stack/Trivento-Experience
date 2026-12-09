@@ -1,15 +1,14 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-08-skate-bowl-1';
+const RELEASE = '2026-12-08-skate-academia-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
-    "/assets/js/minigames/skate-bowl.js?v=sk3d-1",
-    "/assets/js/minigames/skate-bowl-cenario3d.js?v=sk3d-1",
-    "/assets/css/skate-bowl.css?v=sk3d-1",
-    "/assets/js/maps/praca.js?v=sk3d-1",
-    "/assets/js/minigames/streetball-cenario3d.js?v=sk3d-1",
+    "/assets/js/maps/praca.js?v=pista-1",
+    "/assets/js/maps/praca-academia.js?v=pista-1",
+    "/assets/css/skate-praca.css?v=pista-1",
+    "/assets/js/minigames/streetball-cenario3d.js?v=pista-1",
     "/assets/css/atleticas.css?v=atl-2",
     "/assets/js/atleticas.js?v=atl-2",
     "/assets/js/maps/praca-atleticas.js?v=atl-2",

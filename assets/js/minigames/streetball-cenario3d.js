@@ -22,7 +22,7 @@
   const VOLEI = { x0: 2 * T, y0: (13 + OV) * T, x1: 11 * T, y1: (21 + OV) * T };
   const CAMPO = { x0: 2 * T, y0: (21 + OC) * T, x1: 11 * T, y1: (36 + OC) * T };
   const LCAMPO = { x0: 3 * T, y0: (22 + OC) * T, x1: 10 * T, y1: (35 + OC) * T };
-  const PISTA = { x0: (12 + PX) * T, y0: (3 + PY) * T, x1: (20 + PX) * T, y1: (31 + PY) * T };
+  const PISTA = { x0: (12 + PX) * T, y0: (3 + PY) * T, x1: 25 * T, y1: (31 + PY) * T };
   const CERCA_X = 11.15 * T;
 
   let CACHE = null;
@@ -252,7 +252,7 @@
     }
   }
 
-  function desenharChaoPraca(cena, tex, modoVolei, modoSkate) {
+  function desenharChaoPraca(cena, tex, modoVolei) {
     const estCalcada = tex.calcada ? { img: tex.calcada, div: 4 } : '#4a4d5b';
     const estAreia = tex.areia ? { img: tex.areia, div: 4 } : '#7d6e52';
     const estPista = tex.pista ? { img: tex.pista, div: 4 } : '#565b68';
@@ -272,7 +272,6 @@
       desenharBasqueteFundo(cena);
       desenharCampoSociety(cena);
     } else {
-      if (modoSkate) desenharBasqueteFundo(cena);
       cena.chao([[BASQ.x0, VOLEI.y1, -0.18], [BASQ.x1, VOLEI.y1, -0.18], [BASQ.x1, 34 * T, -0.18], [BASQ.x0, 34 * T, -0.18]], estCalcada);
       // Quadra de Vôlei de Areia (ao sul da quadra de basquete)
       cena.chao([[VOLEI.x0, VOLEI.y0, -0.08], [VOLEI.x1, VOLEI.y0, -0.08], [VOLEI.x1, VOLEI.y1, -0.08], [VOLEI.x0, VOLEI.y1, -0.08]], estAreia);
@@ -284,11 +283,9 @@
       cena.linha([lv0x, redeY, -0.04], [lv1x, redeY, -0.04], 'rgba(241,245,249,0.35)', 1.2, { chao: true });
     }
 
-    // Pista de Skate (ao leste): no modo 'skate', o chão e o bowl 3D são desenhados por skate-bowl-cenario3d.js
-    if (!modoSkate) {
-      cena.chao([[PISTA.x0, PISTA.y0, -0.08], [PISTA.x1, PISTA.y0, -0.08], [PISTA.x1, PISTA.y1, -0.08], [PISTA.x0, PISTA.y1, -0.08]], estPista);
-      cena.discoChao((16 + PX) * T, (21.6 + PY) * T, 2.5 * T, 3.3 * T, { cor: '#3c414d', contorno: '#1e293b', lw: 1.5 });
-    }
+    // Pista ampliada e piso de borracha da academia, sem a antiga bacia.
+    cena.chao([[PISTA.x0, PISTA.y0, -0.08], [PISTA.x1, PISTA.y0, -0.08], [PISTA.x1, PISTA.y1, -0.08], [PISTA.x0, PISTA.y1, -0.08]], estPista);
+    cena.chao([[22 * T, 19 * T, -0.04], [25 * T, 19 * T, -0.04], [25 * T, 32 * T, -0.04], [22 * T, 32 * T, -0.04]], '#355b54');
   }
 
   function desenharMuros(cena, tex) {
@@ -498,12 +495,11 @@
     const tex = initCache();
     const quadra = (opcoes && opcoes.quadra) || 'basquete';
     const modoVolei = quadra === 'volei';
-    const modoSkate = quadra === 'skate';
 
-    desenharChaoPraca(cena, tex, modoVolei, modoSkate);
+    desenharChaoPraca(cena, tex, modoVolei);
     desenharMuros(cena, tex);
     desenharAlambrados(cena, tex, modoVolei);
-    if (!modoSkate) desenharPistaSkate(cena);
+    desenharPistaSkate(cena);
 
     // Postes de luz da praça (sem bancos nem árvores do lado de fora)
     desenharPosteRefletor(cena, 11.4 * T, 5.2 * T, 6.5 * T, 6.8 * T, t);
