@@ -285,7 +285,7 @@
 
     // Pista ampliada e piso de borracha da academia, sem a antiga bacia.
     cena.chao([[PISTA.x0, PISTA.y0, -0.08], [PISTA.x1, PISTA.y0, -0.08], [PISTA.x1, PISTA.y1, -0.08], [PISTA.x0, PISTA.y1, -0.08]], estPista);
-    cena.chao([[22 * T, 19 * T, -0.04], [25 * T, 19 * T, -0.04], [25 * T, 32 * T, -0.04], [22 * T, 32 * T, -0.04]], '#355b54');
+    cena.chao([[12 * T, 32 * T, -0.04], [18 * T, 32 * T, -0.04], [18 * T, 37 * T, -0.04], [12 * T, 37 * T, -0.04]], '#355b54');
   }
 
   function desenharMuros(cena, tex) {

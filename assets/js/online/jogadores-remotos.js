@@ -40,6 +40,7 @@
     if (!r) {
       const actor = new DL.Actor(lookDe(member), p.x, p.y, p.dir);
       actor.navIgnore = true;
+      actor.skate = null;
       r = { actor, packets: [], apelido: member.apelido, lastT: -1 };
       remotos.set(p.id, r);
       scene.remoteActors.push(actor); scene.drawables.push(actor);
@@ -89,6 +90,12 @@
         a.dist += Math.hypot(x - a.x, y - a.y);
         a.x = x; a.y = y; a.dir = first.dir;
         a.moving = first.moving && performance.now() - next.received < 500;
+        // O acessório acompanha o mesmo buffer da posição; não salta adiantado ao receber um pacote.
+        const sk = scene.world && scene.world.id === 'praca' ? (f < 1 ? first.sk : next.sk) : null;
+        a.skate = sk ? Object.assign({}, sk) : null;
+        if (a.skate && first.sk && next.sk && first.sk.m === next.sk.m) {
+          a.skate.z = first.sk.z + (next.sk.z - first.sk.z) * f;
+        }
         a.tick(dt);
       }
       // (emotes) remoto andando para a dança na hora, para não deslizar dançando pelo mapa

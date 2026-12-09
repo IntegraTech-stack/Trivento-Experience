@@ -75,8 +75,20 @@
   function position(p) {
     if (!p || !idOK(p.id) || !numberOK(p.x) || !numberOK(p.y) ||
         !['up', 'down', 'left', 'right'].includes(p.dir) || typeof p.moving !== 'boolean' || !timeOK(p.t)) return null;
-    return { id: p.id, x: p.x, y: p.y, dir: p.dir, moving: p.moving, t: p.t };
+    return { id: p.id, x: p.x, y: p.y, dir: p.dir, moving: p.moving, t: p.t,
+      sk: salaAtual && salaAtual.endsWith(':praca') ? skatePayload(p.sk) : null };
   }
+  // Dados cosméticos: nunca aceitar sprites, poses arbitrárias ou referências da rede.
+  // Pacotes antigos sem sk continuam válidos, e um sk inválido só remove o acessório.
+  function skatePayload(sk) {
+    if (!sk || !['skate', 'carrega'].includes(sk.m) ||
+        !Number.isFinite(sk.z) || sk.z < 0 || sk.z > 128 ||
+        !['x', 'y'].includes(sk.eixo) || typeof sk.flip !== 'boolean' ||
+        ![null, 'wave', 'reach', 'sitB'].includes(sk.pose)) return null;
+    return { m: sk.m, z: Math.round(sk.z * 2) / 2, eixo: sk.eixo, flip: sk.flip, pose: sk.pose };
+  }
+  const mesmoSkate = (a, b) => a === b || !!(a && b &&
+    ['m', 'z', 'eixo', 'flip', 'pose'].every((k) => a[k] === b[k]));
   function emit(event, value) {
     for (const fn of listeners.get(event) || []) {
       try { fn(value); } catch (e) { console.warn('[Realtime] listener:', e); }
@@ -322,9 +334,11 @@
     },
     publicarPosicao(actor) {
       if (!ready || !actor || actor.hidden || (DL.Menu && DL.Menu.aberto)) return;
-      const now = Date.now(), p = position({ id: userId, x: actor.x, y: actor.y, dir: actor.dir, moving: actor.moving, t: now });
+      const sk = salaAtual && salaAtual.endsWith(':praca') && DL.PracaSkate && typeof DL.PracaSkate.publico === 'function'
+        ? DL.PracaSkate.publico() : null;
+      const now = Date.now(), p = position({ id: userId, x: actor.x, y: actor.y, dir: actor.dir, moving: actor.moving, t: now, sk });
       if (!p || now - lastSent < 100) return;
-      const changed = !lastPos || ['x', 'y', 'dir', 'moving'].some((k) => lastPos[k] !== p[k]);
+      const changed = !lastPos || ['x', 'y', 'dir', 'moving'].some((k) => lastPos[k] !== p[k]) || !mesmoSkate(lastPos.sk, p.sk);
       if (!changed && now - lastSent < 2000) return;
       send('pos', p); lastPos = p; lastSent = now;
     },

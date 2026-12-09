@@ -7,7 +7,8 @@
      · FUNDO: quadra de BASQUETE (com traves de futsal), quadra de VÔLEI DE AREIA e campo de FUTEBOL SOCIETY de
        grama, cada uma no seu alambrado, com calçada entre elas; muro de GRAFITE atrás de tudo (e no fundo norte)
      · MEIO: pista de SKATE — street com quarter pipe, funbox, corrimão e ledges, e no sul (onde era o bowl)
-       kicker, pirâmide, rail baixo e caixote misturados com a ACADEMIA AO AR LIVRE (maps/praca-academia.js)
+       kicker, pirâmide, rail baixo e caixote; ao sul da pista, onde era a arquibancada, a ACADEMIA AO AR LIVRE
+       (maps/praca-academia.js)
      · SUL: a convivência (mesas de piquenique, pingue-pongue e um varal de lâmpadas)
      · ARENA DAS ATLÉTICAS (o fundo sul, depois de um canteiro): o paredão com os bandeirões gigantes de cada
        atlética, o muro com o letreiro, o brasão no chão com a torcida e a barraca de filiação
@@ -16,7 +17,7 @@
        "PRAÇA JOVEM" por dentro; o jogador nasce aqui, de costas para o pórtico (que volta para a rua)
 
    O jogador (E): arremessa na cesta, saca no vôlei, chuta a gol, anda de skate (sobe sozinho ao pisar na pista), grafita o
-   apelido no muro (fica guardado neste aparelho), senta nos bancos/mesas/arquibancada e bebe água.
+   apelido no muro (fica guardado neste aparelho), senta nos bancos/mesas, malha na academia ao ar livre e bebe água.
 
    Letras: ρ piso · θ basquete · ψ areia · γ grama · σ pista · α academia · X muro/borda · J canteiro
    (letras gregas: DL.FLOORS é de todos os mapas e P, Q e S já são de outros; as cores são as mesmas da rua)
@@ -49,8 +50,10 @@
   const VOLEI = { x0: 2, y0: 13 + OV, x1: 11, y1: 21 + OV }, LVOLEI = { x0: 3.5, y0: 14 + OV, x1: 9.5, y1: 20 + OV }, REDE_Y = 17 + OV;
   const CAMPO = { x0: 2, y0: 21 + OC, x1: 11, y1: 36 + OC }, LCAMPO = { x0: 3, y0: 22 + OC, x1: 10, y1: 35 + OC };
   const PISTA = { x0: 12 + PX, y0: 3 + PY, x1: 21 + PX, y1: 31 + PY };
-  // a academia ao ar livre, no sul da pista (onde era o bowl): piso de borracha, aparelhos em maps/praca-academia.js
-  const ACAD = { x0: 18 + PX, y0: 18 + PY, x1: 21 + PX, y1: 31 + PY };
+  // a academia ao ar livre, ao sul da pista, onde era a arquibancada: piso de borracha, aparelhos em maps/praca-academia.js
+  const ACAD = { x0: 12, y0: 32, x1: 18, y1: 37 };
+  const APARELHOS = [['BARRA', 13, 33], ['PARALELAS', 15, 33], ['CAMINHADA', 17, 33], ['SUPINO', 13, 35], ['ROTACAO', 15, 35], ['ABDOMINAL', 17, 35], ['PLACA', 12, 36]]
+    .map(([n, tx, ty]) => ({ id: 'PRACA-ACAD-' + n, tx, ty, ix: (tx + 0.5) * T, iy: (ty + 1.6) * T }));
   // os obstáculos do sul da pista (desenho em praca-academia.js, física aqui): perfis em x, z em px
   const OBST_SUL = [
     { id: 'PRACA-KICKER', tipo: 'kicker', x0: 14 + PX, y0: 18.4 + PY, x1: 15.5 + PX, y1: 20 + PY, h: 8 },
@@ -442,18 +445,6 @@
       o.noite(0.2);
     });
   }
-  // a arquibancada da pista (degraus em x, virada para o leste, para a pista)
-  function fazArquibancada() {
-    const y0 = (30 + PY) * T, y1 = (35 + PY) * T, cores = ['#2f6fd0', '#f2c230', '#d6453a'];
-    return KIT.isoSpr((11.5 + PX) * T, y0, (13.2 + PX) * T, y1, 16, 6, (o, g) => {
-      [[11.5, 12.05, 15], [12.05, 12.6, 10], [12.6, 13.2, 5]].forEach(([a0, b0, h], i) => {
-        const a = a0 + PX, b = b0 + PX;
-        K.box(g, a * T, y0, b * T, y1, 0, h, { s: '#7a7d85', e: '#8a8d95', t: '#9a9da5' });
-        for (let k = 0; k < 5; k++) K.poly(g, [[a * T + 1, y0 + k * T + 1, h], [b * T - 1, y0 + k * T + 1, h], [b * T - 1, y0 + (k + 1) * T - 1, h], [a * T + 1, y0 + (k + 1) * T - 1, h]], cores[(k + i) % 3]);
-      });
-      o.noite(0.36);
-    });
-  }
   function fazPingue() {
     const x0 = (15.1 + CVX) * T, x1 = (16.9 + CVX) * T, y0 = (35.15 + CVY) * T, y1 = (35.85 + CVY) * T;
     return KIT.isoSpr(x0 - 2, y0 - 2, x1 + 2, y1 + 2, 16, 4, (o, g) => {
@@ -630,7 +621,7 @@
   // a mureta verde da entrada (deixa livre a passagem embaixo do letreiro)
   const CANTEIROS = [{ y0: 4, y1: 8 }, { y0: 10, y1: 13 }, { y0: 15, y1: 20 }, { y0: 27, y1: 32 }, { y0: 33, y1: 37 }, { y0: 38, y1: 42 }];
   const LEDGES = { 'PRACA-LEDGE-1': { x0: 15 + PX, y0: 12.7 + PY, x1: 19.5 + PX, y1: 13.3 + PY, h: 6 }, 'PRACA-LEDGE-2': { x0: 12.6 + PX, y0: 13.2 + PY, x1: 13.2 + PX, y1: 16.2 + PY, h: 5 } };
-  const GEO_SUL = { T, PX, PY, PISTA: Object.assign({}, PISTA), ACAD: Object.assign({}, ACAD), OBST: OBST_SUL.map((o) => Object.assign({}, o)) };
+  const GEO_SUL = { T, PX, PY, PISTA: Object.assign({}, PISTA), ACAD: Object.assign({}, ACAD), OBST: OBST_SUL.map((o) => Object.assign({}, o)), APARELHOS: APARELHOS.map((o) => Object.assign({}, o)) };
   const VARAL_POSTES = [[14, 31], [19, 31], [14, 36], [19, 36]].map(([x, y]) => [x + CVX, y + CVY]);
   const VARAL = [[[14.5, 31.5], [19.5, 31.5]], [[14.5, 31.5], [19.5, 36.5]], [[19.5, 31.5], [14.5, 36.5]], [[14.5, 36.5], [19.5, 36.5]]].map((l) => l.map(([x, y]) => [x + CVX, y + CVY]));
   function itens(items) {
@@ -668,9 +659,7 @@
     if (DL.PracaAcademia) DL.PracaAcademia.itens(add, GEO_SUL);
     // o "botão" do skate: acompanha o jogador enquanto ele anda de skate (ollie / descer, também no celular)
     add({ id: 'PRACA-SKATE-J', kind: 'praca-ponto', skateJ: true, tx: 16 + PX, ty: 17 + PY, semOcupar: true, useDist: 6, drawIso: nada });
-    for (const id of ['PRACA-SHAPE-A', 'PRACA-SHAPE-B', 'PRACA-SHAPE-C', 'PRACA-SHAPE-J']) add({ id, kind: 'praca-shape', tx: 16 + PX, ty: 16 + PY, semOcupar: true, isoH: 10, isoRect: [0, 0, 1, 1], drawIso: desenhaShape });
-    add({ id: 'PRACA-ARQUIBANCADA', kind: 'praca-arquibancada', tx: 11.5 + PX, ty: 30 + PY, tw: 1.7, th: 5, solid: true, semOcupar: true, isoH: 20, isoRect: [(11.5 + PX) * T, (30 + PY) * T, (13.2 + PX) * T, (35 + PY) * T], drawIso: desenha });
-    for (let i = 0; i < 5; i++) if (i !== 1 && i !== 3) add({ id: 'PRACA-ARQ-' + i, kind: 'praca-assento', rotulo: 'Sentar na arquibancada', face: 'L', tx: 12 + PX, tw: 0.6, ty: 30 + PY + i, semOcupar: true, useDist: 26, drawIso: nada });
+    for (const id of ['PRACA-SHAPE-A', 'PRACA-SHAPE-B', 'PRACA-SHAPE-C', 'PRACA-SHAPE-J', 'PRACA-SHAPE-R0', 'PRACA-SHAPE-R1', 'PRACA-SHAPE-R2', 'PRACA-SHAPE-R3', 'PRACA-SHAPE-R4', 'PRACA-SHAPE-R5']) add({ id, kind: 'praca-shape', tx: 16 + PX, ty: 16 + PY, semOcupar: true, isoH: 10, isoRect: [0, 0, 1, 1], drawIso: desenhaShape });
     // convivência
     add({ id: 'PRACA-PINGUE', kind: 'praca-pingue', tx: 15 + CVX, ty: 35 + CVY, tw: 2, solid: true, isoH: 18, drawIso: desenha });
     for (const [n, tx, ty] of [['A', 14 + CVX, 32 + CVY], ['B', 17 + CVX, 32 + CVY]]) {
@@ -889,8 +878,6 @@
     { look: L({ skin: '#f2c8a0', hair: '#2a1c16', hairStyle: 'cap', cap: '#1f1f26', shirt: '#2a9d8f', body: 'm' }), x: 17.6 + PX, y: 3.65, dir: 'up', muro: 'N', cores: ['#b6ff3b', '#ff3fa4', '#7df9ff'] },
   ];
   const SENTADOS = [
-    { look: L({ skin: '#e0ac7e', hair: '#2a1c16', hairStyle: 'long', shirt: '#ff3fa4', body: 'f' }), x: 12.3 + PX, y: 31.5 + PY, z: 10, dir: 'right' },
-    { look: L({ skin: '#8d5a3b', hair: '#0f0b0a', hairStyle: 'buzz', shirt: '#3a6ea5', body: 'm' }), x: 12.3 + PX, y: 33.5 + PY, z: 10, dir: 'right' },
     { look: L({ skin: '#f5d3b3', hair: '#4a2f1d', hairStyle: 'ponytail', shirt: '#7ee0a1', body: 'f' }), x: 14.5 + CVX, y: 32.25 + CVY, z: 7, dir: 'down', lanche: 'acai' },
     { look: L({ skin: '#c68a5c', hair: '#1d1612', hairStyle: 'curly', shirt: '#e86a5a', body: 'm' }), x: 15.5 + CVX, y: 32.25 + CVY, z: 7, dir: 'down', lanche: 'pastel' },
     { look: L({ skin: '#a86b42', hair: '#211613', hairStyle: 'short', shirt: '#1f1f26', body: 'm' }), x: 12.2 + PX, y: 8.0 + PY, z: DECK_QP + 1, dir: 'right' }, // na beira do quarter pipe
@@ -926,7 +913,6 @@
       if (e.kind === 'praca-assento' || e.kind === 'praca-ponto' || e.kind === 'praca-bebedouro' || e.kind === 'praca-saida' || (e.id && e.id.indexOf('PRACA-BANCO') === 0)) {
         e.ix = e.px + (e.tw || 1) * 8; e.iy = e.py + (e.th || 1) * 8;
       }
-      if (e.kind === 'praca-assento' && e.face === 'L') e.ix = (13.6 + PX) * T;        // a arquibancada se alcança pela pista
       if (e.kind === 'praca-assento' && e.face === 'S') e.iy = e.py - 4;
       if (e.kind === 'praca-assento' && e.face === 'N') e.iy = e.py + 12;
       if (e.kind === 'praca-ponto' && e.cesta) { e.ix = CESTAS[e.cesta].linha[0]; e.iy = CESTAS[e.cesta].linha[1]; }
@@ -939,6 +925,8 @@
     P.obst = ['PRACA-QP', 'PRACA-FUNBOX', 'PRACA-CORRIMAO', 'PRACA-LEDGE-1', 'PRACA-LEDGE-2'].map((id) => w.byId[id]).filter(Boolean);
     P.muros = { N: w.byId['PRACA-MURO-N'], O: w.byId['PRACA-MURO-O'] };
     P.skateJ = w.byId['PRACA-SKATE-J'];
+    P.shapesR = [0, 1, 2, 3, 4, 5].map((i) => w.byId['PRACA-SHAPE-R' + i]).filter(Boolean);
+    for (const sh of P.shapesR) sh.on = false;
     P.shapeJ = w.byId['PRACA-SHAPE-J']; if (P.shapeJ) { P.shapeJ.on = false; P.shapeJ.cor = '#ffd23f'; }
     P.skatistas = SKATISTAS.map((s) => {
       const a = ator(sc, s.look, 16 + PX, 20 + PY, 'left', 'skater'), sh = w.byId[s.shape];
@@ -1011,6 +999,7 @@
     if (P.notas <= 0 && DL.fx) { P.notas = 1.3; DL.fx.burst((15.5 + PX) * T, (3.5 + PY) * T, 12, 'note'); }
     if (P.bola) { P.bola.u += dt / P.bola.dur; if (P.bola.u >= 1) fimBola(game); }
     atualizaSkate(game, dt);
+    atualizaRemotos(game);
     if (P.spray) {
       P.spray.t -= dt; pl.pose = 'reach';
       P.spray.f -= dt; if (P.spray.f <= 0) { P.spray.f = 0.06; spray(pl, P.spray.muro, P.spray.cor); }
@@ -1318,9 +1307,9 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Skate do jogador (2D). Ao pisar na pista (σ / α) sobe no skate sozinho: rema, ollie (Espaço),
-     manobras no ar (Espaço + direção), rampas, kicker e grind. E (ou o botão) desce: o skate vai para
-     os braços e aparece o botão "Andar de skate". Saindo da pista, o skate é guardado.            */
+  /* Skate do jogador (2D). Ao pisar na pista (σ) o skate vem para os braços e aparece o botão
+     "Andar de skate" (ou Espaço): rema, ollie (Espaço), manobras no ar (Espaço + direção), rampas,
+     kicker e grind. E desce (o skate volta para os braços). Saindo da pista, o skate é guardado.  */
   /* ------------------------------------------------------------------ */
   const SK = { VMAX: 150, VTETO: 200, VIRA: 2.4, ATRITO: 0.5, G: 330, OLLIE: 96, RAMPA: 240, PASSO: 3, DEGRAU_RAMPA: 5 };
   // a manobra pela direção apertada no ar (sem direção: Tre flip)
@@ -1366,7 +1355,7 @@
     }
     return TILES_PISTA.has(tx + ',' + ty);
   }
-  const naPistaPx = (x, y) => { const k = at(x / T, y / T); return k === 'σ' || k === 'α'; };
+  const naPistaPx = (x, y) => at(x / T, y / T) === 'σ';
   // colisão do jogador de skate (os pés são a caixinha 10 × 4 do motor)
   function skateBate(sc, x, y) {
     const s = P.sk, z = s ? s.z : 0;
@@ -1485,8 +1474,12 @@
   function vigiaPista(game) {
     const pl = game.player, dentro = naPistaPx(pl.x, pl.y);
     if (P.carrega && !dentro) { P.carrega = false; if (!P.avisoGuardou) { P.avisoGuardou = true; game.toast('Skate guardado. Volte para a pista para andar de novo.', 'ok'); } }
+    // entrou na pista: o skate vem para a mão (monta com Espaço ou o botão)
+    if (dentro && !P.carrega && !game.locked && !P.spray && !P.bola && !game.fade) {
+      P.carrega = true;
+      if (!P.dicaCarrega) { P.dicaCarrega = true; game.toast('Você pegou o skate! Espaço (ou o botão) para andar · E desce · sair da pista guarda o skate.', 'ok'); }
+    }
     mostraBotao(game, !!P.carrega && !game.locked && !pl.sitting);
-    if (dentro && !P.carrega && !game.locked && !pl.sitting && !pl.anim && !P.spray && !P.bola && !game.fade) montaSkate(game);
   }
   function atualizaSkate(game, dt) {
     const s = P.sk, pl = game.player, sc = game.scene;
@@ -1593,7 +1586,12 @@
   // o skate nos braços (em pé, encostado no corpo, do lado da mão)
   function desenhaCarrega(g, game) {
     const pl = game && game.player;
-    if (!P.carrega || !pl || pl.sitting || pl.anim || (game && game.locked)) return;
+    if (P.carrega && pl && !pl.sitting && !pl.anim && !game.locked) skateNosBracos(g, pl);
+    // os amigos online com o skate nos braços
+    const sc = game && game.scene;
+    if (sc && sc.remoteActors) for (const a of sc.remoteActors) if (a && a.skate && a.skate.m === 'carrega' && !a.hidden) skateNosBracos(g, a);
+  }
+  function skateNosBracos(g, pl) {
     const X = Math.round(pl.x - pl.y), Y = Math.round((pl.x + pl.y) / 2 - (pl.z || 0));
     const lado = pl.dir === 'left' ? -1 : 1, x = X + (pl.dir === 'up' || pl.dir === 'down' ? 5 : lado * 5) - 2, y = Y - 17;
     R(g, x - 1, y - 1, 6, 15, '#14141a');                    // contorno
@@ -1602,6 +1600,39 @@
     R(g, x - 1, y + 2, 1, 2, '#efe8d6'); R(g, x + 4, y + 2, 1, 2, '#efe8d6'); // rodas
     R(g, x - 1, y + 9, 1, 2, '#efe8d6'); R(g, x + 4, y + 9, 1, 2, '#efe8d6');
   }
+  // o skate dos amigos online (actor.skate vem da rede: { m, z, eixo, flip, pose }; contrato na nota
+  // "academia-arquibancada-divisao"): um shape do pool debaixo do pé de cada um, com profundidade
+  function atualizaRemotos(game) {
+    const sc = game.scene, livres = (P.shapesR || []).slice();
+    for (const sh of livres) sh.on = false;
+    const lista = (sc && sc.remoteActors) || [];
+    for (const a of lista) {
+      if (!a) continue;
+      const k = a.skate;
+      if (k && k.m === 'skate') {
+        const z = Number.isFinite(k.z) ? clamp(k.z, 0, 80) : 0;
+        a.z = k.pose === 'sitB' ? z : z + 2.5; a.pose = k.pose || null; a.moving = false; a._skateRemoto = true;
+        const sh = livres.shift();
+        if (sh && !a.hidden) {
+          const bx = k.pose === 'sitB' ? a.x + 7 : a.x, by = a.y;
+          sh.on = true; sh.bx = bx; sh.by = by; sh.bz = z; sh.cor = '#ffd23f'; sh.eixo = k.eixo === 'y' ? 'y' : 'x'; sh.flip = !!k.flip;
+          sh.isoRect = [bx - 6, by - 3, bx + 6, by + 3]; sh.host = null;
+          if (z > 0.3) for (const o of P.obst) { const r = o.isoRect; if (bx > r[0] - 4 && bx < r[2] + 4 && by > r[1] - 3 && by < r[3] + 3) { sh.host = o; break; } }
+        }
+      } else if (a._skateRemoto) { a._skateRemoto = false; a.z = 0; a.pose = null; }
+    }
+  }
+  // o estado público do skate local (o online manda isso no payload de posição)
+  function skatePublico() {
+    if (!P.on) return null;
+    const s = P.sk;
+    if (s) {
+      const sh = P.shapeJ;
+      return { m: 'skate', z: Math.round(s.z * 2) / 2, eixo: sh && sh.eixo === 'y' ? 'y' : 'x', flip: !!(sh && sh.flip), pose: s.caido > 0 ? 'sitB' : s.grind ? 'reach' : !s.chao ? 'wave' : null };
+    }
+    return P.carrega ? { m: 'carrega', z: 0, eixo: 'x', flip: false, pose: null } : null;
+  }
+  DL.PracaSkate = { publico: skatePublico };
   function teclaSkate(game, ev) {
     if (game.locked || !P.on) return false;
     if (P.carrega && ev.code === 'Space' && !game.player.sitting) { if (!ev.repeat) montaSkate(game); ev.preventDefault(); return true; }
@@ -1628,7 +1659,7 @@
     CERCAS.forEach((c, i) => { PRONTO.cerca['PRACA-CERCA-' + i] = fazCerca(c); });
     CANTEIROS.forEach((c, i) => { PRONTO.canteiro['PRACA-CANTEIRO-' + i] = fazCanteiro(c); });
     Object.assign(PRONTO.spr, {
-      'PRACA-REDE': fazRedeVolei(), 'PRACA-ARQUIBANCADA': fazArquibancada(), 'PRACA-PINGUE': fazPingue(),
+      'PRACA-REDE': fazRedeVolei(), 'PRACA-PINGUE': fazPingue(),
       'PRACA-QP': fazQuarter(), 'PRACA-FUNBOX': fazFunbox(), 'PRACA-CORRIMAO': fazCorrimao(),
       'PRACA-LEDGE-1': fazLedge(LEDGES['PRACA-LEDGE-1']), 'PRACA-LEDGE-2': fazLedge(LEDGES['PRACA-LEDGE-2']),
       'PRACA-LETREIRO': fazLetreiro(), 'PRACA-BICICLETAS': fazBicicletas(), 'PRACA-BEBEDOURO': fazBebedouro(), 'PRACA-SOM': fazSom(),
