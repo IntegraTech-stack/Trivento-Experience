@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-09-sentar-de-frente-1';
+const RELEASE = '2026-12-09-editar-avatar-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -25,6 +25,7 @@ const PRECACHE = [
     "/assets/js/online/realtimeManager.js?v=atl-2",
     "/assets/js/online/jogadores-remotos.js?v=atl-2",
     "/assets/js/avatar.js?v=atl-2",
+    "/assets/js/avatar-editor.js",
     "/assets/js/engine/sprites.js?v=atl-2",
     "/assets/js/game.js?v=atl-2",
     "/assets/js/maps/arte.js?v=atl-2",
@@ -330,6 +331,7 @@ const PRECACHE = [
     "/assets/js/ui/monitor.js",
     "/assets/js/ui/notebook.js",
     "/assets/js/ui/preload.js",
+    "/assets/js/ui/avatar-editor-ui.js",
     "/assets/js/ui/venti-ceu.js",
     "/assets/js/ui/pwa-install.js",
     "/assets/js/ui/rack-panel.js",

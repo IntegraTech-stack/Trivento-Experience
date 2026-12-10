@@ -49,6 +49,17 @@
     const skin = listaSkins[skinIdx];
     const dir = DIRS[dirIdx] || 'down';
     texto(el.skinNome, `${skinIdx + 1}/${listaSkins.length} · ${skin.nome || skin.id}`);
+    if (
+      DL.AvatarEditor &&
+      typeof DL.AvatarEditor.temCustom === 'function' &&
+      DL.AvatarEditor.temCustom(skin.id) &&
+      typeof DL.AvatarEditor.desenharPreview === 'function' &&
+      typeof DL.AvatarEditor.obterLook === 'function'
+    ) {
+      const baseLook = DL.Avatar && typeof DL.Avatar.look === 'function' ? DL.Avatar.look(skin.id) : null;
+      DL.AvatarEditor.desenharPreview(el.canvas, DL.AvatarEditor.obterLook(skin.id, baseLook), dir);
+      return;
+    }
     if (DL.Avatar && typeof DL.Avatar.desenharPreview === 'function') {
       DL.Avatar.desenharPreview(el.canvas, skin.id, dir);
     }
@@ -66,6 +77,7 @@
     if (el.prev) el.prev.disabled = !ativo;
     if (el.next) el.next.disabled = !ativo;
     if (el.dir) el.dir.disabled = !ativo;
+    if (el.editar) el.editar.disabled = !ativo;
     if (el.salvar) el.salvar.disabled = !ativo;
 
     if (!ativo) {
@@ -268,7 +280,10 @@
             '</div>' +
             '<div class="perfil-panel__avatar-foot">' +
               '<span id="perfilSkinNome" class="perfil-panel__skin-name"></span>' +
-              '<button id="perfilSkinSalvar" class="btn" type="button">Salvar avatar</button>' +
+              '<div class="perfil-panel__avatar-actions">' +
+                '<button id="perfilAvatarEditarBtn" class="btn btn--ghost" type="button">Editar avatar</button>' +
+                '<button id="perfilSkinSalvar" class="btn" type="button">Salvar avatar</button>' +
+              '</div>' +
             '</div>' +
             '<div id="perfilPanelMsg" class="perfil-panel__msg" aria-live="polite"></div>' +
           '</section>' +
@@ -315,6 +330,7 @@
       canvas: overlay.querySelector('#perfilAvatarCanvas'),
       dir: overlay.querySelector('#perfilAvatarDir'),
       skinNome: overlay.querySelector('#perfilSkinNome'),
+      editar: overlay.querySelector('#perfilAvatarEditarBtn'),
       salvar: overlay.querySelector('#perfilSkinSalvar'),
       msg: overlay.querySelector('#perfilPanelMsg'),
       reiniciarBtn: overlay.querySelector('#perfilReiniciarBtn'),
@@ -363,6 +379,29 @@
       dirIdx = (dirIdx + 1) % DIRS.length;
       desenharPreview();
     });
+    if (el.editar) {
+      el.editar.addEventListener('click', () => {
+        if (!listaSkins.length) return;
+        const skin = listaSkins[skinIdx];
+        if (DL.AvatarEditorUI && typeof DL.AvatarEditorUI.abrir === 'function') {
+          DL.AvatarEditorUI.abrir({
+            skinId: skin.id,
+            skinNome: skin.nome,
+            baseLook: DL.Avatar && typeof DL.Avatar.look === 'function' ? DL.Avatar.look(skin.id) : null,
+            onSave: () => {
+              desenharPreview();
+              atualizarBotaoHud();
+              definirMensagem(`Avatar "${skin.nome || skin.id}" personalizado e salvo!`, 'ok');
+            },
+            onReset: () => {
+              desenharPreview();
+              atualizarBotaoHud();
+              definirMensagem(`Avatar "${skin.nome || skin.id}" restaurado ao padrão.`, 'ok');
+            },
+          });
+        }
+      });
+    }
     el.salvar.addEventListener('click', salvarSkin);
     el.reiniciarBtn.addEventListener('click', reiniciarPosicao);
     el.sairBtn.addEventListener('click', () => {
@@ -378,6 +417,7 @@
 
   function aoTeclar(ev) {
     if (!aberto) return;
+    if (DL.AvatarEditorUI && DL.AvatarEditorUI.aberto) return;
     ev.stopImmediatePropagation();
     if (ev.key === 'Escape') {
       ev.preventDefault();

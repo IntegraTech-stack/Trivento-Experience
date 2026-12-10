@@ -52,11 +52,19 @@ function criarDom() {
     focus() {}
     set innerHTML(html) {
       // Registra os ids declarados no markup do painel para querySelector('#...')
+      this.children = [];
       const re = /id="([^"]+)"/g;
       let m;
       while ((m = re.exec(html))) {
         const sub = new FakeEl(m[1].includes('Canvas') ? 'canvas' : m[1].includes('Btn') || m[1].includes('Fechar') || m[1].includes('Prev') || m[1].includes('Next') || m[1].includes('Dir') || m[1].includes('Salvar') || m[1].includes('Cancelar') || m[1].includes('Confirmar') ? 'button' : 'span');
         sub.id = m[1];
+        // Texto simples imediatamente dentro do elemento (ex.: "Editar avatar")
+        const abre = html.indexOf('>', m.index + m[0].length);
+        const fecha = abre >= 0 ? html.indexOf('<', abre + 1) : -1;
+        if (abre >= 0 && fecha > abre) {
+          const conteudo = html.slice(abre + 1, fecha).trim();
+          if (conteudo && !conteudo.includes('<')) sub.textContent = conteudo;
+        }
         this.children.push(sub);
       }
     }
@@ -83,7 +91,7 @@ function montar({ perfil = null, supaUser = null, avatar = true, polo = null } =
   const previews = [];
   const retratos = [];
   const salvos = [];
-  const chamadas = { rtSair: 0, avatarReset: 0, perfilSair: 0, abrirCadastro: 0, salvaAgora: [], reinicia: 0, reload: 0 };
+  const chamadas = { rtSair: 0, avatarReset: 0, perfilSair: 0, abrirCadastro: 0, salvaAgora: [], reinicia: 0, reload: 0, editorAbrir: [] };
   let skinAtual = 'player';
   let keysCleared = false;
 
@@ -130,6 +138,11 @@ function montar({ perfil = null, supaUser = null, avatar = true, polo = null } =
         return id;
       },
       resetar: () => { chamadas.avatarReset++; skinAtual = 'player'; },
+    };
+    DL.AvatarEditorUI = {
+      abrir(opts) { chamadas.editorAbrir.push(opts); },
+      fechar() {},
+      get aberto() { return false; },
     };
   }
 
@@ -217,6 +230,36 @@ async function testar(nome, fn) {
     assert.deepStrictEqual(env.salvos, ['marina']);
     assert.strictEqual(env.retratos[env.retratos.length - 1].id, 'marina');
     assert.ok(env.dom.byId.get('perfilPanelMsg').textContent.includes('Marina'));
+  });
+
+  await testar('botao Editar avatar fica antes de Salvar, desabilita sem DL.Avatar e abre com a skin atual', async () => {
+    const env = montar({ perfil: { id: '1', apelido: 'Dora' } });
+    env.DL.PerfilPainel.abrir();
+    await new Promise((r) => setTimeout(r, 0));
+
+    const overlay = env.dom.byId.get('perfilPanel');
+    const editar = env.dom.byId.get('perfilAvatarEditarBtn');
+    const salvar = env.dom.byId.get('perfilSkinSalvar');
+    assert.ok(editar, 'botao Editar avatar existe no HTML gerado do painel');
+    assert.ok(salvar, 'botao Salvar avatar existe');
+    assert.strictEqual(editar.textContent, 'Editar avatar');
+    assert.ok(overlay.children.indexOf(editar) >= 0, 'Editar avatar faz parte do HTML do painel');
+    assert.ok(overlay.children.indexOf(editar) < overlay.children.indexOf(salvar), 'Editar avatar aparece antes (a esquerda) de Salvar avatar');
+    assert.strictEqual(editar.disabled, false);
+
+    env.dom.byId.get('perfilSkinNext').click();
+    editar.click();
+    assert.strictEqual(env.chamadas.editorAbrir.length, 1);
+    const opts = env.chamadas.editorAbrir[0];
+    const valores = typeof opts === 'string' ? [opts] : Object.values(opts || {});
+    assert.ok(valores.includes('marina'), 'abre o editor com a skin atual do seletor (marina)');
+
+    const semAvatar = montar({ avatar: false });
+    semAvatar.DL.PerfilPainel.abrir();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.strictEqual(semAvatar.dom.byId.get('perfilAvatarEditarBtn').disabled, true);
+    semAvatar.dom.byId.get('perfilAvatarEditarBtn').click();
+    assert.strictEqual(semAvatar.chamadas.editorAbrir.length, 0, 'sem DL.Avatar nao abre o editor');
   });
 
   await testar('modo defensivo sem DL.Avatar nao quebra', async () => {

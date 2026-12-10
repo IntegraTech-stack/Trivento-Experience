@@ -30,7 +30,8 @@
   }
   function meuLook() {
     const A = DL.Atleticas, eu = A && A.atual ? A.atual() : null;
-    return comCamisa(looks.get(atual), A && A.camisaVestida ? A.camisaVestida() : null, eu && eu.numero);
+    const E = DL.AvatarEditor, base = looks.get(atual);
+    return comCamisa(E && E.temCustom(atual) ? E.obterLook(atual, base) : base, A && A.camisaVestida ? A.camisaVestida() : null, eu && eu.numero);
   }
   function vestirAtor() {
     const actor = DL.game && DL.game.player, look = meuLook();
@@ -50,6 +51,7 @@
     const next = user && typeof user.id === 'string' ? user : null;
     if ((usuario && usuario.id) !== (next && next.id)) contaVersao++;
     usuario = next;
+    if (DL.AvatarEditor && DL.AvatarEditor.carregar) DL.AvatarEditor.carregar(usuario);
     const cache = ler(), uid = usuario && usuario.id;
     const metadata = usuario && usuario.user_metadata && usuario.user_metadata.skin;
     const id = valido(metadata) ? metadata : cache && (cache.userId || null) === (uid || null) && valido(cache.skin) ? cache.skin : PADRAO;
@@ -69,7 +71,8 @@
       if (!canvas || typeof canvas.getContext !== 'function') return;
       const g = canvas.getContext('2d');
       if (!g) return;
-      const frame = DL.makeSheet(looks.get(normalizar(id))).down.idle;
+      const key = normalizar(id), E = DL.AvatarEditor;
+      const frame = DL.makeSheet(E && key === atual && E.temCustom(key) ? E.obterLook(key, looks.get(key)) : looks.get(key)).down.idle;
       g.save();
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, canvas.width, canvas.height);
@@ -83,7 +86,9 @@
       const g = canvas.getContext('2d');
       if (!g) return;
       const d = ['down', 'left', 'right', 'up'].includes(dir) ? dir : 'down';
-      const frame = DL.makeSheet(looks.get(normalizar(id)))[d].idle;
+      const key = normalizar(id), E = DL.AvatarEditor;
+      if (E && (E.temCustom(key) || key === atual)) return E.desenharPreview(canvas, E.temCustom(key) ? E.obterLook(key, looks.get(key)) : looks.get(key), d);
+      const frame = DL.makeSheet(looks.get(key))[d].idle;
       const w = canvas.width, h = canvas.height;
       const escala = Math.min(w / frame.width, h / frame.height);
       if (!(escala > 0)) return;
@@ -121,6 +126,7 @@
     resetar() {
       contaVersao++; usuario = null;
       try { localStorage.removeItem(KEY); } catch (_) { /* ok */ }
+      if (DL.AvatarEditor && DL.AvatarEditor.resetar) DL.AvatarEditor.resetar();
       return aplicar(PADRAO);
     },
   };
