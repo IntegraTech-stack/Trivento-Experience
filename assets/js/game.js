@@ -490,8 +490,8 @@
       const fading = !!this.fade;
       if (fading !== this._fadeOn) { this._fadeOn = fading; document.body.classList.toggle('map-fade', fading); }
       const p = this.player, sc = this.scene;
-      // (zoom) um filme começou ou acabou, ou o menu abriu/fechou: refaz a escala (sem zoom no filme)
-      if (DL.zoomAtivo && sc._zoomAtivo !== undefined && sc._zoomAtivo !== DL.zoomAtivo()) sc.resize();
+      // (zoom) a transição suave da escala; e um filme ou o menu que começou/acabou (zoom.js)
+      if (DL.Zoom) DL.Zoom.atualizar(sc, dt);
       const jl = 1 - Math.exp(-dt * 18);
       touchMove.x += (touchTarget.x - touchMove.x) * jl;
       touchMove.y += (touchTarget.y - touchMove.y) * jl;
@@ -682,19 +682,18 @@
   window.addEventListener('beforeunload', salvarAoSair);
   window.addEventListener('pagehide', salvarAoSair);
 
-  /* ---------- zoom: roda do mouse, + e − (também os do teclado numérico), 0 volta ao normal ---------- */
-  // (desligado com painel aberto, nos filmes e com o menu; a conta dos pixels fica em iso.js: DL.zoomPasso)
-  const podeZoom = () => game.scene && !game.locked && !game.fade && DL.zoomAtivo && DL.zoomAtivo();
+  /* ---------- zoom: roda do mouse, touchpad, + e − (também os do teclado numérico), 0 volta ao normal ---------- */
+  // (desligado com painel aberto, nos filmes e com o menu; a mecânica toda fica em engine/zoom.js: DL.Zoom)
+  const podeZoom = () => game.scene && !game.locked && !game.fade && DL.Zoom && DL.zoomAtivo();
   const ZOOM_KEYS = { Equal: 1, NumpadAdd: 1, Minus: -1, NumpadSubtract: -1, Digit0: 0, Numpad0: 0 };
   const ZOOM_CHARS = { '+': 1, '=': 1, '-': -1, '0': 0 };
-  let rodaT = 0;
   window.addEventListener('wheel', (ev) => {
-    if (!podeZoom() || ev.target !== $('game')) return;
+    if (ev.target !== $('game')) return;
+    // a pinça do touchpad (wheel + ctrl) em cima do jogo nunca amplia a página inteira (quebraria a escala)
+    if (ev.ctrlKey) ev.preventDefault();
+    if (!podeZoom()) return;
     ev.preventDefault();
-    const agora = performance.now();
-    if (agora - rodaT < 70 || !ev.deltaY) return; // (o touchpad manda muitos eventos seguidos: um passo por vez)
-    rodaT = agora;
-    DL.zoomPasso(game.scene, ev.deltaY < 0 ? 1 : -1);
+    DL.Zoom.roda(game.scene, ev);
   }, { passive: false });
 
   window.addEventListener('keydown', (ev) => {
@@ -704,7 +703,7 @@
     const tag = ev.target && ev.target.tagName;
     const zk = ev.code in ZOOM_KEYS ? ZOOM_KEYS[ev.code] : ZOOM_CHARS[ev.key];
     if (zk !== undefined && tag !== 'INPUT' && tag !== 'TEXTAREA' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
-      if (podeZoom()) DL.zoomPasso(game.scene, zk);
+      if (podeZoom()) DL.Zoom.passo(game.scene, zk);
       ev.preventDefault();
       return;
     }
@@ -792,8 +791,8 @@
         if (button.dataset.action === 'use') game.use();
         else if (button.dataset.action === 'eat') game.eatSnack();
         else if (button.dataset.action === 'monitor') game.openMonitor();
-        else if (button.dataset.action === 'zoom-in' && podeZoom()) DL.zoomPasso(game.scene, 1);
-        else if (button.dataset.action === 'zoom-out' && podeZoom()) DL.zoomPasso(game.scene, -1);
+        else if (button.dataset.action === 'zoom-in' && podeZoom()) DL.Zoom.passo(game.scene, 1);
+        else if (button.dataset.action === 'zoom-out' && podeZoom()) DL.Zoom.passo(game.scene, -1);
       });
     });
     window.addEventListener('blur', clearInputs);
@@ -829,6 +828,7 @@
     let pinca = null, toqueT = 0, toqueXY = null, lastDrag = null;
     const podeOlhar = () => game.scene && game.scene._camMobile && !game.locked && !game.fade;
     const soltaOlhar = () => { game.look.drag = false; game.look.hold = 0.9; lastDrag = null; };
+    const soltaPinca = () => { if (pinca && DL.Zoom) DL.Zoom.pincaFim(game.scene); pinca = null; };
     tela.addEventListener('pointerdown', (ev) => {
       if (ev.pointerType !== 'touch' || !podeOlhar()) return;
       ev.preventDefault();
@@ -846,7 +846,7 @@
       if (dedos.size === 1) {
         const agora = performance.now();
         if (agora - toqueT < 300 && toqueXY && Math.hypot(ev.clientX - toqueXY.x, ev.clientY - toqueXY.y) < 40) {
-          if (podeZoom()) DL.zoomPasso(game.scene, 0);
+          if (podeZoom()) DL.Zoom.passo(game.scene, 0);
           game.look.x = game.look.y = game.look.vx = game.look.vy = 0; toqueT = 0;
         } else { toqueT = agora; toqueXY = { x: ev.clientX, y: ev.clientY }; }
         game.look.vx = game.look.vy = 0;
@@ -854,7 +854,9 @@
         lastDrag = { x: ev.clientX, y: ev.clientY, t: agora };
       } else if (dedos.size === 2) {
         const [a, b] = [...dedos.values()];
-        pinca = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+        // pinça contínua: a escala segue a distância entre os dedos e assenta num nível nítido ao soltar
+        pinca = !!podeZoom();
+        if (pinca) DL.Zoom.pincaInicio(game.scene, Math.hypot(a.x - b.x, a.y - b.y));
         game.look.drag = false; lastDrag = null;
       }
     }, { passive: false });
@@ -863,8 +865,8 @@
       if (!dedos.has(ev.pointerId)) return;
       dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       if (pinca && dedos.size >= 2) {
-        const [a, b] = [...dedos.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, r = d / pinca.d;
-        if ((r > 1.2 || r < 1 / 1.2) && podeZoom()) { DL.zoomPasso(game.scene, r > 1 ? 1 : -1); pinca.d = d; }
+        const [a, b] = [...dedos.values()];
+        if (podeZoom()) DL.Zoom.pincaMove(game.scene, Math.hypot(a.x - b.x, a.y - b.y));
       } else if (game.look.drag) {
         const mx = innerWidth * 0.3, my = innerHeight * 0.3;
         const nx = Math.max(-mx, Math.min(mx, ev.clientX - game.look.drag.x0));
@@ -882,12 +884,12 @@
     const fim = (ev) => {
       if (ev.pointerId === joystickPointer) { releaseJoystick(ev.pointerId); return; }
       if (!dedos.delete(ev.pointerId)) return;
-      if (dedos.size < 2) pinca = null;
+      if (dedos.size < 2) soltaPinca();
       if (dedos.size === 0) soltaOlhar();
       else if (dedos.size === 1 && !pinca) { const [a] = [...dedos.values()]; game.look.drag = { x0: a.x - game.look.x, y0: a.y - game.look.y }; lastDrag = null; }
     };
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) tela.addEventListener(t, fim);
-    const limpa = () => { dedos.clear(); pinca = null; if (game.look.drag) soltaOlhar(); };
+    const limpa = () => { dedos.clear(); soltaPinca(); if (game.look.drag) soltaOlhar(); };
     window.addEventListener('blur', limpa);
     document.addEventListener('visibilitychange', () => { if (document.hidden) limpa(); });
   }

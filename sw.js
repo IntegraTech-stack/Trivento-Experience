@@ -1,10 +1,14 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-08-academia-muscle-3';
+const RELEASE = '2026-12-09-zoom-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
+    "/assets/js/engine/zoom.js?v=zoom-1",
+    "/assets/js/engine/zoom.js",
+    "/assets/js/engine/iso.js?v=zoom-1",
+    "/assets/js/game.js?v=zoom-1",
     "/assets/js/maps/praca.js?v=acad-3",
     "/assets/js/maps/praca-academia.js?v=acad-3",
     "/assets/css/skate-praca.css?v=acad-2",
