@@ -38,6 +38,15 @@
   const PARA_L = { x: 960, lane: P.avL[1] };                 // o ônibus para a direita para na calçada de baixo
   const TAXI_X = L.FAIXA[1] * T + 64 + 30;                   // o primeiro lugar do ponto de táxi (centro do carro)
 
+  // as entradas de carro do estacionamento cortam a calçada de baixo. Quem vai cruzar a calçada RESERVA o
+  // pedaço dela (só quando está vazio) e as pessoas esperam na beira até ele passar. Sem isso, um carro na
+  // quina (metade na avenida, metade virando) e uma pessoa na calçada esperavam um pelo outro para sempre
+  // e o carro atravessado trancava a avenida inteira.
+  const ZONAS = {
+    entra: { x0: ENTRA_X - 28, x1: ENTRA_X + 28, y0: L.CB[0] * T, y1: EST_Y0 + 10, dono: null },
+    sai: { x0: SAI_X - 28, x1: SAI_X + 28, y0: L.CB[0] * T, y1: EST_Y0 + 10, dono: null },
+  };
+  const naZona = (z, x, y, m) => x > z.x0 - m && x < z.x1 + m && y > z.y0 - m && y < z.y1 + m;
   const V = { carros: [], gente: [], aviao: null, t: 0, tn: {}, game: null, canc: null };
   const VIS = [
     { skin: '#e0ac7e', hair: '#2a1c16', hairStyle: 'curly', shirt: '#f2c14e', pants: '#1f2430', shoes: '#c8262e' },
@@ -84,10 +93,13 @@
     v.item.isoRect = [v.x - hx, v.y - hy, v.x + hx, v.y + hy];
   }
   function desenhaVeic(g, sc, e) {
-    const v = e.veic;
-    if (v.onibus) { CA.blit(g, sc, CA.onibus(v.d, v.cor), v.x, v.y); return null; }
-    const i16 = ((Math.round(v.ang / (Math.PI * 2) * 16) % 16) + 16) % 16;
-    CA.blit(g, sc, CA.carro(v.taxi ? 5 : v.tipo, v.cor, i16), v.x, v.y);
+    const v = e.veic, BZ = v.mot && DL.CEBuzina; // (o motorista que pôs a cabeça para fora: confins-entrada-buzina.js)
+    if (v.onibus) CA.blit(g, sc, CA.onibus(v.d, v.cor), v.x, v.y);
+    else {
+      const i16 = ((Math.round(v.ang / (Math.PI * 2) * 16) % 16) + 16) % 16;
+      CA.blit(g, sc, CA.carro(v.taxi ? 5 : v.tipo, v.cor, i16), v.x, v.y);
+    }
+    if (BZ) BZ.depois(g, sc, v);
     return null;
   }
   function tiraVeic(v) {
@@ -102,15 +114,25 @@
     let f = 1e9;
     const motivo = (m, val) => { if (val < f) v.motivo = m; return val; };
     v.motivo = null;
+    // (dois carros que se veem "na frente" um do outro, ex.: um trocando de faixa na diagonal e outro ao lado,
+    // esperariam um pelo outro para sempre: quem está parado esperando por mim não me segura se eu estou mais
+    // adiantado na rua; ele continua esperando e eu sigo)
+    const sentido = dx >= 0 ? 1 : -1;
+    let bloq = null, fb = 1e9;
     for (const w of V.carros) {
       if (w === v) continue;
       const rx = w.x - v.x, ry = w.y - v.y, ao = rx * dx + ry * dy, la = Math.abs(rx * dy - ry * dx);
       if (ao <= 0) continue;
+      if (w.bloqPor === v && w.v < 1 && (v.x - w.x) * sentido > 0) continue;
       const ext = Math.abs(Math.cos(w.ang - v.ang)) * w.len + Math.abs(Math.sin(w.ang - v.ang)) * w.wid;
       const extL = Math.abs(Math.sin(w.ang - v.ang)) * w.len + Math.abs(Math.cos(w.ang - v.ang)) * w.wid;
-      if (la < v.wid + extL + 1) f = Math.min(f, motivo('carro', ao - v.len - ext - 9));
+      if (la < v.wid + extL + 1) { const d = ao - v.len - ext - 9; f = Math.min(f, motivo('carro', d)); if (d < fb) { fb = d; bloq = w; } }
     }
+    v.bloqPor = bloq;
+    const minha = v.zona && ZONAS[v.zona].dono === v ? ZONAS[v.zona] : null, pl = V.game && V.game.player;
     for (const p of pessoas()) {
+      // (cruzando a calçada com ela reservada: quem espera na beira não está no caminho; o jogador sempre conta)
+      if (minha && p !== pl && !naZona(minha, p.x, p.y, 2)) continue;
       const rx = p.x - v.x, ry = p.y - v.y, ao = rx * dx + ry * dy, la = Math.abs(rx * dy - ry * dx);
       // (só quem está mesmo na frente: quem está ao lado do carro não o faz parar em cima da faixa)
       if (ao > 0 && la < v.wid + 6) f = Math.min(f, motivo('pessoa', ao - v.len - 14));
@@ -136,9 +158,33 @@
       if (q.cede && !q.feito && !avenidaLivre(q)) { f = Math.min(f, motivo('cede', acum)); break; }
       // (para a esquerda: olha 130 px na frente e 190 px atrás, de onde pode vir alguém)
       if (q.muda != null && !q.feito && !faixaDeRolamentoLivre(q.muda, q.x - 130, q.x + 190, v)) { f = Math.min(f, motivo('muda', acum)); break; }
+      // a calçada da entrada/saída: perto, reserva (se estiver vazia); longe, só confere se dá para ir
+      if (q.zona && !q.feito && !(ZONAS[q.zona].dono === v) && (acum < 70 ? !pegaZona(q.zona, v) : !zonaLivre(ZONAS[q.zona], v))) { f = Math.min(f, motivo('calcada', acum)); break; }
       if (q.cancela && !q.feito && V.canc && V.canc[q.cancela].k < 0.95) { V.canc[q.cancela].quer = 1; f = Math.min(f, motivo('cancela', acum)); break; }
     }
     return f;
+  }
+  function zonaLivre(z, v) {
+    if (z.dono && z.dono !== v && V.carros.includes(z.dono)) return false;
+    for (const p of pessoas()) if (naZona(z, p.x, p.y, 4)) return false;
+    return true;
+  }
+  function pegaZona(k, v) {
+    const z = ZONAS[k];
+    if (!zonaLivre(z, v)) return false;
+    z.dono = v; v.zona = k;
+    return true;
+  }
+  // solta a calçada quando o carro já passou por ela (ou sumiu)
+  function soltaZonas() {
+    for (const k in ZONAS) {
+      const z = ZONAS[k], v = z.dono;
+      if (!v) continue;
+      const dentro = v.x + v.hx > z.x0 && v.x - v.hx < z.x1 && v.y + v.hy > z.y0 && v.y - v.hy < z.y1;
+      if (dentro) v.zonaDentro = true;
+      // (só solta depois de ter entrado nela e saído de novo)
+      if (!V.carros.includes(v) || (v.zonaDentro && !dentro)) { z.dono = null; if (v.zona === k) v.zona = null; v.zonaDentro = false; }
+    }
   }
   function faixaOcupada(estrada) {
     const [y0, y1] = estrada === 'pista' ? PISTA : AV;
@@ -178,7 +224,7 @@
       if (d <= s) {
         v.x = r.x; v.y = r.y; s -= d; v.i++;
         if (r.para && !r.feito) { r.feito = true; v.v = 0; v.espera = r.para; v.depois = r.chega || null; break; }
-        if (r.cede || r.muda != null) r.feito = true;
+        if (r.cede || r.muda != null || r.zona) r.feito = true;
         if (r.muda != null) { v.mudaY = r.muda; break; } // (no quadro seguinte confere o lado antes de virar)
         if (v.mudaY != null) v.mudaY = null;
         if (r.cancela) r.feito = true;
@@ -197,13 +243,13 @@
     if (tipo === 'avL') { // a avenida, para a direita (às vezes entra no estacionamento)
       const y = pick(P.avL);
       if (y === P.avL[1] && Math.random() < 0.35) {
-        const r = [pt(FORA_O, y), pt(ENTRA_X - 50, y)];
+        const r = [pt(FORA_O, y), pt(ENTRA_X - 50, y, { zona: 'entra' })];
         for (const c of curva([ENTRA_X - 50, y], [ENTRA_X, y], [ENTRA_X, y + 40], 5)) r.push(pt(c[0], c[1], { v: 22 }));
         r.push(pt(ENTRA_X, EST_Y0 + 6, { v: 18, cancela: 'entra' }), pt(ENTRA_X, CORREDOR - 26, { v: 18 }));
         for (const c of curva([ENTRA_X, CORREDOR - 26], [ENTRA_X, CORREDOR], [ENTRA_X + 26, CORREDOR], 4)) r.push(pt(c[0], c[1], { v: 16 }));
         r.push(pt(ENTRA_X + 80 + Math.random() * 120, CORREDOR, { v: 26, para: rnd(1.5, 3.5) }), pt(SAI_X - 26, CORREDOR, { v: 26 }));
         for (const c of curva([SAI_X - 26, CORREDOR], [SAI_X, CORREDOR], [SAI_X, CORREDOR - 26], 4)) r.push(pt(c[0], c[1], { v: 16 }));
-        r.push(pt(SAI_X, EST_Y0 + 32, { v: 16, cancela: 'sai' }), pt(SAI_X, y + 30, { v: 14, cede: true }));
+        r.push(pt(SAI_X, EST_Y0 + 32, { v: 16, cancela: 'sai', zona: 'sai' }), pt(SAI_X, y + 30, { v: 14, cede: true }));
         for (const c of curva([SAI_X, y + 30], [SAI_X, y], [SAI_X + 40, y], 5)) r.push(pt(c[0], c[1], { v: 22 }));
         r.push(pt(FORA_L, y));
         return veiculo({ estrada: null, cor, tipo: t, vmax: rnd(62, 76), rota: r, est: true });
@@ -309,6 +355,11 @@
       if (!trava && !(p.passa > 0)) for (const o of V.gente) if (o !== p && o.some === 0 && tz(o.a) && (o.ux * p.ux + o.uy * p.uy > 0.2 || !o.a.moving)) { trava = true; porGente = o; break; }
       // (no meio da rua, travado por outra pessoa: segue assim mesmo, para nunca ficar parado na frente dos carros)
       if (trava && porGente && naRua(a.y) && p.tEsp > 0.4) { trava = false; porGente = null; p.passa = 1.2; }
+      // (fora da rua, travado por gente há muito tempo, ex.: três se desviando uns dos outros na ilha do ônibus:
+      // passa rente por quem está na frente, em vez de ficar parado para sempre)
+      if (trava && porGente && p.tEsp > 5) { trava = false; porGente = null; p.passa = 1.2; }
+      // (a calçada da entrada/saída reservada por um carro: espera na beira, sem pisar)
+      if (!trava) for (const k in ZONAS) { const z = ZONAS[k]; if (z.dono && V.carros.includes(z.dono) && naZona(z, a.x + p.ux * 8, a.y + p.uy * 8, 0) && !naZona(z, a.x, a.y, 0)) { trava = true; porGente = null; break; } }
       for (const v of V.carros) {
         if (v === p.taxi) continue;
         // (a forma do carro, girada; parado: sem folga, andando: com folga)
@@ -486,6 +537,7 @@
   /* A API                                                                */
   /* ------------------------------------------------------------------ */
   function inicia(game, opts) {
+    ZONAS.entra.dono = ZONAS.sai.dono = null;
     V.game = game; V.canc = opts && opts.canc; V.t = 0; V.carros = []; V.gente = []; V.aviao = null; nVis = (Math.random() * VIS.length) | 0;
     V.tn = { avO: rnd(0.5, 2), avL: rnd(0.5, 2), pista: rnd(1, 3), taxi: 0.5, onO: rnd(8, 20), onL: rnd(14, 30), des: rnd(2, 5), est: rnd(6, 14), aviao: rnd(18, 35) };
     // já começa com o trânsito andando: carros espalhados pelas ruas (fora de onde está o jogador e da faixa)
@@ -518,6 +570,7 @@
     if ((tn.aviao -= dt) <= 0) { tn.aviao = rnd(55, 90); if (!V.aviao) novoAviao(); }
     // o táxi da frente da fila sai quando o passageiro entra (o v.espera vira 1.2 s)
     for (const v of V.carros.slice()) passoVeic(v, dt);
+    soltaZonas();
     for (const p of V.gente.slice()) {
       if (p.atrasa > 0) { p.atrasa -= dt; continue; }
       if (p.praca && !p.rota.length) { if ((p.pausa -= dt) <= 0) andaNaPraca(p); }
@@ -544,7 +597,7 @@
     for (const p of V.gente) if (Math.abs(p.a.x - x) < rx && p.a.y - y < ry && p.a.y >= y - 2) return true;
     return false;
   }
-  function limpa() { V.game = null; V.carros = []; V.gente = []; V.aviao = null; }
+  function limpa() { ZONAS.entra.dono = ZONAS.sai.dono = null; V.game = null; V.carros = []; V.gente = []; V.aviao = null; }
 
-  DL.CEVida = { inicia, passo, bloqueia, alguemPerto, limpa, V, podeAtravessar, faixaOcupada };
+  DL.CEVida = { inicia, passo, bloqueia, alguemPerto, limpa, V, podeAtravessar, faixaOcupada, ZONAS };
 })();

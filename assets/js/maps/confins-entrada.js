@@ -21,6 +21,7 @@
 
   const ID = 'confins-entrada';
   const VIDA = DL.CEVida || null;
+  const BUZ = DL.CEBuzina || null; // a buzina e os motoristas impacientes (confins-entrada-buzina.js)
   // onde o jogador aparece: na calçada de baixo, na frente da faixa, olhando para o terminal
   const INICIO = { x: P.porta, y: L.CB[0] * T + 22 };
   // de volta do saguão: na calçada do terminal, em frente à porta
@@ -34,9 +35,13 @@
 
   // a câmera olha um pouco para cima (o terminal e o pátio ficam no alto da tela): px do mundo
   const LEAD = { baixo: 150, cima: 96 };
-  function leadAgora(pl) {
+  // (com zoom a vista encolhe, mas o deslocamento é em px do mundo: sem limite, ele empurrava o jogador para
+  // fora da tela. Fica no máximo LEAD_MAX da altura visível, e o jogador sempre longe da borda de baixo)
+  const LEAD_MAX = 0.24;
+  const limiteLead = (sc) => (sc && sc.S && sc.canvas ? LEAD_MAX * sc.canvas.height / sc.S : Infinity);
+  function leadAgora(pl, sc) {
     const k = smooth(L.CB[0] * T, L.CT[1] * T, pl.y); // 0 na calçada de cima, 1 na de baixo
-    const up = lerp(LEAD.baixo, LEAD.cima, k);
+    const up = Math.min(lerp(LEAD.baixo, LEAD.cima, k), limiteLead(sc));
     return [-up, -up];
   }
 
@@ -268,6 +273,7 @@
       // a vida: o trânsito, as pessoas com malas, o avião decolando de vez em quando (confins-entrada-vida.js)
       CANC.entra.k = CANC.sai.k = 0;
       if (VIDA) VIDA.inicia(game, { canc: CANC });
+      if (VIDA && BUZ) BUZ.inicia(game);
       // o jogador esbarra nos veículos e nas pessoas (se já estiver encostado, pode sair: nunca fica preso)
       sc.actorHits = (a, x, y) => {
         if (sc.hits(x, y)) return true;
@@ -276,7 +282,7 @@
       };
       if (voltou) { pl.x = NA_PORTA.x; pl.y = NA_PORTA.y; pl.dir = 'down'; }
       else if (!game._restoringSave) { pl.x = INICIO.x; pl.y = INICIO.y; pl.dir = 'up'; }
-      game.map.camera.lead = leadAgora(pl);
+      game.map.camera.lead = leadAgora(pl, sc);
       const ld = game.camLead();
       sc.cam.x = pl.x - 7 + ld[0]; sc.cam.y = pl.y - 7 + ld[1];
     },
@@ -285,9 +291,14 @@
       st.t += dt;
       const pl = game.player;
       if (VIDA) VIDA.passo(game, dt);
+      if (VIDA && BUZ) BUZ.passo(game, dt);
       // a câmera sobe um pouco mais quando ele está na calçada de baixo (o terminal fica na tela)
-      const alvo = leadAgora(pl), ld = game.map.camera.lead, k = 1 - Math.exp(-dt * 2.5);
+      const alvo = leadAgora(pl, game.scene), ld = game.map.camera.lead, k = 1 - Math.exp(-dt * 2.5);
       ld[0] += (alvo[0] - ld[0]) * k; ld[1] += (alvo[1] - ld[1]) * k;
+      // (o zoom muda a vista de uma vez: o limite vale na hora, sem esperar a suavização)
+      const lim = limiteLead(game.scene);
+      if (ld[0] < -lim) ld[0] = -lim;
+      if (ld[1] < -lim) ld[1] = -lim;
       if (!st.atravessou && pl.y < L.CANT[0] * T && pl.y > P.fachada) { st.atravessou = true; missao(); }
       // a porta de correr abre quando alguém chega perto
       const porta = game.world.byId.PORTA, perto = Math.abs(pl.x - P.porta) < 30 && pl.y - P.fachada < 34;
@@ -304,6 +315,7 @@
     },
 
     overlay(g, sc) {
+      if (VIDA && BUZ) BUZ.overlay(g, sc); // o ícone de buzina em cima dos carros e os balões dos motoristas
       g.save();
       g.setTransform(1, 0, 0, 1, 0, 0);
       const cw = sc.canvas.width, ch = sc.canvas.height;
@@ -316,6 +328,7 @@
     leave(game) {
       if (missaoAntes != null) { $('mission').querySelector('p').textContent = missaoAntes; $('missionSteps').innerHTML = ''; }
       game.scene.background = null;
+      if (BUZ) BUZ.limpa();
       if (VIDA) VIDA.limpa();
     },
   });

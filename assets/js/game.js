@@ -132,6 +132,8 @@
       });
     },
   };
+  // (o AudioContext do jogo, para quem gera som por código: a buzina de Confins)
+  sfx.contexto = audio;
   DL.sfx = sfx;
 
   /* ------------------------------------------------------------------ */
