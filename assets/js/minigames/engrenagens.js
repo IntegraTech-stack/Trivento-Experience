@@ -19,10 +19,11 @@
   const RAIO = { P: 10, M: 15, G: 20 }, NOME = { P: 'Pequena', M: 'Média', G: 'Grande' };
   const TOL = 1.5, W0 = -2.4, ROLO = 6, ESTEIRA_FIM = 226; // folga do encaixe (px), giro do motor (rad/s, anti-horário)
   // pinos: [x, y]; o 1º é o eixo do motor e o 2º o eixo da esteira
-  // ONDE AJUSTAR: faixa = velocidade aceita; estoque = engrenagens disponíveis; estrelas = [até quantas
-  // engrenagens dá 3, até quantas dá 2]; tempo = { ouro, limite } em segundos (bônus de XP)
+  // ONDE AJUSTAR: nome = o nome da fase no topo; faixa = velocidade aceita; estoque = engrenagens disponíveis;
+  // estrelas = [engrenagens de uma montagem muito econômica, econômica] (referência: as estrelas do resultado
+  // vêm da velocidade e de não errar nenhum teste); tempo = { ouro, limite } em segundos (bônus de XP)
   const FASES = [
-    { faixa: [8, 12], sentido: 0, estoque: { P: 2, M: 2, G: 2 }, estrelas: [4, 5], tempo: { ouro: 25, limite: 150 },
+    { nome: 'Esteira Lenta', faixa: [8, 12], sentido: 0, estoque: { P: 2, M: 2, G: 2 }, estrelas: [4, 5], tempo: { ouro: 25, limite: 150 },
       objetivo: 'A esteira leva caixas pesadas: ela precisa girar devagar (faixa verde do velocímetro).',
       solucao: ['P', 'M', 'G', 'M'],
       dicas: [
@@ -31,7 +32,7 @@
         'Veja os tamanhos tracejados em cada pino (P pequena, M média, G grande).',
       ],
       pinos: [[36, 100], [121.8, 62.3], [65.5, 94.8], [95.9, 77.3]] },
-    { faixa: [17, 23], sentido: 1, estoque: { P: 2, M: 3, G: 2 }, estrelas: [4, 5], tempo: { ouro: 45, limite: 240 },
+    { nome: 'Para a Direita', faixa: [17, 23], sentido: 1, estoque: { P: 2, M: 3, G: 2 }, estrelas: [4, 5], tempo: { ouro: 45, limite: 240 },
       objetivo: 'Agora a esteira tem que andar para a direita (até o caixote) e na faixa verde.',
       solucao: ['G', 'M', 'M', 'M', null, null, null],
       dicas: [
@@ -40,7 +41,7 @@
         'Veja os tamanhos tracejados em cada pino (P pequena, M média, G grande).',
       ],
       pinos: [[36, 100], [112, 64], [70.7, 95.4], [100.5, 91.7], [57.2, 78.8], [87, 82.7], [116.4, 88.6]] },
-    { faixa: [26, 32], sentido: 1, estoque: { P: 2, M: 1, G: 1 }, estrelas: [4, 4], tempo: { ouro: 60, limite: 300 },
+    { nome: 'Muitos Pinos', faixa: [26, 32], sentido: 1, estoque: { P: 2, M: 1, G: 1 }, estrelas: [4, 4], tempo: { ouro: 60, limite: 300 },
       objetivo: 'Mais pinos e só 4 engrenagens: ache um caminho rápido até a esteira.',
       solucao: ['G', 'P', 'M', 'P', null, null, null, null],
       dicas: [
@@ -62,7 +63,13 @@
       teste: 'Aperte Testar: a esteira precisa girar no sentido certo e na velocidade da faixa verde. São 3 níveis: fácil, médio e difícil.',
       dica: 'Engrenagens encostadas giram em sentidos opostos. A grande movida pela pequena gira mais devagar, com mais força.',
     },
+    vitoria: 'FUNCIONOU!', // (a faixa que passa na tela quando vence)
     fases: FASES,
+    // as linhas do resultado (a do meio, "Velocidade", é da janela): as caixas entregues e os testes que falharam
+    resultado: ({ info, falhas }) => [
+      { icone: 'engrenagem', nome: 'Engrenagens certas', valor: (info ? info.caixas : 3) + '/3', ok: true },
+      { icone: 'coracao', nome: 'Sem erros', valor: falhas ? falhas + (falhas === 1 ? ' erro' : ' erros') : 'perfeito!', ok: !falhas },
+    ],
     criar,
   });
 
@@ -78,19 +85,11 @@
       sel = estoque.M > 0 ? 'M' : 'P';
       paleta();
     }
+    // os tamanhos (os botões da janela, ui-minigame.js), com quantas ainda sobram de cada
     function paleta() {
-      const b = api.barra;
-      b.innerHTML = '';
-      for (const k of ['P', 'M', 'G']) {
-        const el = document.createElement('button');
-        el.type = 'button';
-        el.className = 'mg__peca' + (sel === k ? ' is-sel' : '');
-        el.disabled = !estoque[k];
-        el.setAttribute('aria-pressed', String(sel === k));
-        el.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="' + (k === 'P' ? 3.5 : k === 'M' ? 5 : 6.5) + '" fill="currentColor"/></svg>' + NOME[k] + ' <b>×' + estoque[k] + '</b>';
-        el.onclick = () => { sel = k; api.SOM.clique(); paleta(); };
-        b.appendChild(el);
-      }
+      api.ferramentas(['P', 'M', 'G'].map((k) => ({ id: k, nome: NOME[k], sub: '×' + estoque[k], cor: '#aab1bb', claro: '#6b717b',
+        forma: 'disco', raio: k === 'P' ? 2 : k === 'M' ? 3 : 4, sel: sel === k, ativo: !!estoque[k],
+        acao: () => { sel = k; api.SOM.clique(); paleta(); } })));
     }
     function material() { return 'Engrenagens: ' + usadas() + ' · faixa verde: ' + F.faixa[0] + ' a ' + F.faixa[1] + (F.sentido ? ' · para a direita' : ''); }
     function toque(tipo, x, y) {
@@ -160,6 +159,8 @@
       });
       const anda = !c.parado.has(1) && c.w.has(1);
       const v = anda ? sim.v : 0;
+      // o ronco do motor enquanto gira (mais agudo quanto mais rápido); parou ou acabou, desliga
+      if (sim.ok == null && c.w.size && t < 6) api.SOM.motor(true, Math.min(1, 0.25 + Math.abs(sim.v) / 40)); else api.SOM.motor(false);
       sim.agulha += (Math.abs(v) - sim.agulha) * Math.min(1, dt * 4);
       sim.desloc += v * dt;
       const S = pinos[1];
@@ -181,7 +182,7 @@
       }
       if (sim.fimT != null && t >= sim.fimT && sim.ok == null) {
         sim.ok = sim.entregues === 3;
-        if (sim.ok) api.fim(true, usadas(), 'As 3 caixas chegaram! Velocidade ' + Math.abs(sim.v).toFixed(1) + ' com ' + usadas() + ' engrenagens.');
+        if (sim.ok) api.fim(true, usadas(), 'As 3 caixas chegaram! Velocidade ' + Math.abs(sim.v).toFixed(1) + ' com ' + usadas() + ' engrenagens.', { caixas: sim.entregues });
         else api.fim(false, usadas(), {
           travou: 'Duas engrenagens se encostaram demais e travaram: os dentes se batem. Use outro tamanho ou outro pino.',
           'travou-volta': 'As engrenagens travaram: numa volta fechada, uma teria que girar para os dois lados ao mesmo tempo.',
@@ -193,7 +194,7 @@
       }
     }
     function cai(b, dir, forca) { if (b.caiu) return; b.caiu = true; b.vx = dir * 30 * forca; b.vy = -40 * forca; b.va = dir * 6; api.SOM.erro(); }
-    function parar() { sim = null; pinos.forEach((p) => { p.base = null; }); }
+    function parar() { sim = null; pinos.forEach((p) => { p.base = null; }); api.SOM.motor(false); }
 
     /* --- o desenho --- */
     function desenhar(g) {

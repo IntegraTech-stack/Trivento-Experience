@@ -54,12 +54,14 @@
 
   /* AS FASES — onde ajustar o orçamento, as estrelas e os tempos:
        orcamento   o limite em R$ (passou dele, o Testar fica desligado)
-       sobra       [quanto precisa sobrar do orçamento para 3 estrelas, para 2 estrelas] (R$)
+       nome        o nome da fase no topo da janela ("Ponte 2 · Rio Largo")
+       sobra       [quanto precisa sobrar do orçamento: 3 estrelas no jeito antigo, e o que acende a estrela
+                   "Dentro do orçamento" no resultado (sobrar pelo menos o segundo valor)] (R$)
        tempo       { ouro, limite } em segundos: bônus de XP cheio até "ouro", caindo até zero em "limite"
      (valores medidos com pontes de teste: só estrada quebra; madeira dá conta do carro; o caminhão quebra
       a ponte só de madeira, a só de aço não cabe no orçamento e a mistura certa passa) */
   const FASES = [
-    { xL: 90, xR: 150, veiculo: 'carro', orcamento: 1400, sobra: [300, 150], tempo: { ouro: 45, limite: 240 },
+    { nome: 'Riacho', xL: 90, xR: 150, veiculo: 'carro', orcamento: 1400, sobra: [300, 150], tempo: { ouro: 45, limite: 240 },
       objetivo: 'Vão curto: monte uma ponte para o carro atravessar.',
       solucao: pratt(90, 150, 20),
       dicas: [
@@ -67,7 +69,7 @@
         'A madeira é barata e aguenta o carro: monte triângulos de madeira ligando a estrada a pontos mais altos (ou aos apoios de baixo, nos barrancos).',
         'Siga o desenho tracejado, uma viga de cada vez: a que pisca é a próxima, e ela já entra com o material certo. As que você acerta somem do desenho.',
       ] },
-    { xL: 70, xR: 170, veiculo: 'carro', orcamento: 2800, sobra: [400, 200], tempo: { ouro: 75, limite: 360 },
+    { nome: 'Rio Largo', xL: 70, xR: 170, veiculo: 'carro', orcamento: 2800, sobra: [400, 200], tempo: { ouro: 75, limite: 360 },
       objetivo: 'Vão maior: o carro precisa chegar do outro lado.',
       solucao: warren(70, 170, 30),
       dicas: [
@@ -75,7 +77,7 @@
         'Uma treliça mais alta (pontos 20 ou 30 acima da estrada) divide melhor o peso. Se uma madeira quebrar, troque só ela por aço: escolha Aço e toque na viga.',
         'Siga o desenho tracejado (zigue-zague de madeira de 30 de altura), uma viga de cada vez: a que pisca é a próxima, já com o material certo.',
       ] },
-    { xL: 70, xR: 170, veiculo: 'caminhao', orcamento: 4600, sobra: [400, 200], tempo: { ouro: 120, limite: 480 },
+    { nome: 'Caminhão', xL: 70, xR: 170, veiculo: 'caminhao', orcamento: 4600, sobra: [400, 200], tempo: { ouro: 120, limite: 480 },
       objetivo: 'Agora passa um caminhão, bem mais pesado: misture aço e madeira sem estourar o orçamento.',
       solucao: null, // (preenchida logo abaixo, depois de ver quais vigas mais sofrem)
       dicas: [
@@ -95,7 +97,7 @@
     if (L > MAXV + 0.01 || (m === 'estrada' && (v[1] !== ROAD || v[3] !== ROAD)) || [v[0], v[2]].some((x) => x < f.xL || x > f.xR || x % GRADE))
       console.error('ponte.js: a solução da dica da fase ' + (i + 1) + ' tem uma viga que não dá para montar:', v);
   }));
-  for (const f of FASES) f.estrelas = [f.orcamento - f.sobra[0], f.orcamento - f.sobra[1]]; // (o comum conta as estrelas pelo gasto)
+  for (const f of FASES) f.estrelas = [f.orcamento - f.sobra[0], f.orcamento - f.sobra[1]]; // (até quanto gastar: [muito econômico, econômico])
 
   M.registrar({
     id: 'ponte', curso: 'Engenharia Civil', curto: 'CIVIL', cor: '#f29a2e', acao: 'Construir a ponte', titulo: 'Ponte',
@@ -108,7 +110,13 @@
       teste: 'Aperte Testar: o carro passa por cima e a ponte não pode quebrar. São 3 níveis: fácil, médio e difícil.',
       dica: 'Triângulos não se deformam: monte treliças. Se travar, o botão Dica mostra a solução aos poucos.',
     },
+    vitoria: 'A PONTE AGUENTOU!', // (a faixa que passa na tela quando vence)
     fases: FASES,
+    // as linhas do resultado (a do meio, "Velocidade", é da janela): a ponte aguentou e o gasto
+    resultado: ({ f, uso, info }) => [
+      { icone: 'ponte', nome: 'Ponte aguentou', valor: (info && info.veiculo) || 'sim', ok: true },
+      { icone: 'dinheiro', nome: 'Dentro do orçamento', valor: 'R$ ' + fmt(uso), ok: uso <= f.estrelas[1] },
+    ],
     criar,
   });
 
@@ -128,20 +136,20 @@
       mat = 'madeira';
       paleta();
     }
-    // a barrinha dos materiais (embaixo da tela)
+    // os materiais (os botões da janela, ui-minigame.js): escolher um deixa ele marcado
+    let sugAtual = null; // (o material da próxima viga do guia: o botão dele pisca)
+    const AVISO_MAT = {
+      estrada: 'Estrada: só na linha do chão, ligando um barranco ao outro. É por onde o carro passa.',
+      aco: 'Aço: aguenta muito, mas custa caro. Use onde a ponte mais sofre.',
+      madeira: 'Madeira: barata, mas aguenta pouco.',
+    };
     function paleta() {
-      const b = api.barra;
-      b.innerHTML = '';
-      for (const k of ORDEM_MAT) {
-        const m = MATERIAIS[k], el = document.createElement('button');
-        el.type = 'button';
-        el.className = 'mg__peca' + (mat === k ? ' is-sel' : '');
-        el.dataset.mat = k;
-        el.setAttribute('aria-pressed', String(mat === k));
-        el.innerHTML = '<i class="mg__amostra" style="background:' + m.cor + ';border-color:' + m.claro + '"></i>' + m.nome + ' <b>R$ ' + m.preco + '</b>';
-        el.onclick = () => { mat = k; api.SOM.clique(); paleta(); api.msg(k === 'estrada' ? 'Estrada: só na linha do chão, ligando um barranco ao outro. É por onde o carro passa.' : k === 'aco' ? 'Aço: aguenta muito, mas custa caro. Use onde a ponte mais sofre.' : 'Madeira: barata, mas aguenta pouco.'); };
-        b.appendChild(el);
-      }
+      api.ferramentas(ORDEM_MAT.map((k) => {
+        const m = MATERIAIS[k];
+        return { id: k, nome: m.nome, sub: 'R$ ' + m.preco, cor: m.cor, claro: m.claro, forma: 'barra', sel: mat === k,
+          sugere: () => sugAtual === k && mat !== k,
+          acao: () => { mat = k; api.SOM.clique(); paleta(); api.msg(AVISO_MAT[k]); } };
+      }));
       ultimaSug = undefined; // (o desenho volta a marcar o material sugerido)
     }
     function material() {
@@ -274,6 +282,7 @@
         v.s = Math.abs(f) / v.fmax;
         if (Math.abs(f) > v.pico) v.pico = Math.abs(f);
         if (v.s > 1) { quebra(v, a, b); continue; }
+        if (v.s > 0.8 && !v.rangeu && sim.t - (sim.rangeuEm || -1) > 0.25) { v.rangeu = true; sim.rangeuEm = sim.t; api.SOM.rangido(); }
         a.fx += ft * ux; a.fy += ft * uy; b.fx -= ft * ux; b.fy -= ft * uy;
       }
       // o peso do veículo (espera 1 s parado, enquanto a ponte assenta com o próprio peso)
@@ -317,14 +326,18 @@
       for (let i = 0; i < 26; i++) sim.gotas.push({ x: x + (Math.random() - 0.5) * 10, y: AGUA, vx: (Math.random() - 0.5) * 70, vy: -40 - Math.random() * 70, t: 1.1 });
     }
     function atualizar(dt) {
-      if (!sim || sim.ok != null) { if (sim) particulas(dt); return; }
+      if (!sim || sim.ok != null) { if (sim) particulas(dt); api.SOM.motor(false); return; }
       // passo fixo: o mesmo resultado num computador rápido e num celular lento (a ponte no limite não pode
       // passar num e quebrar no outro, nem a solução da dica falhar)
       sim.acc = Math.min((sim.acc || 0) + dt, MAX_PASSOS * H_PASSO);
       while (sim.acc >= H_PASSO) { passo(H_PASSO); sim.t += H_PASSO; sim.acc -= H_PASSO; }
       particulas(dt);
-      const car = sim.car, sobra = F.orcamento - custo();
-      if (!car.caiu && car.x >= F.xR + 18) { sim.ok = true; api.fim(true, custo(), 'O ' + sim.V.nome + ' atravessou! Sobrou R$ ' + fmt(sobra) + ' do orçamento.'); }
+      const car = sim.car, sobra = F.orcamento - custo(), pesado = F.veiculo === 'caminhao';
+      // os sons do veículo: a buzina antes de sair, o motor enquanto anda (acelerando na saída), parado se cair
+      if (!sim.buzinou && sim.t > 0.35) { sim.buzinou = true; api.SOM.buzina(pesado); }
+      if (car.caiu || sim.t < 0.9) api.SOM.motor(false);
+      else api.SOM.motor(true, (pesado ? 0.1 : 0.45) + Math.min(0.35, (sim.t - 0.9) * 0.5));
+      if (!car.caiu && car.x >= F.xR + 18) { sim.ok = true; api.SOM.motor(false); api.SOM.buzina(pesado); api.fim(true, custo(), 'O ' + sim.V.nome + ' atravessou! Sobrou R$ ' + fmt(sobra) + ' do orçamento.', { veiculo: sim.V.nome }); }
       else if (sim.fimT != null && sim.t >= sim.fimT) {
         sim.ok = false;
         const quebrou = sim.vs.filter((v) => v.quebrada), soMadeira = quebrou.length && quebrou.every((v) => v.mat === 'madeira');
@@ -337,7 +350,7 @@
       sim.gotas = sim.gotas.filter((p) => p.t > 0 && p.y < LH + 4);
       sim.estilhacos = sim.estilhacos.filter((p) => p.t > 0);
     }
-    function parar() { sim = null; }
+    function parar() { sim = null; api.SOM.motor(false); }
 
     /* --- o desenho --- */
     let tempo = 0, ultimaSug;
@@ -368,7 +381,7 @@
       }
       // a barrinha: o material da próxima viga do guia pisca
       const sug = gd && gd.prox ? gd.prox.mt : null;
-      if (sug !== ultimaSug) { ultimaSug = sug; for (const b of api.barra.querySelectorAll('.mg__peca')) b.classList.toggle('is-sugere', !!sug && b.dataset.mat === sug && b.dataset.mat !== mat); }
+      if (sug !== ultimaSug) { ultimaSug = sug; sugAtual = sug; }
       // as vigas, na cor do material (no teste, vão ficando vermelhas com o esforço)
       const ns = sim ? sim.ns : nos;
       if (sim) for (const v of sim.vs) desenhaViga(g, ns[v.a], ns[v.b], v.mat, v.s, v.quebrada);
@@ -416,20 +429,31 @@
       for (let x = x0 + 2; x < x1 - 2; x += 8) R(g, x, ROAD - 2, 4, 1, '#f4f1ea');
       if (esq) { R(g, x0 + 2, ROAD - 12, 1, 10, '#8a919c'); R(g, x0, ROAD - 14, 6, 3, '#2a6a3a'); } // uma placa verde
     }
+    // o carro e o caminhão (sprites de pixel art lá embaixo, em VEIC): rodas girando conforme andam, a carroceria
+    // balançando na suspensão, a sombra no chão e a fumacinha do escapamento
     function veiculo(g) {
       const car = sim ? sim.car : { x: 6, y: ROAD, ang: 0 };
       if (car.y > LH + 10) return;
+      const V0 = VEIC[F.veiculo] || VEIC.carro, corpo = spriteV(F.veiculo, V0.corpo);
+      const anda = !!sim && sim.t > 1 && !car.caiu && sim.ok == null, q = anda ? Math.floor(car.x / 2) % 2 : 0;
+      const roda = spriteV('roda' + q, RODA[q]);
+      const pula = anda && Math.floor(car.x / 3) % 4 === 0 ? -1 : 0;
+      const w = corpo.width, ox = -Math.floor(w / 2), oy = -(V0.eixo + 2);
+      if (!car.caiu) { g.fillStyle = 'rgba(20,16,24,0.32)'; g.fillRect(Math.round(car.x) + ox + 1, Math.round(car.y) + 1, w - 2, 1); }
       g.save();
       g.translate(Math.round(car.x), Math.round(car.y));
-      g.rotate(car.ang || 0);
-      if (F.veiculo === 'carro') {
-        R(g, -7, -6, 14, 4, '#d8402e'); R(g, -4, -9, 8, 3, '#d8402e'); R(g, -3, -8, 3, 2, '#a8dcf0'); R(g, 1, -8, 2, 2, '#a8dcf0');
-        R(g, 6, -5, 1, 1, '#ffe08a'); R(g, -7, -5, 1, 1, '#ff8a8a');
-        disco(g, -4, -1, 1, '#1d2026'); disco(g, 4, -1, 1, '#1d2026');
-      } else {
-        R(g, -11, -11, 15, 8, '#e9ecef'); R(g, -11, -11, 15, 1, '#ffffff'); txt(g, 'TE', -8, -9, '#fe0178');
-        R(g, 5, -9, 6, 6, '#f2c14e'); R(g, 7, -8, 3, 2, '#a8dcf0'); R(g, 4, -3, 8, 1, '#3a3f47');
-        for (const x of [-8, -3, 7]) disco(g, x, -1, 1, '#1d2026');
+      const ang = Math.abs(car.ang || 0) < 0.04 ? 0 : car.ang; // (quase reto: fica reto, sem serrilhar)
+      if (ang) g.rotate(ang);
+      g.drawImage(corpo, ox, oy + pula);
+      for (const rx of V0.rodas) g.drawImage(roda, ox + rx - 2, oy + V0.eixo - 2);
+      if (sim && !car.caiu && sim.ok == null) {
+        const f = (sim.t * (anda ? 6 : 2.5)) % 1;
+        for (let i = 0; i < 3; i++) {
+          const k = f + i;
+          g.globalAlpha = Math.max(0, 0.55 - k * 0.17); g.fillStyle = '#d8dde3';
+          g.fillRect(ox - 2 - Math.round(k * 3), oy + V0.eixo - 2 - Math.round(k * 1.5), k > 1.5 ? 3 : 2, 2);
+        }
+        g.globalAlpha = 1;
       }
       g.restore();
     }
@@ -441,6 +465,46 @@
   }
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  /* OS VEÍCULOS em pixel art (cada letra é uma cor de PAL_V; '.' = vazio), virados para a direita.
+     eixo: a linha do meio das rodas (o chão fica 2 px abaixo); rodas: o x do meio de cada roda */
+  const PAL_V = { k: '#1b1422', r: '#d8402e', R: '#9e2a1f', p: '#ff7a5c', a: '#a8dcf0', A: '#6aa8c8', h: '#3a2417', s: '#f2c8a0',
+    y: '#ffe08a', t: '#ff4a4a', z: '#8a919c', Z: '#3a3f47', w: '#ffffff', x: '#e9ecef', Y: '#f2c14e', O: '#c99a2e', m: '#fe0178', l: '#fff6c8' };
+  const VEIC = {
+    carro: { eixo: 9, rodas: [4, 13], corpo: [
+      '......kkkkkkk.....',
+      '.....kpppppppk....',
+      '....kraaakahhak...',
+      '...kraaaakasaaak..',
+      '.kkrrrrrrrrrrrrkk.',
+      'ktppppppppRpppppyk',
+      'ktrrrrrrrrRrrkrryk',
+      'kzRRRRRRRRRRRRRRzk',
+      '.kkkkkkkkkkkkkkkk.',
+    ] },
+    caminhao: { eixo: 10, rodas: [4, 9, 21], corpo: [
+      'kkkkkkkkkkkkkkkk..........',
+      'kwwwwwwwwwwwwwwk..........',
+      'kwxxmmmxmmmxxxwk..kkkkk...',
+      'kwxxxmxxmxxxxxwk.kYYYYYk..',
+      'kwxxxmxxmmxxxxwk.kYaaaAYk.',
+      'kwxxxmxxmxxxxxwkkYYaaaAYk.',
+      'kwxxxmxxmmmxxxwkYYYYYYYYYk',
+      'kwwwwwwwwwwwwwwkYOOOOOOOlk',
+      'kkkkkkkkkkkkkkkkkzzzzzzzzk',
+      '.kZZZZZZZZZZZZZZZZZZZZZZk.',
+      '..kkkkkkkkkkkkkkkkkkkkkk..',
+    ] },
+  };
+  // a roda em 2 quadros (o raio claro troca de lugar: parece girar)
+  const RODA = [['.kkk.', 'kZzZk', 'kzwzk', 'kZzZk', '.kkk.'], ['.kkk.', 'kzZzk', 'kZwZk', 'kzZzk', '.kkk.']];
+  const SPR_V = {};
+  function spriteV(chave, linhas) {
+    if (SPR_V[chave]) return SPR_V[chave];
+    const h = linhas.length, w = linhas[0].length, c = DL.mk(w, h), g = c.getContext('2d');
+    linhas.forEach((l, y) => { for (let x = 0; x < w; x++) { const cor = PAL_V[l[x]]; if (cor) { g.fillStyle = cor; g.fillRect(x, y, 1, 1); } } });
+    return (SPR_V[chave] = c);
+  }
   // a cor de cada material no guia (bem visível no céu claro e na água)
   const COR_GUIA = { madeira: '#ffb35a', aco: '#7fc0ff', estrada: '#ffffff' };
   // linha tracejada de pixels com contorno escuro (3 acesos, 2 apagados)

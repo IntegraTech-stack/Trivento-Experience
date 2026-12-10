@@ -2,10 +2,13 @@
    Ficam nas mesas redondas da Sala 7 (maps/faculdade-salas.js, itens7): Civil, Elétrica e Mecânica.
 
    Daqui sai, igual para os três:
-     o painel     abre por cima do jogo (game.locked), fecha com Esc ou Fechar; funciona com toque, mouse e teclado
-     a tela       um canvas pequeno (240 × 150) ampliado com pixels nítidos, no estilo do jogo
+     a janela     o painel de pixel art no visual dos minigames de Biomedicina fica em ui-minigame.js
+                  (DL.MiniEngUI): barra do topo, fases, cronômetro, dicas, resultado, medalhas e figurinhas
+     a tela       o jogo desenha num canvas pequeno (240 × 150), ampliado em escala inteira lá na janela
      as fases     Fácil, Médio e Difícil; a próxima abre quando a anterior é vencida
-     as estrelas  1 a 3, pelo material gasto (fase.estrelas = [até quanto dá 3, até quanto dá 2])
+     as estrelas  1 a 3, como na Biomedicina: 1 por vencer + 1 pela velocidade + 1 pelo critério do jogo
+                  (Ponte: dentro do orçamento; Elétrica: sem curto; Mecânica: sem erros). Quem conta é a
+                  janela (ui-minigame.js), com o def.resultado(...) de cada minigame
      o progresso  fases vencidas e estrelas no localStorage ('venti-minigames')
      a mesa       a plaquinha com o nome do curso e o objeto em cima da mesa (maquete, lâmpada, engrenagem)
 
@@ -14,12 +17,13 @@
                 (o teste tests/minigames-ranking.test.cjs avisa se faltar)
 
    Cada minigame se registra com DL.MiniEng.registrar({ id, curso, curto, cor, acao, titulo, conceito, ajuda,
-   fases, criar(api), desafio? }); criar devolve { iniciar(fase), atualizar(dt), desenhar(g), toque(tipo, x, y),
-   testar(), parar(), material() } e, quando o teste acaba, chama api.fim(ok, uso, mensagem).
+   fases, criar(api), resultado(o), desafio? }); criar devolve { iniciar(fase), atualizar(dt), desenhar(g),
+   toque(tipo, x, y), testar(), parar(), material() } e, quando o teste acaba, chama api.fim(ok, uso, mensagem,
+   info). As ferramentas (materiais, tamanhos) vão para a janela com api.ferramentas([...]).
 
    O tempo e o XP (para o ranking que virá) também ficam aqui, iguais para os três:
      cronômetro  conta da primeira mexida na fase até a vitória (performance.now); pausa com o painel
-                 fechado; ajustar depois de vencer continua no mesmo cronômetro; só "Recomeçar" zera
+                 fechado ou na tela das fases; só "Recomeçar" (ou começar a fase de novo) zera
      XP          base pela dificuldade + bônus de tempo (fase.tempo = { ouro, limite }, em segundos) +
                  bônus por estrela (veja XP logo abaixo); repetir uma fase só dá a diferença quando bate o
                  próprio recorde de XP daquela fase
@@ -29,7 +33,6 @@
 (function () {
   'use strict';
   const DL = window.DL, R = DL.R, A = DL.Arte;
-  const $ = (id) => document.getElementById(id);
   const LW = 240, LH = 150;
   const NOMES_FASE = ['Fácil', 'Médio', 'Difícil'];
   // ONDE AJUSTAR O XP: base por fase (fácil, médio, difícil), bônus de tempo máximo (1 = +100% da base, no
@@ -218,7 +221,44 @@
     splash: () => ruido(0.6, 0.1, 900),
     faisca: () => ruido(0.12, 0.06, 4000),
     zap: () => tom(880, 0.05, 'sawtooth', 0.02),
+    estrela: () => { tom(880, 0.08, 'triangle', 0.035); tom(1320, 0.12, 'triangle', 0.035, 0.06); },
+    cartao: () => tom(620, 0.08, 'triangle', 0.03),
+    // (a janela: ui-minigame.js)
+    fanfarra: () => [523, 659, 784, 1046].forEach((f, i) => tom(f, 0.13, 'square', 0.03, i * 0.09)),      // a medalha
+    moeda: () => { tom(988, 0.05, 'square', 0.025); tom(1319, 0.09, 'square', 0.025, 0.05); },             // o XP subindo
+    virar: () => { ruido(0.07, 0.05, 3000); tom(740, 0.06, 'triangle', 0.025, 0.05); },                    // a carta virando
+    passa: () => ruido(0.12, 0.035, 1600),                                                                  // trocar de tela
+    seleciona: () => tom(523, 0.05, 'square', 0.025),                                                       // escolher fase/material
+    testa: () => { tom(392, 0.07, 'square', 0.03); tom(523, 0.07, 'square', 0.03, 0.07); tom(659, 0.1, 'square', 0.03, 0.14); },
+    para: () => { tom(523, 0.07, 'square', 0.03); tom(392, 0.1, 'square', 0.03, 0.07); },
+    // (a ponte) a buzina do carro (bi-bi!) e a do caminhão (mais grave), e a viga rangendo perto do limite
+    buzina: (grave) => { const f = grave ? 233 : 415; for (const d of [0, 0.16]) { tom(f, 0.11, 'square', 0.03, d); tom(f * 1.26, 0.11, 'square', 0.02, d); } },
+    rangido: () => { const c = audio(); if (!c) return; const t0 = c.currentTime, o = c.createOscillator(), g = c.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(150, t0); o.frequency.linearRampToValueAtTime(95, t0 + 0.22);
+      g.gain.setValueAtTime(0.025, t0); g.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.25); o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + 0.27); },
+    motor, // motor(true, força 0..1) liga/acelera; motor(false) desliga
   };
+  /* O motor: um ronco contínuo (dente de serra grave com filtro e um tremor), enquanto o carro anda (ponte) ou
+     as engrenagens giram. Desliga sozinho se ninguém pedir de novo em 0,4 s (fechou a janela, trocou de aba). */
+  let MOT = null;
+  function motor(liga, forca) {
+    if (!liga) { if (MOT) { const m = MOT; MOT = null; try { m.g.gain.setTargetAtTime(0, m.c.currentTime, 0.06); setTimeout(() => { try { m.o.stop(); m.lfo.stop(); } catch (e) { /* já parou */ } }, 400); } catch (e) { /* tudo bem */ } } return; }
+    const c = audio(); if (!c) return;
+    const k = Math.max(0, Math.min(1, forca == null ? 0.5 : forca));
+    if (!MOT) {
+      const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+      o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = 0;
+      lfo.frequency.value = 9; lg.gain.value = 6; lfo.connect(lg); lg.connect(o.frequency);
+      o.connect(f); f.connect(g); g.connect(c.destination); o.start(); lfo.start();
+      MOT = { o, f, g, lfo, c, ate: 0 };
+    }
+    MOT.o.frequency.setTargetAtTime(48 + 40 * k, c.currentTime, 0.12);
+    MOT.g.gain.setTargetAtTime(0.022, c.currentTime, 0.08);
+    MOT.ate = performance.now() + 400;
+    clearTimeout(MOT.vigia);
+    MOT.vigia = setTimeout(() => { if (MOT && performance.now() >= MOT.ate - 5) motor(false); }, 420);
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (document.hidden) motor(false); });
 
   /* ------------------------------------------------------------------ */
   /* Ajudas de desenho para os minigames (pixel art no canvas pequeno)   */
@@ -243,108 +283,13 @@
   const DES = { txt, txtW, linha, disco, R };
 
   /* ------------------------------------------------------------------ */
-  /* O painel                                                            */
+  /* A janela (o painel de pixel art no visual da Biomedicina) fica em    */
+  /* minigames/ui-minigame.js (DL.MiniEngUI): fases, cronômetro, dicas,   */
+  /* resultado, medalhas e figurinhas. Daqui ela usa o progresso, o XP,   */
+  /* os recordes e o ranking (iguais para os três).                      */
   /* ------------------------------------------------------------------ */
   const JOGOS = {};
-  let P = null, A0 = null; // P: o painel (DOM); A0: o minigame aberto { def, jogo, fase, estado, game }
-  function painel() {
-    if (P) return P;
-    const el = document.createElement('div');
-    el.id = 'mgPanel';
-    el.className = 'panel mg mgp';
-    el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-modal', 'true');
-    el.setAttribute('aria-labelledby', 'mgTitulo');
-    el.innerHTML =
-      '<div class="panel__box mg__box mgp-box">' +
-      // o cabeçalho no padrão dos minigames (mg-padrao.js); curso e título entram ao abrir
-      DL.MgPadrao.cabecalho({ curso: '', titulo: '', tituloId: 'mgTitulo', fechar: { id: 'mgFechar', attrs: 'data-a="fechar"' } }).replace('<header class="mgp-head">', '<header class="mgp-head panel__head">') +
-      '<div class="mg__corpo">' +
-      '<nav class="mg__fases" aria-label="Fases"></nav>' +
-      '<div class="mg__status"><div class="mg__medidor" hidden><span class="mg__medrot"></span><b class="mg__medval"></b><i class="mg__medbarra"><i></i></i></div>' +
-      '<div class="mg__crono" aria-label="Tempo"><span class="mg__relogio">00:00</span><small class="mg__rec"></small></div></div>' +
-      '<div class="mg__palco"><canvas class="mg__tela" width="' + LW + '" height="' + LH + '"></canvas></div>' +
-      '<div class="mg__barra"></div>' +
-      '<div class="mg__info"><span class="mg__material"></span><span class="mg__ajuda"></span></div>' +
-      '<div class="mg__resultado" hidden><div class="mg__estrelas" aria-live="polite"></div><div class="mg__placar"></div><p class="mg__conceito"></p></div>' +
-      '<div class="mg__dica" hidden aria-live="polite"><b>Dicas</b><ol></ol></div>' +
-      '<footer class="panel__foot"><div class="panel__msg mg__msg" aria-live="polite"></div>' +
-      '<div class="mg__botoes"><button class="btn btn--ghost mg__dicabtn" type="button">Dica</button>' +
-      '<button class="btn btn--ghost mg__recomecar" type="button">Recomeçar</button>' +
-      '<button class="btn mg__proxima" type="button" hidden>Próxima fase</button>' +
-      '<button class="btn mg__testar" type="button">Testar</button></div></footer>' +
-      '</div></div>';
-    document.body.appendChild(el);
-    const q = (s) => el.querySelector(s);
-    P = { el, box: q('.mg__box'), corpo: q('.mg__corpo'), curso: q('.mgp-head__marca'), titulo: q('#mgTitulo'), fases: q('.mg__fases'), tela: q('.mg__tela'),
-      barra: q('.mg__barra'), material: q('.mg__material'), ajuda: q('.mg__ajuda'), resultado: q('.mg__resultado'),
-      estrelas: q('.mg__estrelas'), conceito: q('.mg__conceito'), msg: q('.mg__msg'), testar: q('.mg__testar'),
-      recomecar: q('.mg__recomecar'), proxima: q('.mg__proxima'), fechar: q('#mgFechar'),
-      dica: q('.mg__dica'), dicaLista: q('.mg__dica ol'), dicaBtn: q('.mg__dicabtn'), placar: q('.mg__placar'),
-      medidor: q('.mg__medidor'), medrot: q('.mg__medrot'), medval: q('.mg__medval'), medbarra: q('.mg__medbarra i'),
-      relogio: q('.mg__relogio'), rec: q('.mg__rec') };
-    P.g = P.tela.getContext('2d');
-    P.g.imageSmoothingEnabled = false;
-    P.fechar.onclick = () => fechar();
-    P.testar.onclick = () => botaoTestar();
-    P.recomecar.onclick = () => { if (A0) { SOM.clique(); comecaFase(A0.fase); } };
-    P.proxima.onclick = () => { if (A0 && A0.fase < 2) { SOM.clique(); comecaFase(A0.fase + 1); } };
-    P.dicaBtn.onclick = () => mostraDica();
-    el.addEventListener('click', (ev) => { if (ev.target === el) fechar(); });
-    // toque, mouse e caneta: tudo pelos pointer events, em coordenadas da tela pequena
-    const pos = (ev) => { const r = P.tela.getBoundingClientRect(); return [((ev.clientX - r.left) * LW) / r.width, ((ev.clientY - r.top) * LH) / r.height]; };
-    let segurando = false;
-    P.barra.addEventListener('pointerdown', () => cronoInicia());
-    P.tela.addEventListener('pointerdown', (ev) => {
-      cronoInicia();
-      if (A0 && A0.estado === 'fim') botaoTestar(); // depois do resultado, tocar na tela volta a montar
-      if (!A0 || A0.estado !== 'edita') return;
-      ev.preventDefault();
-      segurando = true;
-      try { P.tela.setPointerCapture(ev.pointerId); } catch (e) { /* tudo bem */ }
-      const [x, y] = pos(ev); A0.jogo.toque('down', x, y); atualizaInfo();
-    });
-    P.tela.addEventListener('pointermove', (ev) => {
-      if (!A0 || A0.estado !== 'edita') return;
-      const [x, y] = pos(ev); A0.jogo.toque(segurando ? 'move' : 'hover', x, y);
-    });
-    const solta = (ev) => {
-      if (!segurando) return;
-      segurando = false;
-      if (!A0 || A0.estado !== 'edita') return;
-      const [x, y] = pos(ev); A0.jogo.toque('up', x, y); atualizaInfo();
-    };
-    P.tela.addEventListener('pointerup', solta);
-    P.tela.addEventListener('pointercancel', solta);
-    P.tela.addEventListener('pointerleave', (ev) => { if (!segurando && A0 && A0.estado === 'edita') A0.jogo.toque('hover', -99, -99); void ev; });
-    return P;
-  }
-  // enquanto o painel está aberto, o teclado é dele (o jogo atrás está travado)
-  // (só o keydown: o soltar das teclas segue para o jogo, senão uma tecla de andar segurada ao abrir
-  //  ficaria "presa" e o boneco sairia andando sozinho depois de fechar)
-  function tecla(ev) {
-    if (!A0) return;
-    ev.stopImmediatePropagation();
-    if (ev.key === 'Enter' && !ev.repeat && DL.MgPadrao.temIntro(P.box)) { ev.preventDefault(); DL.MgPadrao.enter(P.box); return; }
-    if (ev.code === 'Escape') { ev.preventDefault(); fechar(); }
-  }
-  /* O cronômetro da fase (performance.now: o relógio do jogo, que o jogador não muda mexendo no relógio do
-     aparelho). acum = ms já contados; desde = quando voltou a contar (null = parado). */
-  const novoCrono = () => ({ acum: 0, desde: null, iniciado: false, parado: false });
-  function cronoInicia() { const c = A0 && A0.crono; if (!c || c.iniciado) return; c.iniciado = true; c.desde = performance.now(); }
-  function cronoPausa() { const c = A0 && A0.crono; if (c && c.desde != null) { c.acum += performance.now() - c.desde; c.desde = null; } }
-  function cronoContinua() { const c = A0 && A0.crono; if (c && c.iniciado && !c.parado && c.desde == null) c.desde = performance.now(); }
-  const cronoMs = () => { const c = A0 && A0.crono; return c ? c.acum + (c.desde != null ? performance.now() - c.desde : 0) : 0; };
   const fmtTempo = (ms) => { const s = Math.floor(ms / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
-  let relogioTxt = '';
-  function mostraRelogio() {
-    const t = fmtTempo(cronoMs());
-    if (t !== relogioTxt) { relogioTxt = t; P.relogio.textContent = t; }
-  }
-  function mostraRecorde() {
-    const r = Progresso.recorde(A0.def.id, A0.fase);
-    P.rec.textContent = r ? 'Recorde ' + fmtTempo(r.tempo_ms) : '';
-  }
   // o XP de uma vitória: base pela dificuldade + bônus de tempo + bônus por estrela
   function calculaXp(fase, f, tempoMs, est) {
     const base = XP.base[fase] || XP.base[0], T0 = f.tempo || TEMPO_PADRAO, s = tempoMs / 1000;
@@ -352,169 +297,12 @@
     const tempo = Math.round(base * XP.bonusTempo * k), estrelas = XP.porEstrela * est;
     return { base, tempo, estrelas, total: base + tempo + estrelas };
   }
-  function estrelasHtml(n) { let s = ''; for (let i = 0; i < 3; i++) s += '<i class="mg__estrela' + (i < n ? ' is-on' : '') + '" aria-hidden="true"></i>'; return s; }
-  function desenhaFases() {
-    const { def } = A0;
-    P.fases.innerHTML = '';
-    def.fases.forEach((f, i) => {
-      const b = document.createElement('button');
-      const est = Progresso.estrelas(def.id, i), livre = i === 0 || Progresso.estrelas(def.id, i - 1) > 0;
-      b.type = 'button';
-      b.className = 'mg__fase' + (i === A0.fase ? ' is-sel' : '') + (est ? ' is-ok' : '');
-      b.disabled = !livre;
-      b.setAttribute('aria-label', 'Fase ' + (i + 1) + ', ' + NOMES_FASE[i] + (est ? ', ' + est + ' estrelas' : livre ? '' : ', bloqueada'));
-      b.innerHTML = '<span>' + (i + 1) + ' · ' + NOMES_FASE[i] + '</span><span class="mg__mini">' + (livre ? estrelasHtml(est) : '<em>bloqueada</em>') + '</span>';
-      b.onclick = () => { if (livre && i !== A0.fase) { SOM.clique(); comecaFase(i); } };
-      P.fases.appendChild(b);
-    });
-  }
-  function atualizaInfo() {
-    if (!A0) return;
-    P.material.textContent = A0.jogo.material();
-    // o medidor do topo (ex.: o orçamento da ponte) e o Testar desligado quando o minigame não deixa testar
-    const m = A0.jogo.medidor ? A0.jogo.medidor() : null;
-    P.medidor.hidden = !m;
-    if (m) {
-      P.medrot.textContent = m.rotulo; P.medval.textContent = m.valor;
-      P.medbarra.style.width = Math.min(100, Math.round(m.frac * 100)) + '%';
-      P.medidor.classList.toggle('is-estourou', !!m.estourou);
-    }
-    const bloq = A0.estado === 'edita' && A0.jogo.podeTestar ? A0.jogo.podeTestar() : null;
-    P.testar.disabled = !!bloq;
-    P.testar.title = bloq || '';
-  }
-  function msg(html, tom) { P.msg.innerHTML = tom ? '<span class="' + tom + '">' + html + '</span>' : html; }
-  function comecaFase(i) {
-    A0.fase = i;
-    A0.estado = 'edita';
-    P.resultado.hidden = true;
-    P.proxima.hidden = true;
-    P.testar.textContent = 'Testar';
-    P.barra.innerHTML = '';
-    A0.jogo.iniciar(i, A0.def.fases[i]);
-    A0.crono = novoCrono(); relogioTxt = '';
-    A0.dicas = 0;
-    P.dica.hidden = true;
-    P.dicaLista.innerHTML = '';
-    atualizaBotaoDica();
-    P.ajuda.textContent = A0.def.fases[i].ajuda || A0.def.ajuda;
-    msg(A0.def.fases[i].objetivo || '');
-    desenhaFases();
-    atualizaInfo();
-    mostraRecorde();
-  }
-  // reabre um minigame que já estava montado (MEMORIA): a mesma fase, as mesmas peças e as dicas já vistas
-  function retomaFase() {
-    const f = A0.def.fases[A0.fase], lista = f.dicas || [];
-    A0.estado = 'edita';
-    P.resultado.hidden = true;
-    P.proxima.hidden = true;
-    P.testar.textContent = 'Testar';
-    P.ajuda.textContent = f.ajuda || A0.def.ajuda;
-    msg(f.objetivo || '');
-    P.dicaLista.innerHTML = '';
-    lista.slice(0, A0.dicas).forEach((t) => { const li = document.createElement('li'); li.textContent = t; P.dicaLista.appendChild(li); });
-    P.dica.hidden = !A0.dicas;
-    atualizaBotaoDica();
-    if (A0.jogo.dica) A0.jogo.dica(A0.dicas, lista.length);
-    P.barra.innerHTML = '';
-    if (A0.jogo.retomar) A0.jogo.retomar(); // (o minigame redesenha os botões dele, como a paleta das engrenagens)
-    if (!A0.crono) A0.crono = novoCrono();
-    A0.crono.parado = false; relogioTxt = '';
-    cronoContinua(); // (pausado quando fechou o painel: volta a contar de onde parou)
-    desenhaFases();
-    atualizaInfo();
-    mostraRecorde();
-  }
-  function botaoTestar() {
-    if (!A0) return;
-    if (A0.estado === 'edita') {
-      cronoInicia();
-      const erro = A0.jogo.testar();
-      if (erro) { SOM.erro(); msg(erro, 'bad'); return; }
-      A0.estado = 'testa';
-      garantePartida(A0.def.id); // (se a fase for vencida, o resultado vai para o ranking)
-      P.testar.textContent = 'Parar';
-      msg('Testando…');
-      SOM.clique();
-    } else {
-      // parar o teste (ou depois do resultado): volta a montar com o que já estava. Depois de vencer, o
-      // cronômetro continua de onde parou (melhorar a ponte conta tempo); um tempo novo só com "Recomeçar".
-      A0.jogo.parar();
-      A0.estado = 'edita';
-      if (A0.crono && A0.crono.parado) { A0.crono.parado = false; cronoContinua(); }
-      P.testar.textContent = 'Testar';
-      P.resultado.hidden = true;
-      P.proxima.hidden = true;
-      msg(A0.def.fases[A0.fase].objetivo || '');
-      atualizaInfo();
-    }
-    atualizaInfo();
-  }
-  // o minigame avisa o fim do teste: venceu (com quanto material) ou não (e por quê)
-  function fim(ok, uso, texto) {
-    if (!A0 || A0.estado !== 'testa') return;
-    A0.estado = 'fim';
-    const f = A0.def.fases[A0.fase];
-    P.testar.textContent = ok ? 'Montar de novo' : 'Corrigir';
-    if (ok) {
-      const est = uso <= f.estrelas[0] ? 3 : uso <= f.estrelas[1] ? 2 : 1;
-      // o tempo para aqui (o que conta para o recorde e para o XP)
-      cronoPausa(); A0.crono.parado = true;
-      const tempoMs = Math.max(1, Math.round(A0.crono.acum));
-      const id = A0.def.id, fase = A0.fase, xp = calculaXp(fase, f, tempoMs, est);
-      const rec = Progresso.recorde(id, fase), novoTempo = !rec || tempoMs < rec.tempo_ms;
-      // repetir uma fase só dá XP se bater o próprio recorde de XP dela (e só a diferença): sem farmar
-      const ganho = Math.max(0, xp.total - (rec ? rec.xp : 0));
-      const r = leRecordes(); r[id] = r[id] || {};
-      r[id][fase] = { tempo_ms: rec ? Math.min(rec.tempo_ms, tempoMs) : tempoMs, xp: rec ? Math.max(rec.xp, xp.total) : xp.total };
-      gravaRecordes(r);
-      salvaResultado({ minigame: id, fase, tempo_ms: tempoMs, estrelas: est, xp: xp.total });
-      Progresso.vence(id, fase, est);
-      pontuar(id, A0.game); // (o total de estrelas também vale pontos no ranking do jogo: DL.Desafios)
-      P.estrelas.innerHTML = estrelasHtml(est) + '<span>' + (est === 3 ? 'Perfeito: pouco material!' : est === 2 ? 'Muito bom! Dá para gastar menos.' : 'Funcionou! Tente gastar menos material.') + '</span>';
-      placar({ tempoMs, recordeMs: rec ? rec.tempo_ms : null, novoTempo, xp, ganho, repetida: !!rec });
-      mostraRecorde();
-      hudXp(true);
-      // o placar fica à vista (a caixa rola até ele se precisar)
-      requestAnimationFrame(mostraResultado);
-      P.conceito.textContent = A0.def.conceito;
-      P.resultado.hidden = false;
-      P.proxima.hidden = A0.fase >= 2;
-      msg(texto || 'Fase vencida!', 'ok');
-      SOM.vitoria();
-      desenhaFases();
-    } else {
-      const resta = A0.dicas < (f.dicas || []).length;
-      msg((texto || 'Não deu certo. Ajuste e teste de novo.') + (resta ? ' <span class="mg__pede">Precisa de ajuda? Toque em Dica.</span>' : ''), 'bad');
-      P.dicaBtn.classList.toggle('is-pulsa', resta);
-      SOM.derrota();
-    }
-  }
-  // rola a caixa até o resultado ficar à vista acima do rodapé fixo (sem esconder o começo dele)
-  function mostraResultado() {
-    if (P.resultado.hidden) return;
-    const box = P.box, foot = box.querySelector('.panel__foot'), r = P.resultado.getBoundingClientRect(), b = box.getBoundingClientRect();
-    const fundo = foot ? foot.getBoundingClientRect().top : b.bottom, falta = r.bottom - fundo + 8, folga = r.top - b.top - 8;
-    if (falta > 0) box.scrollTo({ top: box.scrollTop + Math.min(falta, folga), behavior: 'smooth' });
-  }
-  // o placar da vitória: tempo, recorde (com o selo NOVO RECORDE!) e o XP ganho contando
-  function placar(o) {
-    const linhas =
-      '<div class="mg__linha"><span>Tempo</span><b>' + fmtTempo(o.tempoMs) + '</b>' + (o.novoTempo ? '<em class="mg__selo">NOVO RECORDE!</em>' : '') + '</div>' +
-      '<div class="mg__linha"><span>Seu recorde</span><b>' + fmtTempo(o.novoTempo ? o.tempoMs : o.recordeMs) + '</b></div>' +
-      '<div class="mg__linha mg__linha--xp"><span>XP ganho</span><b class="mg__xpnum">+0</b>' +
-      '<small>' + o.xp.base + ' da fase + ' + o.xp.tempo + ' de tempo + ' + o.xp.estrelas + ' de estrelas = ' + o.xp.total + '</small></div>' +
-      (o.repetida && !o.ganho ? '<p class="mg__aviso">Fase repetida: só ganha XP quem bate o próprio recorde (seu melhor nesta fase vale mais).</p>'
-        : o.repetida ? '<p class="mg__aviso">Fase repetida: você ganhou a diferença para o seu recorde anterior.</p>' : '');
-    P.placar.innerHTML = linhas;
-    const el = P.placar.querySelector('.mg__xpnum'), t0 = performance.now(), dur = 900;
-    const conta = (now) => {
-      const k = Math.min(1, (now - t0) / dur), v = Math.round(o.ganho * (1 - Math.pow(1 - k, 3)));
-      el.textContent = '+' + v;
-      if (k < 1 && P.placar.contains(el)) requestAnimationFrame(conta);
-    };
-    requestAnimationFrame(conta);
+  // guarda o recorde da fase (o menor tempo e o maior XP, cada um o seu)
+  function gravaRecorde(id, fase, tempoMs, xp) {
+    const r = leRecordes(), rec = r[id] && r[id][fase];
+    r[id] = r[id] || {};
+    r[id][fase] = { tempo_ms: rec ? Math.min(rec.tempo_ms, tempoMs) : tempoMs, xp: rec ? Math.max(rec.xp, xp) : xp };
+    gravaRecordes(r);
   }
   // o XP total do jogador (os 3 minigames somados), num cantinho do HUD do jogo
   let HUD = null;
@@ -532,94 +320,13 @@
     HUD.title = 'XP dos minigames de engenharia';
     if (pisca) { HUD.classList.remove('is-novo'); void HUD.offsetWidth; HUD.classList.add('is-novo'); }
   }
-
-  /* As dicas: cada fase tem algumas (fase.dicas), mostradas uma de cada vez; a última costuma vir com um
-     desenho na tela (o minigame recebe jogo.dica(n, total) e desenha a solução tracejada) */
-  function mostraDica() {
-    if (!A0) return;
-    const lista = A0.def.fases[A0.fase].dicas || [];
-    if (A0.dicas >= lista.length) return;
-    A0.dicas++;
-    const li = document.createElement('li');
-    li.textContent = lista[A0.dicas - 1];
-    P.dicaLista.appendChild(li);
-    P.dica.hidden = false;
-    if (A0.jogo.dica) A0.jogo.dica(A0.dicas, lista.length);
-    P.dicaBtn.classList.remove('is-pulsa');
-    atualizaBotaoDica();
-    SOM.clique();
-  }
-  function atualizaBotaoDica() {
-    const total = (A0.def.fases[A0.fase].dicas || []).length;
-    P.dicaBtn.hidden = !total;
-    P.dicaBtn.disabled = A0.dicas >= total;
-    P.dicaBtn.classList.remove('is-pulsa');
-    P.dicaBtn.textContent = A0.dicas >= total ? 'Sem mais dicas' : 'Dica ' + (A0.dicas + 1) + '/' + total;
-    if (A0.jogo.dica && !A0.dicas) A0.jogo.dica(0, total);
-  }
-  let raf = 0, ant = 0;
-  function quadro(now) {
-    if (!A0) return;
-    const dt = Math.min(0.05, (now - ant) / 1000 || 0);
-    ant = now;
-    if (A0.estado === 'testa' || A0.jogo.sempre) A0.jogo.atualizar(dt);
-    mostraRelogio();
-    const g = P.g;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-    A0.jogo.desenhar(g, A0.estado);
-    raf = requestAnimationFrame(quadro);
-  }
-  // o que já estava montado em cada minigame (enquanto a página está aberta): fechar sem querer não apaga
-  const MEMORIA = {};
+  const UI = () => DL.MiniEngUI;
   function abrir(game, id) {
-    const def = JOGOS[id];
-    if (!def) throw new Error('Minigame não encontrado: ' + id);
-    painel();
-    if (A0) fechar();
-    const api = { LW, LH, DES, SOM, fim, msg, atualizaInfo, barra: P.barra, get estado() { return A0 && A0.estado; } };
-    const mem = MEMORIA[id];
-    A0 = mem ? { def, jogo: mem.jogo, fase: mem.fase, estado: 'edita', game, dicas: mem.dicas, crono: mem.crono } : { def, jogo: def.criar(api), fase: 0, estado: 'edita', game };
-    P.box.style.setProperty('--mg-cor', def.cor);
-    P.curso.textContent = 'Desafio · ' + def.curso;
-    P.titulo.textContent = def.titulo;
-    if (game) game.locked = true;
-    P.el.classList.add('is-open');
-    if (mem) retomaFase();
-    else {
-      // começa na primeira fase ainda não vencida (que já esteja liberada)
-      let f = 0;
-      while (f < 2 && Progresso.estrelas(id, f) > 0) f++;
-      comecaFase(f);
-    }
-    window.addEventListener('keydown', tecla, true);
-    ant = performance.now();
-    raf = requestAnimationFrame(quadro);
-    pontuar(id, game); // estrelas de antes do cadastro (ou que não subiram sem rede) entram no ranking agora
-    // a tela de início no padrão dos minigames (mg-padrao.js): por baixo já fica a fase montada
-    const I = def.intro || {};
-    DL.MgPadrao.intro(P.box, {
-      antes: P.corpo, arte: def.id,
-      titulo: I.titulo || def.acao, texto: I.texto || def.ajuda,
-      fases: [['Fase 1 · Monte', I.monte || def.ajuda], ['Fase 2 · Teste', I.teste || 'Aperte Testar para ver se funciona. São 3 níveis: fácil, médio e difícil.']],
-      dica: I.dica || def.conceito,
-      botao: mem ? 'Continuar de onde parou' : 'Começar',
-      comecar: () => P.testar.focus({ preventScroll: true }),
-    });
+    if (!JOGOS[id]) throw new Error('Minigame não encontrado: ' + id);
+    if (!UI()) throw new Error('A janela dos minigames (ui-minigame.js) não carregou');
+    return UI().abrir(game, id);
   }
-  function fechar() {
-    if (!A0) return;
-    const game = A0.game;
-    if (A0.estado !== 'edita') A0.jogo.parar(); // (fechou no meio do teste: volta a montar com o que estava)
-    if (A0.jogo.fechar) A0.jogo.fechar();
-    cronoPausa(); // (o cronômetro pausa com o painel fechado)
-    MEMORIA[A0.def.id] = { jogo: A0.jogo, fase: A0.fase, dicas: A0.dicas || 0, crono: A0.crono };
-    A0 = null;
-    cancelAnimationFrame(raf);
-    window.removeEventListener('keydown', tecla, true);
-    DL.MgPadrao.fecharIntro(P.box);
-    P.el.classList.remove('is-open');
-    if (game) game.locked = false;
-  }
+  function fechar() { if (UI()) UI().fechar(); }
 
   /* ------------------------------------------------------------------ */
   /* A mesa (Sala 7): a plaquinha com o curso e o objeto em cima          */
@@ -702,20 +409,21 @@
   }
 
   DL.MiniEng = {
-    LW, LH, Progresso, SOM, DES,
+    LW, LH, Progresso, SOM, DES, NOMES_FASE, TEMPO_PADRAO,
     registrar(def) { JOGOS[def.id] = def; },
     // ranking (Trivento)
-    desafioDe, totalEstrelas, pontuar,
+    desafioDe, totalEstrelas, pontuar, garantePartida,
     jogo: (id) => JOGOS[id],
+    ids: () => IDS.filter((id) => JOGOS[id]),
     abrir,
     fechar,
-    aberto: () => !!A0,
+    aberto: () => !!(UI() && UI().aberto()),
     // a dica do E na mesa
     dica: (id) => (JOGOS[id] ? JOGOS[id].curso + ' · ' + JOGOS[id].acao : null),
     desenharMesa,
     engrenagemTela,
-    get atual() { return A0; }, // (para os testes)
-    XP, salvaResultado, calculaXp,
+    get atual() { return UI() ? UI().atual : null; }, // (para os testes)
+    XP, salvaResultado, calculaXp, gravaRecorde, hudXp, fmtTempo,
   };
   // o XP total aparece no HUD desde o começo, se o jogador já tiver algum
   if (typeof document !== 'undefined' && document.body) hudXp(false);
