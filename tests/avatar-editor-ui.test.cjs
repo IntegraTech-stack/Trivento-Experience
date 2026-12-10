@@ -583,6 +583,40 @@ async function testar(nome, fn) {
     assert.strictEqual(d.get('avatarEditorTabs').querySelectorAll('.avatar-editor__tab.is-active').length, 1);
   });
 
+  await testar('prévia visual: grades de estilos têm cards e o clique aplica a opção', async () => {
+    const env = montar();
+    const { UI, dom } = env;
+    UI.abrir({ skinId: 'player', skinNome: 'Venti' });
+
+    const grade = dom.byId.get('avatarEditorHairStyleGrid');
+    assert.ok(grade, 'grade visual de cabelos existe');
+    assert.strictEqual(grade.children.length, OPCOES.hairStyles.length, 'um card por estilo');
+    assert.strictEqual(grade.children[0].children[0].tagName, 'CANVAS', 'card tem miniatura em canvas');
+    assert.strictEqual(grade.children[1].dataset.value, 'long');
+    assert.strictEqual(grade.children[1].getAttribute('aria-pressed'), 'true', 'card do estilo atual fica marcado');
+
+    grade.children[0].click();
+    assert.strictEqual(dom.byId.get('avatarEditorHairStyle').value, 'short', 'clique sincroniza o select');
+    assert.strictEqual(env.ultimoPreview().look.hairStyle, 'short', 'clique atualiza o preview');
+    assert.strictEqual(grade.children[0].getAttribute('aria-pressed'), 'true');
+    assert.strictEqual(grade.children[1].getAttribute('aria-pressed'), 'false');
+
+    for (const [id, chave] of [
+      ['avatarEditorFaceStyleGrid', 'faceStyle'],
+      ['avatarEditorBodyGrid', 'body'],
+      ['avatarEditorBeardStyleGrid', 'beardStyle'],
+      ['avatarEditorTopStyleGrid', 'topStyle'],
+      ['avatarEditorBottomStyleGrid', 'bottomStyle'],
+      ['avatarEditorShoeStyleGrid', 'shoeStyle'],
+      ['avatarEditorHatGrid', 'hat'],
+      ['avatarEditorGlassesStyleGrid', 'glassesStyle'],
+      ['avatarEditorOuterwearGrid', 'outerwear'],
+    ]) {
+      const grid = dom.byId.get(id);
+      assert.ok(grid && grid.children.length > 0, `grade ${chave} populada`);
+    }
+  });
+
   console.log(ok + ' testes ok');
 })().catch((err) => {
   console.error(err);
