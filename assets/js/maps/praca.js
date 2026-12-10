@@ -138,8 +138,15 @@
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     return HALO;
   }
-  // um objeto em pé: o sprite fica com a base no centro do tile
-  const emPeImg = (g, sc, e) => { K.isoT(g, sc); const X = Math.round(e.px + 8 - (e.py + 8)), Y = Math.round((e.px + 8 + e.py + 8) / 2); g.drawImage(e.img, X - (e.img.width >> 1), Y - e.img.height + (e.dy || 0)); return [X, Y]; };
+  // um objeto em pé: o sprite fica com a base no centro do tile. Devolve a caixa do desenho (rect, para o motor
+  // saber o que está embaixo do mouse) e a base (X, Y), que o poste usa para pôr a luz
+  const emPeImg = (g, sc, e) => {
+    K.isoT(g, sc);
+    const X = Math.round(e.px + 8 - (e.py + 8)), Y = Math.round((e.px + 8 + e.py + 8) / 2);
+    const x0 = X - (e.img.width >> 1), y0 = Y - e.img.height + (e.dy || 0);
+    g.drawImage(e.img, x0, y0);
+    return { rect: [x0, y0, x0 + e.img.width, y0 + e.img.height], X, Y };
+  };
   function fazBanco() {
     const c = DL.mk(26, 14), g = c.getContext('2d');
     R(g, 1, 4, 24, 3, '#6b4a30'); R(g, 1, 4, 24, 1, '#8a6442'); R(g, 1, 0, 24, 3, '#5a3e28'); R(g, 3, 7, 2, 7, '#2a2d37'); R(g, 21, 7, 2, 7, '#2a2d37');

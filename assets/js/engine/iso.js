@@ -1097,6 +1097,9 @@
         // its glow goes with it: what is drawn later (in front) covers it
         if (en.o._isoLight) drawGlows(g, sc, en.o._isoLight.glows);
       }
+      // h = a área do desenho na tela ({ poly } ou { rect }); um drawIso de mapa que devolva outra coisa
+      // fica fora do teste do mouse (pickAt) em vez de entrar sem caixa e quebrá-lo
+      if (h && !(h.poly && h.poly.length) && !(Array.isArray(h.rect) && h.rect.length === 4)) h = null;
       if (h) {
         const b = h.poly ? bboxOf(h.poly) : h.rect;
         hits.push({ o: en.o, h, b });

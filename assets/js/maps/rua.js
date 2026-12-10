@@ -186,8 +186,15 @@
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     return HALO;
   }
-  // um objeto em pé: o sprite fica com a base no centro do tile
-  const emPe = (g, sc, e) => { K.isoT(g, sc); const X = Math.round(e.px + 8 - (e.py + 8)), Y = Math.round((e.px + 8 + e.py + 8) / 2); g.drawImage(e.img, X - (e.img.width >> 1), Y - e.img.height + (e.dy || 0)); return [X, Y]; };
+  // um objeto em pé: o sprite fica com a base no centro do tile. Devolve a caixa do desenho (rect, para o motor
+  // saber o que está embaixo do mouse) e a base (X, Y), que o poste usa para pôr a luz
+  const emPe = (g, sc, e) => {
+    K.isoT(g, sc);
+    const X = Math.round(e.px + 8 - (e.py + 8)), Y = Math.round((e.px + 8 + e.py + 8) / 2);
+    const x0 = X - (e.img.width >> 1), y0 = Y - e.img.height + (e.dy || 0);
+    g.drawImage(e.img, x0, y0);
+    return { rect: [x0, y0, x0 + e.img.width, y0 + e.img.height], X, Y };
+  };
   function fazPoste(lado) {
     const c = DL.mk(26, 62), g = c.getContext('2d'), x = lado > 0 ? 6 : 19;
     R(g, x, 4, 2, 58, '#4a4f5c'); R(g, x, 4, 1, 58, '#6b7080'); R(g, x - 1, 60, 4, 2, '#2a2d37');
@@ -195,10 +202,11 @@
     return c;
   }
   function desenhaPoste(g, sc, e) {
-    const [X, Y] = emPe(g, sc, e);
+    const h = emPe(g, sc, e), { X, Y } = h;
     g.globalCompositeOperation = 'lighter';
     g.drawImage(halo(), X + e.lado * 8 - 20, Y - 58 - 20, 40, 40);
     g.globalCompositeOperation = 'source-over';
+    return h;
   }
   function fazVaso(seed) {
     const c = DL.mk(22, 26), g = c.getContext('2d');
@@ -237,7 +245,7 @@
   predio('SERRA', SERRA);
   JARDINS.forEach((j, i) => items.push({ id: 'MURO-' + i, kind: 'rua-muro', jardim: j, tx: FRENTE - 1, ty: j.y0, tw: 1, th: j.y1 - j.y0, isoH: 20, solid: false, drawIso: desenha }));
   // postes de luz quente na beira da calçada (dos dois lados), árvores de copa cheia nos canteiros do meio-fio
-  const obj = (kind, tx, ty, extra) => items.push(Object.assign({ kind, tx, ty, tw: 1, th: 1, isoH: 70, solid: true, drawIso: (g, sc, e) => { emPe(g, sc, e); } }, extra));
+  const obj = (kind, tx, ty, extra) => items.push(Object.assign({ kind, tx, ty, tw: 1, th: 1, isoH: 70, solid: true, drawIso: emPe }, extra));
   for (const ty of [9, 26, 40, 60]) obj('rua-poste', 26, ty, { lado: 1, drawIso: desenhaPoste, luz: true });
   for (const ty of [18, 34, 52]) obj('rua-poste', 37, ty, { lado: -1, drawIso: desenhaPoste, luz: true });
   obj('rua-poste', 12, 60, { lado: 1, drawIso: desenhaPoste, luz: true });

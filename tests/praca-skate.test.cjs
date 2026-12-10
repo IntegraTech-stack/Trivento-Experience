@@ -161,7 +161,9 @@ test('assets e cache não carregam o antigo runtime 3D', () => {
   const html=read('index.html'),sw=read('sw.js'),scenery=read('assets/js/minigames/streetball-cenario3d.js');
   assert.ok(!/skate-bowl|sk3d/.test(html+sw));assert.ok(!/modoSkate/.test(scenery));
   for(const file of ['assets/js/minigames/skate-bowl.js','assets/js/minigames/skate-bowl-cenario3d.js','assets/css/skate-bowl.css','tests/skate-bowl.test.cjs'])assert.equal(fs.existsSync(path.join(root,file)),false);
-  for(const file of ['assets/js/maps/praca.js','assets/js/maps/praca-academia.js','assets/js/minigames/streetball-cenario3d.js']) {assert.ok(html.includes(file+'?v=acad-3'));assert.ok(sw.includes('/'+file+'?v=acad-3'));}
+  for(const file of ['assets/js/maps/praca-academia.js','assets/js/minigames/streetball-cenario3d.js']) {assert.ok(html.includes(file+'?v=acad-3'));assert.ok(sw.includes('/'+file+'?v=acad-3'));}
+  // (praca.js subiu para pick-1: emPe devolve a caixa do desenho, correção do pickAt)
+  assert.ok(html.includes('assets/js/maps/praca.js?v=pick-1'));assert.ok(sw.includes('/assets/js/maps/praca.js?v=pick-1'));
   for(const file of ['assets/css/skate-praca.css','assets/js/online/realtimeManager.js','assets/js/online/jogadores-remotos.js']) {assert.ok(html.includes(file+'?v=acad-2'));assert.ok(sw.includes('/'+file+'?v=acad-2'));}
   assert.ok(html.indexOf('maps/praca-academia.js')<html.indexOf('maps/praca.js'));
 });
