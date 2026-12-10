@@ -2082,11 +2082,13 @@
         const tx = b.tx + 0.5;
         out.push(Object.assign(sobre(host, 'modelo-veterinario', tx, specimen.y, Object.assign({}, specimen, {
           drawIso: desenharModeloVet, isoH: 34,
+          useDist: 30, // (o modelo fica no meio da bancada de 2 tiles: de qualquer lado dá para examinar)
         })), ver('Examinar ' + specimen.titulo.toLowerCase(), specimen.texto), ponto(tx * T + 8, specimen.y * T + 8)));
       }
       for (const y of [2, 4, 6]) {
         out.push(banco(b.tx - 1, y, 'L'));
-        out.push(banco(b.tx + 2, y, 'O'));
+        // (o lado de cá da bancada C é o corredor até o armário e o desafio dela: sem banquetas ali)
+        if (b.id !== 'C') out.push(banco(b.tx + 2, y, 'O'));
       }
     });
     // desafios de Medicina Veterinária: ao lado dos modelos, na metade direita das bancadas A e C
@@ -3109,6 +3111,9 @@
     return out;
   }
   function itensCoordenacao() {
+    // (correção) os móveis de chão bloqueiam como nas outras salas (antes o jogador atravessava vasos, cadeiras,
+    // sofá e poltronas); TVs, quadros e os armários colados na parede do fundo continuam sem colisão
+
     const out = [
       painel('n', T, T, (S9.W - 1) * T, pintarParedeCoord),
       painel('o', T, T, S9.porta * T, pintarParedeCoord),
@@ -3134,8 +3139,8 @@
       { id: 'COORD-QUADRO', kind: 'decoracao-parede', tx: 1, ty: 2, th: 2, solid: false,
         drawIso: desenharQuadroCoord, isoH: 43 },
     );
-    for (const [i, [x, y]] of [[2, 2], [14, 2], [2, 9], [18, 9]].entries())
-      out.push({ id: 'COORD-PLANTA-' + (i + 1), kind: 'planta-coord', tx: x, ty: y, solid: false,
+    for (const [i, [x, y]] of [[2, 2], [14, 2], [3, 9], [18, 9]].entries()) // (o de baixo em 3,9: em 2,9 ele fechava a mesa do computador e em 1,9 a cadeira do canto)
+      out.push({ id: 'COORD-PLANTA-' + (i + 1), kind: 'planta-coord', tx: x, ty: y, solid: true,
         drawIso: desenharVasoCoordenacao, isoH: 24 });
     const postos = [[2, 7], [7, 7], [12, 7]];
     postos.forEach(([x, y], i) => {
@@ -3144,10 +3149,10 @@
         drawIso: desenharMesaCoordenacao, isoH: 27 });
       for (let cadeira = 0; cadeira < 2; cadeira++) {
         out.push({ id: 'COORD-CADEIRA-' + (i + 1) + '-' + (cadeira + 1), kind: 'cadeira-coord',
-          tx: x + 2, ty: y + cadeira, face: 'O', solid: false,
+          tx: x + 2, ty: y + cadeira, face: 'O', solid: true,
           drawIso: desenharCadeiraCoordenacao, isoH: 20 });
         out.push({ id: 'COORD-CADEIRA-' + (i + 1) + '-' + (cadeira + 3), kind: 'cadeira-coord',
-          tx: x - 1, ty: y + cadeira, face: 'L', solid: false,
+          tx: x - 1, ty: y + cadeira, face: 'L', solid: true,
           drawIso: desenharCadeiraCoordenacao, isoH: 20 });
       }
       out.push({ id: 'COORD-NOTEBOOK-' + (i + 1), kind: 'notebook', host: mesaId, tx: x, ty: y,
@@ -3156,11 +3161,11 @@
         solid: false, drawIso: desenharDesktopCoordenacao, isoH: 30 });
     });
     out.push({ id: 'COORD-SOFA', kind: 'sofa-coord', tx: 16.5, ty: 3.5, tw: 2, th: 1, face: 'O',
-      solid: false, drawIso: desenharSofaCoordenacao, isoH: 20 });
+      solid: true, drawIso: desenharSofaCoordenacao, isoH: 20 });
     out.push({ id: 'COORD-MESA-CENTRO', kind: 'table', variant: 'center', tx: 15, ty: 5, tw: 2, th: 1,
-      solid: false, drawIso: desenharMesaCentroCoordenacao, isoH: 14 });
+      solid: true, drawIso: desenharMesaCentroCoordenacao, isoH: 14 });
     for (const [id, tx, ty, face] of [['1', 15, 3.5, 'L'], ['2', 6, 5, 'O']])
-      out.push({ id: 'COORD-POLTRONA-' + id, kind: 'poltrona-coord', tx, ty, face, solid: false,
+      out.push({ id: 'COORD-POLTRONA-' + id, kind: 'poltrona-coord', tx, ty, face, solid: true,
         drawIso: desenharPoltronaCoordenacao, isoH: 20 });
     out.push({ id: 'COORD-MESA-REUNIAO', kind: 'table', variant: 'meeting', tx: 8, ty: 3, tw: 4, th: 2,
       solid: true, drawIso: desenharMesaReuniaoCoordenacao, isoH: 22 });
@@ -3168,7 +3173,7 @@
       ['1', 8.5, 2, 'S'], ['2', 10.5, 2, 'S'], ['3', 8.5, 5, 'N'], ['4', 10.5, 5, 'N'],
       ['5', 7, 3.5, 'L'], ['6', 12, 3.5, 'O'],
     ])
-      out.push({ id: 'COORD-REUNIAO-CADEIRA-' + id, kind: 'cadeira-coord', tx, ty, face, solid: false,
+      out.push({ id: 'COORD-REUNIAO-CADEIRA-' + id, kind: 'cadeira-coord', tx, ty, face, solid: true,
         drawIso: desenharCadeiraCoordenacao, isoH: 20 });
     out.push({ id: 'COORD-MESA-CAFE', kind: 'table', variant: 'small', tx: 18, ty: 7,
       solid: true, drawIso: desenharMesaCafeCoordenacao, isoH: 18 });

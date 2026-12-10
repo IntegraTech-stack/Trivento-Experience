@@ -151,7 +151,7 @@
     { id: 'XADREZ-MESA', kind: 'table', tx: 22, ty: 2, tw: 2, th: 2, solid: true, useWhenSeated: true,
       ix: 23 * T + 8, iy: 3 * T + 8, useDist: 64, isoH: 21, drawIso: desenharMesaXadrez },
     { id: 'XADREZ-CADEIRA-JOGADOR', kind: 'xadrez-cadeira', tx: 22, ty: 1, face: 'S', solid: false, isoH: 22, drawIso: desenharCadeiraXadrez },
-    { id: 'XADREZ-CADEIRA-NPC', kind: 'xadrez-cadeira', tx: 22, ty: 4, face: 'N', solid: false, isoH: 22, drawIso: desenharCadeiraXadrez },
+    { id: 'XADREZ-CADEIRA-NPC', kind: 'xadrez-cadeira', tx: 22, ty: 4, face: 'N', solid: true, /* (correção: dava para atravessar a cadeira do adversário) */ isoH: 22, drawIso: desenharCadeiraXadrez },
     { id: 'PROFESSOR-VOLEI', kind: 'volei-interacao', tx: 13, ty: 6, solid: false, drawIso: () => null, useDist: 30 },
     { id: 'VOLTAR-SALA-4', kind: 'quadra-saida', tx: 2, ty: 8, solid: false, drawIso: desenharSaida, isoH: 23, useDist: 28 },
   ];

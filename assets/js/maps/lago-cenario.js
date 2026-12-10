@@ -898,7 +898,7 @@
         // de costas para a trilha, de frente para a água
         const toLake = F.inLake(x - dy * side * 3, y + dx * side * 3) ? 1 : -1;
         used.add(key(tx, ty));
-        put({ kind: 'lg-bench', tx, ty, isoH: 20, solid: false, cx: x * T, cy: y * T, ang: Math.atan2(dx, -dy) + (side * toLake > 0 ? 0 : Math.PI), drawIso: drawBench });
+        put({ kind: 'lg-bench', tx, ty, isoH: 20, solid: true, /* (correção: o jogador atravessava os bancos) */ cx: x * T, cy: y * T, ang: Math.atan2(dx, -dy) + (side * toLake > 0 ? 0 : Math.PI), drawIso: drawBench });
         made++;
         next = acc + 16;
         break;

@@ -221,6 +221,20 @@
     for (const e of w.items) if (paredes.has(e.kind)) e.isoWall = true;
     w.rooms.forEach((r, i) => { for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) ra[y * w.W + x] = i; });
     w.roomAt = ra;
+    // (correção) o motor põe o ponto de "Sentar" do lado para onde a cadeira está virada; na cadeira virada
+    // para a mesa (ex.: a fileira de cá das mesas compridas) esse ponto cai DENTRO da mesa e o jogador nunca
+    // alcança. Aqui, todo assento com o ponto num lugar onde não dá para pisar ganha um ponto do lado livre.
+    for (const e of w.items) {
+      if (e.face == null || e.ix == null || !game.scene.hits(e.ix, e.iy)) continue;
+      const p = pontoLivre(game.scene, e.tx * T + 8, e.ty * T + 8);
+      if (p) { e.ix = p[0]; e.iy = p[1]; }
+    }
+  }
+  // o lugar livre (onde os pés do jogador cabem) mais perto de (x, y): primeiro embaixo, em cima e dos lados
+  function pontoLivre(sc, x, y) {
+    if (!sc.hits(x, y)) return [x, y];
+    for (let d = 8; d <= 44; d += 4) for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) if (!sc.hits(x + dx * d, y + dy * d)) return [x + dx * d, y + dy * d];
+    return null;
   }
 
   /* ------------------------------------------------------------------ */
@@ -2005,7 +2019,7 @@
   assento({ kind: 'poltrona-vermelha', tx: 21, ty: 7 }, 12);
   assento({ kind: 'poltrona-madeira', tx: 24, ty: 7 }, 'O');
   add({ kind: 'puff', variant: 'cinza', tx: 22, ty: 8 });
-  add({ kind: 'puff', variant: 'cinza', tx: 23, ty: 8 });
+  // (sem o 2º pufe em 23,8: ele, a planta e a fachada fechavam a poltrona de madeira e ninguém alcançava ela)
   assento({ kind: 'poltrona-cinza', tx: 24, ty: 6 }, 146);
   lustre('MESA-VERDE', 22.6, 7, 'a');
 
@@ -2280,6 +2294,6 @@
   /* ------------------------------------------------------------------ */
   DL.FacKit = {
     pecas3d, sombra3d, caixa, roda, chao, caixaTela, desenharPorta, prepararSalas, esconderMissao, afastarCamera,
-    animarPortas, useLabel, use, VOLTA, NOME_SALA, desenharPortaLado,
+    animarPortas, useLabel, use, VOLTA, NOME_SALA, desenharPortaLado, pontoLivre,
   };
 })();

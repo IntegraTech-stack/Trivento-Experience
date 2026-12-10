@@ -414,6 +414,15 @@
     return novo(sc, i, x, y, dir, Object.assign({ assento, mochila: hash(i * 3 + 1) < 0.7 }, o));
   }
   // um objeto invisível no mapa para a tecla E ("Falar com ...")
+  // (correção) o ponto de "Falar com ..." de quem está sentado numa cadeira virada para a mesa ficava dentro
+  // dela, fora do alcance do jogador: vai para o lugar livre mais perto (faculdade.js, pontoLivre)
+  function pontoDeFala(e) {
+    const sc = DL.game && DL.game.scene, F = DL.FacKit;
+    if (!sc || !F || !F.pontoLivre || !sc.hits(e.ix, e.iy)) return e;
+    const p = F.pontoLivre(sc, e.ix, e.iy);
+    if (p) { e.ix = p[0]; e.iy = p[1]; e.py = p[1] - 8; }
+    return e;
+  }
   function fala(w, dica, tipo, x, y, a) {
     // (aluno: quem está na lista da equipe, data/equipe.js, mostra a credencial no E em vez de falar)
     const e = { kind: 'fala', aluno: a || null, ix: x, iy: y, py: y - 8, get texto() { return '“' + sorteia(FALAS[tipo]) + '”'; },
@@ -430,7 +439,7 @@
     a.pausa = Math.random() < 0.3;
     a.t = rnd(0.5, 3);
     const c = FUNCIONARIOS[i];
-    fala(game.world, 'Falar com ' + (c ? c.cargo : 'o aluno'), c ? c.fala : 'estuda', a.x, a.y, a);
+    pontoDeFala(fala(game.world, 'Falar com ' + (c ? c.cargo : 'o aluno'), c ? c.fala : 'estuda', a.x, a.y, a));
     return a;
   }
   // membros: [[x, y, dir], ...] em pé, ou [[tx, ty, dir, true], ...] sentado no assento do tile
@@ -745,7 +754,7 @@
       const turma = [
         [2, 2, 'left'], [5, 4, 'right'], [2, 6, 'left'],
         [7, 2, 'left'], [10, 4, 'right'], [7, 6, 'left'],
-        [12, 2, 'left'], [15, 4, 'right'], [12, 6, 'left'],
+        [12, 2, 'left'], [12, 4, 'left'], [12, 6, 'left'], // (a bancada C não tem banquetas do lado de cá: é o corredor do armário)
       ];
       turma.forEach(([tx, ty, dir], i) => {
         const id = 150 + i;
@@ -784,11 +793,11 @@
     },
     sala9(game) {
       andante(game, 93, {
-        pts: [[3.5, 6], [12.5, 6], [12.5, 6.3], [3.5, 6.3]],
+        pts: [[3.5, 6.35], [12.5, 6.35], [12.5, 6.55], [3.5, 6.55]], // (a linha 5 tem as cadeiras da reunião: os pés não encostam)
         a: 'parar', b: 'parar', olhar: 'down', espera0: 1,
       });
       andante(game, 96, {
-        pts: [[3.5, 6.5], [12.5, 6.5], [12.5, 6.8], [3.5, 6.8]],
+        pts: [[3.5, 6.7], [12.5, 6.7], [12.5, 6.92], [3.5, 6.92]],
         a: 'parar', b: 'parar', olhar: 'up', espera0: 1,
       });
     },
