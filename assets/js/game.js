@@ -438,7 +438,14 @@
       const p = this.player;
       if (!p || !e) return;
       const DIR = { S: [0, 1, 'down'], N: [0, -1, 'up'], L: [1, 0, 'right'], O: [-1, 0, 'left'] };
-      const d = DIR[e.face] || [0, 0, p.dir];
+      let d = DIR[e.face] || [0, 0, p.dir];
+      // (correção) assento girado em graus (0 = leste, 90 = sul, como em faculdade-alunos.js): antes o jogador
+      // ficava olhando para onde vinha andando (quase sempre de costas). Sentado, o boneco só fica bem de frente
+      // ou de costas: de frente, a não ser que o assento esteja claramente virado para longe da câmera.
+      if (typeof e.face === 'number') {
+        const r = (e.face * Math.PI) / 180, fx = Math.cos(r), fy = Math.sin(r), sy = (fx + fy) / 2;
+        d = [fx, fy, sy < -0.3 ? 'up' : 'down'];
+      }
       const tuck = e.tuck || 0;
       const x = e.px + (e.tw || 1) * 8 + d[0] * tuck * 0.5;
       const y = e.py + (e.th || 1) * 8 + d[1] * tuck * 0.5;
