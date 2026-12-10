@@ -9,7 +9,7 @@
    Depois da pintura vêm os detalhes carimbados no pixel certo: janelas do mesmo tamanho e espaçamento
    (com moldura, reflexo e alguns passageiros), portas, porão de carga, flaps e ailerons, e o contorno.
 
-     DL.AviaoModelo.iso({ rumo, trem, centro, pintura })  → { c, X0, Y0, pas }   (isométrico; rumo E, W, N, S, NE, SW)
+     DL.AviaoModelo.iso({ rumo, trem, centro, pintura, k })  → { c, X0, Y0, pas }   (isométrico; rumo E, W, N, S, NE, SW; k = tamanho, 1 = o de sempre)
      DL.AviaoModelo.sombra({ rumo, trem, centro })        → { c, X0, Y0 }        (a sombra no chão)
      DL.AviaoModelo.lado({ pintura, trem, k })            → canvas 186 × 72 (k 0.36) (de lado, nariz para a direita)
      DL.AviaoModelo.vivo(g, s, X, Y, t)                    as pás dos motores girando (s desenhado em X, Y)
@@ -190,16 +190,17 @@
     SW: { f: (u, v) => [(-u + v) * Math.SQRT1_2, (u + v) * Math.SQRT1_2], i: (x, y) => [(y - x) * Math.SQRT1_2, (x + y) * Math.SQRT1_2], du: -1, decal: Math.SQRT2 },
   };
   const SOL_ISO = norm([0.42, 0.62, 0.66]);
-  function vistaIso(rumo, centro) {
-    const r = ROT[rumo] || ROT.E, C = centro || [0, 0, 0];
+  // (k: o tamanho; 1 = o avião de sempre. Menor que 1 = um avião menor, lá no pátio de Confins)
+  function vistaIso(rumo, centro, k) {
+    const r = ROT[rumo] || ROT.E, C = centro || [0, 0, 0], E = k || 1;
     return {
-      iso: true, decal: r.decal || 1, du: r.du, passoJanela: 6,
+      iso: true, decal: (r.decal || 1) * E, du: r.du, passoJanela: 6 / E, k: E,
       // modelo → mundo
-      mundo: (p) => { const q = r.f(p[0], p[1]); return [q[0] + C[0], q[1] + C[1], p[2] + C[2]]; },
+      mundo: (p) => { const q = r.f(p[0], p[1]); return [q[0] * E + C[0], q[1] * E + C[1], p[2] * E + C[2]]; },
       vetor: (n) => { const q = r.f(n[0], n[1]); return [q[0], q[1], n[2]]; },
       proj: (P) => [P[0] - P[1], (P[0] + P[1]) / 2 - P[2], P[0] + P[1] + P[2]],
       // tela + profundidade → modelo
-      volta: (X, Y, D, o) => { const s = (Y + D) / 1.5, z = D - s, x = (s + X) / 2, y = (s - X) / 2, q = r.i(x - C[0], y - C[1]); o = o || [0, 0, 0]; o[0] = q[0]; o[1] = q[1]; o[2] = z - C[2]; return o; },
+      volta: (X, Y, D, o) => { const s = (Y + D) / 1.5, z = D - s, x = (s + X) / 2, y = (s - X) / 2, q = r.i((x - C[0]) / E, (y - C[1]) / E); o = o || [0, 0, 0]; o[0] = q[0]; o[1] = q[1]; o[2] = (z - C[2]) / E; return o; },
       cam: norm([1, 1, 1]), sol: SOL_ISO,
     };
   }
@@ -233,7 +234,7 @@
     // o nome (fonte 3 × 5 ampliada): máscara de pixels, centrada em u = 30
     if (o.nome) {
       // (com margem em cima e embaixo para os acentos e a cedilha, que saem da célula 3 × 5)
-      const fk = vista.iso ? 2 : 1, tw = DL.Arte.textW(o.nome, fk), mg = 3 * fk, th = 5 * fk + 2 * mg, cv = DL.mk(tw, th), g = cv.getContext('2d');
+      const fk = vista.iso && (vista.k || 1) > 0.8 ? 2 : 1, tw = DL.Arte.textW(o.nome, fk), mg = 3 * fk, th = 5 * fk + 2 * mg, cv = DL.mk(tw, th), g = cv.getContext('2d');
       DL.Arte.text(g, o.nome, 0, mg, fk, '#000');
       const d = g.getImageData(0, 0, tw, th).data, m = new Uint8Array(tw * th);
       for (let i = 0; i < tw * th; i++) m[i] = d[i * 4 + 3] > 100 ? 1 : 0;
@@ -241,7 +242,7 @@
     }
     // o logo na deriva
     if (o.logo && DL.logoTrivento) {
-      const r = vista.iso ? 15 : 7, cv = DL.mk(2 * r + 3, 2 * r + 3), g = cv.getContext('2d');
+      const r = vista.iso ? Math.max(6, Math.round(15 * (vista.k || 1))) : 7, cv = DL.mk(2 * r + 3, 2 * r + 3), g = cv.getContext('2d');
       DL.logoTrivento(g, r + 1, r + 1, r, '#ffffff');
       o.lg = { d: g.getImageData(0, 0, cv.width, cv.height).data, w: cv.width, h: cv.height, r: r + 1, u: -186, w0: 98 };
     }
@@ -498,7 +499,7 @@
         // atrás de uma peça bem mais perto (salto de profundidade): traço mais leve
         for (let d = 0; d < 4; d++) {
           const j = (y + VIZ[d][1]) * W + x + VIZ[d][0];
-          if (zb[j] - zb[k] > (vista.iso ? 7 : 3) && T[id[j]].part !== T[id[k]].part) { borda = true; mix = 0.28; break; }
+          if (zb[j] - zb[k] > (vista.iso ? 7 * (vista.k || 1) : 3) && T[id[j]].part !== T[id[k]].part) { borda = true; mix = 0.28; break; }
         }
       }
       if (borda) for (let c = 0; c < 3; c++) img[k * 4 + c] = lerp(base[k * 4 + c], CONT[c], mix);
@@ -528,9 +529,9 @@
   function iso(o) {
     o = o || {};
     const rumo = o.rumo || 'E', trem = o.trem == null ? 1 : o.trem ? 1 : 0, centro = o.centro || [0, 0, 0];
-    const chave = ['iso', rumo, trem, centro.join(','), JSON.stringify(o.pintura || null)].join('|');
+    const chave = ['iso', rumo, trem, centro.join(','), JSON.stringify(o.pintura || null)].concat(o.k && o.k !== 1 ? [o.k] : []).join('|');
     if (CACHE[chave]) return CACHE[chave];
-    const vista = vistaIso(rumo, centro), P = prepPintura(o.pintura, vista), M = monta(trem), R = renderiza(M, vista, P, trem);
+    const vista = vistaIso(rumo, centro, o.k), P = prepPintura(o.pintura, vista), M = monta(trem), R = renderiza(M, vista, P, trem);
     detalhes(R, M, vista, P, trem);
     const c = DL.mk(R.W, R.H), g = c.getContext('2d');
     g.putImageData(new ImageData(R.img, R.W, R.H), 0, 0);
@@ -540,9 +541,9 @@
   function sombra(o) {
     o = o || {};
     const rumo = o.rumo || 'E', trem = o.trem == null ? 1 : o.trem ? 1 : 0, centro = o.centro || [0, 0, 0];
-    const chave = ['sombra', rumo, trem, centro.join(',')].join('|');
+    const chave = ['sombra', rumo, trem, centro.join(',')].concat(o.k && o.k !== 1 ? [o.k] : []).join('|');
     if (CACHE[chave]) return CACHE[chave];
-    const base = vistaIso(rumo, centro), M = monta(trem);
+    const base = vistaIso(rumo, centro, o.k), M = monta(trem);
     const vista = Object.assign({}, base, { mundo: (p) => { const q = base.mundo(p); return [q[0] - q[2] * 0.45, q[1] - q[2] * 0.45, 0]; } });
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     const pr = M.t.map((t) => t.p.map((p) => { const s = vista.proj(vista.mundo(p)); x0 = Math.min(x0, s[0]); x1 = Math.max(x1, s[0]); y0 = Math.min(y0, s[1]); y1 = Math.max(y1, s[1]); return s; }));

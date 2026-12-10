@@ -1,5 +1,5 @@
 /* Trivento Experience — a CHEGADA A CONFINS (BH): o filme curto do começo do jogo (~9 s, botão Pular).
-   menu → as nuvens do menu se abrem → ESTE FILME → o saguão do aeroporto (aeroporto.js)
+   menu → as nuvens do menu se abrem → ESTE FILME → a entrada do aeroporto, do lado de fora (confins-entrada.js) → o saguão
 
    É a foto aérea do aeroporto (BH Airport / Google Maps), limpa da interface do Maps e pixelada
    (assets/img/confins-foto.png, 539×360, 56 cores). Nada é redesenhado: a única animação são alguns
@@ -395,7 +395,7 @@
       requestAnimationFrame(passo);
     };
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (S.game === game && game.map && game.map.id === 'confins') game.loadMap('aeroporto');
+      if (S.game === game && game.map && game.map.id === 'confins') game.loadMap(DEPOIS());
       requestAnimationFrame(passo);
     }));
   }
@@ -404,6 +404,8 @@
   /* O mapa                                                               */
   /* ------------------------------------------------------------------ */
   const S = { t: 0, tReal: 0, skipAt: null, done: false, trocou: false, game: null, congelado: null, semMenu: false };
+  // depois do filme: o lado de fora do aeroporto (confins-entrada.js); sem ele, o saguão como antes
+  const DEPOIS = () => (DL.MAPS['confins-entrada'] ? 'confins-entrada' : 'aeroporto');
   const portraitBlocked = () => document.documentElement.classList.contains('is-portrait-blocked');
   function pular() { if (S.skipAt == null && !S.trocou) S.skipAt = S.tReal; }
   carrega();
@@ -441,8 +443,8 @@
       S.tReal += d;
       if (S.congelado != null) S.t = S.congelado;
       else if (!espera) S.t += d;
-      if (S.skipAt != null && S.tReal >= S.skipAt + 0.38) { S.done = true; game.goTo('aeroporto'); return; }
-      if (FOTO.erro && !fotoPronta()) { S.done = true; game.loadMap('aeroporto'); return; } // sem a foto: direto ao saguão
+      if (S.skipAt != null && S.tReal >= S.skipAt + 0.38) { S.done = true; game.goTo(DEPOIS()); return; }
+      if (FOTO.erro && !fotoPronta()) { S.done = true; game.loadMap(DEPOIS()); return; } // sem a foto: direto à entrada
       if (credito) credito.classList.toggle('is-on', S.t >= TL.credito[0] && S.t < TL.credito[1]);
       if (S.congelado == null && S.t >= TL.troca) { S.done = true; troca(game); }
     },

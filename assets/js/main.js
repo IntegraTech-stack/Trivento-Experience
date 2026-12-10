@@ -1,7 +1,7 @@
 /* Venti Experience — a partida (antes era script inline no index.html; saiu daqui por causa da CSP). */
 (function () {
   'use strict';
-  // o jogo começa em Confins: menu → confins (a foto aérea do aeroporto de BH) → aeroporto → pista → cabine → cockpit → chegada → filme do lago → ...
+  // o jogo começa em Confins: menu → confins (a foto aérea do aeroporto de BH) → confins-entrada (o lado de fora) → aeroporto → pista → cabine → cockpit → chegada → filme do lago → ...
   // para testar um mapa direto: index.html?mapa=aeroporto (ou confins, pista, cabine, cockpit, chegada, voo, lago, abertura, rua, faculdade, datalab)
   // sem ?mapa o jogo abre no menu inicial, com o filme de Confins sendo montado por trás; ?menu=0 pula o menu (e o filme)
   // ?minigame=ponte (ou cidade, ou engrenagens) abre o minigame de engenharia direto, na Sala 7, sem andar até a mesa
@@ -11,7 +11,7 @@
   const MAPAS_POS_INTRO = new Set(['faculdade', 'rua', 'lago', 'datalab', 'praca']);
   const comecar = () => {
     if (DL.game.map) return;
-    const filme = url.get('menu') !== '0' && DL.MAPS.confins ? 'confins' : 'aeroporto';
+    const filme = url.get('menu') !== '0' && DL.MAPS.confins ? 'confins' : DL.MAPS['confins-entrada'] ? 'confins-entrada' : 'aeroporto';
     DL.game.loadMap(DL.MAPS[pedido] ? pedido : filme);
     if (minigame && DL.MiniEng && DL.MiniEng.jogo(minigame)) DL.MiniEng.abrir(DL.game, minigame);
   };
