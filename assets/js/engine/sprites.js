@@ -91,7 +91,7 @@
     const pantsD = shade(L.pants, -0.35);
     const shoeD = shade(L.shoes, -0.4);
     const hair = L.hair, hairD = shade(hair, -0.35), hairL = shade(hair, 0.22);
-    const eye = '#121218';
+    const eye = L.eyeColor || '#121218';
     const blush = 'rgba(224,110,100,0.45)';
     // (Venti) L.gordinho: tronco mais largo e barriga; L.listras: cor das listras verticais da camisa
     const gd = L.gordinho ? 1 : 0;
@@ -102,6 +102,13 @@
       R(g, x, ay - 6 + dy, 3, 4, col);
       R(g, x, ay - 2 + dy, 3, 1, L.shoes);
       R(g, x, ay - 1 + dy, 3, 1, shoeD);
+      if (L.bottomStyle === 'cargo') R(g, x - 1, ay - 5 + dy, 1, 2, pantsD);
+      if (L.bottomStyle === 'rasgada') { R(g, x + 1, ay - 5 + dy, 1, 1, '#eceff3'); R(g, x + 1, ay - 3 + dy, 1, 1, '#eceff3'); }
+      if (L.bottomStyle === 'jogger') R(g, x, ay - 2 + dy, 3, 1, pantsD);
+      if (L.bottomStyle === 'bermuda') R(g, x, ay - 3 + dy, 3, 1, L.skin);
+      if (L.bottomStyle === 'saia' && !side) R(g, ax - 4, ay - 6 + dy, 8, 2, L.pants);
+      if (L.shoeStyle === 'cano_alto' || L.shoeStyle === 'bota') R(g, x, ay - 3 + dy, 3, 2, L.shoes);
+      if (L.shoeAccent) R(g, x + 1, ay - 2 + dy, 1, 1, L.shoeAccent);
     };
 
     // legs (hidden by the desk or chair while seated)
@@ -269,6 +276,36 @@
       }
     }
 
+    // Variações de roupa desenhadas como sobreposições pequenas para manter a silhueta original.
+    if (!sit && !side && L.bottomStyle === 'saia') {
+      R(g, ax - 4, ay - 7, 8, 2, L.pants);
+      R(g, ax - 4, ay - 5, 1, 1, pantsD); R(g, ax + 3, ay - 5, 1, 1, pantsD);
+    }
+    if (L.topStyle) {
+      const accent = L.shirtAccent || L.listras || shirtL;
+      if (L.topStyle === 'gola_v') { R(g, ax - 1, ty, 2, 2, L.skin); R(g, ax - 2, ty, 1, 2, accent); R(g, ax + 1, ty, 1, 2, accent); }
+      if (L.topStyle === 'listrada' || L.topStyle === 'xadrez' || L.topStyle === 'social') {
+        R(g, ax - 2, ty + 1, 1, 6, accent);
+        if (L.topStyle === 'xadrez') { R(g, ax - 3, ty + 3, 6, 1, accent); R(g, ax + 1, ty + 1, 1, 6, accent); }
+        if (L.topStyle === 'social') { R(g, ax, ty + 1, 1, 6, '#eceff3'); R(g, ax, ty + 2, 1, 1, shirtD); R(g, ax, ty + 5, 1, 1, shirtD); }
+      }
+      if (L.topStyle === 'polo') { R(g, ax - 2, ty, 4, 1, accent); R(g, ax + 1, ty + 1, 1, 2, shirtD); }
+      if (L.topStyle === 'moletom') { R(g, ax - 2, ty - 1, 4, 1, shirtD); R(g, ax - 4, ty + 7, 8, 1, shirtD); }
+      if (L.topStyle === 'regata') { R(g, ax - 4, ty + 1, 1, 3, L.skin); R(g, ax + 3, ty + 1, 1, 3, L.skin); }
+    }
+    if (L.outerwear) {
+      const oc = L.outerwearColor || shirtD;
+      if (L.outerwear === 'colete') { R(g, ax - 4, ty + 1, 2, 6, oc); R(g, ax + 2, ty + 1, 2, 6, oc); }
+      else if (L.outerwear === 'capa' || L.outerwear === 'sobretudo' || L.outerwear === 'jaleco') { R(g, ax - 5, ty, 2, 8, oc); R(g, ax + 3, ty, 2, 8, oc); R(g, ax - 4, ty + 7, 8, 1, oc); }
+      else { R(g, ax - 4, ty + 1, 1, 6, oc); R(g, ax + 3, ty + 1, 1, 6, oc); R(g, ax - 4, ty, 8, 1, oc); }
+    }
+    if (L.backpack) {
+      const bag = L.backpackColor || '#5a6170';
+      if (dir === 'up') R(g, ax - 4, ty + 1, 8, 6, bag);
+      else if (side) R(g, ax - 5, ty + 1, 2, 6, bag);
+      else { R(g, ax - 5, ty + 1, 1, 5, bag); R(g, ax + 4, ty + 1, 1, 5, bag); }
+    }
+
     if (L.shorts && !sit) {
       for (const [x, dy] of shorts) {
         R(g, x, ay - 5 + dy, 3, 2, L.shorts);
@@ -289,15 +326,21 @@
         R(g, ax - 3, hy + 6, 2, 1, eye);
         R(g, ax + 1, hy + 6, 2, 1, eye);
       } else {
-        R(g, ax - 3 + look, hy + 5, 1, 2, eye);
-        R(g, ax + 2 + look, hy + 5, 1, 2, eye);
+        const eh = L.faceStyle === 'olho_grande' ? 3 : 2;
+        R(g, ax - 3 + look, hy + 5, 1, eh, eye);
+        R(g, ax + 2 + look, hy + 5, 1, eh, eye);
+        if (L.faceStyle === 'cilios') { R(g, ax - 4 + look, hy + 4, 1, 1, eye); R(g, ax + 3 + look, hy + 4, 1, 1, eye); }
         if (L.body === 'f') {
           R(g, ax - 4 + look, hy + 5, 1, 1, eye);
           R(g, ax + 3 + look, hy + 5, 1, 1, eye);
         }
       }
-      R(g, ax - 4, hy + 7, 1, 1, blush);
-      R(g, ax + 3, hy + 7, 1, 1, blush);
+      if (L.faceStyle !== 'serio') {
+        const cheek = L.faceStyle === 'corado' ? 'rgba(224,80,90,0.7)' : blush;
+        R(g, ax - 4, hy + 7, L.faceStyle === 'sardas' ? 2 : 1, 1, cheek);
+        R(g, ax + 3, hy + 7, L.faceStyle === 'sardas' ? 2 : 1, 1, cheek);
+        if (L.faceStyle === 'sardas') { R(g, ax - 3, hy + 8, 1, 1, '#9b604c'); R(g, ax + 3, hy + 8, 1, 1, '#9b604c'); }
+      }
       R(g, ax - 1, hy + 8, 2, 1, skinD);
       if (pose === 'talk' || pose === 'sitT') R(g, ax - 1, hy + 8, 2, 1, '#6b2e2e');
     } else if (side) {
@@ -311,18 +354,19 @@
       R(g, ax + 5, hy + 5, 1, 2, L.skin);
       R(g, ax - 1, hy + 5, 1, 2, skinD);
     }
-    if (L.beard) {
+    const beardStyle = L.beardStyle || (L.beard ? 'cheia' : '');
+    const beard = L.beardColor || hair;
+    if (beardStyle) {
       if (dir === 'down') {
-        R(g, ax - 5, hy + 5, 1, 4, hairD);
-        R(g, ax + 4, hy + 5, 1, 4, hairD);
-        R(g, ax - 4, hy + 8, 8, 2, hair);
-        R(g, ax - 1, hy + 8, 2, 1, hairD);
+        if (beardStyle === 'bigode') { R(g, ax - 3, hy + 7, 6, 1, beard); R(g, ax - 1, hy + 8, 2, 1, beard); }
+        else if (beardStyle === 'cavanhaque') { R(g, ax - 1, hy + 8, 2, 2, beard); R(g, ax - 2, hy + 9, 4, 1, beard); }
+        else { R(g, ax - 5, hy + 5, 1, 4, beard); R(g, ax + 4, hy + 5, 1, 4, beard); R(g, ax - 4, hy + (beardStyle === 'rala' ? 9 : 8), 8, beardStyle === 'rala' ? 1 : 2, beard); if (beardStyle === 'media' || beardStyle === 'cheia') R(g, ax - 4, hy + 7, 8, 1, beard); }
       } else if (side) {
-        R(g, ax, hy + 6, 1, 3, hairD);
-        R(g, ax, hy + 8, 5, 2, hair);
+        if (beardStyle === 'bigode') R(g, ax + 1, hy + 7, 4, 1, beard);
+        else if (beardStyle === 'cavanhaque') R(g, ax + 1, hy + 8, 3, 2, beard);
+        else { R(g, ax, hy + 6, 1, 3, beard); R(g, ax, hy + (beardStyle === 'rala' ? 9 : 8), 5, beardStyle === 'rala' ? 1 : 2, beard); }
       } else {
-        R(g, hx - 5, hy + 5, 1, 4, hairD);
-        R(g, hx + 4, hy + 5, 1, 4, hairD);
+        if (beardStyle !== 'bigode') { R(g, hx - 5, hy + 5, 1, 4, beard); R(g, hx + 4, hy + 5, 1, 4, beard); }
       }
     }
     if (L.body === 'm' && !closed) {
@@ -397,7 +441,17 @@
       if (dir === 'down') { H(-4, -1, 8, 1); H(-5, 0, 10, 3); H(-6, 2, 2, 7); H(4, 2, 2, 7); H(-4, 3, 3, 1); H(-6, 8, 2, 1, hairD); H(4, 8, 2, 1, hairD); H(-3, 0, 4, 1, hairL); }
       else if (dir === 'up') { H(-4, -1, 8, 1); H(-5, 0, 10, 9); H(-6, 2, 1, 7); H(5, 2, 1, 7); H(-5, 8, 10, 1, hairD); H(-3, 0, 4, 1, hairL); }
       else { H(-4, -1, 8, 1); H(-5, 0, 10, 3); H(-6, 2, 6, 7); H(1, 3, 3, 1); H(-6, 8, 6, 1, hairD); H(-2, 0, 4, 1, hairL); }
+    } else if (style === 'baguncado' || style === 'topete' || style === 'moicano' || style === 'franja' || style === 'dividido' || style === 'trancas') {
+      H(-4, -1, 8, 1); H(-5, 0, 10, 3);
+      if (style === 'baguncado') { H(-6, -2, 3, 2); H(-1, -3, 3, 3); H(3, -2, 3, 2); H(-5, 3, 2, 4); H(4, 3, 2, 4); }
+      if (style === 'topete') { H(-3, -3, 6, 3); H(-4, -2, 7, 2, hairL); }
+      if (style === 'moicano') { H(-1, -4, 2, 8); H(-2, -3, 4, 2, hairL); }
+      if (style === 'franja') { H(-5, 1, 10, 3); if (dir === 'up') H(-5, 0, 10, 8); }
+      if (style === 'dividido') { H(-5, -1, 10, 3); H(0, -1, 1, 3, hairD); H(-5, 3, 2, 4); H(4, 3, 2, 4); }
+      if (style === 'trancas') { H(-5, 2, 2, 7); H(-1, 2, 2, 8); H(3, 2, 2, 7); H(-6, 8, 1, 2, hairD); H(5, 8, 1, 2, hairD); }
+      if (L.hairAccent) { H(-3, 0, 2, 1, L.hairAccent); H(2, 1, 1, 2, L.hairAccent); }
     }
+    if (L.hairAccent && style !== 'careca') H(1, 0, 1, 2, L.hairAccent);
 
     // hats sit on top of any hairstyle
     if (L.hat === 'cap') {
@@ -421,14 +475,23 @@
       } else {
         H(-6, 0, 9, 2, scarfD); H(2, -1, 3, 2, scarfL); H(3, 1, 2, 3, scarf);
       }
+    } else if (L.hat === 'bucket') {
+      const c = L.capColor || '#3b4250';
+      H(-4, -1, 8, 1, c); H(-5, 0, 10, 2, c); H(-6, 2, 12, 1, shade(c, -0.25));
+    } else if (L.hat === 'boina') {
+      const c = L.capColor || '#3b4250';
+      H(-5, 0, 10, 2, c); H(-4, -2, 8, 2, c); H(-1, -3, 3, 1, shade(c, 0.2));
+    } else if (L.hat === 'bandana') {
+      const c = L.capColor || '#e75480';
+      H(-5, 0, 10, 2, c); H(4, 1, 3, 2, c); H(6, 3, 1, 2, shade(c, -0.2));
     }
-    if (L.glasses) {
+    if (L.glasses || L.glassesStyle) {
       const f = L.glassesColor || '#1c1f26', lens = 'rgba(160,195,236,0.35)';
+      const gs = L.glassesStyle || 'quadrado';
       if (dir === 'down') {
-        R(g, ax - 4, hy + 4, 8, 1, f);
-        R(g, ax - 4, hy + 5, 1, 2, f); R(g, ax - 1, hy + 5, 1, 1, f); R(g, ax, hy + 5, 1, 1, f); R(g, ax + 3, hy + 5, 1, 2, f);
-        R(g, ax - 4, hy + 7, 3, 1, f); R(g, ax + 1, hy + 7, 3, 1, f);
-        R(g, ax - 2, hy + 5, 1, 1, lens); R(g, ax + 1, hy + 5, 1, 1, lens);
+        if (gs === 'redondo') { R(g, ax - 4, hy + 5, 3, 3, f); R(g, ax + 1, hy + 5, 3, 3, f); R(g, ax - 1, hy + 6, 2, 1, f); }
+        else { R(g, ax - 4, hy + 4, 8, 1, f); R(g, ax - 4, hy + 5, 1, 2, f); R(g, ax - 1, hy + 5, 1, 1, f); R(g, ax, hy + 5, 1, 1, f); R(g, ax + 3, hy + 5, 1, 2, f); R(g, ax - 4, hy + 7, 3, 1, f); R(g, ax + 1, hy + 7, 3, 1, f); }
+        if (gs !== 'escuro') { R(g, ax - 2, hy + 5, 1, 1, lens); R(g, ax + 1, hy + 5, 1, 1, lens); }
       } else if (side) {
         R(g, ax + 1, hy + 4, 4, 1, f); R(g, ax + 1, hy + 7, 3, 1, f); R(g, ax + 4, hy + 5, 1, 2, f);
         R(g, ax - 2, hy + 5, 3, 1, f); R(g, ax + 3, hy + 5, 1, 1, lens);

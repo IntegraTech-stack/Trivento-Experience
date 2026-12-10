@@ -1,12 +1,36 @@
-/* Trivento Experience — Modal de edição detalhada de avatar (DL.AvatarEditorUI).
+/* Trivento Experience — Modal de edição detalhada de avatar com 8 abas (DL.AvatarEditorUI).
    Depende (opcionalmente, de forma defensiva): DL.AvatarEditor, DL.Avatar, DL.makeSheet. */
 (function () {
   'use strict';
   const DL = window.DL || (window.DL = {});
   const DIRS = ['down', 'left', 'right', 'up'];
 
+  const ABAS = [
+    { id: 'rostos', nome: 'Rostos', panelId: 'avatarEditorPanelRostos' },
+    { id: 'cabelos', nome: 'Cabelos', panelId: 'avatarEditorPanelCabelos' },
+    { id: 'barbas', nome: 'Barbas', panelId: 'avatarEditorPanelBarbas' },
+    { id: 'superiores', nome: 'Superiores', panelId: 'avatarEditorPanelSuperiores' },
+    { id: 'inferiores', nome: 'Inferiores', panelId: 'avatarEditorPanelInferiores' },
+    { id: 'calcados', nome: 'Calçados', panelId: 'avatarEditorPanelCalcados' },
+    { id: 'acessorios', nome: 'Acessórios', panelId: 'avatarEditorPanelAcessorios' },
+    { id: 'capas', nome: 'Capas e Jaquetas', panelId: 'avatarEditorPanelCapas' },
+  ];
+
   const OPCOES_FALLBACK = {
-    skins: ['#f5d3b8', '#f2c8a0', '#e0ac7e', '#c98e66', '#8d5a3b', '#5c3824'],
+    skins: ['#f5d3b8', '#f2c8a0', '#e0ac7e', '#c98e66', '#a56943', '#8d5a3b', '#5c3824'],
+    faceStyles: [
+      { id: 'padrao', nome: 'Padrão' },
+      { id: 'sereno', nome: 'Sereno' },
+      { id: 'determinado', nome: 'Determinado' },
+      { id: 'alegre', nome: 'Alegre' },
+      { id: 'desconfiado', nome: 'Desconfiado' },
+    ],
+    eyeColors: ['#121218', '#3a2a1f', '#2e5d88', '#2f7a53', '#6b4226', '#7c3aed'],
+    bodies: [
+      { id: '', nome: 'Padrão' },
+      { id: 'm', nome: 'Masculino' },
+      { id: 'f', nome: 'Feminino' },
+    ],
     hairStyles: [
       { id: 'short', nome: 'Curto' },
       { id: 'long', nome: 'Longo' },
@@ -17,26 +41,86 @@
       { id: 'afro', nome: 'Afro' },
       { id: 'buzz', nome: 'Raspado' },
       { id: 'careca', nome: 'Careca' },
+      { id: 'spiky', nome: 'Espetado' },
+      { id: 'sidepart', nome: 'Dividido de lado' },
+      { id: 'undercut', nome: 'Undercut' },
+      { id: 'wavy', nome: 'Ondulado' },
+      { id: 'twintails', nome: 'Maria-chiquinha' },
+      { id: 'mohawk', nome: 'Moicano' },
     ],
-    hairColors: ['#0f0b0a', '#1a1210', '#2a1c16', '#3a2a1f', '#6b4226', '#b8562c', '#e6be6a', '#d8dde6', '#7c3aed', '#e75480'],
+    hairColors: ['#0f0b0a', '#1a1210', '#2a1c16', '#3a2a1f', '#6b4226', '#b8562c', '#d6a15d', '#eceff3', '#7c3aed', '#e75480'],
+    hairAccents: ['#eceff3', '#ffd166', '#e75480', '#7c3aed', '#a0c3ec', '#ff7a17', '#2f8a78'],
+    beardStyles: [
+      { id: '', nome: 'Sem barba' },
+      { id: 'rala', nome: 'Barba rala' },
+      { id: 'bigode', nome: 'Bigode' },
+      { id: 'cavanhaque', nome: 'Cavanhaque' },
+      { id: 'media', nome: 'Barba média' },
+      { id: 'cheia', nome: 'Barba cheia' },
+    ],
+    beardColors: ['#0f0b0a', '#1a1210', '#2a1c16', '#3a2a1f', '#6b4226', '#b8562c', '#eceff3'],
+    topStyles: [
+      { id: 'camiseta', nome: 'Camiseta' },
+      { id: 'gola_v', nome: 'Gola V' },
+      { id: 'listrada', nome: 'Listrada' },
+      { id: 'polo', nome: 'Polo' },
+      { id: 'xadrez', nome: 'Xadrez' },
+      { id: 'moletom', nome: 'Moletom' },
+      { id: 'regata', nome: 'Regata' },
+      { id: 'social', nome: 'Social' },
+    ],
     shirtColors: ['#2f3a4d', '#3b4250', '#a0c3ec', '#c4b5fd', '#e75480', '#2f8a78', '#f4ae43', '#ff7a17', '#eceff3', '#1f2430'],
-    pantsColors: ['#1b1f27', '#1f2430', '#232a36', '#2a3140', '#2b2f3a', '#4a3728', '#3d5a80', '#111318'],
+    shirtAccents: ['#eceff3', '#ffd166', '#1b1f27', '#e75480', '#a0c3ec', '#ff7a17'],
+    bottomStyles: [
+      { id: 'calca', nome: 'Calça reta' },
+      { id: 'cargo', nome: 'Cargo' },
+      { id: 'bermuda', nome: 'Bermuda' },
+      { id: 'saia', nome: 'Saia' },
+      { id: 'jogger', nome: 'Jogger' },
+      { id: 'rasgada', nome: 'Jeans rasgada' },
+    ],
+    pantsColors: ['#1b1f27', '#1f2430', '#232a36', '#2a3140', '#2b2f3a', '#4a3728', '#3d5a80', '#5a6170'],
+    shoeStyles: [
+      { id: 'tenis', nome: 'Tênis' },
+      { id: 'cano_alto', nome: 'Cano alto' },
+      { id: 'bota', nome: 'Bota' },
+      { id: 'social', nome: 'Social' },
+      { id: 'esportivo', nome: 'Esportivo' },
+    ],
     shoesColors: ['#16181d', '#2b2f38', '#4a3728', '#eceff3', '#c4b5fd', '#ffc285', '#ff7a17'],
+    shoeAccents: ['#eceff3', '#ffd166', '#ff7a17', '#a0c3ec', '#e75480', '#16181d'],
     hats: [
       { id: '', nome: 'Nenhum' },
       { id: 'cap', nome: 'Boné' },
       { id: 'beanie', nome: 'Gorro' },
       { id: 'headscarf', nome: 'Lenço' },
+      { id: 'bucket', nome: 'Bucket' },
+      { id: 'boina', nome: 'Boina' },
+      { id: 'bandana', nome: 'Bandana' },
     ],
-    bodies: [
-      { id: '', nome: 'Padrão' },
-      { id: 'm', nome: 'Masculino' },
-      { id: 'f', nome: 'Feminino' },
+    glassesStyles: [
+      { id: '', nome: 'Sem óculos' },
+      { id: 'quadrado', nome: 'Quadrado' },
+      { id: 'escuro', nome: 'Escuro' },
+      { id: 'redondo', nome: 'Redondo' },
     ],
+    outerwears: [
+      { id: '', nome: 'Nenhuma' },
+      { id: 'jaqueta', nome: 'Jaqueta' },
+      { id: 'colete', nome: 'Colete' },
+      { id: 'sobretudo', nome: 'Sobretudo' },
+      { id: 'jaleco', nome: 'Jaleco' },
+      { id: 'capa', nome: 'Capa' },
+      { id: 'blazer', nome: 'Blazer' },
+    ],
+    outerwearColors: ['#1f2430', '#3b4250', '#6b2d3b', '#2f5d46', '#4a3728', '#eceff3', '#7c3aed'],
   };
 
   let modal = null;
   let el = {};
+  let tabBtns = {};
+  let tabPanels = {};
+  let abaAtiva = 'rostos';
   let aberto = false;
   let salvando = false;
   let dirIdx = 0;
@@ -51,14 +135,27 @@
   function obterOpcoes() {
     const ext = (DL.AvatarEditor && DL.AvatarEditor.OPCOES) || {};
     return {
-      skins: ext.skins || ext.pele || OPCOES_FALLBACK.skins,
+      skins: ext.skins || ext.peles || OPCOES_FALLBACK.skins,
+      faceStyles: ext.faceStyles || ext.rostos || OPCOES_FALLBACK.faceStyles,
+      eyeColors: ext.eyeColors || ext.coresOlho || ext.coresOlhos || OPCOES_FALLBACK.eyeColors,
+      bodies: ext.bodies || ext.corpos || OPCOES_FALLBACK.bodies,
       hairStyles: ext.hairStyles || ext.cabelos || OPCOES_FALLBACK.hairStyles,
       hairColors: ext.hairColors || ext.coresCabelo || OPCOES_FALLBACK.hairColors,
-      shirtColors: ext.shirtColors || ext.coresCamisa || OPCOES_FALLBACK.shirtColors,
+      hairAccents: ext.hairAccents || ext.coresMecha || ext.hairColors || ext.coresCabelo || OPCOES_FALLBACK.hairAccents,
+      beardStyles: ext.beardStyles || ext.barbas || OPCOES_FALLBACK.beardStyles,
+      beardColors: ext.beardColors || ext.coresBarba || ext.hairColors || ext.coresCabelo || OPCOES_FALLBACK.beardColors,
+      topStyles: ext.topStyles || ext.roupasSuperiores || ext.superiores || OPCOES_FALLBACK.topStyles,
+      shirtColors: ext.shirtColors || ext.coresRoupa || ext.coresCamisa || OPCOES_FALLBACK.shirtColors,
+      shirtAccents: ext.shirtAccents || ext.coresDetalheCamisa || ext.shirtColors || ext.coresRoupa || OPCOES_FALLBACK.shirtAccents,
+      bottomStyles: ext.bottomStyles || ext.roupasInferiores || ext.inferiores || OPCOES_FALLBACK.bottomStyles,
       pantsColors: ext.pantsColors || ext.coresCalca || OPCOES_FALLBACK.pantsColors,
+      shoeStyles: ext.shoeStyles || ext.calcados || OPCOES_FALLBACK.shoeStyles,
       shoesColors: ext.shoesColors || ext.coresSapato || OPCOES_FALLBACK.shoesColors,
+      shoeAccents: ext.shoeAccents || ext.coresDetalheSapato || ext.shoesColors || ext.coresSapato || OPCOES_FALLBACK.shoeAccents,
       hats: ext.hats || ext.chapeus || OPCOES_FALLBACK.hats,
-      bodies: ext.bodies || ext.corpos || OPCOES_FALLBACK.bodies,
+      glassesStyles: ext.glassesStyles || ext.oculos || OPCOES_FALLBACK.glassesStyles,
+      outerwears: ext.outerwears || ext.capas || ext.jaquetas || OPCOES_FALLBACK.outerwears,
+      outerwearColors: ext.outerwearColors || ext.coresCapa || ext.coresJaqueta || OPCOES_FALLBACK.outerwearColors,
     };
   }
 
@@ -84,25 +181,7 @@
   }
 
   function clonarLook(look) {
-    return Object.assign(
-      {
-        skin: '#f5d3b8',
-        hairStyle: 'short',
-        hair: '#2a1c16',
-        shirt: '#2f3a4d',
-        pants: '#1b1f27',
-        shoes: '#2b2f38',
-        hat: '',
-        capColor: '#3b4250',
-        body: '',
-        glasses: false,
-        beard: false,
-        earrings: false,
-        headset: false,
-        gordinho: false,
-      },
-      look || {}
-    );
+    return Object.assign({}, look || {});
   }
 
   function desenharPreview() {
@@ -137,6 +216,20 @@
     g.restore();
   }
 
+  function selecionarAba(id) {
+    abaAtiva = ABAS.some((a) => a.id === id) ? id : 'rostos';
+    for (const aba of ABAS) {
+      const ativo = aba.id === abaAtiva;
+      const btn = tabBtns[aba.id];
+      const panel = tabPanels[aba.id];
+      if (btn) {
+        btn.classList.toggle('is-active', ativo);
+        btn.setAttribute('aria-selected', ativo ? 'true' : 'false');
+      }
+      if (panel) panel.hidden = !ativo;
+    }
+  }
+
   function preencherSelect(select, itens) {
     if (!select) return;
     select.innerHTML = '';
@@ -146,6 +239,17 @@
       opt.value = id;
       opt.textContent = nome;
       select.appendChild(opt);
+    }
+  }
+
+  function atualizarSwatchesAtivos(container, corAtual) {
+    if (!container) return;
+    const alvo = String(corAtual || '').toLowerCase();
+    const botoes = container.querySelectorAll ? container.querySelectorAll('.avatar-editor__swatch') : [];
+    for (const btn of botoes) {
+      const ativo = btn.dataset.cor === alvo;
+      btn.classList.toggle('is-active', ativo);
+      btn.setAttribute('aria-pressed', ativo ? 'true' : 'false');
     }
   }
 
@@ -172,53 +276,110 @@
     }
   }
 
-  function atualizarSwatchesAtivos(container, corAtual) {
-    if (!container) return;
-    const alvo = String(corAtual || '').toLowerCase();
-    const botoes = container.querySelectorAll ? container.querySelectorAll('.avatar-editor__swatch') : [];
-    for (const btn of botoes) {
-      const ativo = btn.dataset.cor === alvo;
-      btn.classList.toggle('is-active', ativo);
-      btn.setAttribute('aria-pressed', ativo ? 'true' : 'false');
-    }
-  }
-
   function popularOpcoes() {
     const ops = obterOpcoes();
     preencherSwatches(el.skinSwatches, ops.skins, 'skin', null);
+    preencherSelect(el.faceStyle, ops.faceStyles);
+    preencherSwatches(el.eyeSwatches, ops.eyeColors, 'eyeColor', el.eyeColor);
+    preencherSelect(el.body, ops.bodies);
+
     preencherSelect(el.hairStyle, ops.hairStyles);
     preencherSwatches(el.hairSwatches, ops.hairColors, 'hair', el.hairColor);
+    preencherSwatches(el.hairAccentSwatches, ops.hairAccents, 'hairAccent', el.hairAccent);
+
+    preencherSelect(el.beardStyle, ops.beardStyles);
+    preencherSwatches(el.beardSwatches, ops.beardColors, 'beardColor', el.beardColor);
+
+    preencherSelect(el.topStyle, ops.topStyles);
     preencherSwatches(el.shirtSwatches, ops.shirtColors, 'shirt', el.shirtColor);
+    preencherSwatches(el.shirtAccentSwatches, ops.shirtAccents, 'shirtAccent', el.shirtAccent);
+
+    preencherSelect(el.bottomStyle, ops.bottomStyles);
     preencherSwatches(el.pantsSwatches, ops.pantsColors, 'pants', el.pantsColor);
+
+    preencherSelect(el.shoeStyle, ops.shoeStyles);
     preencherSwatches(el.shoesSwatches, ops.shoesColors, 'shoes', el.shoesColor);
+    preencherSwatches(el.shoeAccentSwatches, ops.shoeAccents, 'shoeAccent', el.shoeAccent);
+
     preencherSelect(el.hat, ops.hats);
-    preencherSelect(el.body, ops.bodies);
+    preencherSelect(el.glassesStyle, ops.glassesStyles);
+
+    preencherSelect(el.outerwear, ops.outerwears);
+    preencherSwatches(el.outerwearSwatches, ops.outerwearColors, 'outerwearColor', el.outerwearColor);
   }
 
   function sincronizarControles() {
     if (el.skinNome) el.skinNome.textContent = skinNome || skinId;
+
+    if (el.faceStyle) el.faceStyle.value = draft.faceStyle || 'padrao';
+    if (el.eyeColor) el.eyeColor.value = normalizarCorHex(draft.eyeColor, '#121218');
+    if (el.body) el.body.value = draft.body || '';
+    if (el.gordinho) el.gordinho.checked = !!draft.gordinho;
+
     if (el.hairStyle) el.hairStyle.value = draft.hairStyle || 'short';
     if (el.hairColor) el.hairColor.value = normalizarCorHex(draft.hair, '#2a1c16');
+    if (el.hairAccent) el.hairAccent.value = normalizarCorHex(draft.hairAccent, '#eceff3');
+
+    if (el.beardStyle) el.beardStyle.value = draft.beardStyle || (draft.beard ? 'media' : '');
+    if (el.beardColor) el.beardColor.value = normalizarCorHex(draft.beardColor || draft.hair, '#2a1c16');
+    if (el.beard) el.beard.checked = !!draft.beard;
+
+    if (el.topStyle) el.topStyle.value = draft.topStyle || 'camiseta';
     if (el.shirtColor) el.shirtColor.value = normalizarCorHex(draft.shirt, '#2f3a4d');
+    if (el.shirtAccent) el.shirtAccent.value = normalizarCorHex(draft.shirtAccent, '#eceff3');
+
+    if (el.bottomStyle) el.bottomStyle.value = draft.bottomStyle || 'calca';
     if (el.pantsColor) el.pantsColor.value = normalizarCorHex(draft.pants, '#1b1f27');
+
+    if (el.shoeStyle) el.shoeStyle.value = draft.shoeStyle || 'tenis';
     if (el.shoesColor) el.shoesColor.value = normalizarCorHex(draft.shoes, '#2b2f38');
+    if (el.shoeAccent) el.shoeAccent.value = normalizarCorHex(draft.shoeAccent, '#eceff3');
+
     if (el.hat) el.hat.value = draft.hat || '';
     if (el.hatColor) {
       el.hatColor.value = normalizarCorHex(draft.capColor || draft.cap, '#3b4250');
       el.hatColor.disabled = !draft.hat;
     }
-    if (el.body) el.body.value = draft.body || '';
+    if (el.glassesStyle) el.glassesStyle.value = draft.glassesStyle || (draft.glasses ? 'quadrado' : '');
+    if (el.glassesColor) {
+      el.glassesColor.value = normalizarCorHex(draft.glassesColor, '#1c1f26');
+      el.glassesColor.disabled = !draft.glasses && !draft.glassesStyle;
+    }
     if (el.glasses) el.glasses.checked = !!draft.glasses;
-    if (el.beard) el.beard.checked = !!draft.beard;
     if (el.earrings) el.earrings.checked = !!draft.earrings;
     if (el.headset) el.headset.checked = !!draft.headset;
-    if (el.gordinho) el.gordinho.checked = !!draft.gordinho;
+    if (el.backpack) el.backpack.checked = !!draft.backpack;
+    if (el.backpackColor) {
+      el.backpackColor.value = normalizarCorHex(draft.backpackColor, '#3b4250');
+      el.backpackColor.disabled = !draft.backpack;
+    }
+
+    if (el.outerwear) el.outerwear.value = draft.outerwear || '';
+    if (el.outerwearColor) {
+      el.outerwearColor.value = normalizarCorHex(draft.outerwearColor, '#1f2430');
+      el.outerwearColor.disabled = !draft.outerwear;
+    }
 
     atualizarSwatchesAtivos(el.skinSwatches, draft.skin);
+    atualizarSwatchesAtivos(el.eyeSwatches, draft.eyeColor);
     atualizarSwatchesAtivos(el.hairSwatches, draft.hair);
+    atualizarSwatchesAtivos(el.hairAccentSwatches, draft.hairAccent);
+    atualizarSwatchesAtivos(el.beardSwatches, draft.beardColor);
     atualizarSwatchesAtivos(el.shirtSwatches, draft.shirt);
+    atualizarSwatchesAtivos(el.shirtAccentSwatches, draft.shirtAccent);
     atualizarSwatchesAtivos(el.pantsSwatches, draft.pants);
     atualizarSwatchesAtivos(el.shoesSwatches, draft.shoes);
+    atualizarSwatchesAtivos(el.shoeAccentSwatches, draft.shoeAccent);
+    atualizarSwatchesAtivos(el.outerwearSwatches, draft.outerwearColor);
+  }
+
+  function vincularSelect(select, campo, onChangeExtra) {
+    if (!select) return;
+    select.addEventListener('change', () => {
+      draft[campo] = select.value;
+      if (onChangeExtra) onChangeExtra(select.value);
+      desenharPreview();
+    });
   }
 
   function vincularCor(input, campo, swatches) {
@@ -230,10 +391,11 @@
     });
   }
 
-  function vincularToggle(input, campo) {
+  function vincularToggle(input, campo, onChangeExtra) {
     if (!input) return;
     input.addEventListener('change', () => {
       draft[campo] = !!input.checked;
+      if (onChangeExtra) onChangeExtra(draft[campo]);
       desenharPreview();
     });
   }
@@ -305,63 +467,161 @@
             '<span id="avatarEditorSkinNome" class="avatar-editor__skin-name"></span>' +
           '</div>' +
           '<div class="avatar-editor__controls">' +
-            '<section class="avatar-editor__group">' +
-              '<span class="avatar-editor__label">Pele</span>' +
-              '<div id="avatarEditorSkinSwatches" class="avatar-editor__swatches"></div>' +
-            '</section>' +
-            '<section class="avatar-editor__group">' +
-              '<label class="avatar-editor__label" for="avatarEditorHairStyle">Cabelo</label>' +
-              '<select id="avatarEditorHairStyle" class="avatar-editor__select"></select>' +
-              '<div class="avatar-editor__color-row">' +
-                '<div id="avatarEditorHairSwatches" class="avatar-editor__swatches"></div>' +
-                '<input id="avatarEditorHairColor" class="avatar-editor__color" type="color" aria-label="Cor do cabelo">' +
-              '</div>' +
-            '</section>' +
-            '<section class="avatar-editor__group">' +
-              '<span class="avatar-editor__label">Roupas</span>' +
-              '<div class="avatar-editor__sub">' +
-                '<label class="avatar-editor__sublabel" for="avatarEditorShirtColor">Camisa</label>' +
+            '<div id="avatarEditorTabs" class="avatar-editor__tabs" role="tablist" aria-label="Categorias do avatar"></div>' +
+            '<div id="avatarEditorPanelRostos" class="avatar-editor__panel" role="tabpanel">' +
+              '<section class="avatar-editor__group">' +
+                '<span class="avatar-editor__label">Pele</span>' +
+                '<div id="avatarEditorSkinSwatches" class="avatar-editor__swatches"></div>' +
+              '</section>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorFaceStyle">Expressão do rosto</label>' +
+                '<select id="avatarEditorFaceStyle" class="avatar-editor__select"></select>' +
+              '</section>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorEyeColor">Cor dos olhos</label>' +
+                '<div class="avatar-editor__color-row">' +
+                  '<div id="avatarEditorEyeSwatches" class="avatar-editor__swatches"></div>' +
+                  '<input id="avatarEditorEyeColor" class="avatar-editor__color" type="color" aria-label="Cor dos olhos">' +
+                '</div>' +
+              '</section>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorBody">Traço facial</label>' +
+                '<select id="avatarEditorBody" class="avatar-editor__select"></select>' +
+                '<div class="avatar-editor__toggles">' +
+                  '<label class="avatar-editor__toggle"><input id="avatarEditorGordinho" type="checkbox"> Corpo largo</label>' +
+                '</div>' +
+              '</section>' +
+            '</div>' +
+            '<div id="avatarEditorPanelCabelos" class="avatar-editor__panel" role="tabpanel" hidden>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorHairStyle">Estilo do cabelo</label>' +
+                '<select id="avatarEditorHairStyle" class="avatar-editor__select"></select>' +
+              '</section>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorHairColor">Cor principal</label>' +
+                '<div class="avatar-editor__color-row">' +
+                  '<div id="avatarEditorHairSwatches" class="avatar-editor__swatches"></div>' +
+                  '<input id="avatarEditorHairColor" class="avatar-editor__color" type="color" aria-label="Cor do cabelo">' +
+                '</div>' +
+              '</section>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorHairAccent">Mecha / Reflexo</label>' +
+                '<div class="avatar-editor__color-row">' +
+                  '<div id="avatarEditorHairAccentSwatches" class="avatar-editor__swatches"></div>' +
+                  '<input id="avatarEditorHairAccent" class="avatar-editor__color" type="color" aria-label="Cor da mecha">' +
+                '</div>' +
+              '</section>' +
+            '</div>' +
+            '<div id="avatarEditorPanelBarbas" class="avatar-editor__panel" role="tabpanel" hidden>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorBeardStyle">Estilo da barba</label>' +
+                '<select id="avatarEditorBeardStyle" class="avatar-editor__select"></select>' +
+                '<div class="avatar-editor__toggles">' +
+                  '<label class="avatar-editor__toggle"><input id="avatarEditorBeard" type="checkbox"> Usar barba</label>' +
+                '</div>' +
+              '</section>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorBeardColor">Cor da barba</label>' +
+                '<div class="avatar-editor__color-row">' +
+                  '<div id="avatarEditorBeardSwatches" class="avatar-editor__swatches"></div>' +
+                  '<input id="avatarEditorBeardColor" class="avatar-editor__color" type="color" aria-label="Cor da barba">' +
+                '</div>' +
+              '</section>' +
+            '</div>' +
+            '<div id="avatarEditorPanelSuperiores" class="avatar-editor__panel" role="tabpanel" hidden>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorTopStyle">Modelo da peça superior</label>' +
+                '<select id="avatarEditorTopStyle" class="avatar-editor__select"></select>' +
+              '</section>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorShirtColor">Cor principal</label>' +
                 '<div class="avatar-editor__color-row">' +
                   '<div id="avatarEditorShirtSwatches" class="avatar-editor__swatches"></div>' +
                   '<input id="avatarEditorShirtColor" class="avatar-editor__color" type="color" aria-label="Cor da camisa">' +
                 '</div>' +
-              '</div>' +
-              '<div class="avatar-editor__sub">' +
-                '<label class="avatar-editor__sublabel" for="avatarEditorPantsColor">Calça</label>' +
+              '</section>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorShirtAccent">Detalhe / Listras</label>' +
+                '<div class="avatar-editor__color-row">' +
+                  '<div id="avatarEditorShirtAccentSwatches" class="avatar-editor__swatches"></div>' +
+                  '<input id="avatarEditorShirtAccent" class="avatar-editor__color" type="color" aria-label="Cor do detalhe da camisa">' +
+                '</div>' +
+              '</section>' +
+            '</div>' +
+            '<div id="avatarEditorPanelInferiores" class="avatar-editor__panel" role="tabpanel" hidden>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorBottomStyle">Modelo da peça inferior</label>' +
+                '<select id="avatarEditorBottomStyle" class="avatar-editor__select"></select>' +
+              '</section>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorPantsColor">Cor da calça / saia</label>' +
                 '<div class="avatar-editor__color-row">' +
                   '<div id="avatarEditorPantsSwatches" class="avatar-editor__swatches"></div>' +
                   '<input id="avatarEditorPantsColor" class="avatar-editor__color" type="color" aria-label="Cor da calça">' +
                 '</div>' +
-              '</div>' +
-              '<div class="avatar-editor__sub">' +
-                '<label class="avatar-editor__sublabel" for="avatarEditorShoesColor">Sapato</label>' +
+              '</section>' +
+            '</div>' +
+            '<div id="avatarEditorPanelCalcados" class="avatar-editor__panel" role="tabpanel" hidden>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorShoeStyle">Modelo do calçado</label>' +
+                '<select id="avatarEditorShoeStyle" class="avatar-editor__select"></select>' +
+              '</section>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorShoesColor">Cor principal</label>' +
                 '<div class="avatar-editor__color-row">' +
                   '<div id="avatarEditorShoesSwatches" class="avatar-editor__swatches"></div>' +
                   '<input id="avatarEditorShoesColor" class="avatar-editor__color" type="color" aria-label="Cor do sapato">' +
                 '</div>' +
-              '</div>' +
-            '</section>' +
-            '<section class="avatar-editor__group">' +
-              '<span class="avatar-editor__label">Acessórios</span>' +
-              '<div class="avatar-editor__sub">' +
-                '<label class="avatar-editor__sublabel" for="avatarEditorHat">Chapéu / Touca</label>' +
+              '</section>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorShoeAccent">Detalhe / Solado</label>' +
+                '<div class="avatar-editor__color-row">' +
+                  '<div id="avatarEditorShoeAccentSwatches" class="avatar-editor__swatches"></div>' +
+                  '<input id="avatarEditorShoeAccent" class="avatar-editor__color" type="color" aria-label="Cor do detalhe do sapato">' +
+                '</div>' +
+              '</section>' +
+            '</div>' +
+            '<div id="avatarEditorPanelAcessorios" class="avatar-editor__panel" role="tabpanel" hidden>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorHat">Chapéu / Touca</label>' +
                 '<div class="avatar-editor__color-row">' +
                   '<select id="avatarEditorHat" class="avatar-editor__select"></select>' +
                   '<input id="avatarEditorHatColor" class="avatar-editor__color" type="color" aria-label="Cor do chapéu">' +
                 '</div>' +
-              '</div>' +
-              '<div class="avatar-editor__sub">' +
-                '<label class="avatar-editor__sublabel" for="avatarEditorBody">Traço facial</label>' +
-                '<select id="avatarEditorBody" class="avatar-editor__select"></select>' +
-              '</div>' +
-              '<div class="avatar-editor__toggles">' +
-                '<label class="avatar-editor__toggle"><input id="avatarEditorGlasses" type="checkbox"> Óculos</label>' +
-                '<label class="avatar-editor__toggle"><input id="avatarEditorBeard" type="checkbox"> Barba</label>' +
-                '<label class="avatar-editor__toggle"><input id="avatarEditorEarrings" type="checkbox"> Brincos</label>' +
-                '<label class="avatar-editor__toggle"><input id="avatarEditorHeadset" type="checkbox"> Headset</label>' +
-                '<label class="avatar-editor__toggle"><input id="avatarEditorGordinho" type="checkbox"> Corpo largo</label>' +
-              '</div>' +
-            '</section>' +
+              '</section>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorGlassesStyle">Óculos</label>' +
+                '<div class="avatar-editor__color-row">' +
+                  '<select id="avatarEditorGlassesStyle" class="avatar-editor__select"></select>' +
+                  '<input id="avatarEditorGlassesColor" class="avatar-editor__color" type="color" aria-label="Cor dos óculos">' +
+                '</div>' +
+                '<div class="avatar-editor__toggles">' +
+                  '<label class="avatar-editor__toggle"><input id="avatarEditorGlasses" type="checkbox"> Usar óculos</label>' +
+                  '<label class="avatar-editor__toggle"><input id="avatarEditorEarrings" type="checkbox"> Brincos</label>' +
+                  '<label class="avatar-editor__toggle"><input id="avatarEditorHeadset" type="checkbox"> Headset</label>' +
+                '</div>' +
+              '</section>' +
+              '<section class="avatar-editor__group">' +
+                '<span class="avatar-editor__label">Mochila</span>' +
+                '<div class="avatar-editor__color-row">' +
+                  '<label class="avatar-editor__toggle"><input id="avatarEditorBackpack" type="checkbox"> Usar mochila</label>' +
+                  '<input id="avatarEditorBackpackColor" class="avatar-editor__color" type="color" aria-label="Cor da mochila">' +
+                '</div>' +
+              '</section>' +
+            '</div>' +
+            '<div id="avatarEditorPanelCapas" class="avatar-editor__panel" role="tabpanel" hidden>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorOuterwear">Capa ou Jaqueta Extra</label>' +
+                '<select id="avatarEditorOuterwear" class="avatar-editor__select"></select>' +
+              '</section>' +
+              '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorOuterwearColor">Cor da capa / jaqueta</label>' +
+                '<div class="avatar-editor__color-row">' +
+                  '<div id="avatarEditorOuterwearSwatches" class="avatar-editor__swatches"></div>' +
+                  '<input id="avatarEditorOuterwearColor" class="avatar-editor__color" type="color" aria-label="Cor da capa ou jaqueta">' +
+                '</div>' +
+              '</section>' +
+            '</div>' +
           '</div>' +
         '</div>' +
         '<footer class="avatar-editor__foot">' +
@@ -379,28 +639,73 @@
       canvas: modal.querySelector('#avatarEditorCanvas'),
       dirBtn: modal.querySelector('#avatarEditorDirBtn'),
       skinNome: modal.querySelector('#avatarEditorSkinNome'),
+      tabs: modal.querySelector('#avatarEditorTabs'),
       skinSwatches: modal.querySelector('#avatarEditorSkinSwatches'),
+      faceStyle: modal.querySelector('#avatarEditorFaceStyle'),
+      eyeSwatches: modal.querySelector('#avatarEditorEyeSwatches'),
+      eyeColor: modal.querySelector('#avatarEditorEyeColor'),
+      body: modal.querySelector('#avatarEditorBody'),
+      gordinho: modal.querySelector('#avatarEditorGordinho'),
       hairStyle: modal.querySelector('#avatarEditorHairStyle'),
       hairSwatches: modal.querySelector('#avatarEditorHairSwatches'),
       hairColor: modal.querySelector('#avatarEditorHairColor'),
+      hairAccentSwatches: modal.querySelector('#avatarEditorHairAccentSwatches'),
+      hairAccent: modal.querySelector('#avatarEditorHairAccent'),
+      beardStyle: modal.querySelector('#avatarEditorBeardStyle'),
+      beardSwatches: modal.querySelector('#avatarEditorBeardSwatches'),
+      beardColor: modal.querySelector('#avatarEditorBeardColor'),
+      beard: modal.querySelector('#avatarEditorBeard'),
+      topStyle: modal.querySelector('#avatarEditorTopStyle'),
       shirtSwatches: modal.querySelector('#avatarEditorShirtSwatches'),
       shirtColor: modal.querySelector('#avatarEditorShirtColor'),
+      shirtAccentSwatches: modal.querySelector('#avatarEditorShirtAccentSwatches'),
+      shirtAccent: modal.querySelector('#avatarEditorShirtAccent'),
+      bottomStyle: modal.querySelector('#avatarEditorBottomStyle'),
       pantsSwatches: modal.querySelector('#avatarEditorPantsSwatches'),
       pantsColor: modal.querySelector('#avatarEditorPantsColor'),
+      shoeStyle: modal.querySelector('#avatarEditorShoeStyle'),
       shoesSwatches: modal.querySelector('#avatarEditorShoesSwatches'),
       shoesColor: modal.querySelector('#avatarEditorShoesColor'),
+      shoeAccentSwatches: modal.querySelector('#avatarEditorShoeAccentSwatches'),
+      shoeAccent: modal.querySelector('#avatarEditorShoeAccent'),
       hat: modal.querySelector('#avatarEditorHat'),
       hatColor: modal.querySelector('#avatarEditorHatColor'),
-      body: modal.querySelector('#avatarEditorBody'),
+      glassesStyle: modal.querySelector('#avatarEditorGlassesStyle'),
+      glassesColor: modal.querySelector('#avatarEditorGlassesColor'),
       glasses: modal.querySelector('#avatarEditorGlasses'),
-      beard: modal.querySelector('#avatarEditorBeard'),
       earrings: modal.querySelector('#avatarEditorEarrings'),
       headset: modal.querySelector('#avatarEditorHeadset'),
-      gordinho: modal.querySelector('#avatarEditorGordinho'),
+      backpack: modal.querySelector('#avatarEditorBackpack'),
+      backpackColor: modal.querySelector('#avatarEditorBackpackColor'),
+      outerwear: modal.querySelector('#avatarEditorOuterwear'),
+      outerwearSwatches: modal.querySelector('#avatarEditorOuterwearSwatches'),
+      outerwearColor: modal.querySelector('#avatarEditorOuterwearColor'),
       resetBtn: modal.querySelector('#avatarEditorResetBtn'),
       cancelarBtn: modal.querySelector('#avatarEditorCancelarBtn'),
       salvarBtn: modal.querySelector('#avatarEditorSalvarBtn'),
     };
+
+    tabBtns = {};
+    tabPanels = {};
+    for (const aba of ABAS) {
+      const panel = modal.querySelector('#' + aba.panelId);
+      if (panel) {
+        panel.classList.add('avatar-editor__panel');
+        tabPanels[aba.id] = panel;
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'avatarEditorTab_' + aba.id;
+      btn.className = 'avatar-editor__tab';
+      btn.textContent = aba.nome;
+      btn.dataset.tab = aba.id;
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-controls', aba.panelId);
+      btn.setAttribute('aria-selected', 'false');
+      btn.addEventListener('click', () => selecionarAba(aba.id));
+      if (el.tabs) el.tabs.appendChild(btn);
+      tabBtns[aba.id] = btn;
+    }
 
     el.fecharBtn.addEventListener('click', fechar);
     el.cancelarBtn.addEventListener('click', fechar);
@@ -412,31 +717,74 @@
       desenharPreview();
     });
 
-    el.hairStyle.addEventListener('change', () => {
-      draft.hairStyle = el.hairStyle.value;
-      desenharPreview();
+    vincularSelect(el.faceStyle, 'faceStyle');
+    vincularCor(el.eyeColor, 'eyeColor', el.eyeSwatches);
+    vincularSelect(el.body, 'body');
+    vincularToggle(el.gordinho, 'gordinho');
+
+    vincularSelect(el.hairStyle, 'hairStyle');
+    vincularCor(el.hairColor, 'hair', el.hairSwatches);
+    vincularCor(el.hairAccent, 'hairAccent', el.hairAccentSwatches);
+
+    vincularSelect(el.beardStyle, 'beardStyle', (val) => {
+      draft.beard = !!val;
+      if (el.beard) el.beard.checked = draft.beard;
     });
-    el.hat.addEventListener('change', () => {
-      draft.hat = el.hat.value;
-      if (el.hatColor) el.hatColor.disabled = !draft.hat;
-      desenharPreview();
-    });
-    el.body.addEventListener('change', () => {
-      draft.body = el.body.value;
-      desenharPreview();
+    vincularCor(el.beardColor, 'beardColor', el.beardSwatches);
+    vincularToggle(el.beard, 'beard', (ativo) => {
+      if (ativo && !draft.beardStyle) {
+        draft.beardStyle = 'media';
+        if (el.beardStyle) el.beardStyle.value = 'media';
+      } else if (!ativo) {
+        draft.beardStyle = '';
+        if (el.beardStyle) el.beardStyle.value = '';
+      }
     });
 
-    vincularCor(el.hairColor, 'hair', el.hairSwatches);
+    vincularSelect(el.topStyle, 'topStyle');
     vincularCor(el.shirtColor, 'shirt', el.shirtSwatches);
+    vincularCor(el.shirtAccent, 'shirtAccent', el.shirtAccentSwatches);
+
+    vincularSelect(el.bottomStyle, 'bottomStyle');
     vincularCor(el.pantsColor, 'pants', el.pantsSwatches);
+
+    vincularSelect(el.shoeStyle, 'shoeStyle');
     vincularCor(el.shoesColor, 'shoes', el.shoesSwatches);
+    vincularCor(el.shoeAccent, 'shoeAccent', el.shoeAccentSwatches);
+
+    vincularSelect(el.hat, 'hat', (val) => {
+      if (el.hatColor) el.hatColor.disabled = !val;
+    });
     vincularCor(el.hatColor, 'capColor', null);
 
-    vincularToggle(el.glasses, 'glasses');
-    vincularToggle(el.beard, 'beard');
+    vincularSelect(el.glassesStyle, 'glassesStyle', (val) => {
+      draft.glasses = !!val;
+      if (el.glasses) el.glasses.checked = draft.glasses;
+      if (el.glassesColor) el.glassesColor.disabled = !draft.glasses;
+    });
+    vincularCor(el.glassesColor, 'glassesColor', null);
+    vincularToggle(el.glasses, 'glasses', (ativo) => {
+      if (ativo && !draft.glassesStyle) {
+        draft.glassesStyle = 'quadrado';
+        if (el.glassesStyle) el.glassesStyle.value = 'quadrado';
+      } else if (!ativo) {
+        draft.glassesStyle = '';
+        if (el.glassesStyle) el.glassesStyle.value = '';
+      }
+      if (el.glassesColor) el.glassesColor.disabled = !ativo;
+    });
+
     vincularToggle(el.earrings, 'earrings');
     vincularToggle(el.headset, 'headset');
-    vincularToggle(el.gordinho, 'gordinho');
+    vincularToggle(el.backpack, 'backpack', (ativo) => {
+      if (el.backpackColor) el.backpackColor.disabled = !ativo;
+    });
+    vincularCor(el.backpackColor, 'backpackColor', null);
+
+    vincularSelect(el.outerwear, 'outerwear', (val) => {
+      if (el.outerwearColor) el.outerwearColor.disabled = !val;
+    });
+    vincularCor(el.outerwearColor, 'outerwearColor', el.outerwearSwatches);
 
     el.resetBtn.addEventListener('click', restaurarPadrao);
     el.salvarBtn.addEventListener('click', salvar);
@@ -470,6 +818,7 @@
 
     popularOpcoes();
     sincronizarControles();
+    selecionarAba('rostos');
     desenharPreview();
 
     aberto = true;

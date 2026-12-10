@@ -4,21 +4,28 @@
   const KEY = 'venti-avatar-custom';
   const OPCOES = Object.freeze({
     peles: Object.freeze(['#f5d3b8','#f2c8a0','#e0ac7e','#c98e66','#a56943','#8d5a3b','#5c3824'].map((cor, i) => Object.freeze({ id: 'pele' + (i + 1), nome: ['Muito clara','Clara','Média clara','Média','Média escura','Escura','Muito escura'][i], cor }))),
-    cabelos: Object.freeze(['short','bun','long','curly','buzz','ponytail','afro','bob','careca'].map((id) => Object.freeze({ id, nome: ({short:'Curto',bun:'Coque',long:'Longo',curly:'Cacheado',buzz:'Raspado',ponytail:'Rabo de cavalo',afro:'Afro',bob:'Chanel',careca:'Careca'})[id] }))),
-    chapeus: Object.freeze([['','Nenhum'],['cap','Boné'],['beanie','Gorro'],['headscarf','Lenço']].map(([id,nome]) => Object.freeze({id,nome}))),
+    rostos: Object.freeze(['padrao','sardas','corado','serio','olho_grande','cilios']), coresOlhos: Object.freeze(['#121218','#2b1710','#315c9b','#54833f','#6b4c9a','#6b8e9b']),
+    cabelos: Object.freeze(['short','bun','long','curly','buzz','ponytail','afro','bob','careca','baguncado','franja','moicano','dividido','trancas','topete'].map((id) => Object.freeze({ id, nome: ({short:'Curto',bun:'Coque',long:'Longo',curly:'Cacheado',buzz:'Raspado',ponytail:'Rabo de cavalo',afro:'Afro',bob:'Chanel',careca:'Careca',baguncado:'Bagunçado',franja:'Franja',moicano:'Moicano',dividido:'Dividido',trancas:'Tranças',topete:'Topete'})[id] }))),
+    barbas: Object.freeze(['','rala','bigode','cavanhaque','media','cheia']), coresBarba: Object.freeze(['#1a1210','#3a2a1f','#6b4226','#b8562c','#d8dde6']),
+    roupasSuperiores: Object.freeze(['camiseta','gola_v','listrada','polo','xadrez','moletom','regata','social']), coresDetalheRoupa: Object.freeze(['#f4ae43','#e75480','#a0c3ec','#c4b5fd','#eceff3','#2f8a78']),
+    roupasInferiores: Object.freeze(['calca','cargo','bermuda','saia','jogger','rasgada']),
+    calcados: Object.freeze(['tenis','cano_alto','bota','social','esportivo']), coresDetalheSapato: Object.freeze(['#f4ae43','#e75480','#a0c3ec','#c4b5fd','#eceff3']),
+    chapeus: Object.freeze([['','Nenhum'],['cap','Boné'],['beanie','Gorro'],['headscarf','Lenço'],['bucket','Bucket'],['boina','Boina'],['bandana','Bandana']].map(([id,nome]) => Object.freeze({id,nome}))),
+    oculos: Object.freeze(['','quadrado','escuro','redondo']), coresOculos: Object.freeze(['#1c1f26','#3b4250','#a0c3ec','#e75480']),
     corpos: Object.freeze([['','Padrão'],['m','Masculino'],['f','Feminino']].map(([id,nome]) => Object.freeze({id,nome}))),
+    capasJaquetas: Object.freeze(['','jaqueta','colete','sobretudo','jaleco','capa','blazer']),
     coresCabelo: Object.freeze(['#1a1210','#3a2a1f','#b8562c','#d6a15d','#eceff3','#6b4f3a','#2f1e16','#e75480']),
     coresRoupa: Object.freeze(['#2f3a4d','#3b4250','#a0c3ec','#c4b5fd','#e75480','#f4ae43','#2f8a78','#eceff3']),
     coresCalca: Object.freeze(['#1b1f27','#2b2f3a','#2a3140','#232a36','#3b4250','#5a6170']),
     coresSapato: Object.freeze(['#16181d','#2b2f38','#eceff3','#c4b5fd','#ffc285','#a0c3ec']),
-    coresChapeu: Object.freeze(['#3b4250','#ff7a17','#e75480','#a0c3ec','#c4b5fd','#2f8a78'])
+    coresChapeu: Object.freeze(['#3b4250','#ff7a17','#e75480','#a0c3ec','#c4b5fd','#2f8a78']),
+    coresMochila: Object.freeze(['#3b4250','#ff7a17','#e75480','#a0c3ec','#c4b5fd','#2f8a78']),
+    coresCapaJaqueta: Object.freeze(['#3b4250','#5a6170','#a0c3ec','#c4b5fd','#e75480','#eceff3'])
   });
   const HEX = /^#[0-9a-f]{6}$/i;
-  const CORES = { skin:'skin', hair:'hair', shirt:'shirt', pants:'pants', shoes:'shoes', cap:'cap', capColor:'capColor', glassesColor:'glassesColor' };
-  const BOOLS = ['glasses','beard','earrings','headset','gordinho'];
-  const styles = new Set(OPCOES.cabelos.map(x => x.id));
-  const hats = new Set(['','cap','beanie','headscarf']);
-  const bodies = new Set(['','m','f']);
+  const CORES = ['skin','hair','hairAccent','eyeColor','beardColor','shirt','shirtAccent','pants','shoes','shoeAccent','cap','capColor','glassesColor','backpackColor','outerwearColor','vest','listras','shorts'];
+  const BOOLS = ['glasses','beard','earrings','headset','backpack','gordinho'];
+  const WHITELISTS = { faceStyle:OPCOES.rostos, hairStyle:OPCOES.cabelos.map(x=>x.id), beardStyle:OPCOES.barbas, topStyle:OPCOES.roupasSuperiores, bottomStyle:OPCOES.roupasInferiores, shoeStyle:OPCOES.calcados, hat:OPCOES.chapeus.map(x=>x.id), glassesStyle:OPCOES.oculos, outerwear:OPCOES.capasJaquetas, body:['','m','f'] };
   let account = null;
   let customs = Object.create(null);
   function storageRead() { try { const x = JSON.parse(localStorage.getItem(KEY) || 'null'); return x && x.userId === (account || null) && x.items && typeof x.items === 'object' ? x.items : Object.create(null); } catch (_) { return Object.create(null); } }
@@ -28,19 +35,23 @@
     const base = baseLook || (DL.LOOKS && DL.LOOKS.player) || {};
     raw = raw && typeof raw === 'object' ? raw : {};
     const out = Object.assign({}, base);
-    for (const key of Object.keys(CORES)) {
+    for (const key of CORES) {
       const v = raw[key];
       if (HEX.test(v || '')) out[key] = v.toLowerCase();
       else if (!HEX.test(out[key] || '')) delete out[key];
     }
-    const style = raw.hairStyle;
-    if (typeof style === 'string' && (styles.has(style) || (style === 'cap' && base.hairStyle === 'cap'))) out.hairStyle = style;
-    else if (!(styles.has(out.hairStyle) || (out.hairStyle === 'cap' && base.hairStyle === 'cap'))) out.hairStyle = 'short';
-    if (typeof raw.hat === 'string' && hats.has(raw.hat)) out.hat = raw.hat;
-    else if (!hats.has(out.hat)) out.hat = '';
-    if (typeof raw.body === 'string' && bodies.has(raw.body)) out.body = raw.body;
-    else if (!bodies.has(out.body)) out.body = '';
+    for (const [key, allowed] of Object.entries(WHITELISTS)) {
+      const compatibleCapStyle = key === 'hairStyle' && out[key] === 'cap' && base.hairStyle === 'cap';
+      if (typeof raw[key] === 'string' && (allowed.includes(raw[key]) || (key === 'hairStyle' && raw[key] === 'cap' && base.hairStyle === 'cap'))) out[key] = raw[key];
+      else if (!allowed.includes(out[key]) && !compatibleCapStyle) out[key] = key === 'hairStyle' ? 'short' : '';
+    }
     for (const key of BOOLS) if (typeof raw[key] === 'boolean') out[key] = raw[key]; else if (typeof out[key] !== 'boolean') out[key] = false;
+    if (typeof raw.beardStyle === 'string' && WHITELISTS.beardStyle.includes(raw.beardStyle)) out.beard = !!raw.beardStyle;
+    else if (typeof raw.beard === 'boolean') out.beard = raw.beard;
+    if (typeof raw.glassesStyle === 'string' && WHITELISTS.glassesStyle.includes(raw.glassesStyle)) out.glasses = !!raw.glassesStyle;
+    else if (typeof raw.glasses === 'boolean') out.glasses = raw.glasses;
+    if (out.beard && !out.beardStyle) out.beardStyle = 'cheia';
+    if (out.glasses && !out.glassesStyle) out.glassesStyle = 'quadrado';
     return freezeLook(out);
   }
   function temCustom(id) { return !!(id && customs[id]); }

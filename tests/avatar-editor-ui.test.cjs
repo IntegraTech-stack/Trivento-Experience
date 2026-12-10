@@ -28,24 +28,37 @@ const LOOK_BASE = {
 
 const OPCOES = {
   skins: ['#f5d3b8', '#e0ac7e', '#c98e66', '#8d5a3b'],
+  faceStyles: ['padrao', 'sereno', 'determinado'],
+  eyeColors: ['#121218', '#2e5d88'],
+  bodies: [
+    { id: '', nome: 'Padrão' },
+    { id: 'f', nome: 'Feminino' },
+  ],
   hairStyles: [
     { id: 'short', nome: 'Curto' },
     { id: 'long', nome: 'Longo' },
     { id: 'bun', nome: 'Coque' },
   ],
   hairColors: ['#1a1210', '#b8562c', '#eceff3'],
+  hairAccents: ['#eceff3', '#ffd166'],
+  beardStyles: ['', 'rala', 'bigode', 'cheia'],
+  beardColors: ['#1a1210', '#3a2a1f'],
+  topStyles: ['camiseta', 'gola_v', 'moletom'],
   shirtColors: ['#2f3a4d', '#e75480', '#a0c3ec'],
+  shirtAccents: ['#eceff3', '#ffd166'],
+  bottomStyles: ['calca', 'bermuda', 'saia'],
   pantsColors: ['#1b1f27', '#2b2f3a', '#3d5a80'],
+  shoeStyles: ['tenis', 'bota', 'cano_alto'],
   shoesColors: ['#16181d', '#2b2f38', '#eceff3'],
+  shoeAccents: ['#eceff3', '#ff7a17'],
   hats: [
     { id: '', nome: 'Nenhum' },
     { id: 'cap', nome: 'Boné' },
     { id: 'beanie', nome: 'Gorro' },
   ],
-  bodies: [
-    { id: '', nome: 'Padrão' },
-    { id: 'f', nome: 'Feminino' },
-  ],
+  glassesStyles: ['', 'quadrado', 'redondo'],
+  outerwears: ['', 'jaqueta', 'capa'],
+  outerwearColors: ['#1f2430', '#3b4250', '#eceff3'],
 };
 
 const IDS_OBRIGATORIOS = [
@@ -68,6 +81,13 @@ const IDS_OBRIGATORIOS = [
   'avatarEditorResetBtn',
   'avatarEditorCancelarBtn',
   'avatarEditorSalvarBtn',
+  'avatarEditorFaceStyle',
+  'avatarEditorBeardStyle',
+  'avatarEditorTopStyle',
+  'avatarEditorBottomStyle',
+  'avatarEditorShoeStyle',
+  'avatarEditorGlassesStyle',
+  'avatarEditorOuterwear',
 ];
 
 function criarDom(byId) {
@@ -83,12 +103,13 @@ function criarDom(byId) {
     }
   }
   function tagDoId(id) {
+    if (/^avatarEditorPanel/.test(id) || /Tabs$/.test(id)) return 'div';
     if (/Swatches$/.test(id)) return 'div';
     if (/Canvas$/.test(id)) return 'canvas';
     if (/Btn$/.test(id)) return 'button';
     if (/Color$/.test(id)) return 'input';
-    if (/(HairStyle|Hat|Body)$/.test(id)) return 'select';
-    if (/(Glasses|Beard|Earrings|Headset|Gordinho)$/.test(id)) return 'input';
+    if (/(Style|Outerwear|Hat|Body)$/.test(id)) return 'select';
+    if (/(Glasses|Beard|Earrings|Headset|Gordinho|Backpack)$/.test(id)) return 'input';
     return 'span';
   }
   class FakeEl {
@@ -100,7 +121,7 @@ function criarDom(byId) {
       this.classList = new FakeClassList();
       this.dataset = {};
       this.style = {};
-      this.hidden = false;
+      this._hidden = false;
       this.disabled = false;
       this.checked = false;
       this.value = '';
@@ -110,6 +131,12 @@ function criarDom(byId) {
     }
     set id(v) { this._id = v; if (v) byId.set(v, this); }
     get id() { return this._id; }
+    set hidden(v) {
+      this._hidden = !!v;
+      if (v) this.attrs.hidden = '';
+      else delete this.attrs.hidden;
+    }
+    get hidden() { return this._hidden; }
     set textContent(v) { this._text = String(v == null ? '' : v); }
     get textContent() { return this._text; }
     set className(v) {
@@ -124,7 +151,19 @@ function criarDom(byId) {
       while ((m = re.exec(this._html))) {
         const sub = new FakeEl(tagDoId(m[1]));
         sub.id = m[1];
+        const inicio = this._html.lastIndexOf('<', m.index);
         const abre = this._html.indexOf('>', m.index + m[0].length);
+        if (inicio >= 0 && abre >= 0) {
+          const tag = this._html.slice(inicio, abre + 1);
+          const attrRe = /([A-Za-z0-9_-]+)="([^"]*)"/g;
+          let attr;
+          while ((attr = attrRe.exec(tag))) {
+            if (attr[1] === 'id') continue;
+            if (attr[1] === 'class') sub.className = attr[2];
+            else sub.setAttribute(attr[1], attr[2]);
+          }
+          if (/\shidden(?=[\s>])/.test(tag)) sub.hidden = true;
+        }
         const fecha = abre >= 0 ? this._html.indexOf('<', abre + 1) : -1;
         if (abre >= 0 && fecha > abre) {
           const conteudo = this._html.slice(abre + 1, fecha).trim();
@@ -161,11 +200,21 @@ function criarDom(byId) {
       return null;
     }
     querySelectorAll(sel) {
-      const classe = sel.startsWith('.') ? sel.slice(1) : null;
+      const classes = Array.from(sel.matchAll(/\.([A-Za-z0-9_-]+)/g), (m) => m[1]);
+      const atributo = sel.match(/\[([A-Za-z0-9_-]+)(?:="([^"]*)")?\]/);
       const achados = [];
+      const combina = (el) => {
+        if (classes.length && !classes.every((c) => el.classList.contains(c))) return false;
+        if (atributo) {
+          const valor = el.getAttribute(atributo[1]);
+          if (valor == null) return false;
+          if (atributo[2] != null && valor !== atributo[2]) return false;
+        }
+        return !!(classes.length || atributo);
+      };
       const visitar = (node) => {
         for (const filho of node.children) {
-          if (!classe || filho.classList.contains(classe)) achados.push(filho);
+          if (combina(filho)) achados.push(filho);
           visitar(filho);
         }
       };
@@ -454,6 +503,84 @@ async function testar(nome, fn) {
 
     UI.fechar();
     assert.strictEqual(UI.aberto, false, 'fechar é idempotente');
+  });
+
+  await testar('8 abas separadas alternam .is-active e deixam apenas 1 painel visível', async () => {
+    const env = montar();
+    const { UI, dom } = env;
+    UI.abrir({ skinId: 'player', skinNome: 'Venti' });
+
+    const modal = dom.byId.get('avatarEditorModal');
+    const tabsBox = dom.byId.get('avatarEditorTabs');
+    assert.ok(tabsBox, '#avatarEditorTabs existe');
+    assert.strictEqual(tabsBox.getAttribute('role'), 'tablist');
+
+    const abas = tabsBox.querySelectorAll('.avatar-editor__tab');
+    const paineis = modal.querySelectorAll('.avatar-editor__panel');
+    assert.strictEqual(abas.length, 8, '8 abas separadas');
+    assert.strictEqual(paineis.length, 8, '8 painéis separados');
+    assert.deepStrictEqual(
+      abas.map((t) => t.dataset.tab),
+      ['rostos', 'cabelos', 'barbas', 'superiores', 'inferiores', 'calcados', 'acessorios', 'capas']
+    );
+    assert.ok(abas.every((t) => t.getAttribute('role') === 'tab'), 'todas as abas têm role=tab');
+    assert.strictEqual(abas.filter((t) => t.classList.contains('is-active')).length, 1, 'abre com uma única aba ativa');
+    assert.strictEqual(modal.querySelectorAll('.avatar-editor__panel[hidden]').length, 7, '7 painéis ocultos no início');
+
+    for (const aba of abas) {
+      aba.click();
+      const ativas = abas.filter((t) => t.classList.contains('is-active'));
+      assert.deepStrictEqual(ativas.map((t) => t.dataset.tab), [aba.dataset.tab]);
+      const visiveis = paineis.filter((p) => !p.hidden);
+      assert.strictEqual(visiveis.length, 1, `aba ${aba.dataset.tab}: apenas 1 painel visível`);
+      assert.strictEqual(visiveis[0].id, aba.getAttribute('aria-controls'));
+      assert.strictEqual(visiveis[0].getAttribute('role'), 'tabpanel');
+      assert.strictEqual(modal.querySelectorAll('.avatar-editor__panel[hidden]').length, 7);
+      assert.strictEqual(aba.getAttribute('aria-selected'), 'true');
+    }
+  });
+
+  await testar('novas opções por categoria atualizam o preview via DL.AvatarEditor', async () => {
+    const env = montar();
+    const { UI, dom } = env;
+    UI.abrir({ skinId: 'player', skinNome: 'Venti' });
+    const d = dom.byId;
+    const abas = d.get('avatarEditorTabs').querySelectorAll('.avatar-editor__tab');
+    const abrirAba = (id) => {
+      const aba = abas.find((t) => t.dataset.tab === id);
+      assert.ok(aba, `aba ${id} existe`);
+      aba.click();
+      return aba;
+    };
+    const mudar = (id, valor) => {
+      const controle = d.get(id);
+      assert.ok(controle, `#${id} existe`);
+      controle.value = valor;
+      controle.dispatch('change');
+      return controle;
+    };
+    const preview = env.ultimoPreview;
+
+    const casos = [
+      ['rostos', 'avatarEditorFaceStyle', 'faceStyle', 'sereno'],
+      ['cabelos', 'avatarEditorHairStyle', 'hairStyle', 'bun'],
+      ['barbas', 'avatarEditorBeardStyle', 'beardStyle', 'bigode'],
+      ['superiores', 'avatarEditorTopStyle', 'topStyle', 'gola_v'],
+      ['inferiores', 'avatarEditorBottomStyle', 'bottomStyle', 'bermuda'],
+      ['calcados', 'avatarEditorShoeStyle', 'shoeStyle', 'bota'],
+      ['acessorios', 'avatarEditorGlassesStyle', 'glassesStyle', 'redondo'],
+      ['capas', 'avatarEditorOuterwear', 'outerwear', 'jaqueta'],
+    ];
+    for (const [aba, id, campo, valor] of casos) {
+      abrirAba(aba);
+      mudar(id, valor);
+      assert.strictEqual(preview().look[campo], valor, `#${id} atualiza ${campo} no preview`);
+    }
+
+    assert.strictEqual(preview().look.beard, true, 'estilo de barba liga a flag beard');
+    assert.strictEqual(preview().look.glasses, true, 'estilo de óculos liga a flag glasses');
+    assert.strictEqual(d.get('avatarEditorOuterwearColor').disabled, false, 'cor da capa habilita com capa escolhida');
+    assert.strictEqual(d.get('avatarEditorTabs').querySelectorAll('.avatar-editor__tab.is-active').length, 1);
   });
 
   console.log(ok + ' testes ok');
