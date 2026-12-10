@@ -2017,7 +2017,7 @@
   add({ kind: 'luz-chao', rug: true, tx: 20, ty: 6, tw: 5, th: 3, solid: false, forca: 0.13 });
   add({ id: 'MESA-VERDE', kind: 'table', variant: 'small', color: '#c49261', tx: 22, ty: 7, tw: 2, drawIso: desenharMesinhaCentro, isoH: 16 });
   assento({ kind: 'poltrona-vermelha', tx: 21, ty: 7 }, 12);
-  assento({ kind: 'poltrona-madeira', tx: 24, ty: 7 }, 'O');
+  assento({ kind: 'poltrona-madeira', tx: 24, ty: 7 }, 'S'); // (de frente para a câmera: sentado de lado o boneco aparecia de costas)
   add({ kind: 'puff', variant: 'cinza', tx: 22, ty: 8 });
   // (sem o 2º pufe em 23,8: ele, a planta e a fachada fechavam a poltrona de madeira e ninguém alcançava ela)
   assento({ kind: 'poltrona-cinza', tx: 24, ty: 6 }, 146);
