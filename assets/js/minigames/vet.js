@@ -37,6 +37,11 @@
   let game = null, aberto = false, modo = null, sessao = null, partida = null, proc = null;
   let ferramenta = null, ferramentasAtuais = [], alerta = { texto: '', ate: 0, tipo: '' };
   let lado = null, painel = null;   // o HTML do painel da tarefa (escondido) e quem o desenha
+  // a DIFICULDADE (Pequenos): Fácil · Médio · Difícil. Muda só a faixa de ritmo do bisturi (V.C.RITMO), quanto
+  // sangra um corte fundo e se o instrumento certo pisca na bandeja (Fácil e Médio). Fica salva.
+  const NIVEIS = [['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil']];
+  let nivel = (() => { try { const v = localStorage.getItem('trivento-vet-nivel'); return V.C.RITMO[v] ? v : 'medio'; } catch (e) { return 'medio'; } })();
+  let fb = null, fbUltimo = -9, gesto = null, certa = null;   // o aviso curto perto do cursor, a mãozinha fantasma, o instrumento da etapa
 
   DL.VetModos = DL.VetModos || {};
   const registro = { titulo: TITULO, curso: 'medvet', abrir: (jogo) => abrir(jogo), aberto: () => aberto };
@@ -224,11 +229,13 @@
   function telaInstrucoes(chave) {
     pararSessao();
     const c = MODOS[chave].casos, etapas = V.C[chave === 'pequenos' ? 'PEQUENOS' : 'GRANDES'];
-    const comecar = new MG.Botao({ rotulo: 'Começar', icone: 'play', cor: C.verdeC, principal: true, pulsa: true, r: () => [U.W - 136, U.H - 30, 130, 24], acao: () => comecarJogo(chave) });
+    const comecar = new MG.Botao({ rotulo: 'Começar', icone: 'play', cor: C.verdeC, principal: true, pulsa: true, r: () => [U.W - 136, U.H - 30, 130, 24], acao: () => (chave === 'pequenos' ? MG.ir(telaCaso(chave, 'cao')) : comecarJogo(chave)) });
     const trocar = new MG.Botao({ rotulo: 'Trocar de modo', icone: 'voltar', cor: C.cinzaC, r: () => [U.W - 276, U.H - 30, 134, 24], acao: () => MG.ir(telaInicio()) });
+    const bNivel = chave === 'pequenos' ? NIVEIS.map(([id, nome], i) => new MG.Botao({ rotulo: nome, r: () => [6 + i * 70, U.H - 30, 66, 24], acao: () => { nivel = id; try { localStorage.setItem('trivento-vet-nivel', id); } catch (e) { /* tudo bem */ } } })) : [];
     return {
       titulo: [c.titulo + ' · Como jogar', c.titulo],
-      botoes: [trocar, comecar],
+      botoes: bNivel.concat([trocar, comecar]),
+      update() { bNivel.forEach((b, i) => { b.cor = NIVEIS[i][0] === nivel ? C.amarelo : C.creme; }); },
       draw(g, t) {
         MG.fundoFesta(g, t * 0.4, U.W, U.H);
         const x = 6, y = ALT + 7, w = U.W - 12, h = U.H - ALT - 44;
@@ -249,8 +256,49 @@
     };
   }
 
+  /* ================================================================ TELA: o CASO CLÍNICO (antes da etapa 1) */
+  function telaCaso(chave, pid) {
+    const P0 = CASOS.PEQUENOS, ids = Object.keys(P0.pacientes);
+    let atual = pid && P0.pacientes[pid] ? pid : ids[0];
+    const L = () => { const w = Math.min(U.W - 24, 420), h = Math.min(U.H - ALT - 20, 230); return { x: Math.round((U.W - w) / 2), y: ALT + Math.round((U.H - ALT - h) / 2), w, h }; };
+    const comecar = new MG.Botao({ rotulo: 'Começar cirurgia', icone: 'play', cor: C.verdeC, principal: true, pulsa: true, r: () => { const o = L(); return [o.x + o.w - 150, o.y + o.h - 30, 140, 22]; }, acao: () => comecarJogo(chave, atual) });
+    const trocarP = new MG.Botao({ rotulo: 'Trocar paciente', cor: C.creme, r: () => { const o = L(); return [o.x + 10, o.y + o.h - 30, 120, 22]; }, acao: () => { atual = ids[(ids.indexOf(atual) + 1) % ids.length]; } });
+    // o procedimento numa frase simples
+    const SIMPLES = { cao: 'Abrir a barriga, fechar o vaso do baço que sangra e costurar.', gato: 'Abrir a barriga, costurar o furinho do intestino e fechar.' };
+    return {
+      titulo: ['Caso clínico · ' + P0.titulo, 'Caso clínico'], botoes: [trocarP, comecar],
+      draw(g, t) {
+        MG.fundoFesta(g, t * 0.4, U.W, U.H);
+        const o = L(), c = P0.pacientes[atual];
+        MG.caixa(g, o.x, o.y, o.w, o.h, C.creme);
+        R(g, o.x + 2, o.y + 2, o.w - 4, 3, C.verde);
+        escreve(g, 'CASO CLÍNICO', o.x + 10, o.y + 10, C.cinzaE);
+        // a "foto": o paciente de lado (o mesmo sprite do painel), numa moldura
+        const fw = Math.min(190, Math.round(o.w * 0.46)), fh = 92;
+        R(g, o.x + 10, o.y + 24, fw, fh, C.contorno); R(g, o.x + 11, o.y + 25, fw - 2, fh - 2, '#1c3a33');
+        g.globalAlpha = 0.18; MG.disco(g, o.x + 10 + fw / 2, o.y + 24 + fh / 2, 40, '#fff6c8'); g.globalAlpha = 1;
+        const spr = A().cao({ olhos: 'tranquilo', orelha: 0, rabo: Math.floor(t) % 3 === 0 ? 1 : 0, resp: Math.floor(t * 1.2) % 3, fim: false, ferida: 0, t }, atual === 'gato' ? 'gato' : 'cao');
+        const k = Math.max(1, Math.min(2, Math.floor((fw - 8) / spr.width)));
+        g.drawImage(spr, Math.round(o.x + 10 + (fw - spr.width * k) / 2), Math.round(o.y + 24 + (fh - spr.height * k) / 2), spr.width * k, spr.height * k);
+        // os dados, curtos
+        const tx = o.x + fw + 22, tw = o.w - fw - 32;
+        let y = o.y + 24;
+        escreve(g, c.nome, tx, y, C.verdeE, { esc: 2 }); y += 20;
+        escreve(g, cabe(c.especie + ' · ' + c.peso + ' · ' + c.idade, tw), tx, y, C.tinta); y += 14;
+        for (const l of MG.quebra(MG.limpaTexto(c.queixa.split(/\.\s/)[0] + '.'), tw, 1).slice(0, 2)) { escreve(g, l, tx, y, '#4d4256'); y += 10; }
+        y += 4;
+        MG.icone(g, 'lupa', tx - 1, y - 2); escreve(g, cabe(atual === 'gato' ? 'Suspeita: furo no intestino' : 'Suspeita: sangramento no baço', tw - 14), tx + 14, y, C.vermelhoE); y += 14;
+        // o procedimento numa frase
+        const py = o.y + 24 + fh + 10;
+        escreve(g, 'O que vamos fazer:', o.x + 10, py, C.cinzaE);
+        MG.quebra(SIMPLES[atual] || MG.limpaTexto(c.procedimento), o.w - 20, 1).slice(0, 2).forEach((l, i) => escreve(g, l, o.x + 10, py + 12 + i * 10, C.tinta));
+        escreve(g, 'Dificuldade: ' + NIVEIS.find((n) => n[0] === nivel)[1], o.x + o.w - 10, o.y + 10, C.azulE, { alinha: 'd' });
+      },
+    };
+  }
+
   /* ================================================================ TELA: o procedimento */
-  function comecarJogo(chave) {
+  function comecarJogo(chave, pid) {
     pararSessao();
     if (celular()) { MG.ir(telaCelular()); return; }
     modo = DL.VetModos[chave];
@@ -262,7 +310,9 @@
     const cron = V.criarCronometro(c.tempoMax);
     partida = DL.Desafios ? DL.Desafios.iniciarMinigame(m.id) : Promise.resolve(null);
     sessao = { chave, cron, terminou: false, id: m.id, graves: 0 };
+    fb = null; fbUltimo = -9; gesto = null; certa = null;
     modo.iniciar(api, sessao);
+    if (pid && modo.escolher) modo.escolher(pid);   // (o paciente já foi visto no caso clínico)
     cron.iniciar();
     MG.ir(telaJogo(chave));
   }
@@ -279,10 +329,15 @@
       const b = new MG.Botao({ rotulo: '', r: () => { const [x, y, w, h] = L().bandeja, bw = Math.floor((w - (n - 1) * 3) / n); return [x + i * (bw + 3), y, bw, h]; }, acao: () => api.escolher(id), semClique: true });
       b.draw = function (g) {
         const [x, y, w, h] = this.rect(), d = this.apertado ? 1 : 0, on = id === ferramenta, ok = !(sessao && sessao.terminou);
-        MG.caixa(g, x, y + d, w, h - d, on ? C.amarelo : ok ? C.creme : '#cfc6b6', { sombra: !this.apertado });
+        const pisca = !on && ok && id === certa && nivel !== 'dificil' && Math.floor(MG.t() * 1.6) % 2;
+        MG.caixa(g, x, y + d, w, h - d, on ? C.amarelo : pisca ? C.verdeC : ok ? C.creme : '#cfc6b6', { sombra: !this.apertado });
         A().instrumento(g, id, x + Math.round(w / 2) - 6, y + 3 + d);
-        const nome = CASOS.INSTRUMENTOS[id] ? CASOS.INSTRUMENTOS[id].nome : id;
-        escreve(g, cabe(w >= 70 ? nome : (i + 1) % 10 + '', w - 4), x + w / 2, y + 16 + d, on ? C.tinta : '#4d4256', { alinha: 'c' });
+        const f = DL.MapaBrasil && DL.MapaBrasil.fonte;
+        if (f) f.texto(g, String((i + 1) % 10), x + 4, y + 4 + d, '#8a7d5a', 0);
+        // o nome, na fonte pequena do jogo (cabe embaixo do ícone)
+        const nm = (NOME_CURTO[id] || (CASOS.INSTRUMENTOS[id] ? CASOS.INSTRUMENTOS[id].nome : id)).toUpperCase();
+        if (f && f.largura(nm, 0) <= w - 4) f.texto(g, nm, Math.round(x + (w - f.largura(nm, 0)) / 2), y + 18 + d, on ? C.tinta : '#4d4256', 0);
+        else escreve(g, cabe(NOME_CURTO[id] || nm, w - 4), x + w / 2, y + 16 + d, on ? C.tinta : '#4d4256', { alinha: 'c' });
       };
       return b;
     });
@@ -318,6 +373,8 @@
         g.save(); g.translate(fx, fy); g.beginPath(); g.rect(0, 0, FW, FH); g.clip();
         modo.desenhar(g, t, fazPx(g));
         desenharAlerta(g, t);
+        desenharGesto(g, t);
+        desenharFeedback(g, t);
         g.restore();
         // o paciente (de lado) e o monitor
         caixaEscura(g, Lo.paciente); A().paciente(g, chave, Lo.paciente, paciente, sessao, t, modo.estado && modo.estado());
@@ -326,7 +383,7 @@
         const [px, py, pw, ph] = Lo.painel;
         MG.caixa(g, px, py, pw, ph, C.creme);
         cabecalhoPainel(g, px + 5, py + 5, pw - 10, t);
-        painel.draw(g, px + 5, py + 36, pw - 8, ph - 41, t);
+        painel.draw(g, px + 5, py + 26, pw - 8, ph - 31, t);
       },
       toque(tipo, x, y) {
         if (!sessao) return;
@@ -354,6 +411,9 @@
       sair() { /* (a sessão só para ao trocar de tela de propósito: pararSessao) */ },
     };
   }
+  // o nome curto de cada instrumento (cabe embaixo do ícone)
+  const NOME_CURTO = { tricotomo: 'Tricótomo', antisseptico: 'Antissép.', bisturi: 'Bisturi', compressa: 'Compressa', hemostatica: 'Pinça hem.', anatomica: 'Pinça anat.', clamp: 'Clamp', portaAgulha: 'Porta-ag.', tesoura: 'Tesoura', seringa: 'Seringa',
+    especulo: 'Espéculo', raspador: 'Raspador', escova: 'Escova', grosa: 'Grosa', clorexidina: 'Clorex.', pomada: 'Pomada', cureta: 'Cureta', restaurador: 'Restaur.', antibiotico: 'Antibiót.' };
   function caixaEscura(g, r) { const [x, y, w, h] = r; R(g, x - 1, y - 1, w + 2, h + 2, C.contorno); R(g, x, y, w, h, '#16212e'); R(g, x, y, w, 1, '#2c3a4c'); }
   function fcAtual() {
     const s = modo && modo.estado && modo.estado();
@@ -378,8 +438,6 @@
       else escreve(g, String(i + 1), cx + 1, cy - 3, st === 'atual' ? C.tinta : C.cremeE, { alinha: 'c' });
     });
     R(g, x, y + 16, w, 1, C.cremeE);
-    const nomeF = ferramenta && CASOS.INSTRUMENTOS[ferramenta] ? CASOS.INSTRUMENTOS[ferramenta].nome : 'nenhum';
-    escreve(g, cabe('Instrumento: ' + nomeF, w), x, y + 19, C.cinzaE);
   }
   function desenharAlerta(g, t) {
     const on = alerta.texto && performance.now() < alerta.ate;
@@ -391,9 +449,50 @@
     void t;
   }
 
+  // o aviso curto perto do cursor ("Boa!", "Mais firme", "Fora da linha"), subindo devagar e sumindo
+  function desenharFeedback(g, t) {
+    if (!fb) return;
+    const k = (MG.t() - fb.t0) / 1.3;
+    if (k >= 1) { fb = null; return; }
+    const cor = fb.tipo === 'ok' ? '#9ee6a6' : fb.tipo === 'aviso' ? '#ffd23a' : '#ff8a7a';
+    g.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+    escreve(g, fb.texto, Math.round(fb.x * K) + 14, Math.round(fb.y * K) - 18 - Math.round(k * 8), cor, { contorno: C.contorno });
+    g.globalAlpha = 1;
+    void t;
+  }
+  // a mãozinha fantasma: mostra o movimento da etapa uma vez (desliza pelos pontos) e some
+  function desenharGesto(g, t) {
+    if (!gesto || !DL.Bio || !DL.Bio.Arte) return;
+    const k = (MG.t() - gesto.t0) / gesto.dur;
+    if (k >= 1.15) { gesto = null; return; }
+    const pts = gesto.pts, kk = Math.max(0, Math.min(1, k)), n = pts.length - 1, f = kk * n, i = Math.min(n - 1, Math.floor(f)), u = n ? f - i : 0;
+    const a = pts[Math.max(0, i)], b = pts[Math.min(n, i + 1)] || a, x = (a[0] + (b[0] - a[0]) * u) * K, y = (a[1] + (b[1] - a[1]) * u) * K;
+    // o rastro e a mão (semi-transparente: é só uma demonstração)
+    g.globalAlpha = 0.55;
+    for (let j = 0; j <= i; j++) { const p = pts[j], q = j < i ? pts[j + 1] : [x / K, y / K]; const m = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) * K / 3)); for (let s0 = 0; s0 <= m; s0++) R(g, (p[0] + (q[0] - p[0]) * s0 / m) * K, (p[1] + (q[1] - p[1]) * s0 / m) * K, 1, 1, '#ffffff'); }
+    g.globalAlpha = k > 1 ? Math.max(0, 1 - (k - 1) / 0.15) : 0.9;
+    DL.Bio.Arte.mao(g, Math.round(x) - 2, Math.round(y) + 1);
+    g.globalAlpha = 1;
+    void t;
+  }
+
   /* ---------------- api entregue aos modos (os mesmos nomes de antes) ---------------- */
   const api = {
     W, H, esc, som, fmtS, fmtRelogio, CASOS, V, K,
+    // a dificuldade e a faixa de ritmo do bisturi dela
+    get nivel() { return nivel; },
+    get faixa() { return V.C.RITMO[nivel] || V.C.RITMO.medio; },
+    // o aviso curto perto do cursor: tipo 'ok' (verde), 'aviso' (amarelo), 'erro' (vermelho). No máximo 1 a cada 2 s
+    feedback(texto, tipo, p) {
+      const agora = MG.t();
+      if (agora - fbUltimo < 2 || !p) return false;
+      fbUltimo = agora; fb = { texto, tipo, x: p.x, y: p.y, t0: agora };
+      return true;
+    },
+    // a mãozinha fantasma mostrando o movimento (pontos nas coordenadas de sempre)
+    gesto(pts, dur) { if (pts && pts.length) gesto = { pts, dur: dur || 1.4, t0: MG.t() }; },
+    // o instrumento certo da etapa (pisca na bandeja no Fácil e no Médio)
+    certa(id) { certa = id || null; },
     get ferramenta() { return ferramenta; },
     get tempo() { return sessao ? sessao.cron.tempo : 0; },
     // a bandeja de instrumentos: ids de CASOS.INSTRUMENTOS (teclas 1–9 e 0)

@@ -37,7 +37,7 @@
       grade: V.criarGrade(AREA, 10), gradeFora: V.criarGrade(CORPO, 10), antis: V.criarGrade(AREA, 10),
       antisInicio: null,
       // abertura
-      tracos: [], traco: null, acumFundo: 0, acumFora: 0, focosErro: 0, profAgora: null, aberto: false,
+      tracos: [], traco: null, acumFundo: 0, acumFora: 0, focosErro: 0, profAgora: null, aberto: false, sangrouTrecho: {}, velAgora: null,
       // reparo
       seq: null, focoLesao: null, ajuda: {},
       // fechamento
@@ -53,7 +53,7 @@
   /* ================================================================ ciclo */
   const MODO = {
     iniciar(a) {
-      api = a; s = novoEstado();
+      api = a; s = novoEstado(); ultimaTarefa = null;
       api.ferramentas(BANDEJA);
       api.etapas(s.proc);
       renderLado();
@@ -81,6 +81,8 @@
       };
     },
     ponteiro(tipo, p) { if (s && !s.fim) ponteiro(tipo, p); },
+    // o caso clínico (vet.js) já escolheu o paciente
+    escolher(id) { if (s && P.pacientes[id] && s.tarefa === 'paciente') escolherPaciente(id); },
     desenhar(g, t, px) { if (s) desenhar(g, t, px); },
     estado: () => s,   // para os testes de navegador
   };
@@ -123,46 +125,63 @@
     </section>`;
   }
 
-  /* ================================================================ painel lateral (tarefa atual) */
+  /* ================================================================ painel lateral (tarefa atual): pouco texto */
+  /* Cada tarefa mostra só: o nome com uma explicação curta entre parênteses, UMA frase de instrução e o progresso.
+     As regras extras ficam num "? Dica" (fechado); a ficha do paciente, num "Ficha" recolhido.
+     No começo de cada tarefa, a mãozinha fantasma mostra o movimento uma vez e o instrumento certo pisca. */
   function cabecalho(titulo, texto) {
-    const e = s.proc.atual;
-    const i = s.proc.indice + 1;
-    return `<div class="vet__tarefa"><span class="vet__tarefa-etapa">Etapa ${i} de 5 · ${api.esc(e ? e.nome : '')}</span>
-      <h3>${api.esc(titulo)}</h3>${texto ? `<p>${texto}</p>` : ''}</div>`;
+    return `<div class="vet__tarefa"><h3>${api.esc(titulo)}</h3>${texto ? `<p>${texto}</p>` : ''}</div>`;
   }
+  const dica = (itens) => `<details class="vet__dica"><summary>? Dica</summary>${itens.map((t) => `<p>${t}</p>`).join('')}</details>`;
   function fichaPaciente() {
     const c = s.caso;
     if (!c) return '';
-    return `<details class="vet__ficha"><summary>Ficha · ${api.esc(c.nome)} (${api.esc(c.especie)}, ${api.esc(c.peso)})</summary>
-      <p>${api.esc(c.queixa)}</p><p><b>Procedimento:</b> ${api.esc(c.procedimento)}</p></details>`;
+    return `<details class="vet__ficha"><summary>Ficha · ${api.esc(c.nome)}</summary>
+      <p>${api.esc(c.especie)}, ${api.esc(c.peso)}. ${api.esc(c.queixa)}</p><p>Procedimento: ${api.esc(c.procedimento)}</p></details>`;
+  }
+  // a mãozinha e o instrumento de cada tarefa (mostrados uma vez, quando a tarefa começa)
+  let ultimaTarefa = null;
+  function ensina() {
+    const chave = s.tarefa + (s.tarefa === 'reparo' && s.seq ? ':' + s.seq.feitas.length : '');
+    if (chave === ultimaTarefa) return;
+    ultimaTarefa = chave;
+    const A0 = AREA, L0 = LINHA, cx = CENTRO.x, cy = CENTRO.y;
+    const zigue = [[A0.x + 10, A0.y + 15], [A0.x + A0.w - 10, A0.y + 35], [A0.x + 10, A0.y + 60], [A0.x + A0.w - 10, A0.y + 85]];
+    const prox = s.seq && s.seq.proximas()[0];
+    const G = {
+      tricotomia: ['tricotomo', zigue], antissepsia: ['antisseptico', [[cx, cy], [cx + 30, cy - 30], [cx + 45, cy + 20], [cx - 40, cy + 40]]],
+      incisao: ['bisturi', [[L0.x1, L0.y1], [L0.x2, L0.y2]]], reparo: [prox ? prox.ferramenta : null, prox ? [[prox.x - 30, prox.y - 30], [prox.x, prox.y]] : null],
+      camadas: ['portaAgulha', s.pontos ? [[s.pontos[0].x - 30, s.pontos[0].y - 20], [s.pontos[0].x, s.pontos[0].y]] : null],
+      nos: ['portaAgulha', [[NO.x - 40, NO.y - 30], [NO.x, NO.y]]], corte: ['tesoura', [[NO.x + 40, NO.y - 30], [NO.x + Math.round((P.corteFio.min + P.corteFio.max) / 2) * MM, NO.y]]],
+    }[s.tarefa];
+    if (api.certa) api.certa(G ? G[0] : null);
+    if (G && G[1] && api.gesto) api.gesto(G[1], s.tarefa === 'incisao' ? 1.8 : 1.3);
   }
 
   function renderLado() {
     const esc = api.esc;
+    ensina();
     if (s.tarefa === 'paciente') {
-      api.lado(cabecalho('Escolha o paciente', 'Quem vai para a cirurgia hoje?') + `
+      api.lado(cabecalho('Paciente (quem vai operar)', 'Escolha o paciente de hoje.') + `
         <div class="vet__escolhas">${Object.entries(P.pacientes).map(([id, c], i) => `
-          <button type="button" class="vet__escolha" data-pac="${id}" ${i === 0 ? 'data-primario' : ''}>
-            <b>${id === 'cao' ? '🐕' : '🐈'} ${esc(c.nome)} · ${esc(c.especie)}</b>
-            <span>${esc(c.raca)}, ${esc(c.idade)}, ${esc(c.peso)}</span>
-            <small>${esc(c.queixa)}</small>
-          </button>`).join('')}</div>`);
+          <button type="button" class="vet__escolha" data-pac="${id}" ${i === 0 ? 'data-primario' : ''}><b>${esc(c.nome)} · ${esc(c.especie)}</b><span>${esc(c.peso)}</span></button>`).join('')}</div>`);
       api.$('vetLado').querySelectorAll('[data-pac]').forEach((b) => { b.onclick = () => escolherPaciente(b.dataset.pac); });
       return;
     }
     if (s.tarefa === 'sinais') {
       const todos = s.caso.sinais.every((x) => s.sinaisAferidos[x.id]);
-      api.lado(cabecalho('Sinais vitais', 'Afira cada parâmetro e marque os que estão <b>fora da referência</b>.') + `
+      api.lado(cabecalho('Sinais vitais (checar a saúde)', 'Afira cada sinal e marque os que estão alterados.') + `
         <ul class="vet__sinais">${s.caso.sinais.map((x) => {
           const af = s.sinaisAferidos[x.id];
           return `<li class="${af ? 'is-aferido' : ''}">
             <span class="vet__sinal-nome">${esc(x.nome)}</span>
-            ${af ? `<span class="vet__sinal-valor"><b>${esc(x.valor)}</b><small>ref. ${esc(x.referencia)}</small></span>
+            ${af ? `<span class="vet__sinal-valor"><b>${esc(x.valor)}</b> <small>(normal ${esc(x.referencia)})</small></span>
               <label class="vet__marca-alterado"><input type="checkbox" data-alt="${x.id}" ${s.sinaisMarcados[x.id] ? 'checked' : ''}> Alterado</label>`
             : `<button type="button" class="vet__btn vet__btn--mini" data-aferir="${x.id}">Aferir</button>`}
           </li>`;
         }).join('')}</ul>
-        <button type="button" class="vet__btn vet__btn--largo" id="vetSinaisOk" ${todos ? 'data-primario' : 'disabled'}>Confirmar avaliação</button>` + fichaPaciente());
+        <button type="button" class="vet__btn vet__btn--largo" id="vetSinaisOk" ${todos ? 'data-primario' : 'disabled'}>Confirmar</button>` +
+        dica(['Alterado = fora do normal (o valor normal aparece entre parênteses).']) + fichaPaciente());
       const l = api.$('vetLado');
       l.querySelectorAll('[data-aferir]').forEach((b) => { b.onclick = () => { s.sinaisAferidos[b.dataset.aferir] = true; api.som('blip'); renderLado(); }; });
       l.querySelectorAll('[data-alt]').forEach((c) => { c.onchange = () => { s.sinaisMarcados[c.dataset.alt] = c.checked; }; });
@@ -173,36 +192,34 @@
       const tri = s.tarefa === 'tricotomia';
       const cob = Math.round((tri ? s.grade.cobertura() : s.antis.cobertura()) * 100);
       const pode = cob >= C.COBERTURA_MIN * 100;
-      api.lado(cabecalho(tri ? 'Tricotomia' : 'Antissepsia',
-        tri ? 'Com o <b>tricótomo</b>, arraste sobre a área tracejada para remover os pelos. Evite tosar muito além dela.'
-          : 'Com o <b>antisséptico</b>, pinte a área tosada <b>começando pelo centro</b> (onde será a incisão) e indo para as bordas.') + `
-        <div class="vet__progresso"><span>Área ${tri ? 'tosada' : 'com antisséptico'}</span><b id="vetCob">${cob}%</b><div class="vet__barra"><i id="vetCobBarra" style="width:${cob}%"></i></div></div>
-        <button type="button" class="vet__btn vet__btn--largo" id="vetCobOk" ${pode ? 'data-primario' : 'disabled'}>${tri ? 'Concluir tricotomia' : 'Concluir antissepsia e colocar o campo'}</button>
-        <p class="vet__obs">Libera com ${Math.round(C.COBERTURA_MIN * 100)}% da área; quanto mais completa, menos pontos perdidos.</p>` + fichaPaciente());
+      api.lado(cabecalho(tri ? 'Tricotomia (tirar os pelos)' : 'Antissepsia (limpar a pele)',
+        tri ? 'Passe o tricótomo sobre a área tracejada.' : 'Pinte do centro para as bordas, com o antisséptico.') + `
+        <div class="vet__progresso"><span>${tri ? 'Área tosada' : 'Área limpa'}</span><b id="vetCob">${cob}%</b><div class="vet__barra"><i id="vetCobBarra" style="width:${cob}%"></i></div></div>
+        <button type="button" class="vet__btn vet__btn--largo" id="vetCobOk" ${pode ? 'data-primario' : 'disabled'}>${tri ? 'Concluir' : 'Concluir e pôr o campo'}</button>` +
+        dica(tri ? ['Libera com ' + Math.round(C.COBERTURA_MIN * 100) + '% da área.', 'Evite tosar muito além do tracejado.']
+          : ['Comece pelo centro (onde será o corte) e vá para as bordas.', 'O antisséptico só vale na pele já tosada.', 'Depois vem o campo: o lençol verde estéril.']) + fichaPaciente());
       api.$('vetCobOk').onclick = tri ? concluirTricotomia : concluirAntissepsia;
       return;
     }
     if (s.tarefa === 'incisao') {
-      api.lado(cabecalho('Incisão de pele', 'Com o <b>bisturi</b>, arraste sobre a linha laranja de uma ponta à outra.') + `
-        <ul class="vet__lista">
-          <li><b>Ritmo:</b> devagar demais o corte fica <b>fundo</b> (sangra); rápido demais fica <b>superficial</b> e não abre.</li>
-          <li>Fique sobre a linha: cortar fora dela tira pontos.</li>
-          <li>Se sangrar: <b>compressa</b> para sangramento pequeno, <b>pinça hemostática</b> para vaso.</li>
-        </ul>
-        <div class="vet__progresso"><span>Linha aberta</span><b id="vetCob">${Math.round(V.analisarIncisao(s.tracos, LINHA).cobertura * 100)}%</b><div class="vet__barra"><i id="vetCobBarra" style="width:${Math.round(V.analisarIncisao(s.tracos, LINHA).cobertura * 100)}%"></i></div></div>` + fichaPaciente());
+      const cob = Math.round(V.analisarIncisao(s.tracos, LINHA, api.faixa).cobertura * 100);
+      api.lado(cabecalho('Incisão (cortar a pele)', 'Arraste o bisturi pela linha laranja, num ritmo constante.') + `
+        <div class="vet__progresso"><span>Linha aberta</span><b id="vetCob">${cob}%</b><div class="vet__barra"><i id="vetCobBarra" style="width:${cob}%"></i></div></div>` +
+        dica(['O medidor ao lado do bisturi mostra o ritmo: fique no verde.', 'Devagar demais o corte fica fundo e sangra; rápido demais não abre.', 'Parado, o bisturi não corta.', 'Fique sobre a linha.', 'Se sangrar: compressa (pequeno) ou pinça hemostática (vaso).']) + fichaPaciente());
       return;
     }
     if (s.tarefa === 'reparo') {
-      const r = s.caso.reparo, prox = s.seq.proximas()[0];
-      const feitas = s.seq.feitas.length, total = r.acoes.length;
-      api.lado(cabecalho(r.titulo, esc(r.explicacao)) + `
-        <ol class="vet__acoes-lista">${r.acoes.map((a, i) => `<li class="${i < feitas ? 'is-feita' : i === feitas ? 'is-atual' : ''}">
-          <span>${esc(a.texto)}</span>${i === feitas ? `<small>Instrumento: escolha na barra</small>` : ''}</li>`).join('')}</ol>
-        <p class="vet__obs">${feitas} de ${total} passos.${prox && s.ajuda[prox.id] ? ' Dica: o ponto certo está destacado.' : ''}</p>` + fichaPaciente());
+      const r = s.caso.reparo, feitas = s.seq.feitas.length;
+      const curto = s.chaveCaso === 'cao' ? 'Ligadura (fechar o vaso)' : 'Sutura da alça (fechar o furo)';
+      const prox = r.acoes[feitas], inst = prox && INST[prox.ferramenta] ? INST[prox.ferramenta].nome : '';
+      api.lado(cabecalho(curto, prox ? 'Passo ' + (feitas + 1) + ' de ' + r.acoes.length + ': ' + esc(prox.texto) + '.' : 'Pronto!') + `
+        ${prox ? `<p class="vet__selo">Use: ${esc(inst)}${api.nivel !== 'dificil' ? ' · toque no anel amarelo' : ''}</p>` : ''}
+        <div class="vet__progresso"><span>Passos</span><b>${feitas}/${r.acoes.length}</b><div class="vet__barra"><i style="width:${Math.round((feitas / r.acoes.length) * 100)}%"></i></div></div>` +
+        dica([esc(r.explicacao)].concat(r.acoes.map((a, i) => (i + 1) + '. ' + esc(a.texto))).concat(['No Difícil, o ponto certo só aparece depois de um erro.'])) + fichaPaciente());
       return;
     }
     if (s.tarefa === 'sutura-tipo') {
-      api.lado(cabecalho('Escolha o tipo de sutura', 'Ela será usada nas três camadas.') + `
+      api.lado(cabecalho('Sutura (escolher o ponto)', 'Escolha o tipo de sutura para as três camadas.') + `
         <div class="vet__escolhas">${Object.entries(P.suturas).map(([id, x], i) => `
           <button type="button" class="vet__escolha" data-sut="${id}" ${i === 0 ? 'data-primario' : ''}><b>${esc(x.nome)}</b><small>${esc(x.texto)}</small></button>`).join('')}</div>` + fichaPaciente());
       api.$('vetLado').querySelectorAll('[data-sut]').forEach((b) => { b.onclick = () => { s.tipoSutura = b.dataset.sut; s.tarefa = 'camadas'; api.som('blip'); renderLado(); }; });
@@ -210,36 +227,33 @@
     }
     if (s.tarefa === 'camadas') {
       const cont = s.tipoSutura === 'continua';
-      api.lado(cabecalho('Fechamento em camadas', `Escolha a camada e, com o <b>porta-agulha</b>, ${cont ? '<b>arraste sem soltar</b> passando por todos os pontos marcados' : 'clique em <b>cada ponto</b> marcado'}.`) + `
-        <p class="vet__selo">${esc(P.suturas[s.tipoSutura].nome)}</p>
+      api.lado(cabecalho('Fechamento (costurar em camadas)', cont ? 'Escolha a camada e arraste pelos pontos, sem soltar.' : 'Escolha a camada e toque em cada ponto marcado.') + `
         <div class="vet__camadas">${P.camadas.map((c) => {
           const feita = s.camadasFeitas.includes(c.id), ativa = s.camadaAtiva === c.id;
           const n = s.camadas[c.id] ? s.camadas[c.id].distancias.length : 0;
           return `<button type="button" class="vet__camada${feita ? ' is-feita' : ''}${ativa ? ' is-ativa' : ''}" data-cam="${c.id}" ${feita ? 'disabled' : ''}>
-            <i style="background:${c.cor}"></i><span><b>${esc(c.nome)}</b><small>${esc(c.fio)}${ativa || feita ? ' · ' + n + '/' + s.pontos.length + ' pontos' : ''}</small></span>${feita ? '✓' : ''}</button>`;
-        }).join('')}</div>
-        <p class="vet__obs">A ordem importa: feche de dentro para fora.</p>` + fichaPaciente());
+            <i style="background:${c.cor}"></i><span><b>${esc(c.nome)}</b><small>${ativa || feita ? n + '/' + s.pontos.length + ' pontos' : esc(c.fio)}</small></span></button>`;
+        }).join('')}</div>` +
+        dica(['A ordem importa: de dentro para fora (músculo, subcutâneo, pele).', 'Use o porta-agulha.', esc(P.suturas[s.tipoSutura].nome) + ': ' + esc(P.suturas[s.tipoSutura].texto)]) + fichaPaciente());
       api.$('vetLado').querySelectorAll('[data-cam]').forEach((b) => { b.onclick = () => escolherCamada(b.dataset.cam); });
       return;
     }
     if (s.tarefa === 'nos') {
-      api.lado(cabecalho('Nós da sutura de pele', 'Com o <b>porta-agulha</b>, clique no nó (na lupa) para cada laçada.') + `
-        <p class="vet__obs">${esc(P.nos.texto)}</p>
-        <div class="vet__contador"><span>Laçadas</span><b>${s.nos}</b></div>
-        <button type="button" class="vet__btn vet__btn--largo" id="vetNosOk" ${s.nos ? 'data-primario' : 'disabled'}>Nós prontos</button>` + fichaPaciente());
+      api.lado(cabecalho('Nós (amarrar o fio)', 'Toque no nó, na lupa, uma vez para cada laçada.') + `
+        <div class="vet__progresso"><span>Laçadas</span><b>${s.nos}</b></div>
+        <button type="button" class="vet__btn vet__btn--largo" id="vetNosOk" ${s.nos ? 'data-primario' : 'disabled'}>Nós prontos</button>` + dica([esc(P.nos.texto)]) + fichaPaciente());
       api.$('vetNosOk').onclick = () => { s.tarefa = 'corte'; api.som('blip'); renderLado(); };
       return;
     }
     if (s.tarefa === 'corte') {
-      api.lado(cabecalho('Corte do fio', 'Com a <b>tesoura</b>, clique no fio, na lupa, onde quer cortar. A régua mostra a distância do nó em mm.') + `
-        <p class="vet__obs">${esc(P.corteFio.texto)}</p>` + fichaPaciente());
+      api.lado(cabecalho('Corte do fio (aparar a sobra)', 'Toque no fio, na lupa, no trecho verde da régua.') + dica([esc(P.corteFio.texto)]) + fichaPaciente());
       return;
     }
     if (s.tarefa === 'checagem') {
-      api.lado(cabecalho('Checagem final', s.checado ? 'Checagem feita. Confira o resultado e finalize.' : 'Antes de liberar o paciente, confira se não há sangramento.') + `
-        ${s.checado ? `<p class="vet__resultado ${s.focosNaChecagem ? 'is-ruim' : 'is-bom'}">${s.focosNaChecagem ? '⚠️ Sangramento ativo encontrado (' + s.focosNaChecagem + ').' : '✓ Sem sangramento. Ferida limpa e bem fechada.'}</p>
+      api.lado(cabecalho('Checagem (conferir tudo)', s.checado ? 'Tudo conferido: finalize a cirurgia.' : 'Antes de liberar o paciente, confira a ferida.') + `
+        ${s.checado ? `<p class="vet__resultado ${s.focosNaChecagem ? 'is-ruim' : 'is-bom'}">${s.focosNaChecagem ? 'Alerta ativo encontrado (' + s.focosNaChecagem + ').' : 'Ferida limpa e bem fechada.'}</p>
           <button type="button" class="vet__btn vet__btn--largo" id="vetFinalizar" data-primario>Finalizar cirurgia</button>`
-          : '<button type="button" class="vet__btn vet__btn--largo" id="vetChecar" data-primario>Checar sangramento</button>'}` + fichaPaciente());
+          : '<button type="button" class="vet__btn vet__btn--largo" id="vetChecar" data-primario>Checar a ferida</button>'}` + fichaPaciente());
       if (s.checado) api.$('vetFinalizar').onclick = finalizar;
       else api.$('vetChecar').onclick = () => { s.checado = true; s.focosNaChecagem = s.paciente.focos.length; api.som('blip'); renderLado(); };
     }
@@ -359,40 +373,80 @@
   }
 
   /* ================================================================ etapa 2 · abertura */
+  /* O BISTURI: o ritmo é a velocidade MÉDIA dos últimos ~0,4 s de movimento (não a de cada evento do mouse, que
+     oscila muito). Parado, o bisturi não corta e não conta como "devagar". A faixa de ritmo vem da dificuldade
+     (V.C.RITMO). O aviso só aparece depois de ~0,7 s seguidos fora da faixa (e no máximo 1 a cada 2 s); um corte
+     FUNDO de verdade (devagar demais por tempo suficiente) sangra, no máximo uma vez por trecho da linha. */
+  const JANELA_RITMO = 0.4, TRECHOS = 4;
+  function velMedia(tr) {
+    const ult = tr[tr.length - 1];
+    let dist = 0, k = tr.length - 1;
+    while (k > 0 && ult.t - tr[k - 1].t <= JANELA_RITMO) { dist += Math.hypot(tr[k].x - tr[k - 1].x, tr[k].y - tr[k - 1].y); k--; }
+    const span = ult.t - tr[k].t;
+    return span < 0.06 ? null : dist / span;   // (pouco tempo ainda: sem medida)
+  }
   function incisao(tipo, p, f) {
+    const fx = api.faixa;
     if (tipo === 'down') {
       if (f !== 'bisturi') {
         perder('Instrumento inadequado para a incisão: ' + nome(f), C.PEN_FERRAMENTA);
         api.aviso('A incisão é feita com o bisturi.', 'alerta');
         return;
       }
-      s.traco = [{ x: p.x, y: p.y, t: p.t }];
+      s.traco = [{ x: p.x, y: p.y, t: p.t, v: null }];
       s.tracos.push(s.traco);
+      s.foraDesde = null; s.fundoDesde = null; s.velAgora = null; s.bomDesde = null;
       return;
     }
     if (!s.traco) return;
     if (tipo === 'move') {
       const a = s.traco[s.traco.length - 1];
-      if (Math.hypot(p.x - a.x, p.y - a.y) < 2 && p.t - a.t < 0.08) return;
-      s.traco.push({ x: p.x, y: p.y, t: p.t });
-      const len = Math.hypot(p.x - a.x, p.y - a.y), vel = len / Math.max(1e-3, p.t - a.t);
-      const d = V.distanciaSegmento(p.x, p.y, LINHA).d;
-      s.profAgora = d > LINHA.tolerancia ? 'fora' : V.profundidade(vel);
-      if (s.profAgora === 'fundo') s.acumFundo += Math.max(len, 4);
-      if (s.profAgora === 'fora') s.acumFora += len;
-      if (s.acumFundo >= 30 && s.focosErro < 4) { s.acumFundo = 0; s.focosErro++; s.paciente.sangrar(p.x, p.y, 'vaso', 0.7, 'incisao'); api.aviso('Corte fundo demais: atingiu um vaso!', 'alerta'); if (api.reagir) api.reagir('grave'); }
-      if (s.acumFora >= 40 && s.focosErro < 4) { s.acumFora = 0; s.focosErro++; s.paciente.sangrar(p.x, p.y, 'capilar', 0.4, 'incisao'); api.aviso('Fora da linha marcada!', 'alerta'); }
+      if (Math.hypot(p.x - a.x, p.y - a.y) < 1.5) return;   // parado (ou quase): não corta
+      const pt = { x: p.x, y: p.y, t: p.t, v: null };
+      s.traco.push(pt);
+      // pausas não contam: se passou muito tempo desde o último ponto, a média recomeça daqui
+      if (p.t - a.t > 0.25) { s.traco.splice(s.traco.length - 1, 1); s.traco = [pt]; s.tracos.push(s.traco); s.foraDesde = s.fundoDesde = null; return; }
+      const v = velMedia(s.traco);
+      pt.v = v;
+      if (v == null) return;
+      s.velAgora = v;
+      const dl = V.distanciaSegmento(p.x, p.y, LINHA), fora = dl.d > LINHA.tolerancia;
+      s.profAgora = fora ? 'fora' : V.profundidade(v, fx);
+      const t = p.t;
+      if (s.profAgora === 'bom') { s.foraDesde = s.fundoDesde = null; if (!s.bomDesde) s.bomDesde = t; if (t - s.bomDesde > 0.6 && !s.disseBoa) { s.disseBoa = api.feedback && api.feedback('Boa!', 'ok', p); } return; }
+      s.bomDesde = null;
+      if (s.profAgora === 'fora') {
+        s.acumFora += Math.hypot(p.x - a.x, p.y - a.y);
+        if (api.feedback) api.feedback('Fora da linha', 'erro', p);
+        const tr0 = Math.min(TRECHOS - 1, Math.max(0, Math.floor(dl.t * TRECHOS)));
+        if (s.acumFora >= 40 && !s.sangrouTrecho[tr0]) { s.acumFora = 0; s.sangrouTrecho[tr0] = true; s.focosErro++; s.paciente.sangrar(p.x, p.y, 'capilar', 0.4, 'incisao'); api.aviso('Fora da linha marcada!', 'alerta'); if (api.reagir) api.reagir('grave'); }
+        return;
+      }
+      // fundo ou raso: só depois de ~0,7 s seguidos fora da faixa
+      if (!s.foraDesde) s.foraDesde = t;
+      const tempoFora = t - s.foraDesde;
+      if (tempoFora >= fx.aviso && api.feedback) api.feedback(s.profAgora === 'fundo' ? 'Mais leve' : 'Mais firme', 'aviso', p);
+      if (s.profAgora === 'fundo') {
+        if (!s.fundoDesde) s.fundoDesde = t;
+        const tr0 = Math.min(TRECHOS - 1, Math.max(0, Math.floor(dl.t * TRECHOS)));
+        if (t - s.fundoDesde >= fx.sangra && !s.sangrouTrecho[tr0]) {
+          s.sangrouTrecho[tr0] = true; s.fundoDesde = null; s.focosErro++;
+          s.paciente.sangrar(p.x, p.y, 'vaso', 0.7, 'incisao');
+          api.aviso('Corte fundo demais: atingiu um vaso!', 'alerta');
+          if (api.reagir) api.reagir('grave');
+        }
+      } else s.fundoDesde = null;
       return;
     }
     if (tipo === 'up') {
-      s.traco = null; s.profAgora = null;
-      const a = V.analisarIncisao(s.tracos, LINHA);
-      atualizarCobertura(a.cobertura);
-      if (a.cobertura >= C.INCISAO_COBERTURA) {
-        if (!concluirEtapa('abertura', V.avaliarIncisao(a))) return;
+      s.traco = null; s.profAgora = null; s.velAgora = null; s.foraDesde = s.fundoDesde = null;
+      const an = V.analisarIncisao(s.tracos, LINHA, fx);
+      atualizarCobertura(an.cobertura);
+      if (an.cobertura >= C.INCISAO_COBERTURA) {
+        if (!concluirEtapa('abertura', V.avaliarIncisao(an))) return;
         s.aberto = true;
         iniciarReparo();
-      } else if (a.raso > 0.4) api.aviso('Corte superficial: vá um pouco mais devagar.', 'info');
+      } else if (an.raso > 0.4 && api.feedback) api.feedback('Mais firme', 'aviso', p);
     }
   }
 
@@ -556,6 +610,7 @@
     else if (s.tarefa === 'camadas' || s.proc.etapas[3].concluida) desenharFerida(px);
     else desenharPele(px, t);
     desenharFocos(px, t);
+    desenharAlvo(px, t);
     if (s.tarefa === 'nos' || s.tarefa === 'corte' || s.tarefa === 'checagem') desenharLupa(px, t);
     if (s.flash > 0 && Math.floor(s.flash * 10) % 2) { px.contorno(4, 4, api.W - 8, api.H - 8, '#ff5a4f'); px.contorno(10, 10, api.W - 20, api.H - 20, '#ff5a4f'); }
     desenharCursor(px);
@@ -661,21 +716,24 @@
     if (s.tarefa !== 'incisao') return;
     px.tracejado(LINHA.x1, LINHA.y1, LINHA.x2, LINHA.y2, '#ED721B');
     px.tracejado(LINHA.x1 + 2.5, LINHA.y1, LINHA.x2 + 2.5, LINHA.y2, '#ED721B');
+    const fx = api.faixa;
     for (const tr of s.tracos) {
       for (let i = 1; i < tr.length; i++) {
         const a = tr[i - 1], b = tr[i];
-        const vel = Math.hypot(b.x - a.x, b.y - a.y) / Math.max(1e-3, b.t - a.t);
-        const fora = V.distanciaSegmento(b.x, b.y, LINHA).d > LINHA.tolerancia, prof = V.profundidade(vel);
+        const vel = b.v != null ? b.v : (fx.fundo + fx.raso) / 2;
+        const fora = V.distanciaSegmento(b.x, b.y, LINHA).d > LINHA.tolerancia, prof = V.profundidade(vel, fx);
         px.linha(a.x, a.y, b.x, b.y, fora ? '#7d5a8a' : prof === 'raso' ? '#d9a58c' : prof === 'fundo' ? '#7a3a3a' : '#b5524f', prof === 'fundo' ? 2 : 1);
       }
     }
-    // o medidor de profundidade ao lado do bisturi
+    // o medidor de ritmo ao lado do cursor: lento (amarelo) · faixa verde · rápido (amarelo); a marca é o ritmo agora
     if (s.traco && s.ponteiro) {
-      const p = s.ponteiro, x = p.x + 22, y = p.y - 40;
-      px.R(x - 2.5, y - 2.5, 20, 85, K_); px.R(x, y, 15, 80, '#2a1f2e');
-      const cores = { raso: '#f3c86a', bom: '#5fbf86', fundo: '#e74c3c', fora: '#e74c3c' }, alt = { raso: 22, bom: 46, fundo: 75, fora: 75 }[s.profAgora || 'bom'];
-      px.R(x + 2.5, y + 77.5 - alt, 10, alt, cores[s.profAgora || 'bom']);
-      px.texto({ raso: 'raso', bom: 'ok', fundo: 'fundo', fora: 'fora' }[s.profAgora || 'bom'], x + 7, y - 14, '#ffffff');
+      const p = s.ponteiro, x = p.x + 26, y = p.y - 50, w = 100, h = 14;
+      const max = fx.raso * 1.5, kx = (v) => Math.max(0, Math.min(1, Math.log(1 + v) / Math.log(1 + max)));
+      px.R(x - 2.5, y - 2.5, w + 5, h + 5, K_);
+      px.R(x, y, w * kx(fx.fundo), h, '#f3c86a'); px.R(x + w * kx(fx.fundo), y, w * (kx(fx.raso) - kx(fx.fundo)), h, '#5fbf86'); px.R(x + w * kx(fx.raso), y, w * (1 - kx(fx.raso)), h, '#f3c86a');
+      px.R(x, y, w, 2.5, 'rgba(255,255,255,0.4)');
+      if (s.velAgora != null) { const mx = x + w * kx(s.velAgora); px.R(mx - 2.5, y - 7.5, 5, h + 15, '#ffffff'); px.R(mx - 2.5, y - 7.5, 5, 2.5, K_); }
+      px.texto('ritmo', x + w / 2, y - 14, '#ffffff');
     }
     void t;
   }
@@ -696,7 +754,7 @@
       px.linha(372, 214, 452, 226, K_, 6); px.linha(452, 226, 512, 252, K_, 6);
       px.linha(372, 214, 452, 226, '#d96a8a', 4); px.linha(452, 226, 512, 252, '#d96a8a', 4);
       px.linha(372, 212, 452, 224, '#ffb3c8', 1); px.linha(452, 224, 512, 250, '#ffb3c8', 1);
-      px.texto('baço', 360, 300, '#ffffff'); px.texto('ramo da a. esplênica', 470, 204, '#ffffff');
+      px.texto('baço', 345, 318, '#ffffff'); px.texto('vaso (a. esplênica)', 455, 140, '#ffffff');
     } else {
       // a alça intestinal (um tubo rosado com listrinhas) e o furinho a fechar
       px.linha(300, 250, 500, 250, K_, 16); px.linha(300, 250, 500, 250, '#f2b0ac', 13); px.linha(300, 244, 500, 244, '#ffd6d2', 2);
@@ -722,8 +780,7 @@
       }
     }
     // o próximo ponto (dica depois de um erro de posição)
-    const prox = s.seq.proximas()[0];
-    if (prox && s.ajuda[prox.id] && Math.floor(t * 4) % 2) px.anel(prox.x, prox.y, prox.r, '#ffd23a', 2);
+    void t;
   }
   function desenharPinca(px, x, y) {
     px.linha(x - 3, y - 8, x + 20, y + 60, K_, 3); px.linha(x + 3, y - 8, x + 28, y + 56, K_, 3);
@@ -755,6 +812,18 @@
       const reg = s.camadas[s.camadaAtiva];
       s.pontos.forEach((p, i) => { if (i < reg.distancias.length) return; px.anel(p.x, p.y, 8, i === reg.distancias.length ? '#ffd23a' : 'rgba(255,255,255,0.8)', i === reg.distancias.length ? 2 : 1); });
     }
+  }
+
+  // o alvo do passo do reparo (por cima de tudo): sempre no Fácil e no Médio; no Difícil, só depois de errar o lugar
+  function desenharAlvo(px, t) {
+    if (s.tarefa !== 'reparo' || !s.seq) return;
+    const prox = s.seq.proximas()[0];
+    if (!prox || !(s.ajuda[prox.id] || api.nivel !== 'dificil')) return;
+    const pul = Math.floor(t * 3) % 2, r = Math.max(prox.r, 16) + (pul ? 4 : 0);
+    px.anel(prox.x, prox.y, r + 2.5, '#1b1422', 2); px.anel(prox.x, prox.y, r, '#ffd23a', 2);
+    px.disco(prox.x, prox.y, 3, '#ffd23a');
+    const nm = INST[prox.ferramenta] ? INST[prox.ferramenta].nome : '';
+    px.texto(nm, prox.x, prox.y + r + 22, '#ffd23a');
   }
 
   // os "sangramentos" da regra, sem sangue: um alerta amarelo pulsando com "!" (o de vaso, maior e com anel)

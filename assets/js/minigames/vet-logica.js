@@ -47,6 +47,13 @@
     // incisão
     VEL_FUNDO: 70,              // px/s: abaixo disso a lâmina aprofunda
     VEL_RASO: 520,              // px/s: acima disso o corte fica superficial (não abre)
+    // ONDE AJUSTAR: o ritmo do bisturi em cada dificuldade (velocidade MÉDIA dos últimos 0,4 s, em px/s do campo),
+    // quanto tempo seguido fora da faixa até avisar, e até sangrar (corte fundo de verdade)
+    RITMO: {
+      facil: { fundo: 25, raso: 1100, aviso: 0.7, sangra: 1.6 },
+      medio: { fundo: 45, raso: 750, aviso: 0.7, sangra: 1.0 },
+      dificil: { fundo: 70, raso: 520, aviso: 0.7, sangra: 0.7 },
+    },
     INCISAO_COBERTURA: 0.9,
     // sutura
     RAIO_PONTO: 22,
@@ -325,22 +332,25 @@
     return { d: Math.hypot(px - (l.x1 + t * dx), py - (l.y1 + t * dy)), t };
   }
   // classifica um pedaço do traço do bisturi pela velocidade: 'fundo' | 'bom' | 'raso'
-  const profundidade = (vel) => (vel < C.VEL_FUNDO ? 'fundo' : vel > C.VEL_RASO ? 'raso' : 'bom');
+  // faixa: { fundo, raso } da dificuldade (sem faixa: os limites de sempre, C.VEL_FUNDO e C.VEL_RASO)
+  const profundidade = (vel, faixa) => (vel < (faixa ? faixa.fundo : C.VEL_FUNDO) ? 'fundo' : vel > (faixa ? faixa.raso : C.VEL_RASO) ? 'raso' : 'bom');
 
   // tracos: [[{ x, y, t (s) }]] · linha: { x1, y1, x2, y2, tolerancia }
-  function analisarIncisao(tracos, linha) {
+  // (os pontos podem trazer v: a velocidade MÉDIA dos últimos ~400 ms, medida durante o corte; sem v, usa a do trecho)
+  function analisarIncisao(tracos, linha, faixa) {
     const BINS = 60, bins = new Uint8Array(BINS);
     let total = 0, fora = 0, fundo = 0, raso = 0, somaD = 0, nD = 0;
     for (const tr of tracos || []) {
       for (let i = 1; i < tr.length; i++) {
         const a = tr[i - 1], b = tr[i];
         const len = Math.hypot(b.x - a.x, b.y - a.y), dt = Math.max(1e-3, b.t - a.t);
-        const vel = len / dt;
-        // lâmina parada sobre o tecido aprofunda: conta como corte fundo
+        const vel = b.v != null ? b.v : len / dt;
+        // lâmina parada: sem faixa (as regras de antes), aprofunda e conta como corte fundo; com faixa, não corta nem conta
+        if (len < 0.5 && faixa) continue;
         const peso = len < 0.5 ? Math.min(12, dt * 30) : len;
         const m = distanciaSegmento((a.x + b.x) / 2, (a.y + b.y) / 2, linha);
         total += peso;
-        const prof = len < 0.5 ? 'fundo' : profundidade(vel);
+        const prof = len < 0.5 ? 'fundo' : profundidade(vel, faixa);
         if (m.d > linha.tolerancia) { fora += peso; continue; }
         somaD += m.d * peso; nD += peso;
         if (prof === 'fundo') fundo += peso;

@@ -192,7 +192,8 @@
     if (Math.floor(o.t * fc / 30) % 2) { R(g, x + 5, y + 5, 2, 2, cor); R(g, x + 8, y + 5, 2, 2, cor); R(g, x + 5, y + 7, 5, 1, cor); R(g, x + 6, y + 8, 3, 1, cor); R(g, x + 7, y + 9, 1, 1, cor); }
     // a barra do medidor (estabilidade do paciente / agitação do cavalo)
     const m = o.medidor || { nome: '', valor: 0 }, v = Math.max(0, Math.min(100, m.valor)), by = y + h - 13;
-    MG.escreve(g, MG.cabe(MG.limpaTexto(m.nome).replace('do paciente', ''), w - 40), x + 4, by - 1, '#cfe9de');
+    const rot = MG.limpaTexto(m.nome).replace(' do paciente', '').replace(' do cavalo', '').trim(), cabeRot = MG.larg(rot, 1) <= w - 40;
+    MG.escreve(g, cabeRot ? rot : rot.split(' ')[0].slice(0, 5) + '.', x + 4, by - 1, '#cfe9de');
     R(g, x + 4, by + 8, w - 8, 3, '#20302b');
     R(g, x + 4, by + 8, Math.round((w - 8) * v / 100), 3, m.nivel === 'perigo' ? '#ff5a4f' : m.nivel === 'alerta' ? '#f3c86a' : '#4be08a');
     MG.escreve(g, Math.round(v) + '%', x + w - 5, by - 1, '#cfe9de', { alinha: 'd' });
