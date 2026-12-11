@@ -120,6 +120,8 @@
       };
     },
     ponteiro(tipo, p) { if (s && !s.fim) ponteiro(tipo, p); },
+    // o caso clínico (vet.js) já escolheu o cavalo
+    escolher(id) { if (s && G.cavalos[id] && s.tarefa === 'cavalo') escolherCavalo(id); },
     desenhar(g, t, px) { if (s) desenhar(g, t, px); },
     geometria: { DENTES, FRENTE, GENGIVA, BOCA },   // posições na tela (800 × 500), usadas pelos testes de navegador
     estado: () => s,
@@ -170,121 +172,140 @@
         <div><dt>Alterações identificadas</dt><dd>${s.diagnostico ? s.diagnostico.resultado.corretos.length + ' de ' + s.caso.achados.length : '—'}</dd></div>
         <div><dt>Oclusão registrada</dt><dd>${ocl}</dd></div>
       </dl>
-      <table><thead><tr><th>Dente</th><th>Alteração</th><th>Ficha (indicado)</th><th>Realizado</th></tr></thead><tbody>${linhas}</tbody></table>
+      <table><thead><tr><th>Dente</th><th>Alteração</th><th>Ficha</th><th>Feito</th></tr></thead><tbody>${linhas}</tbody></table>
       <ul style="margin-top:8px">${trat}</ul>
     </section>`;
   }
-  function fichaCaso(aberta) {
+  /* ================================================================ painel lateral: pouco texto */
+  /* Cada tarefa: o nome com uma explicação curta entre parênteses, UMA frase ("Agora: ...") e, quando há várias
+     tarefas, a lista com check (✓ feita, ▶ atual, · pendente; uma linha cada). As regras extras ficam no "? Dica"
+     (fechado) e a ficha do caso, numa tabela de verdade (Local | Alteração | O que fazer), no "Ficha" (fechado).
+     "Etapa X de 5" fica só na barra do topo. O instrumento certo pisca na bandeja no Fácil e no Médio (api.certa). */
+  const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const local = (id) => maiuscula(V.rotuloDente(id));
+  function cabecalho(titulo, texto) {
+    return `<div class="vet__tarefa"><h3>${api.esc(titulo)}</h3>${texto ? `<p>${texto}</p>` : ''}</div>`;
+  }
+  const dica = (itens) => `<details class="vet__dica"><summary>? Dica</summary>${itens.map((t) => `<p>${t}</p>`).join('')}</details>`;
+  function fichaCaso() {
     if (!s.caso) return '';
     const esc = api.esc;
     if (!s.diagnostico) {
-      return `<details class="vet__ficha"><summary>Ficha · ${esc(s.caso.nome)}</summary><p>${esc(s.caso.queixa)}</p><p><b>Temperamento:</b> ${esc(s.caso.temperamento)}</p></details>`;
+      return `<details class="vet__ficha"><summary>Ficha · ${esc(s.caso.nome)}</summary><p>${esc(s.caso.queixa)}</p><p>Temperamento: ${esc(s.caso.temperamento)}</p></details>`;
     }
-    return `<details class="vet__ficha" ${aberta ? 'open' : ''}><summary>Ficha do caso · ${esc(s.caso.nome)}</summary>
-      <table><thead><tr><th>Local</th><th>Alteração</th><th>Indicação</th></tr></thead><tbody>
-      ${s.caso.achados.map((a) => `<tr><td>${esc(a.dente.startsWith('bochecha') ? V.rotuloDente(a.dente) : a.dente)}</td><td>${esc(G.tipos[a.tipo].nome)}</td>
+    return `<details class="vet__ficha"><summary>Ficha · ${esc(s.caso.nome)}</summary>
+      <table><thead><tr><th>Local</th><th>Alteração</th><th>O que fazer</th></tr></thead><tbody>
+      ${s.caso.achados.map((a) => `<tr><td>${esc(a.dente.startsWith('bochecha') ? local(a.dente) : a.dente)}</td><td>${esc(G.tipos[a.tipo].nome)}</td>
         <td>${a.desgaste ? 'limar ' + V.fmtMm(a.desgaste) : a.tratamento ? a.tratamento.map((t) => esc(nome(t))).join(' → ') : 'remover'}</td></tr>`).join('')}
       </tbody></table></details>`;
   }
-
-  /* ================================================================ painel lateral */
-  function cabecalho(titulo, texto) {
-    const e = s.proc.atual;
-    return `<div class="vet__tarefa"><span class="vet__tarefa-etapa">Etapa ${s.proc.indice + 1} de 5 · ${api.esc(e ? e.nome : '')}</span>
-      <h3>${api.esc(titulo)}</h3>${texto ? `<p>${texto}</p>` : ''}</div>`;
+  // a lista de tarefas com check: [{ texto, estado: 'ok' | 'atual' | 'pendente' | 'erro' }]
+  const tarefas = (lista) => `<ul class="vet__marcados">${lista.map((x) => `<li class="${x.estado === 'ok' ? 'is-ok' : x.estado === 'atual' ? 'is-atual' : x.estado === 'erro' ? 'is-pen' : ''}">${api.esc(x.texto)}</li>`).join('')}</ul>`;
+  // limagem: o dente da vez é o primeiro da ficha que ainda não chegou ao indicado
+  function limaAtual() {
+    const ficha = V.fichaDesgaste(s.caso.achados);
+    return ficha.find((f) => (s.realizado[f.dente] || 0) < f.desgaste - 0.01) || null;
+  }
+  // o alvo da tarefa atual (o dente que pisca, com o número): limagem e tratamento
+  function alvoAtual() {
+    if (!s || !s.caso) return null;
+    if (s.tarefa === 'limagem') { const f = limaAtual(); return f ? f.dente : null; }
+    if (s.tarefa === 'tratamento' && s.seq) { const p = s.seq.proximas()[0]; return p ? p.dente : null; }
+    return null;
   }
   function renderLado() {
     const esc = api.esc, l = () => api.$('vetLado');
     switch (s.tarefa) {
       case 'cavalo':
-        api.lado(cabecalho('Escolha o cavalo', 'Qual paciente chegou hoje para a odontologia?') + `
+        if (api.certa) api.certa(null);
+        api.lado(cabecalho('Paciente (quem vai atender)', 'Escolha o cavalo de hoje.') + `
           <div class="vet__escolhas">${Object.entries(G.cavalos).map(([id, c], i) => `
-            <button type="button" class="vet__escolha" data-cav="${id}" ${i === 0 ? 'data-primario' : ''}>
-              <b>🐎 ${esc(c.nome)}</b><span>${esc(c.raca)} · ${esc(c.sexo)}, ${esc(c.idade)}</span>
-              <small>${esc(c.queixa)}</small><small><b>Temperamento:</b> ${esc(c.temperamento)}</small>
-            </button>`).join('')}</div>`);
+            <button type="button" class="vet__escolha" data-cav="${id}" ${i === 0 ? 'data-primario' : ''}><b>${esc(c.nome)}</b><span>${esc(c.raca)} · ${esc(c.peso)}</span></button>`).join('')}</div>`);
         l().querySelectorAll('[data-cav]').forEach((b) => { b.onclick = () => escolherCavalo(b.dataset.cav); });
         return;
       case 'contencao':
-        api.lado(cabecalho('Contenção', 'Como conter o cavalo com segurança para o exame da boca?') + `
+        if (api.certa) api.certa(null);
+        api.lado(cabecalho('Contenção (segurar com segurança)', 'Escolha como conter o cavalo para o exame da boca.') + `
           <div class="vet__escolhas">
-            <button type="button" class="vet__escolha" data-cont="sedacao" data-primario><b>Cabresto + sedação leve</b><small>Aplicada pelo veterinário; o cavalo fica tranquilo e em pé.</small></button>
-            <button type="button" class="vet__escolha" data-cont="curto"><b>Amarrar a cabeça bem curta</b><small>Prende a cabeça firme no tronco de contenção.</small></button>
-            <button type="button" class="vet__escolha" data-cont="nenhuma"><b>Sem contenção</b><small>Alguém segura o cabresto com a mão.</small></button>
-          </div>` + fichaCaso());
+            <button type="button" class="vet__escolha" data-cont="sedacao" data-primario><b>Cabresto + sedação leve</b></button>
+            <button type="button" class="vet__escolha" data-cont="curto"><b>Amarrar a cabeça bem curta</b></button>
+            <button type="button" class="vet__escolha" data-cont="nenhuma"><b>Sem contenção</b></button>
+          </div>` + dica(['Sedação leve: aplicada pelo veterinário; o cavalo fica tranquilo e em pé.', 'Cabeça presa curta deixa o cavalo inseguro.', 'Sem contenção: risco para o cavalo e para a equipe.']) + fichaCaso());
         l().querySelectorAll('[data-cont]').forEach((b) => { b.onclick = () => escolherContencao(b.dataset.cont); });
         return;
       case 'especulo':
-        api.lado(cabecalho('Abrir a boca', 'Escolha o <b>espéculo</b> na barra e clique na boca do cavalo para posicioná-lo.') + fichaCaso());
+        if (api.certa) api.certa('especulo');
+        api.lado(cabecalho('Espéculo (abrir a boca)', 'Agora: pegue o Espéculo e toque na boca do cavalo.') + fichaCaso());
         return;
       case 'diagnostico': {
-        api.lado(cabecalho('Exame da boca', 'Escolha o tipo de alteração e clique no dente (ou na bochecha) onde você a vê. Clique de novo para desmarcar.') + `
-          <div class="vet__tipos">${Object.entries(G.tipos).map(([id, x]) => `<button type="button" class="vet__tipo${s.tipoMarca === id ? ' is-on' : ''}" data-tipo="${id}" title="${esc(x.texto)}"><i style="background:${x.cor}"></i>${esc(x.nome)}</button>`).join('')}</div>
-          <p class="vet__obs">${esc(G.tipos[s.tipoMarca].texto)}</p>
-          <ul class="vet__marcados">${s.marcados.length ? s.marcados.map((m, i) => `<li><span>${esc(V.rotuloDente(m.dente))} · ${esc(G.tipos[m.tipo].nome)}</span><button type="button" data-tirar="${i}" aria-label="Desmarcar">✕</button></li>`).join('') : '<li><span>Nenhuma alteração marcada ainda.</span></li>'}</ul>
-          <button type="button" class="vet__btn vet__btn--largo" id="vetDiagOk" ${s.marcados.length ? 'data-primario' : 'disabled'}>Concluir avaliação</button>` + fichaCaso());
+        if (api.certa) api.certa(null);
+        api.lado(cabecalho('Exame (achar as alterações)', 'Escolha o tipo e toque no dente (ou na bochecha) onde você o vê.') + `
+          <div class="vet__tipos">${Object.entries(G.tipos).map(([id, x]) => `<button type="button" class="vet__tipo${s.tipoMarca === id ? ' is-on' : ''}" data-tipo="${id}"><i style="background:${x.cor}"></i>${esc(x.nome)}</button>`).join('')}</div>
+          ${tarefas(s.marcados.map((m) => ({ texto: local(m.dente) + ' · ' + G.tipos[m.tipo].nome, estado: 'pendente' })))}
+          <button type="button" class="vet__btn vet__btn--largo" id="vetDiagOk" ${s.marcados.length ? 'data-primario' : 'disabled'}>Concluir exame</button>` +
+          dica(Object.values(G.tipos).map((x) => esc(x.nome) + ': ' + esc(x.texto)).concat(['Toque de novo no mesmo dente para desmarcar.'])) + fichaCaso());
         l().querySelectorAll('[data-tipo]').forEach((b) => { b.onclick = () => { s.tipoMarca = b.dataset.tipo; renderLado(); }; });
-        l().querySelectorAll('[data-tirar]').forEach((b) => { b.onclick = () => { s.marcados.splice(+b.dataset.tirar, 1); renderLado(); }; });
         api.$('vetDiagOk').onclick = concluirDiagnostico;
         return;
       }
       case 'limpeza': {
+        if (api.certa) api.certa('raspador');
         const rest = Math.round(restanteTartaro() * 100);
-        api.lado(cabecalho('Limpeza do tártaro', 'Com o <b>raspador</b> ou a <b>escova rotativa</b>, passe sobre o tártaro (amarelo). Não encoste na gengiva (rosa).') + `
+        api.lado(cabecalho('Limpeza (tirar o tártaro)', 'Agora: com o Raspador, passe sobre o amarelo sem tocar a gengiva.') + `
           <div class="vet__progresso"><span>Tártaro restante</span><b id="vetCob">${rest}%</b><div class="vet__barra"><i id="vetCobBarra" style="width:${rest}%"></i></div></div>
-          <button type="button" class="vet__btn vet__btn--largo" id="vetLimpOk" ${rest <= 30 ? 'data-primario' : 'disabled'}>Concluir limpeza</button>
-          <p class="vet__obs">Movimentos curtos e calmos. Pressa agita o cavalo.</p>` + fichaCaso());
+          <button type="button" class="vet__btn vet__btn--largo" id="vetLimpOk" ${rest <= 30 ? 'data-primario' : 'disabled'}>Concluir limpeza</button>` +
+          dica(['A escova rotativa também serve: é mais rápida, mas exige mão leve.', 'Gengiva é a faixa rosa: encostar nela agita o cavalo.', 'Movimentos curtos e calmos. Pressa agita o cavalo.', 'Libera com 70% do tártaro removido.']) + fichaCaso());
         api.$('vetLimpOk').onclick = concluirLimpeza;
         return;
       }
       case 'limagem': {
-        const ficha = V.fichaDesgaste(s.caso.achados);
-        api.lado(cabecalho('Limagem (flutuação)', 'Com a <b>grosa</b>, arraste para lá e para cá sobre o dente. Passada calma: 0,5 mm · passada rápida: 1 mm e agita o cavalo.') + `
-          <table class="vet__tabela-lima"><thead><tr><th>Dente</th><th>Ficha</th><th>Feito</th></tr></thead><tbody id="vetLimaTabela">${linhasLima(ficha)}</tbody></table>
-          <button type="button" class="vet__btn vet__btn--largo" id="vetLimaOk" data-primario>Concluir limagem</button>
-          <p class="vet__obs">Lime só os dentes da ficha, exatamente o indicado.</p>` + fichaCaso(false));
+        if (api.certa) api.certa('grosa');
+        const ficha = V.fichaDesgaste(s.caso.achados), atual = limaAtual(), tol = G.toleranciaDesgaste;
+        const lista = ficha.map((f) => {
+          const r = s.realizado[f.dente] || 0;
+          return { texto: 'Dente ' + f.dente + ' · ' + V.fmtMm(r).replace(' mm', '') + ' de ' + V.fmtMm(f.desgaste), estado: r > f.desgaste + tol ? 'erro' : r >= f.desgaste - 0.01 ? 'ok' : f === atual ? 'atual' : 'pendente' };
+        });
+        for (const d of Object.keys(s.realizado)) if (!ficha.some((f) => f.dente === d)) lista.push({ texto: 'Dente ' + d + ' · sem indicação', estado: 'erro' });
+        api.lado(cabecalho('Limagem (gastar as pontas)', atual ? 'Agora: Dente ' + atual.dente + ' · limar ' + esc(V.fmtMm(atual.desgaste)) + ' com a Grosa.' : 'Tudo limado: conclua a limagem.') +
+          tarefas(lista) + `
+          <button type="button" class="vet__btn vet__btn--largo" id="vetLimaOk" ${atual ? '' : 'data-primario'}>Concluir limagem</button>` +
+          dica(['Arraste a grosa para lá e para cá sobre o dente que pisca.', 'Passada calma: 0,5 mm. Passada rápida: 1 mm e agita o cavalo.', 'Lime só os dentes da lista, exatamente o indicado.']) + fichaCaso());
         api.$('vetLimaOk').onclick = concluirLimagem;
         return;
       }
       case 'tratamento': {
-        const prox = s.seq.proximas();
-        api.lado(cabecalho('Tratamento das lesões', 'Escolha o item certo na barra e clique na lesão. Cada lesão tem os passos na ordem da ficha.') + `
-          <ul class="vet__marcados">${s.caso.achados.filter((a) => a.tratamento).map((a) => {
-            const feito = s.tratados.includes(a.dente);
-            const prx = prox.find((x) => x.dente === a.dente);
-            return `<li><span>${esc(G.tipos[a.tipo].nome)} · ${esc(V.rotuloDente(a.dente))}${prx ? ' — agora: <b>' + esc(prx.textoCurto) + '</b>' : ''}</span><b>${feito ? '✓' : ''}</b></li>`;
-          }).join('')}</ul>` + fichaCaso(true));
+        const prox = s.seq.proximas()[0];
+        if (api.certa) api.certa(prox ? prox.ferramenta : null);
+        // a lista: o local de cada lesão e, embaixo, os passos dela (uma linha cada)
+        const grupos = s.caso.achados.filter((x) => x.tratamento).map((a) => `<p class="vet__obs">${esc(local(a.dente))}</p>` + tarefas(a.tratamento.map((item, i) => {
+          const id = a.dente + '-' + i;
+          return { texto: (i + 1) + '. ' + nome(item), estado: s.seq.feitas.includes(id) ? 'ok' : prox && prox.id === id ? 'atual' : 'pendente' };
+        }))).join('');
+        api.lado(cabecalho('Tratamento (cuidar das lesões)', prox ? 'Agora: ' + esc(local(prox.dente)) + ' · ' + esc(nome(prox.ferramenta)) + '.' : 'Pronto!') + grupos +
+          dica(['Escolha o item na barra e toque na lesão que pisca.', 'Cada lesão tem os passos na ordem da ficha.', 'Antibiótico injetável não é indicado aqui.']) + fichaCaso());
         return;
       }
       case 'oclusao':
-        api.lado(cabecalho('Teste de oclusão', 'Arraste a <b>mandíbula</b> (arcada de baixo) para a esquerda e para a direita, até o fim, para checar se as arcadas deslizam.') + `
-          <ul class="vet__marcados"><li><span>← Excursão para a esquerda</span><b>${s.testouEsq ? '✓' : ''}</b></li><li><span>Excursão para a direita →</span><b>${s.testouDir ? '✓' : ''}</b></li></ul>
-          <p class="vet__obs">Depois registre o resultado no prontuário:</p>
+        if (api.certa) api.certa(null);
+        api.lado(cabecalho('Oclusão (testar a mordida)', 'Agora: arraste a mandíbula até o fim, para os dois lados.') +
+          tarefas([{ texto: 'Para a esquerda', estado: s.testouEsq ? 'ok' : 'atual' }, { texto: 'Para a direita', estado: s.testouDir ? 'ok' : s.testouEsq ? 'atual' : 'pendente' }]) + `
           <div class="vet__opcoes">
             <button type="button" class="vet__btn vet__btn--ghost" data-ocl="adequada" ${s.testouEsq && s.testouDir ? '' : 'disabled'}>Oclusão adequada</button>
             <button type="button" class="vet__btn vet__btn--ghost" data-ocl="interferencia" ${s.testouEsq && s.testouDir ? '' : 'disabled'}>Com interferência</button>
           </div>
-          <button type="button" class="vet__btn vet__btn--mini vet__btn--ghost" id="vetPularTeste">Registrar sem testar</button>` + fichaCaso());
+          <button type="button" class="vet__btn vet__btn--mini vet__btn--ghost" id="vetPularTeste">Registrar sem testar</button>` +
+          dica(['Se as arcadas deslizam até o fim, a oclusão está adequada.', 'Se trava no meio, ainda há ponta ou gancho atrapalhando.']) + fichaCaso());
         l().querySelectorAll('[data-ocl]').forEach((b) => { b.onclick = () => registrarOclusao(b.dataset.ocl); });
         api.$('vetPularTeste').onclick = () => { l().querySelectorAll('[data-ocl]').forEach((b) => { b.disabled = false; }); };
         return;
       case 'prontuario':
-        api.lado(cabecalho('Prontuário', 'Confira o registro do atendimento e finalize.') + htmlProntuario(false) + `
-          <button type="button" class="vet__btn vet__btn--largo" id="vetRegistrar" data-primario>Registrar no prontuário e finalizar</button>`);
+        if (api.certa) api.certa(null);
+        api.lado(cabecalho('Prontuário (registrar)', 'Confira o registro e finalize.') + `
+          <button type="button" class="vet__btn vet__btn--largo" id="vetRegistrar" data-primario>Registrar e finalizar</button>` + htmlProntuario(false));
         api.$('vetRegistrar').onclick = finalizar;
         return;
       default:
     }
-  }
-  function linhasLima(ficha) {
-    const tol = G.toleranciaDesgaste;
-    const linhas = ficha.map((f) => {
-      const r = s.realizado[f.dente] || 0, dif = r - f.desgaste;
-      const cls = Math.abs(dif) <= tol ? (Math.abs(dif) < 0.01 ? 'is-ok' : '') : dif > 0 ? 'is-ruim' : '';
-      return `<tr><td>${f.dente} <small>${G.tipos[f.tipo].nome.toLowerCase()}</small></td><td>${V.fmtMm(f.desgaste)}</td><td class="${cls}">${V.fmtMm(r)}</td></tr>`;
-    });
-    for (const d of Object.keys(s.realizado)) if (!ficha.some((f) => f.dente === d)) linhas.push(`<tr><td>${d} <small>sem indicação</small></td><td>—</td><td class="is-ruim">${V.fmtMm(s.realizado[d])}</td></tr>`);
-    return linhas.join('');
   }
 
   /* ================================================================ etapa 1 · contenção e avaliação */
@@ -502,8 +523,7 @@
       else agitar(3);
       api.som('blip');
       s.arrasto.percorrido -= PASSADA; s.arrasto.inicioPassada = p.t;   // a sobra conta para a próxima passada
-      const tab = api.$('vetLimaTabela');
-      if (tab) tab.innerHTML = linhasLima(V.fichaDesgaste(s.caso.achados));
+      renderLado();
     }
   }
   function mandibula(tipo, p) {
@@ -566,7 +586,17 @@
     px.poli(pescoco.map(([x, y]) => [x - 4, y - 4]), K_); px.poli(pescoco, Pm);
     px.poli(sob([[200, 420], [240, 290], [330, 200], [360, 190], [300, 260], [260, 360], [250, 430]]), Pc);
     px.poli(sob([[178, 470], [200, 330], [262, 230], [360, 158], [372, 178], [280, 250], [220, 360], [210, 480]]), Cr);
-    for (let i = 0; i < 9; i++) px.R(196 + i * 18, 300 - i * 14 + bob, 6, 30, tom(Cr, 0.2));
+    // a crina em FIOS (cabelo, não blocos): cada fio desce ondulando do alto do pescoço, com luz e sombra
+    const CrC = tom(Cr, 0.3), CrE = tom(Cr, -0.3);
+    for (let i = 0; i < 26; i++) {
+      const u = i / 25, sx = 362 - u * 168, sy = 162 + u * 190, L = 50 + (i % 4) * 14;
+      let ax = sx, ay = sy + bob;
+      for (let j = 1; j <= 8; j++) {
+        const bx = sx + (j / 8) * L * 0.55 + Math.sin(j * 0.9 + i) * 6, by = sy + (j / 8) * L + bob;
+        px.linha(ax, ay, bx, by, j % 3 === 1 ? CrC : i % 2 ? CrE : Cr, 1);
+        ax = bx; ay = by;
+      }
+    }
     // a cabeça: contorno, base, luz na testa, sombra na bochecha
     const cab = sob([[350, 170], [420, 145], [470, 168], [630, 290], [640, 322], [610, 350], [560, 345], [470, 300], [420, 290], [372, 255]]);
     px.poli(cab.map(([x, y]) => [x - 4, y - 4]), K_); px.poli(cab.map(([x, y]) => [x + 4, y + 4]), K_); px.poli(cab, Pm);
@@ -588,20 +618,22 @@
     if (tc) px.texto(tc, 20 + 220, 30, '#ffffff');
   }
 
-  // a boca aberta vista de cima: palato, gengivas, língua, bochechas e os dentes (com os achados)
+  // a boca aberta vista de cima: palato, gengivas, língua, bochechas e os dentes (com os achados).
+  // Rótulos inteiros, na fonte do jogo, sem sobrepor nada. O número do dente aparece SÓ no dente da tarefa atual
+  // (que pisca com contorno amarelo) e no dente sob o mouse.
   function desenharOdontograma(px, t) {
     bloco(px, 10, 80, 780, 340, '#c9707e', false); px.R(10, 80, 780, 10, '#d98a96');
     bloco(px, 60, 100, 680, 100, '#e3a0a7'); bloco(px, 60, 300, 680, 100, '#e3a0a7');
-    px.elipse(400, 250, 302, 40, '#a85a66'); px.elipse(400, 250, 300, 38, '#d4848f'); px.elipse(380, 242, 200, 14, '#e6a2ab');
-    px.mini('língua', 400, 250, '#ffe0e4');
-    px.mini('arcada superior', 400, 88, '#ffffff'); px.mini('arcada inferior', 400, 414, '#ffffff');
-    px.mini('lado direito do cavalo', 182, 62, '#ffffff'); px.mini('lado esquerdo do cavalo', 612, 62, '#ffffff');
-    const ficha = s.caso ? V.fichaDesgaste(s.caso.achados) : [], hover = s.ponteiro ? denteEm(s.ponteiro, 4) : null;
+    px.elipse(400, 250, 232, 34, '#a85a66'); px.elipse(400, 250, 230, 32, '#d4848f'); px.elipse(385, 243, 150, 11, '#e6a2ab');
+    px.texto('Língua', 400, 252, '#ffe0e4');
+    px.texto('Arcada superior', 400, 91, '#ffffff'); px.texto('Arcada inferior', 400, 412, '#ffffff');
+    px.texto('Lado direito do cavalo', 182, 62, '#ffffff'); px.texto('Lado esquerdo do cavalo', 612, 62, '#ffffff');
+    const ficha = s.caso ? V.fichaDesgaste(s.caso.achados) : [], hover = s.ponteiro ? denteEm(s.ponteiro, 4) : null, alvo = alvoAtual();
+    const pisca = Math.floor(t * 3) % 2;
     for (const d of DENTES) {
       const achado = s.caso.achados.find((a) => a.dente === d.id);
       if (d.tipo === 'bochecha') {
         bloco(px, d.x, d.y, d.w, d.h, '#b85e6c');
-        px.mini('bochecha', d.x + d.w / 2, d.y + d.h + 12, '#ffffff');
         if (achado && achado.tipo === 'ferida' && !s.tratados.includes(d.id)) {
           const perto = dente(achado.perto), y = perto ? perto.y + perto.h / 2 : d.y + d.h / 2;
           px.elipse(d.x + d.w / 2, y, 13, 18, K_); px.elipse(d.x + d.w / 2, y, 11, 16, '#f0832a'); px.elipse(d.x + d.w / 2, y, 5, 8, '#ffd23a');   // a ferida: um alerta, sem nada gráfico
@@ -611,15 +643,23 @@
         if (d.tipo === 'molar') px.R(d.x + 6, d.y + d.h / 2, d.w - 12, 2.5, '#e1d6b8');
         if (achado) desenharAchado(px, d, achado, ficha);
         if (s.realizado[d.id] && !ficha.some((f) => f.dente === d.id)) px.R(d.x + 3, d.y + 3, d.w - 6, d.h - 6, '#e7b9a8');
-        px.mini(d.id, d.x + d.w / 2, d.row === 'sup' ? d.y - 10 : d.y + d.h + 10, '#ffffff', d.w + 6);
       }
       const marca = s.marcados.find((m) => m.dente === d.id);
       if (s.tarefa === 'diagnostico' && marca) { const cor = G.tipos[marca.tipo].cor; px.contorno(d.x - 5, d.y - 5, d.w + 10, d.h + 10, cor); px.contorno(d.x - 7.5, d.y - 7.5, d.w + 15, d.h + 15, cor); px.disco(d.x + d.w, d.y, 9, K_); px.disco(d.x + d.w, d.y, 7, cor); }
       if (hover === d && (s.tarefa === 'diagnostico' || s.tarefa === 'limagem' || s.tarefa === 'tratamento')) px.contorno(d.x - 3, d.y - 3, d.w + 6, d.h + 6, '#044C34');
+      // o dente da tarefa atual: contorno amarelo piscando
+      if (alvo === d.id && pisca) { px.contorno(d.x - 5, d.y - 5, d.w + 10, d.h + 10, K_); px.contorno(d.x - 7.5, d.y - 7.5, d.w + 15, d.h + 15, '#ffd23a'); px.contorno(d.x - 10, d.y - 10, d.w + 20, d.h + 20, '#ffd23a'); }
+    }
+    // os rótulos das bochechas (inteiros, encostados nas bordas, sem cobrir a língua)
+    px.texto('Bochecha', 14, 216, '#ffffff', 'e'); px.texto('Bochecha', 786, 216, '#ffffff', 'd');
+    // o número: só no alvo e no dente sob o mouse (por cima de tudo)
+    for (const id of [alvo, hover && hover.id]) {
+      const d = id && dente(id);
+      if (!d || d.tipo === 'bochecha') continue;
+      px.texto(d.id, d.x + d.w / 2, d.row === 'sup' ? d.y - 14 : d.y + d.h + 14, id === alvo ? '#ffd23a' : '#ffffff');
     }
     // o espéculo nas bordas
     px.R(12, 246, 48, 8, '#6b717b'); px.R(740, 246, 48, 8, '#6b717b'); px.R(12, 246, 48, 3, '#c9ccd3'); px.R(740, 246, 48, 3, '#c9ccd3');
-    if (s.tarefa === 'tratamento' && s.seq && Math.floor(t * 4) % 2) for (const a of s.seq.proximas()) px.anel(a.x, a.y, a.r, '#ED721B', 2);
   }
   function desenharAchado(px, d, a, ficha) {
     const f = ficha.find((x) => x.dente === d.id), resto = f ? Math.max(0, 1 - (s.realizado[d.id] || 0) / f.desgaste) : 1;
@@ -637,10 +677,12 @@
   // a vista de frente (incisivos e caninos) com o tártaro em grade
   function desenharFrente(px) {
     bloco(px, 60, 20, 680, 450, '#7d3640', false);
-    px.texto('Vista aproximada · incisivos e caninos', 400, 8, '#044C34');
+    px.texto('Vista aproximada · incisivos e caninos', 400, 8, '#ffffff');
     for (const r of ['sup', 'inf']) { const gg = GENGIVA[r]; bloco(px, xsFrente.x0 - 20, gg.y, xsFrente.x1 - xsFrente.x0 + 40, gg.h, '#e88a98'); }
     px.texto('gengiva', xsFrente.x1 + 50, GENGIVA.sup.y + 17, '#ffffff'); px.texto('gengiva', xsFrente.x1 + 50, GENGIVA.inf.y + 17, '#ffffff');
-    for (const d of FRENTE) { bloco(px, d.x, d.y, d.w, d.h, '#fbf6e8'); px.mini(d.id, d.x + d.w / 2, d.row === 'sup' ? d.y + d.h - 14 : d.y + 16, '#8a7d5a', d.w); }
+    const sob = s.ponteiro ? FRENTE.find((d) => s.ponteiro.x >= d.x && s.ponteiro.x <= d.x + d.w && s.ponteiro.y >= d.y && s.ponteiro.y <= d.y + d.h) : null;
+    for (const d of FRENTE) bloco(px, d.x, d.y, d.w, d.h, '#fbf6e8');
+    if (sob) px.texto(sob.id, sob.x + sob.w / 2, sob.row === 'sup' ? sob.y + sob.h - 16 : sob.y + 18, '#4d4256');
     for (const tt of s.tartaro) {
       const gr = tt.grade;
       for (let l = 0; l < gr.lins; l++) for (let k = 0; k < gr.cols; k++) {
@@ -652,7 +694,7 @@
 
   // o teste de oclusão (vista de frente): a arcada de cima fixa, a mandíbula arrasta no trilho
   function desenharOclusao(px, t) {
-    px.texto('Teste de excursão lateral (vista de frente)', 400, 30, '#044C34');
+    px.texto('Teste de excursão lateral (vista de frente)', 400, 30, '#ffffff');
     const lim = limiteJaw();
     bloco(px, 220, 110, 360, 110, '#b07a6a');
     for (let i = 0; i < 12; i++) bloco(px, 236 + i * 28, 196, 22, 26, '#fbf6e8');
@@ -663,9 +705,9 @@
     if (s.travou > 0 && Math.floor(t * 10) % 2) { const x = j > 0 ? 560 + j : 240 + j; px.disco(x, 225, 18, K_); px.disco(x, 225, 16, '#f0832a'); }
     bloco(px, 300, 400, 200, 10, '#c9dbd2', false); px.R(400 - lim * 1.2, 400, lim * 2.4, 10, '#2ea062');
     px.disco(400 + j * 1.2, 405, 11, K_); px.disco(400 + j * 1.2, 405, 9, '#ED721B');
-    px.texto(s.testouEsq ? 'esquerda ok' : 'esquerda', 240, 405, s.testouEsq ? '#044C34' : '#4d6359');
-    px.texto(s.testouDir ? 'direita ok' : 'direita', 560, 405, s.testouDir ? '#044C34' : '#4d6359');
-    if (s.tarefa === 'prontuario') px.texto('Registrado: ' + (s.registro === 'adequada' ? 'oclusão adequada' : 'com interferência'), 400, 460, '#044C34');
+    px.texto(s.testouEsq ? 'esquerda ok' : 'esquerda', 240, 405, s.testouEsq ? '#ffffff' : '#ffffff');
+    px.texto(s.testouDir ? 'direita ok' : 'direita', 560, 405, s.testouDir ? '#ffffff' : '#ffffff');
+    if (s.tarefa === 'prontuario') px.texto('Registrado: ' + (s.registro === 'adequada' ? 'oclusão adequada' : 'com interferência'), 400, 460, '#ffffff');
   }
 
   function desenharCursor(px) {

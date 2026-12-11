@@ -213,5 +213,10 @@ ok(geral[0].pontos === 1500 && geral[0].tempo === 320 && geral[0].pequenos === 8
 ok(geral.find((l) => l.id === 'c').grandes === 0 && geral.find((l) => l.id === 'd').pequenos === 0, 'quem jogou só um modo entra com 0 no outro');
 ok(!geral.some((l) => l.id === 'z'), 'quem não pontuou não aparece');
 
+// bisturi (regra nova): só a distância da linha conta; soltar no meio não é erro
+ok(V.avaliarCorte({ tortos: 0, fundos: 0 }).length === 0, 'corte sem sair da linha: sem perdas');
+ok(V.avaliarCorte({ tortos: 2, fundos: 0 })[0].pontos === 2 * V.C.CORTE.PEN_TORTO && /torto/.test(V.avaliarCorte({ tortos: 2, fundos: 0 })[0].texto), 'corte torto: perde por saída da linha');
+ok(V.avaliarCorte({ tortos: 99, fundos: 99 }).every((p) => p.pontos <= 60), 'as perdas do corte têm teto');
+ok(V.C.CORTE.perto < V.C.CORTE.cuidado && V.C.RITMO.dificil.seg >= 1, 'faixas do bisturi: perto < cuidado; profundidade só conta depois de 1 s');
 console.log(`\n${passes} ok, ${fails} falhas`);
 process.exit(fails ? 1 : 0);

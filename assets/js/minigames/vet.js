@@ -37,11 +37,12 @@
   let game = null, aberto = false, modo = null, sessao = null, partida = null, proc = null;
   let ferramenta = null, ferramentasAtuais = [], alerta = { texto: '', ate: 0, tipo: '' };
   let lado = null, painel = null;   // o HTML do painel da tarefa (escondido) e quem o desenha
-  // a DIFICULDADE (Pequenos): Fácil · Médio · Difícil. Muda só a faixa de ritmo do bisturi (V.C.RITMO), quanto
-  // sangra um corte fundo e se o instrumento certo pisca na bandeja (Fácil e Médio). Fica salva.
+  // a DIFICULDADE (os dois modos): Fácil · Médio · Difícil. Fácil e Médio: o instrumento certo pisca na bandeja (e,
+  // nos Pequenos, o ponto do reparo aparece). No bisturi: Fácil tem um ímã leve para a linha; Difícil tem a
+  // profundidade (V.C.CORTE / V.C.RITMO). Fica salva.
   const NIVEIS = [['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil']];
-  let nivel = (() => { try { const v = localStorage.getItem('trivento-vet-nivel'); return V.C.RITMO[v] ? v : 'medio'; } catch (e) { return 'medio'; } })();
-  let fb = null, fbUltimo = -9, gesto = null, certa = null;   // o aviso curto perto do cursor, a mãozinha fantasma, o instrumento da etapa
+  let nivel = (() => { try { const v = localStorage.getItem('trivento-vet-nivel'); return NIVEIS.some((n) => n[0] === v) ? v : 'medio'; } catch (e) { return 'medio'; } })();
+  let fb = null, fbTipo = null, fbUltimo = -9, gesto = null, certa = null;   // o aviso curto perto do cursor, a mãozinha fantasma, o instrumento da etapa
 
   DL.VetModos = DL.VetModos || {};
   const registro = { titulo: TITULO, curso: 'medvet', abrir: (jogo) => abrir(jogo), aberto: () => aberto };
@@ -147,6 +148,9 @@
     return px;
   }
 
+  // com o bisturi sobre o campo, o cursor do sistema some: a ponta da lâmina desenhada É o ponto do clique
+  function cursorSistema(mostra) { const cv = document.getElementById('mgCanvas'); if (cv) cv.style.cursor = mostra ? '' : 'none'; }
+
   /* ================================================================ abrir e fechar */
   function abrir(jogo) {
     game = jogo || DL.game || null;
@@ -158,6 +162,7 @@
     if (sessao && modo && modo.sair) { try { modo.sair(); } catch (e) { console.warn('[Trivento] vet sair', e); } }
     sessao = null; proc = null;
     if (lado) lado.innerHTML = '';
+    cursorSistema(true);
   }
   // durante o procedimento, sair pede confirmação (um cartão, dentro da janela)
   function confirmaSaida(acao) {
@@ -229,9 +234,9 @@
   function telaInstrucoes(chave) {
     pararSessao();
     const c = MODOS[chave].casos, etapas = V.C[chave === 'pequenos' ? 'PEQUENOS' : 'GRANDES'];
-    const comecar = new MG.Botao({ rotulo: 'Começar', icone: 'play', cor: C.verdeC, principal: true, pulsa: true, r: () => [U.W - 136, U.H - 30, 130, 24], acao: () => (chave === 'pequenos' ? MG.ir(telaCaso(chave, 'cao')) : comecarJogo(chave)) });
+    const comecar = new MG.Botao({ rotulo: 'Começar', icone: 'play', cor: C.verdeC, principal: true, pulsa: true, r: () => [U.W - 136, U.H - 30, 130, 24], acao: () => MG.ir(telaCaso(chave)) });
     const trocar = new MG.Botao({ rotulo: 'Trocar de modo', icone: 'voltar', cor: C.cinzaC, r: () => [U.W - 276, U.H - 30, 134, 24], acao: () => MG.ir(telaInicio()) });
-    const bNivel = chave === 'pequenos' ? NIVEIS.map(([id, nome], i) => new MG.Botao({ rotulo: nome, r: () => [6 + i * 70, U.H - 30, 66, 24], acao: () => { nivel = id; try { localStorage.setItem('trivento-vet-nivel', id); } catch (e) { /* tudo bem */ } } })) : [];
+    const bNivel = NIVEIS.map(([id, nome], i) => new MG.Botao({ rotulo: nome, r: () => [6 + i * 70, U.H - 30, 66, 24], acao: () => { nivel = id; try { localStorage.setItem('trivento-vet-nivel', id); } catch (e) { /* tudo bem */ } } }));
     return {
       titulo: [c.titulo + ' · Como jogar', c.titulo],
       botoes: bNivel.concat([trocar, comecar]),
@@ -257,42 +262,54 @@
   }
 
   /* ================================================================ TELA: o CASO CLÍNICO (antes da etapa 1) */
+  // o cartão do paciente, nos dois modos: o sprite (o mesmo do painel de baixo) e, uma linha cada, a espécie, o peso
+  // e o que aconteceu; depois, numa frase, o que vamos fazer. "Trocar paciente" e "Começar".
+  const CASO_CURTO = {
+    cao: { aconteceu: 'Atropelado: sangra por dentro (baço).', fazer: 'Abrir a barriga, fechar o vaso do baço que sangra e costurar.' },
+    gato: { aconteceu: 'Engoliu um anzol: furo no intestino.', fazer: 'Abrir a barriga, costurar o furinho do intestino e fechar.' },
+    trovao: { aconteceu: 'Derruba comida e perdeu peso.', fazer: 'Examinar a boca, limpar, limar as pontas e tratar a ferida.' },
+    perola: { aconteceu: 'Mastiga devagar e tem mau hálito.', fazer: 'Examinar a boca, limpar, limar as pontas e tratar a cárie.' },
+  };
   function telaCaso(chave, pid) {
-    const P0 = CASOS.PEQUENOS, ids = Object.keys(P0.pacientes);
-    let atual = pid && P0.pacientes[pid] ? pid : ids[0];
-    const L = () => { const w = Math.min(U.W - 24, 420), h = Math.min(U.H - ALT - 20, 230); return { x: Math.round((U.W - w) / 2), y: ALT + Math.round((U.H - ALT - h) / 2), w, h }; };
-    const comecar = new MG.Botao({ rotulo: 'Começar cirurgia', icone: 'play', cor: C.verdeC, principal: true, pulsa: true, r: () => { const o = L(); return [o.x + o.w - 150, o.y + o.h - 30, 140, 22]; }, acao: () => comecarJogo(chave, atual) });
+    const grandes = chave === 'grandes', P0 = grandes ? CASOS.GRANDES : CASOS.PEQUENOS, lista = grandes ? P0.cavalos : P0.pacientes, ids = Object.keys(lista);
+    let atual = pid && lista[pid] ? pid : ids[0];
+    const L = () => { const w = Math.min(U.W - 24, 430), h = Math.min(U.H - ALT - 20, 230); return { x: Math.round((U.W - w) / 2), y: ALT + Math.round((U.H - ALT - h) / 2), w, h }; };
+    const comecar = new MG.Botao({ rotulo: 'Começar', icone: 'play', cor: C.verdeC, principal: true, pulsa: true, r: () => { const o = L(); return [o.x + o.w - 120, o.y + o.h - 30, 110, 22]; }, acao: () => comecarJogo(chave, atual) });
     const trocarP = new MG.Botao({ rotulo: 'Trocar paciente', cor: C.creme, r: () => { const o = L(); return [o.x + 10, o.y + o.h - 30, 120, 22]; }, acao: () => { atual = ids[(ids.indexOf(atual) + 1) % ids.length]; } });
-    // o procedimento numa frase simples
-    const SIMPLES = { cao: 'Abrir a barriga, fechar o vaso do baço que sangra e costurar.', gato: 'Abrir a barriga, costurar o furinho do intestino e fechar.' };
     return {
       titulo: ['Caso clínico · ' + P0.titulo, 'Caso clínico'], botoes: [trocarP, comecar],
       draw(g, t) {
         MG.fundoFesta(g, t * 0.4, U.W, U.H);
-        const o = L(), c = P0.pacientes[atual];
+        const o = L(), c = lista[atual], curto = CASO_CURTO[atual] || {};
         MG.caixa(g, o.x, o.y, o.w, o.h, C.creme);
         R(g, o.x + 2, o.y + 2, o.w - 4, 3, C.verde);
         escreve(g, 'CASO CLÍNICO', o.x + 10, o.y + 10, C.cinzaE);
-        // a "foto": o paciente de lado (o mesmo sprite do painel), numa moldura
-        const fw = Math.min(190, Math.round(o.w * 0.46)), fh = 92;
-        R(g, o.x + 10, o.y + 24, fw, fh, C.contorno); R(g, o.x + 11, o.y + 25, fw - 2, fh - 2, '#1c3a33');
-        g.globalAlpha = 0.18; MG.disco(g, o.x + 10 + fw / 2, o.y + 24 + fh / 2, 40, '#fff6c8'); g.globalAlpha = 1;
-        const spr = A().cao({ olhos: 'tranquilo', orelha: 0, rabo: Math.floor(t) % 3 === 0 ? 1 : 0, resp: Math.floor(t * 1.2) % 3, fim: false, ferida: 0, t }, atual === 'gato' ? 'gato' : 'cao');
-        const k = Math.max(1, Math.min(2, Math.floor((fw - 8) / spr.width)));
-        g.drawImage(spr, Math.round(o.x + 10 + (fw - spr.width * k) / 2), Math.round(o.y + 24 + (fh - spr.height * k) / 2), spr.width * k, spr.height * k);
-        // os dados, curtos
-        const tx = o.x + fw + 22, tw = o.w - fw - 32;
-        let y = o.y + 24;
-        escreve(g, c.nome, tx, y, C.verdeE, { esc: 2 }); y += 20;
-        escreve(g, cabe(c.especie + ' · ' + c.peso + ' · ' + c.idade, tw), tx, y, C.tinta); y += 14;
-        for (const l of MG.quebra(MG.limpaTexto(c.queixa.split(/\.\s/)[0] + '.'), tw, 1).slice(0, 2)) { escreve(g, l, tx, y, '#4d4256'); y += 10; }
-        y += 4;
-        MG.icone(g, 'lupa', tx - 1, y - 2); escreve(g, cabe(atual === 'gato' ? 'Suspeita: furo no intestino' : 'Suspeita: sangramento no baço', tw - 14), tx + 14, y, C.vermelhoE); y += 14;
-        // o procedimento numa frase
-        const py = o.y + 24 + fh + 10;
-        escreve(g, 'O que vamos fazer:', o.x + 10, py, C.cinzaE);
-        MG.quebra(SIMPLES[atual] || MG.limpaTexto(c.procedimento), o.w - 20, 1).slice(0, 2).forEach((l, i) => escreve(g, l, o.x + 10, py + 12 + i * 10, C.tinta));
         escreve(g, 'Dificuldade: ' + NIVEIS.find((n) => n[0] === nivel)[1], o.x + o.w - 10, o.y + 10, C.azulE, { alinha: 'd' });
+        // a "foto": o paciente de lado (o mesmo sprite do painel), numa moldura
+        const fw = Math.min(190, Math.round(o.w * 0.45)), fh = 96, fx = o.x + 10, fy = o.y + 24;
+        R(g, fx, fy, fw, fh, C.contorno); R(g, fx + 1, fy + 1, fw - 2, fh - 2, grandes ? '#3d6a35' : '#1c3a33');
+        g.globalAlpha = 0.18; MG.disco(g, fx + fw / 2, fy + fh / 2, 40, '#fff6c8'); g.globalAlpha = 1;
+        const e = { olhos: 'tranquilo', orelha: 0, rabo: Math.floor(t) % 3 === 0 ? 1 : 0, resp: Math.floor(t * 1.2) % 3, fim: false, ferida: 0, t };
+        const spr = grandes ? A().cavalo(e, c) : A().lado(e, atual === 'gato' ? 'gato' : 'cao');
+        const k = Math.max(1, Math.min(2, Math.floor((fw - 8) / spr.width)));
+        g.imageSmoothingEnabled = false;
+        g.drawImage(spr, Math.round(fx + (fw - spr.width * k) / 2), Math.round(fy + (fh - spr.height * k) / 2 + (grandes ? 6 : 0)), spr.width * k, spr.height * k);
+        // os dados: uma linha cada
+        const tx = fx + fw + 12, tw = o.x + o.w - 10 - tx;
+        let y = fy;
+        escreve(g, c.nome, tx, y, C.verdeE, { esc: 2 }); y += 22;
+        const linha = (rot, val) => {
+          escreve(g, rot, tx, y, C.cinzaE); y += 10;
+          MG.quebra(MG.limpaTexto(val), tw, 1).slice(0, 2).forEach((l) => { escreve(g, l, tx, y, C.tinta); y += 10; });
+          y += 3;
+        };
+        linha('Espécie', (grandes ? 'Cavalo' : c.especie) + ' · ' + c.raca);
+        linha('Peso', c.peso);
+        linha('O que aconteceu', curto.aconteceu || c.queixa.split(/\.\s/)[0] + '.');
+        // o que vamos fazer, numa frase
+        const py = fy + fh + 10;
+        escreve(g, 'O que vamos fazer:', o.x + 10, py, C.cinzaE);
+        MG.quebra(MG.limpaTexto(curto.fazer || c.procedimento || ''), o.w - 20, 1).slice(0, 2).forEach((l, i) => escreve(g, l, o.x + 10, py + 12 + i * 10, C.tinta));
       },
     };
   }
@@ -321,23 +338,23 @@
     const c = MODOS[chave].casos;
     // o layout: campo à esquerda, paciente + monitor embaixo dele, painel à direita, bandeja embaixo de tudo
     function L() {
-      const fx = 6, fy = ALT + 5, px = fx + FW + 6, pw = U.W - px - 6, by = U.H - 31;
-      return { campo: [fx, fy, FW, FH], paciente: [fx, fy + FH + 4, 206, by - (fy + FH + 4) - 4], monitor: [fx + 210, fy + FH + 4, FW - 210, by - (fy + FH + 4) - 4], painel: [px, fy, pw, by - fy - 4], bandeja: [6, by, U.W - 12, 27] };
+      const fx = 6, fy = ALT + 5, px = fx + FW + 6, pw = U.W - px - 6, by = U.H - 34;
+      return { campo: [fx, fy, FW, FH], paciente: [fx, fy + FH + 4, 206, by - (fy + FH + 4) - 4], monitor: [fx + 210, fy + FH + 4, FW - 210, by - (fy + FH + 4) - 4], painel: [px, fy, pw, by - fy - 4], bandeja: [6, by, U.W - 12, 31] };
     }
     const botoesFerr = () => ferramentasAtuais.map((id, i) => {
       const n = ferramentasAtuais.length;
-      const b = new MG.Botao({ rotulo: '', r: () => { const [x, y, w, h] = L().bandeja, bw = Math.floor((w - (n - 1) * 3) / n); return [x + i * (bw + 3), y, bw, h]; }, acao: () => api.escolher(id), semClique: true });
+      const b = new MG.Botao({ rotulo: '', r: () => { const [x, y, w, h] = L().bandeja, bw = Math.floor((w - (n - 1) * 2) / n); return [x + i * (bw + 2), y, bw, h]; }, acao: () => api.escolher(id), semClique: true });
       b.draw = function (g) {
         const [x, y, w, h] = this.rect(), d = this.apertado ? 1 : 0, on = id === ferramenta, ok = !(sessao && sessao.terminou);
         const pisca = !on && ok && id === certa && nivel !== 'dificil' && Math.floor(MG.t() * 1.6) % 2;
         MG.caixa(g, x, y + d, w, h - d, on ? C.amarelo : pisca ? C.verdeC : ok ? C.creme : '#cfc6b6', { sombra: !this.apertado });
-        A().instrumento(g, id, x + Math.round(w / 2) - 6, y + 3 + d);
+        A().instrumento(g, id, x + Math.round(w / 2) - 6, y + 2 + d);
         const f = DL.MapaBrasil && DL.MapaBrasil.fonte;
-        if (f) f.texto(g, String((i + 1) % 10), x + 4, y + 4 + d, '#8a7d5a', 0);
-        // o nome, na fonte pequena do jogo (cabe embaixo do ícone)
-        const nm = (NOME_CURTO[id] || (CASOS.INSTRUMENTOS[id] ? CASOS.INSTRUMENTOS[id].nome : id)).toUpperCase();
-        if (f && f.largura(nm, 0) <= w - 4) f.texto(g, nm, Math.round(x + (w - f.largura(nm, 0)) / 2), y + 18 + d, on ? C.tinta : '#4d4256', 0);
-        else escreve(g, cabe(NOME_CURTO[id] || nm, w - 4), x + w / 2, y + 16 + d, on ? C.tinta : '#4d4256', { alinha: 'c' });
+        if (!f) return;
+        f.texto(g, String((i + 1) % 10), x + 3, y + 3 + d, '#8a7d5a', 0);
+        // o nome INTEIRO, na fonte pequena do jogo, em até 2 linhas (sem "…")
+        const ls = linhasNome(f, (CASOS.INSTRUMENTOS[id] ? CASOS.INSTRUMENTOS[id].nome : id).toUpperCase(), w - 2), y0 = y + (ls.length > 1 ? 16 : 19) + d;
+        ls.forEach((l, k) => textoMini(f, g, l, Math.round(x + (w - larguraMini(f, l)) / 2), y0 + k * 6, on ? C.tinta : '#4d4256'));
       };
       return b;
     });
@@ -392,7 +409,8 @@
         if (segura === 'painel') { painel.toque(tipo, x, y); if (tipo === 'up' || tipo === 'cancel') segura = false; return; }
         const [fx, fy] = Lo.campo, noCampo = MG.dentro(x, y, Lo.campo);
         const p = { x: (x - fx) / K, y: (y - fy) / K, t: performance.now() / 1000 };
-        if (sessao.terminou) return;
+        if (sessao.terminou) { cursorSistema(true); return; }
+        if (tipo === 'hover' || tipo === 'move' || tipo === 'down') cursorSistema(!((noCampo || segura === 'campo') && ferramenta === 'bisturi'));
         if (tipo === 'down') { if (!noCampo) return; segura = 'campo'; modo.ponteiro('down', p); return; }
         if (tipo === 'move') { if (segura === 'campo') modo.ponteiro('move', p); return; }
         if (tipo === 'hover') { if (noCampo) modo.ponteiro('hover', p); else modo.ponteiro('leave', null); return; }
@@ -411,9 +429,31 @@
       sair() { /* (a sessão só para ao trocar de tela de propósito: pararSessao) */ },
     };
   }
-  // o nome curto de cada instrumento (cabe embaixo do ícone)
-  const NOME_CURTO = { tricotomo: 'Tricótomo', antisseptico: 'Antissép.', bisturi: 'Bisturi', compressa: 'Compressa', hemostatica: 'Pinça hem.', anatomica: 'Pinça anat.', clamp: 'Clamp', portaAgulha: 'Porta-ag.', tesoura: 'Tesoura', seringa: 'Seringa',
-    especulo: 'Espéculo', raspador: 'Raspador', escova: 'Escova', grosa: 'Grosa', clorexidina: 'Clorex.', pomada: 'Pomada', cureta: 'Cureta', restaurador: 'Restaur.', antibiotico: 'Antibiót.' };
+  // o nome inteiro do instrumento em até 2 linhas: quebra nas palavras; palavra grande demais quebra no hífen
+  // ("PORTA-" / "AGULHA") ou, se não houver, com hífen no ponto que couber ("ANTISSÉP-" / "TICO")
+  // a fonte pequena não tem "%": ele é desenhado aqui (3 × 5)
+  const larguraMini = (f, s0) => s0.split('%').reduce((a, p0, i) => a + f.largura(p0, 0) + (i ? 4 : 0), 0);
+  function textoMini(f, g, s0, x, y, cor) {
+    s0.split('%').forEach((p0, i) => {
+      if (i) { g.fillStyle = cor; for (const [a, b] of [[0, 0], [2, 0], [2, 1], [1, 2], [0, 3], [0, 4], [2, 4]]) g.fillRect(x + a, y + b, 1, 1); x += 4; }
+      if (p0) { f.texto(g, p0, x, y, cor, 0); x += f.largura(p0, 0) + 1; }
+    });
+  }
+  function linhasNome(f, nome, w) {
+    const cabeL = (s0, folga) => larguraMini(f, s0) <= w - (folga || 0);
+    const partes = [];
+    for (const p0 of nome.split(' ')) {
+      if (cabeL(p0)) { partes.push(p0); continue; }
+      const h = p0.indexOf('-');
+      if (h > 0 && cabeL(p0.slice(0, h + 1)) && cabeL(p0.slice(h + 1))) { partes.push(p0.slice(0, h + 1), p0.slice(h + 1)); continue; }
+      let k = p0.length - 1;
+      while (k > 2 && !cabeL(p0.slice(0, k) + '-')) k--;
+      partes.push(p0.slice(0, k) + '-', p0.slice(k));
+    }
+    const ls = [];
+    for (const p0 of partes) { const ult = ls[ls.length - 1]; if (ult != null && !ult.endsWith('-') && cabeL(ult + ' ' + p0, 6)) ls[ls.length - 1] = ult + ' ' + p0; else ls.push(p0); }
+    return ls.length > 2 ? [ls[0], ls.slice(1).join(' ')] : ls;
+  }
   function caixaEscura(g, r) { const [x, y, w, h] = r; R(g, x - 1, y - 1, w + 2, h + 2, C.contorno); R(g, x, y, w, h, '#16212e'); R(g, x, y, w, 1, '#2c3a4c'); }
   function fcAtual() {
     const s = modo && modo.estado && modo.estado();
@@ -456,7 +496,9 @@
     if (k >= 1) { fb = null; return; }
     const cor = fb.tipo === 'ok' ? '#9ee6a6' : fb.tipo === 'aviso' ? '#ffd23a' : '#ff8a7a';
     g.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-    escreve(g, fb.texto, Math.round(fb.x * K) + 14, Math.round(fb.y * K) - 18 - Math.round(k * 8), cor, { contorno: C.contorno });
+    // (sempre inteiro dentro do campo)
+    const tw = MG.larg(fb.texto, 1), fx0 = Math.max(3, Math.min(FW - tw - 3, Math.round(fb.x * K) + 14)), fy0 = Math.max(3, Math.round(fb.y * K) - 18 - Math.round(k * 8));
+    escreve(g, fb.texto, fx0, fy0, cor, { contorno: C.contorno });
     g.globalAlpha = 1;
     void t;
   }
@@ -479,14 +521,16 @@
   /* ---------------- api entregue aos modos (os mesmos nomes de antes) ---------------- */
   const api = {
     W, H, esc, som, fmtS, fmtRelogio, CASOS, V, K,
-    // a dificuldade e a faixa de ritmo do bisturi dela
+    // a dificuldade
     get nivel() { return nivel; },
-    get faixa() { return V.C.RITMO[nivel] || V.C.RITMO.medio; },
+    // quantas unidades do campo (800 × 500) cabem num pixel da TELA (para as tolerâncias "em px" do bisturi)
+    unidadesPorPx() { const cv = document.getElementById('mgCanvas'), r = cv && cv.getBoundingClientRect(); return r && r.width ? U.W / (r.width * K) : 1.25; },
     // o aviso curto perto do cursor: tipo 'ok' (verde), 'aviso' (amarelo), 'erro' (vermelho). No máximo 1 a cada 2 s
+    // (um erro pode tomar o lugar de um aviso que ainda está na tela: continua sendo um só)
     feedback(texto, tipo, p) {
       const agora = MG.t();
-      if (agora - fbUltimo < 2 || !p) return false;
-      fbUltimo = agora; fb = { texto, tipo, x: p.x, y: p.y, t0: agora };
+      if (!p || (agora - fbUltimo < 2 && !(tipo === 'erro' && fbTipo !== 'erro'))) return false;
+      fbUltimo = agora; fbTipo = tipo; fb = { texto, tipo, x: p.x, y: p.y, t0: agora };
       return true;
     },
     // a mãozinha fantasma mostrando o movimento (pontos nas coordenadas de sempre)

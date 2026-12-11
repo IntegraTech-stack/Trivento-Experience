@@ -892,7 +892,7 @@
         if (!visivel(n)) continue;
         const tag = n.tagName, cls = n.className || '';
         if (tag === 'DIV' && n.querySelector(':scope > input[type=range], :scope > div > input[type=range]') && !n.querySelector(':scope > h3, :scope > h4, :scope > p')) lista.push(blocoAjuste(n, w));
-        else if (tag === 'TABLE') for (const tr of Array.from(n.querySelectorAll('tr'))) { const cel = Array.from(tr.children).map((c) => txt(c)).filter(Boolean); if (cel.length) lista.push(blocoTexto(cel.join(' · '), w, tr.parentElement && tr.parentElement.tagName === 'THEAD' ? COR.cinzaE : /is-eu/.test(tr.className) ? COR.azulE : COR.tinta, 1)); }
+        else if (tag === 'TABLE') { const b = blocoTabela(n, w); if (b) lista.push(b); }
         else if (tag === 'BUTTON') lista.push(blocoBotao(n, w));
         else if (tag === 'H3' || tag === 'H4' || tag === 'H2') lista.push(blocoTexto(txt(n), w, COR.verdeE, 2));
         else if (tag === 'P' || (tag === 'SPAN' && /etapa|selo/.test(cls)) || tag === 'SMALL') {
@@ -903,7 +903,7 @@
         else if (tag === 'DETAILS') {
           const sm = n.querySelector('summary');
           lista.push(blocoResumo(n, sm ? txt(sm) : 'Mais', w));
-          if (n.open) { const caixa = []; for (const c of Array.from(n.children)) if (c.tagName !== 'SUMMARY' && visivel(c)) { if (c.children.length) blocos(c, w - 6, caixa, nivel + 1); else caixa.push(blocoTexto(txt(c), w - 6, COR.cinzaE, 1)); } caixa.forEach((b) => { b.recuo = 6; lista.push(b); }); }
+          if (n.open) { const caixa = []; for (const c of Array.from(n.children)) if (c.tagName !== 'SUMMARY' && visivel(c)) { if (c.tagName === 'TABLE') { const tb = blocoTabela(c, w - 6); if (tb) caixa.push(tb); } else if (c.children.length) blocos(c, w - 6, caixa, nivel + 1); else caixa.push(blocoTexto(txt(c), w - 6, COR.cinzaE, 1)); } caixa.forEach((b) => { b.recuo = 6; lista.push(b); }); }
         }
         else if (tag === 'LABEL' && n.querySelector('input')) lista.push(blocoCheck(n.querySelector('input'), txt(n), w));
         else if (tag === 'INPUT' && n.type === 'checkbox') lista.push(blocoCheck(n, '', w));
@@ -913,6 +913,24 @@
         else if (txt(n)) lista.push(blocoTexto(txt(n), w, /obs/.test(cls) ? COR.cinzaE : COR.tinta, 2));
       }
       return lista;
+    }
+    // uma TABELA de verdade: colunas alinhadas (largura pelo texto mais comprido de cada uma), o cabeçalho em
+    // cinza com uma linha embaixo, e cada célula quebrando dentro da própria coluna
+    function blocoTabela(tab, w) {
+      const linhas = Array.from(tab.querySelectorAll('tr')).filter(visivel).map((tr) => ({ cab: !!(tr.parentElement && tr.parentElement.tagName === 'THEAD') || Array.from(tr.children).every((c) => c.tagName === 'TH'), eu: /is-eu/.test(tr.className), cel: Array.from(tr.children).map((c) => ({ t: txt(c), cls: c.className || '' })) }));
+      if (!linhas.length) return null;
+      const n = Math.max.apply(null, linhas.map((l) => l.cel.length)), gap = 6;
+      const nat = []; for (let i = 0; i < n; i++) nat.push(Math.max(12, ...linhas.map((l) => (l.cel[i] ? larg(l.cel[i].t, 1) : 0))));
+      const livre = w - gap * (n - 1), soma = nat.reduce((a, b) => a + b, 0);
+      let cols = nat.slice();
+      if (soma > livre) {
+        // cada coluna cabe pelo menos a sua palavra mais longa; o que sobra vai para quem tem mais texto
+        const minW = []; for (let i = 0; i < n; i++) minW.push(Math.max(12, ...linhas.map((l) => (l.cel[i] ? Math.max(0, ...l.cel[i].t.split(' ').map((p) => larg(p, 1))) : 0))));
+        const sobra = Math.max(0, livre - minW.reduce((a, b) => a + b, 0)), extra = nat.map((v, i) => v - minW[i]), somaE = extra.reduce((a, b) => a + b, 0) || 1;
+        cols = minW.map((v, i) => v + Math.floor((sobra * extra[i]) / somaE));
+      }
+      const rows = linhas.map((l) => { const ls = l.cel.map((c, i) => MG.quebra(c.t, cols[i] || 20, 1)); return { cab: l.cab, eu: l.eu, cel: l.cel, ls, h: Math.max(1, ...ls.map((x) => x.length)) * 10 + 3 }; });
+      return { tipo: 'tabela', cols, gap, rows, h: rows.reduce((a, r) => a + r.h, 0) + 2 };
     }
     function blocoTexto(s, w, cor, apos) { const ls = s ? MG.quebra(s, w, 1) : []; return { tipo: 'texto', ls, cor, h: ls.length ? ls.length * 10 + (apos || 0) : 0 }; }
     function blocoItem(li, w, marca) {
@@ -977,6 +995,21 @@
     }
     function desenhaBloco(g, b, x, y, w, t) {
       if (b.tipo === 'texto') { b.ls.forEach((l, i) => escreve(g, l, x, y + i * 10, b.cor)); return; }
+      if (b.tipo === 'tabela') {
+        let yy = y;
+        b.rows.forEach((r, k) => {
+          if (!r.cab && k % 2 === 0) R(g, x, yy - 1, w, r.h, 'rgba(0,0,0,0.04)');
+          let xx = x;
+          r.ls.forEach((ls, i) => {
+            const cls = r.cel[i].cls, cor = r.cab ? COR.cinzaE : /is-ruim|is-pen/.test(cls) ? COR.vermelhoE : /is-ok/.test(cls) ? COR.verdeE : r.eu ? COR.azulE : COR.tinta;
+            ls.forEach((l, j) => escreve(g, l, xx, yy + 1 + j * 10, cor));
+            xx += (b.cols[i] || 20) + b.gap;
+          });
+          yy += r.h;
+          if (r.cab) R(g, x, yy - 2, w, 1, COR.cremeE);
+        });
+        return;
+      }
       if (b.tipo === 'item') {
         if (b.marca === 'ok') { R(g, x + 1, y + 4, 2, 2, COR.verdeE); R(g, x + 3, y + 5, 2, 2, COR.verdeE); R(g, x + 5, y + 2, 1, 3, COR.verdeE); }
         else if (b.marca === '>') { for (let i = 0; i < 4; i++) R(g, x + 1 + i, y + 1 + i, 1, 7 - 2 * i, COR.amareloE); }

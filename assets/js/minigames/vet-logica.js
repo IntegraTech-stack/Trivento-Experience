@@ -47,12 +47,16 @@
     // incisão
     VEL_FUNDO: 70,              // px/s: abaixo disso a lâmina aprofunda
     VEL_RASO: 520,              // px/s: acima disso o corte fica superficial (não abre)
-    // ONDE AJUSTAR: o ritmo do bisturi em cada dificuldade (velocidade MÉDIA dos últimos 0,4 s, em px/s do campo),
-    // quanto tempo seguido fora da faixa até avisar, e até sangrar (corte fundo de verdade)
+    // ONDE AJUSTAR · O BISTURI (regra simples): só conta ficar PERTO DA LINHA, em pixels da TELA.
+    //   até `perto` = perfeito · até `cuidado` = "Cuidado" (amarelo, sem penalidade) · mais longe por `foraSeg`
+    //   segundos seguidos = corte torto (perde PEN_TORTO, até MAX_TORTO, e pode sangrar 1× por trecho).
+    //   `ima`: no Fácil, o bisturi é puxado para a linha (0 = sem ímã, 1 = gruda na linha).
+    CORTE: { perto: 6, cuidado: 12, foraSeg: 0.3, ima: { facil: 0.5, medio: 0, dificil: 0 }, PEN_TORTO: 10, MAX_TORTO: 60, PEN_FUNDO: 15, MAX_FUNDO: 60 },
+    // a PROFUNDIDADE (só no Difícil): o ritmo é a velocidade MÉDIA dos últimos 0,4 s (px/s do campo). A faixa verde é
+    // larga; só é erro ficar mais devagar que `fundo` por `seg` segundos seguidos (parado não conta). Mais rápido
+    // que `raso`, o corte fica superficial: não abre, mas também não é erro.
     RITMO: {
-      facil: { fundo: 25, raso: 1100, aviso: 0.7, sangra: 1.6 },
-      medio: { fundo: 45, raso: 750, aviso: 0.7, sangra: 1.0 },
-      dificil: { fundo: 70, raso: 520, aviso: 0.7, sangra: 0.7 },
+      dificil: { fundo: 30, raso: 1000, aviso: 0.5, seg: 1.0 },
     },
     INCISAO_COBERTURA: 0.9,
     // sutura
@@ -379,6 +383,14 @@
     return perdas;
   }
 
+  // a regra nova do bisturi: { tortos (saídas da linha), fundos (cortes fundos no Difícil) } → perdas
+  function avaliarCorte(r) {
+    const perdas = [], k = C.CORTE;
+    if (r.tortos > 0) perdas.push(perda('Corte torto: saiu da linha ' + r.tortos + (r.tortos === 1 ? ' vez' : ' vezes'), Math.min(k.MAX_TORTO, r.tortos * k.PEN_TORTO)));
+    if (r.fundos > 0) perdas.push(perda('Corte fundo demais (' + r.fundos + (r.fundos === 1 ? ' vez' : ' vezes') + ')', Math.min(k.MAX_FUNDO, r.fundos * k.PEN_FUNDO)));
+    return perdas;
+  }
+
   /* ================================================================ etapas 3 e 4 (grandes) · sequência de ações */
   // grupos: [[{ id, texto, ferramenta, x, y, r }]] — dentro do grupo a ordem é obrigatória; grupos em qualquer ordem
   function criarSequencia(grupos, nomes) {
@@ -561,7 +573,7 @@
     criarProcedimento, criarCronometro, criarPaciente, criarCavalo, FERRAMENTA_FOCO,
     penalidadeEstabilidade, penalidadeContaminacao, penalidadeAgitacao,
     criarGrade, dentro, avaliarSinais, avaliarTricotomia, avaliarAntissepsia,
-    distanciaSegmento, profundidade, analisarIncisao, avaliarIncisao,
+    distanciaSegmento, profundidade, analisarIncisao, avaliarIncisao, avaliarCorte,
     criarSequencia, pontosDeSutura, podeCamada, avaliarFechamento,
     avaliarNos, avaliarCorteFio, avaliarSangramentoFinal,
     avaliarDiagnostico, rotuloDente, avaliarLimpeza, fichaDesgaste, limar, avaliarDesgaste, oclusaoAdequada, avaliarOclusao, prontuario,

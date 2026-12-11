@@ -3,7 +3,7 @@
 
    Etapas (só a atual fica liberada):
      1. Preparação  → escolher o paciente, aferir os sinais vitais, tricotomia e antissepsia (depois: campo estéril)
-     2. Abertura    → incisão com o bisturi sobre a linha (ritmo: devagar aprofunda, rápido fica superficial)
+     2. Abertura    → incisão com o bisturi sobre a linha (só conta ficar perto da linha; no Difícil, também a profundidade)
      3. Reparo      → sequência do caso (ligadura do vaso no cão, sutura da alça no gato)
      4. Fechamento  → tipo de sutura e camadas em ordem (músculo, subcutâneo, pele)
      5. Acabamento  → nós, corte do fio e checagem de sangramento
@@ -37,7 +37,7 @@
       grade: V.criarGrade(AREA, 10), gradeFora: V.criarGrade(CORPO, 10), antis: V.criarGrade(AREA, 10),
       antisInicio: null,
       // abertura
-      tracos: [], traco: null, acumFundo: 0, acumFora: 0, focosErro: 0, profAgora: null, aberto: false, sangrouTrecho: {}, velAgora: null,
+      corte: { bins: new Uint8Array(60), tortos: 0, fundos: 0, ativo: false, zona: null }, pontaBisturi: null, focosErro: 0, aberto: false, sangrouTrecho: {},
       // reparo
       seq: null, focoLesao: null, ajuda: {},
       // fechamento
@@ -202,10 +202,12 @@
       return;
     }
     if (s.tarefa === 'incisao') {
-      const cob = Math.round(V.analisarIncisao(s.tracos, LINHA, api.faixa).cobertura * 100);
-      api.lado(cabecalho('Incisão (cortar a pele)', 'Arraste o bisturi pela linha laranja, num ritmo constante.') + `
+      const cob = Math.round(coberturaCorte() * 100);
+      api.lado(cabecalho('Incisão (cortar a pele)', 'Segure o clique na bolinha amarela e arraste o bisturi pela linha laranja.') + `
         <div class="vet__progresso"><span>Linha aberta</span><b id="vetCob">${cob}%</b><div class="vet__barra"><i id="vetCobBarra" style="width:${cob}%"></i></div></div>` +
-        dica(['O medidor ao lado do bisturi mostra o ritmo: fique no verde.', 'Devagar demais o corte fica fundo e sangra; rápido demais não abre.', 'Parado, o bisturi não corta.', 'Fique sobre a linha.', 'Se sangrar: compressa (pequeno) ou pinça hemostática (vaso).']) + fichaPaciente());
+        dica(['Só conta ficar perto da linha: anel verde = perfeito, amarelo = cuidado, vermelho = fora.', 'Pode soltar no meio: o corte continua de onde parou.', 'Só a janela do campo (o lençol verde) é estéril: não toque fora dela.']
+          .concat(api.nivel === 'dificil' ? ['Difícil: o medidor ao lado do bisturi mostra a profundidade. Devagar demais por 1 s corta fundo.'] : api.nivel === 'facil' ? ['Fácil: o bisturi é puxado de leve para a linha.'] : [])
+          .concat(['Se sangrar: compressa (pequeno) ou pinça hemostática (vaso).'])) + fichaPaciente());
       return;
     }
     if (s.tarefa === 'reparo') {
@@ -295,7 +297,7 @@
     s.esteril = true;
     if (!concluirEtapa('preparacao')) return;
     s.tarefa = 'incisao';
-    api.aviso('Campo cirúrgico posicionado: só a janela do campo é estéril.', 'ok', 3.5);
+    api.aviso('', 'info', 0);   // nada de faixa grande na hora do corte
     renderLado();
   }
 
@@ -373,11 +375,44 @@
   }
 
   /* ================================================================ etapa 2 · abertura */
-  /* O BISTURI: o ritmo é a velocidade MÉDIA dos últimos ~0,4 s de movimento (não a de cada evento do mouse, que
-     oscila muito). Parado, o bisturi não corta e não conta como "devagar". A faixa de ritmo vem da dificuldade
-     (V.C.RITMO). O aviso só aparece depois de ~0,7 s seguidos fora da faixa (e no máximo 1 a cada 2 s); um corte
-     FUNDO de verdade (devagar demais por tempo suficiente) sangra, no máximo uma vez por trecho da linha. */
-  const JANELA_RITMO = 0.4, TRECHOS = 4;
+  /* O BISTURI (regra simples e justa): segure o clique no começo da linha laranja e arraste até o fim. Só conta
+     ficar PERTO DA LINHA (V.C.CORTE, em pixels da tela):
+       até `perto`            → perfeito: corta;
+       até `cuidado`          → "Cuidado" (amarelo): corta, sem penalidade;
+       mais longe por `foraSeg` s seguidos → corte torto: perde pontos e pode sangrar (1× por trecho da linha).
+     Soltar no meio NÃO é erro: a linha é dividida em pedacinhos e o que já foi cortado fica cortado; o corte
+     continua de onde parou. Sair pelas pontas da linha (passar do fim) também não conta.
+     Fácil: um ímã leve puxa o bisturi para a linha. Difícil: existe a PROFUNDIDADE, visível num medidor pequeno ao
+     lado do cursor (faixa verde larga); só é erro ficar devagar demais por V.C.RITMO.dificil.seg seguidos.
+     Avisos: curtos, perto do cursor, no máximo 1 a cada 2 s (api.feedback). Nada de faixa grande. */
+  const BINS = 60, TRECHOS = 4, JANELA_RITMO = 0.4;
+  function limites() {
+    const u = api.unidadesPorPx ? api.unidadesPorPx() : 1.25, k = C.CORTE;
+    return { perto: Math.max(8, k.perto * u), cuidado: Math.max(16, k.cuidado * u) };
+  }
+  function imantar(p) {
+    const ima = (C.CORTE.ima || {})[api.nivel] || 0;
+    if (!ima || !p) return p;
+    const dl = V.distanciaSegmento(p.x, p.y, LINHA);
+    if (dl.d > limites().cuidado * 2 || dl.t <= 0 || dl.t >= 1) return p;
+    const qx = LINHA.x1 + (LINHA.x2 - LINHA.x1) * dl.t, qy = LINHA.y1 + (LINHA.y2 - LINHA.y1) * dl.t;
+    return { x: p.x + (qx - p.x) * ima, y: p.y + (qy - p.y) * ima, t: p.t };
+  }
+  const coberturaCorte = () => { let n = 0; for (const b of s.corte.bins) n += b; return n / BINS; };
+  function marcarBins(t0, t1) {
+    const b = s.corte.bins;
+    for (let k = Math.floor(Math.min(t0, t1) * BINS); k <= Math.min(BINS - 1, Math.floor(Math.max(t0, t1) * BINS)); k++) b[k] = 1;
+  }
+  const trecho = (t) => Math.min(TRECHOS - 1, Math.max(0, Math.floor(t * TRECHOS)));
+  // onde continuar: o começo do primeiro pedaço ainda não cortado
+  function proximoPonto() {
+    const b = s.corte.bins;
+    let k = 0;
+    while (k < BINS && b[k]) k++;
+    if (k >= BINS) return null;
+    const u = (k + 0.5) / BINS;
+    return { x: LINHA.x1 + (LINHA.x2 - LINHA.x1) * u, y: LINHA.y1 + (LINHA.y2 - LINHA.y1) * u };
+  }
   function velMedia(tr) {
     const ult = tr[tr.length - 1];
     let dist = 0, k = tr.length - 1;
@@ -385,69 +420,89 @@
     const span = ult.t - tr[k].t;
     return span < 0.06 ? null : dist / span;   // (pouco tempo ainda: sem medida)
   }
-  function incisao(tipo, p, f) {
-    const fx = api.faixa;
+  const avisa = (texto, tipo, p) => (api.feedback ? api.feedback(texto, tipo, p) : false);
+  function incisao(tipo, p0, f) {
+    const c = s.corte;
     if (tipo === 'down') {
       if (f !== 'bisturi') {
         perder('Instrumento inadequado para a incisão: ' + nome(f), C.PEN_FERRAMENTA);
-        api.aviso('A incisão é feita com o bisturi.', 'alerta');
+        avisa('Use o bisturi', 'erro', p0);
         return;
       }
-      s.traco = [{ x: p.x, y: p.y, t: p.t, v: null }];
-      s.tracos.push(s.traco);
-      s.foraDesde = null; s.fundoDesde = null; s.velAgora = null; s.bomDesde = null;
+      Object.assign(c, { ativo: true, engajado: false, ultimo: null, amostras: [], foraDesde: null, contouFora: false, fundoDesde: null, contouFundo: false, rasoDesde: null, velAgora: null, prof: null, cuidadoDesde: null, okDesde: null });
+    }
+    if (!c.ativo) return;
+    if (tipo === 'up' || tipo === 'cancel') {
+      c.ativo = false; c.zona = null; c.velAgora = null; c.prof = null; s.pontaBisturi = null;
+      verificarCorte(true, p0);
       return;
     }
-    if (!s.traco) return;
-    if (tipo === 'move') {
-      const a = s.traco[s.traco.length - 1];
-      if (Math.hypot(p.x - a.x, p.y - a.y) < 1.5) return;   // parado (ou quase): não corta
-      const pt = { x: p.x, y: p.y, t: p.t, v: null };
-      s.traco.push(pt);
-      // pausas não contam: se passou muito tempo desde o último ponto, a média recomeça daqui
-      if (p.t - a.t > 0.25) { s.traco.splice(s.traco.length - 1, 1); s.traco = [pt]; s.tracos.push(s.traco); s.foraDesde = s.fundoDesde = null; return; }
-      const v = velMedia(s.traco);
-      pt.v = v;
-      if (v == null) return;
-      s.velAgora = v;
-      const dl = V.distanciaSegmento(p.x, p.y, LINHA), fora = dl.d > LINHA.tolerancia;
-      s.profAgora = fora ? 'fora' : V.profundidade(v, fx);
-      const t = p.t;
-      if (s.profAgora === 'bom') { s.foraDesde = s.fundoDesde = null; if (!s.bomDesde) s.bomDesde = t; if (t - s.bomDesde > 0.6 && !s.disseBoa) { s.disseBoa = api.feedback && api.feedback('Boa!', 'ok', p); } return; }
-      s.bomDesde = null;
-      if (s.profAgora === 'fora') {
-        s.acumFora += Math.hypot(p.x - a.x, p.y - a.y);
-        if (api.feedback) api.feedback('Fora da linha', 'erro', p);
-        const tr0 = Math.min(TRECHOS - 1, Math.max(0, Math.floor(dl.t * TRECHOS)));
-        if (s.acumFora >= 40 && !s.sangrouTrecho[tr0]) { s.acumFora = 0; s.sangrouTrecho[tr0] = true; s.focosErro++; s.paciente.sangrar(p.x, p.y, 'capilar', 0.4, 'incisao'); api.aviso('Fora da linha marcada!', 'alerta'); if (api.reagir) api.reagir('grave'); }
-        return;
-      }
-      // fundo ou raso: só depois de ~0,7 s seguidos fora da faixa
-      if (!s.foraDesde) s.foraDesde = t;
-      const tempoFora = t - s.foraDesde;
-      if (tempoFora >= fx.aviso && api.feedback) api.feedback(s.profAgora === 'fundo' ? 'Mais leve' : 'Mais firme', 'aviso', p);
-      if (s.profAgora === 'fundo') {
-        if (!s.fundoDesde) s.fundoDesde = t;
-        const tr0 = Math.min(TRECHOS - 1, Math.max(0, Math.floor(dl.t * TRECHOS)));
-        if (t - s.fundoDesde >= fx.sangra && !s.sangrouTrecho[tr0]) {
-          s.sangrouTrecho[tr0] = true; s.fundoDesde = null; s.focosErro++;
-          s.paciente.sangrar(p.x, p.y, 'vaso', 0.7, 'incisao');
-          api.aviso('Corte fundo demais: atingiu um vaso!', 'alerta');
-          if (api.reagir) api.reagir('grave');
+    const p = imantar(p0);
+    s.pontaBisturi = p;
+    const dl = V.distanciaSegmento(p.x, p.y, LINHA), lim = limites(), t = p.t;
+    const zona = dl.d <= lim.perto ? 'ok' : dl.d <= lim.cuidado ? 'cuidado' : 'fora';
+    c.zona = zona;
+    // a profundidade (só no Difícil): o ritmo médio do movimento; parado não conta
+    let abre = true;
+    if (api.nivel === 'dificil' && tipo === 'move') {
+      const fx = C.RITMO.dificil, a = c.amostras[c.amostras.length - 1];
+      if (!a || Math.hypot(p.x - a.x, p.y - a.y) >= 1.5) {
+        if (a && t - a.t > 0.25) { c.amostras = []; c.fundoDesde = null; c.rasoDesde = null; }
+        c.amostras.push({ x: p.x, y: p.y, t });
+        const v = velMedia(c.amostras);
+        if (v != null) {
+          c.velAgora = v;
+          c.prof = v < fx.fundo ? 'fundo' : v > fx.raso ? 'raso' : 'bom';
+          if (c.prof === 'fundo' && zona !== 'fora') {
+            if (!c.fundoDesde) c.fundoDesde = t;
+            if (t - c.fundoDesde >= fx.aviso) avisa('Mais leve', 'aviso', p);
+            if (t - c.fundoDesde >= fx.seg && !c.contouFundo) {
+              c.contouFundo = true; c.fundos++;
+              const tr0 = trecho(dl.t);
+              if (!s.sangrouTrecho[tr0]) { s.sangrouTrecho[tr0] = true; s.focosErro++; s.paciente.sangrar(p.x, p.y, 'vaso', 0.7, 'incisao'); }
+              avisa('Fundo demais!', 'erro', p);
+              if (api.reagir) api.reagir('grave');
+            }
+          } else { c.fundoDesde = null; c.contouFundo = false; }
+          if (c.prof === 'raso') { if (!c.rasoDesde) c.rasoDesde = t; if (t - c.rasoDesde >= fx.aviso) avisa('Mais firme', 'aviso', p); }
+          else c.rasoDesde = null;
         }
-      } else s.fundoDesde = null;
-      return;
+      }
+      abre = c.prof !== 'raso';
     }
-    if (tipo === 'up') {
-      s.traco = null; s.profAgora = null; s.velAgora = null; s.foraDesde = s.fundoDesde = null;
-      const an = V.analisarIncisao(s.tracos, LINHA, fx);
-      atualizarCobertura(an.cobertura);
-      if (an.cobertura >= C.INCISAO_COBERTURA) {
-        if (!concluirEtapa('abertura', V.avaliarIncisao(an))) return;
-        s.aberto = true;
-        iniciarReparo();
-      } else if (an.raso > 0.4 && api.feedback) api.feedback('Mais firme', 'aviso', p);
+    if (zona !== 'fora') {
+      c.foraDesde = null; c.contouFora = false; c.engajado = true;
+      if (abre) { if (c.ultimo && c.ultimo.zona !== 'fora') marcarBins(c.ultimo.t, dl.t); else marcarBins(dl.t, dl.t); }
+      if (zona === 'cuidado') { c.okDesde = null; if (!c.cuidadoDesde) c.cuidadoDesde = t; if (t - c.cuidadoDesde > 0.15) avisa('Cuidado', 'aviso', p); }
+      else { c.cuidadoDesde = null; if (!c.okDesde) c.okDesde = t; if (t - c.okDesde > 0.6 && !c.disseBoa) c.disseBoa = avisa('Boa!', 'ok', p); }
+    } else if (!c.engajado) {
+      if (tipo === 'down') avisa('Comece na linha', 'aviso', p);
+    } else if (dl.t > 0 && dl.t < 1) {
+      // fora da linha (e não só passando da ponta): depois de `foraSeg` seguidos, é corte torto
+      c.cuidadoDesde = null; c.okDesde = null;
+      if (!c.foraDesde) c.foraDesde = t;
+      if (!c.contouFora && t - c.foraDesde >= C.CORTE.foraSeg) {
+        c.contouFora = true; c.tortos++;
+        const tr0 = trecho(dl.t);
+        if (!s.sangrouTrecho[tr0]) { s.sangrouTrecho[tr0] = true; s.focosErro++; s.paciente.sangrar(p.x, p.y, 'capilar', 0.4, 'incisao'); }
+        avisa('Torto! Volte à linha', 'erro', p);
+        if (api.reagir) api.reagir('grave');
+      }
     }
+    c.ultimo = { t: dl.t, zona };
+    atualizarCobertura(coberturaCorte());
+    if (coberturaCorte() >= 0.98) verificarCorte(false, p);
+  }
+  // a incisão termina com a linha (quase) toda aberta: ao soltar com ≥ 90%, ou na hora, com tudo aberto
+  function verificarCorte(soltou, p) {
+    const cob = coberturaCorte();
+    if (cob >= C.INCISAO_COBERTURA) {
+      s.corte.bins.fill(1);
+      s.corte.ativo = false; s.pontaBisturi = null;
+      if (!concluirEtapa('abertura', V.avaliarCorte(s.corte))) return;
+      s.aberto = true;
+      iniciarReparo();
+    } else if (soltou && cob > 0 && p) avisa('Continue de onde parou', 'ok', p);
   }
 
   /* ================================================================ etapa 3 · reparo */
@@ -586,7 +641,6 @@
      Nada de sangue: os "sangramentos" da regra aparecem como alertas amarelos pulsando; o corte e os pontos
      são linhas simples. */
   const K_ = '#1b1422';
-  const TONS = (base) => ({ e: sombra(base, -0.32), m: base, c: sombra(base, 0.22) });
   function sombra(hex, k) {
     const n = parseInt(hex.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)));
     return '#' + [f((n >> 16) & 255), f((n >> 8) & 255), f(n & 255)].map((v) => v.toString(16).padStart(2, '0')).join('');
@@ -616,82 +670,57 @@
     desenharCursor(px);
   }
 
-  // o paciente de barriga para cima (decúbito dorsal), visto de cima: patas, cabeça grande, pelagem em 3 tons
-  function membro(px, x1, y1, x2, y2, larg, cor) {
-    px.linha(x1, y1, x2, y2, K_, Math.round(larg * px.K) + 2);
-    px.linha(x1, y1, x2, y2, cor.m, Math.round(larg * px.K));
-    px.linha(x1 - 4, y1 - 4, x2 - 4, y2 - 4, cor.c, 1);
-  }
-  function cabeca(px, t) {
-    const c = s.caso, gato = s.chaveCaso === 'gato', P = TONS(c.pelo), E = TONS(c.peloEscuro);
-    const r = gato ? 42 : 50, ry = gato ? 36 : 44;
-    // orelhas (atrás da cabeça)
-    if (gato) for (const sx of [-1, 1]) { px.linha(400 + sx * 18, 48, 400 + sx * 40, 22, K_, 6); px.linha(400 + sx * 22, 48, 400 + sx * 38, 28, E.m, 4); }
-    else for (const sx of [-1, 1]) { px.elipse(400 + sx * 46, 74, 16, 30, K_); px.elipse(400 + sx * 46, 74, 13, 27, E.m); px.elipse(400 + sx * 44, 66, 7, 14, E.c); }
-    px.elipse(400, 72, r + 3, ry + 3, K_); px.elipse(400, 72, r, ry, P.m); px.elipse(388, 60, r * 0.55, ry * 0.45, P.c);
-    px.elipse(400, 100, r * 0.5, ry * 0.28, P.e);
-    // olhos fechadinhos (anestesiado) e a máscara de anestesia com o tubo
-    for (const sx of [-1, 1]) px.R(400 + sx * 18 - 6, 64, 12, 3, K_);
-    px.elipse(400, 44, 18, 13, K_); px.elipse(400, 44, 16, 11, '#c8e6f0'); px.elipse(396, 41, 7, 4, '#ffffff');
-    px.R(398, 4, 5, 30, '#6b8a96'); px.R(398, 4, 2, 30, '#9cc6d8');
-    void t;
-  }
-  function rabo(px, t) {
-    const c = s.caso, gato = s.chaveCaso === 'gato', P = TONS(c.peloEscuro), mexe = Math.round(Math.sin(t * 2) * 4);
-    const xm = gato ? 470 : 432, xf = gato ? 520 : 470, e = gato ? 6 : 8;
-    px.linha(400, 410, xm, 448 + mexe, K_, e + 2); px.linha(xm, 448 + mexe, xf, 452 + mexe, K_, e + 2);
-    px.linha(400, 410, xm, 448 + mexe, P.m, e); px.linha(xm, 448 + mexe, xf, 452 + mexe, P.m, e);
-    px.linha(xm, 446 + mexe, xf - 2, 449 + mexe, P.c, 1);
+  // o paciente de barriga para cima (decúbito dorsal), visto de cima: o MESMO bicho do sprite de lado (vet-arte.js,
+  // DL.VetArte.decubito), com as mesmas cores e manchas. Fica em pixels de arte do campo, a partir de (OX, OY).
+  const OX = 75, OY = 12;
+  const especie = () => (s.chaveCaso === 'gato' ? 'gato' : 'cao');
+  // a máscara de anestesia no focinho, com o tubo (no gato, o focinho é mais baixo)
+  function mascara(px) {
+    const my = s.chaveCaso === 'gato' ? 89 : 91;
+    px.R(398, 4, 5, my - 14, '#6b8a96'); px.R(398, 4, 2, my - 14, '#9cc6d8');
+    px.elipse(400, my, 15, 10, K_); px.elipse(400, my, 13, 8, '#c8e6f0'); px.elipse(396, my - 3, 5, 3, '#ffffff');
   }
   function desenharAnimal(px, t) {
-    const c = s.caso, gato = s.chaveCaso === 'gato', P = TONS(c.pelo), E = TONS(c.peloEscuro);
-    // as quatro patas abertas, com a amarração em cada uma, e o rabo
-    for (const [x1, y1, x2, y2] of [[300, 150, 215, 95], [500, 150, 585, 95], [300, 360, 220, 430], [500, 360, 580, 430]]) {
-      membro(px, x1, y1, x2, y2, gato ? 26 : 34, E);
-      px.linha(x2 - 9, y2 - 5, x2 + 9, y2 + 5, '#efe7da', 2);
-    }
-    rabo(px, t);
-    cabeca(px, t);
-    // o tronco: contorno, base, luz em cima à esquerda, sombra embaixo à direita
-    const rx = gato ? 130 : 145;
-    px.elipse(400, 255, rx + 4, 169, K_);
-    px.elipse(400, 255, rx, 165, P.m);
-    px.elipse(380, 222, rx * 0.72, 112, P.c);
-    px.elipse(418, 300, rx * 0.7, 96, P.m);
-    px.elipse(430, 330, rx * 0.5, 70, P.e);
-    px.elipse(400, 262, rx * 0.42, 120, P.m);
-    // os pelinhos (onde ainda não foi tosado)
-    for (let i = 0; i < 160; i++) {
-      const a = (i * 2.399) % (Math.PI * 2), r0 = ((i * 37) % 100) / 100;
-      const x = 400 + Math.cos(a) * r0 * 128, y = 255 + Math.sin(a) * r0 * 150;
-      if (s.grade.marcada(x, y)) continue;
-      px.ponto(x, y, i % 3 ? P.e : P.c);
-    }
-    // a pele tosada e o antisséptico (as células da grade)
+    const c = s.caso, fase = (t % 2.6) / 2.6, resp = fase < 0.35 ? 0 : fase < 0.5 ? 1 : fase < 0.8 ? 2 : 1;
+    const d = DL.VetArte.decubito(especie(), 'tudo', resp), g = px.g, mk = d.mask, MW = DL.VetArte.DEC.W, MH = DL.VetArte.DEC.H;
+    g.drawImage(d.c, OX - 1, OY - 1);
+    mascara(px);
+    // a pele tosada e o antisséptico (as células da grade), só onde há bicho (pixel a pixel)
+    const pinta = (x, y, w, h, cor) => {
+      const ax0 = Math.round(x * px.K), ay0 = Math.round(y * px.K), ax1 = Math.round((x + w) * px.K), ay1 = Math.round((y + h) * px.K);
+      g.fillStyle = cor;
+      for (let ay = ay0; ay < ay1; ay++) for (let ax = ax0; ax < ax1; ax++) {
+        const lx = ax - OX, ly = ay - OY;
+        if (lx >= 0 && ly >= 0 && lx < MW && ly < MH && mk[ly * MW + lx]) g.fillRect(ax, ay, 1, 1);
+      }
+    };
     const gr = s.grade;
     for (let l = 0; l < gr.lins; l++) for (let k = 0; k < gr.cols; k++) {
       if (!gr.v[l * gr.cols + k]) continue;
-      const x = gr.ret.x + k * gr.cel, y = gr.ret.y + l * gr.cel;
-      px.R(x, y, gr.cel, gr.cel, s.antis.v[l * gr.cols + k] ? '#e3a684' : c.pele);
+      pinta(gr.ret.x + k * gr.cel, gr.ret.y + l * gr.cel, gr.cel, gr.cel, s.antis.v[l * gr.cols + k] ? '#e3a684' : c.pele);
     }
     const fo = s.gradeFora;
     for (let l = 0; l < fo.lins; l++) for (let k = 0; k < fo.cols; k++) {
       if (!fo.v[l * fo.cols + k]) continue;
       const x = fo.ret.x + k * fo.cel, y = fo.ret.y + l * fo.cel;
       if (V.dentro(AREA, x + 1, y + 1)) continue;
-      if (Math.hypot((x - 400) / rx, (y - 255) / 165) > 1) continue;
-      px.R(x, y, fo.cel, fo.cel, c.pele);
+      pinta(x, y, fo.cel, fo.cel, c.pele);
     }
     if (!s.esteril && (s.tarefa === 'tricotomia' || s.tarefa === 'antissepsia' || s.tarefa === 'sinais')) {
       px.tracejado(AREA.x, AREA.y, AREA.x + AREA.w, AREA.y, '#ED721B'); px.tracejado(AREA.x, AREA.y + AREA.h, AREA.x + AREA.w, AREA.y + AREA.h, '#ED721B');
       px.tracejado(AREA.x, AREA.y, AREA.x, AREA.y + AREA.h, '#ED721B'); px.tracejado(AREA.x + AREA.w, AREA.y, AREA.x + AREA.w, AREA.y + AREA.h, '#ED721B');
-      px.texto('área cirúrgica', AREA.x + AREA.w / 2, AREA.y - 14, '#ffb35a');
+      px.texto('área cirúrgica', AREA.x + AREA.w / 2, AREA.y + 16, '#ffb35a');
       if (s.tarefa === 'antissepsia') {
         const pulsa = Math.floor(t * 4) % 2;
         px.disco(CENTRO.x, CENTRO.y, pulsa ? 12 : 9, '#ED721B'); px.disco(CENTRO.x, CENTRO.y, pulsa ? 6 : 4, '#ffd23a');
         px.texto('comece aqui', CENTRO.x, CENTRO.y + 30, '#ffb35a');
       }
     }
+  }
+  // só a cabeça (com a máscara), aparecendo por cima do lençol
+  function cabecaPorCima(px) {
+    px.g.drawImage(DL.VetArte.decubito(especie(), 'cabeca', 0).c, OX - 1, OY - 1);
+    mascara(px);
   }
 
   // o lençol verde cirúrgico (o campo): cobre tudo menos a janela; a cabeça com a máscara e o rabo ficam de fora
@@ -705,37 +734,43 @@
     // a borda da janela e as pinças de campo nos cantos
     px.contorno(J.x - 3, J.y - 3, J.w + 6, J.h + 6, L.e); px.contorno(J.x - 1, J.y - 1, J.w + 2, J.h + 2, '#123d32');
     for (const [x, y] of [[J.x, J.y], [J.x + J.w, J.y], [J.x, J.y + J.h], [J.x + J.w, J.y + J.h]]) { px.disco(x, y, 9, K_); px.disco(x, y, 7, '#d5dde0'); px.disco(x, y, 3, L.m); }
-    // a cabeça (com a máscara) e o rabo aparecendo para fora do lençol
-    cabeca(px, t);
-    rabo(px, t);
+    // a cabeça (com a máscara) aparecendo para fora do lençol
+    cabecaPorCima(px);
     px.texto('campo estéril', J.x + J.w / 2, J.y + J.h + 22, '#bfe7d3');
   }
 
-  // a linha da incisão e os traços do bisturi (linhas simples, sem nada gráfico)
+  // a linha da incisão: o que já foi cortado vira um traço fino vermelho-escuro; o que falta continua tracejado
   function desenharPele(px, t) {
     if (s.tarefa !== 'incisao') return;
-    px.tracejado(LINHA.x1, LINHA.y1, LINHA.x2, LINHA.y2, '#ED721B');
-    px.tracejado(LINHA.x1 + 2.5, LINHA.y1, LINHA.x2 + 2.5, LINHA.y2, '#ED721B');
-    const fx = api.faixa;
-    for (const tr of s.tracos) {
-      for (let i = 1; i < tr.length; i++) {
-        const a = tr[i - 1], b = tr[i];
-        const vel = b.v != null ? b.v : (fx.fundo + fx.raso) / 2;
-        const fora = V.distanciaSegmento(b.x, b.y, LINHA).d > LINHA.tolerancia, prof = V.profundidade(vel, fx);
-        px.linha(a.x, a.y, b.x, b.y, fora ? '#7d5a8a' : prof === 'raso' ? '#d9a58c' : prof === 'fundo' ? '#7a3a3a' : '#b5524f', prof === 'fundo' ? 2 : 1);
+    const c = s.corte, g = px.g, K = px.K;
+    const ax = LINHA.x1 * K, ay = LINHA.y1 * K, bx = LINHA.x2 * K, by = LINHA.y2 * K, n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay)));
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, x = Math.round(ax + (bx - ax) * u), y = Math.round(ay + (by - ay) * u), k = Math.min(BINS - 1, Math.floor(u * BINS));
+      if (c.bins[k]) { g.fillStyle = '#7a1f2b'; g.fillRect(x, y, 1, 1); g.fillStyle = '#d98a86'; g.fillRect(x + 1, y, 1, 1); }
+      else if (i % 5 < 3) { g.fillStyle = '#ED721B'; g.fillRect(x, y, 2, 1); }
+    }
+    // onde começar / continuar: uma bolinha pulsando no primeiro pedaço que falta (quando não está cortando)
+    const prox = proximoPonto();
+    if (prox && !c.ativo) {
+      const pul = Math.floor(t * 3) % 2;
+      px.disco(prox.x, prox.y, pul ? 9 : 7, K_); px.disco(prox.x, prox.y, pul ? 7 : 5, '#ffd23a');
+    }
+    // cortando: um anel na ponta do bisturi (verde = perfeito, amarelo = cuidado, vermelho = fora)
+    const p = s.pontaBisturi;
+    if (c.ativo && p && api.ferramenta === 'bisturi') {
+      px.anel(p.x, p.y, 12, K_, 1);
+      px.anel(p.x, p.y, 10, c.zona === 'ok' ? '#5fbf86' : c.zona === 'cuidado' ? '#ffd23a' : '#ff5a4f', 1);
+      // Difícil: o medidor pequeno de profundidade ao lado do cursor (faixa verde larga; a marca é o ritmo agora)
+      if (api.nivel === 'dificil') {
+        const fx = C.RITMO.dificil, x0 = Math.round(p.x * K) + 8, y0 = Math.round(p.y * K) - 12, w = 20, h = 3;
+        const max = fx.raso * 1.5, kx = (v) => Math.max(0, Math.min(1, Math.log(1 + v) / Math.log(1 + max)));
+        const a = Math.round(w * kx(fx.fundo)), b = Math.round(w * kx(fx.raso));
+        g.fillStyle = K_; g.fillRect(x0 - 1, y0 - 1, w + 2, h + 2);
+        g.fillStyle = '#f3c86a'; g.fillRect(x0, y0, a, h); g.fillRect(x0 + b, y0, w - b, h);
+        g.fillStyle = '#5fbf86'; g.fillRect(x0 + a, y0, b - a, h);
+        if (c.velAgora != null) { const mx = x0 + Math.round(w * kx(c.velAgora)); g.fillStyle = '#ffffff'; g.fillRect(mx, y0 - 2, 1, h + 4); }
       }
     }
-    // o medidor de ritmo ao lado do cursor: lento (amarelo) · faixa verde · rápido (amarelo); a marca é o ritmo agora
-    if (s.traco && s.ponteiro) {
-      const p = s.ponteiro, x = p.x + 26, y = p.y - 50, w = 100, h = 14;
-      const max = fx.raso * 1.5, kx = (v) => Math.max(0, Math.min(1, Math.log(1 + v) / Math.log(1 + max)));
-      px.R(x - 2.5, y - 2.5, w + 5, h + 5, K_);
-      px.R(x, y, w * kx(fx.fundo), h, '#f3c86a'); px.R(x + w * kx(fx.fundo), y, w * (kx(fx.raso) - kx(fx.fundo)), h, '#5fbf86'); px.R(x + w * kx(fx.raso), y, w * (1 - kx(fx.raso)), h, '#f3c86a');
-      px.R(x, y, w, 2.5, 'rgba(255,255,255,0.4)');
-      if (s.velAgora != null) { const mx = x + w * kx(s.velAgora); px.R(mx - 2.5, y - 7.5, 5, h + 15, '#ffffff'); px.R(mx - 2.5, y - 7.5, 5, 2.5, K_); }
-      px.texto('ritmo', x + w / 2, y - 14, '#ffffff');
-    }
-    void t;
   }
 
   // a cavidade aberta (fofa, sem nada gráfico): o fundo rosado, os órgãos arredondados com contorno, os afastadores
@@ -861,8 +896,10 @@
 
   // o instrumento na mão (o mesmo ícone da bandeja)
   function desenharCursor(px) {
-    const p = s.ponteiro, f = api.ferramenta;
+    const p = (s.corte.ativo && s.pontaBisturi) || s.ponteiro, f = api.ferramenta;
     if (!p || !f || !DL.VetArte) return;
+    // o bisturi: a ponta da lâmina EXATAMENTE no ponto (no Fácil, no ponto puxado pelo ímã)
+    if (f === 'bisturi') { const q = s.tarefa === 'incisao' && !s.corte.ativo ? imantar(p) : p; DL.VetArte.bisturiCursor(px.g, Math.round(q.x * px.K), Math.round(q.y * px.K)); return; }
     DL.VetArte.instrumento(px.g, f, Math.round(p.x * px.K) + 4, Math.round(p.y * px.K) + 4);
   }
 })();
