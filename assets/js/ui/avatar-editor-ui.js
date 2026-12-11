@@ -1,11 +1,13 @@
-/* Trivento Experience — Modal de edição detalhada de avatar com 8 abas (DL.AvatarEditorUI).
-   Depende (opcionalmente, de forma defensiva): DL.AvatarEditor, DL.Avatar, DL.makeSheet. */
+/* Trivento Experience — Modal de edição detalhada de avatar com 9 abas (DL.AvatarEditorUI).
+   Depende (opcionalmente, de forma defensiva): DL.AvatarEditor, DL.Avatar, DL.makeSheet,
+   DL.AVATAR_LOOKS. */
 (function () {
   'use strict';
   const DL = window.DL || (window.DL = {});
   const DIRS = ['down', 'left', 'right', 'up'];
 
   const ABAS = [
+    { id: 'looks', nome: 'Looks prontos', panelId: 'avatarEditorPanelLooks' },
     { id: 'rostos', nome: 'Rostos', panelId: 'avatarEditorPanelRostos' },
     { id: 'cabelos', nome: 'Cabelos', panelId: 'avatarEditorPanelCabelos' },
     { id: 'barbas', nome: 'Barbas', panelId: 'avatarEditorPanelBarbas' },
@@ -104,6 +106,12 @@
       { id: 'moletom', nome: 'Moletom' },
       { id: 'regata', nome: 'Regata' },
       { id: 'social', nome: 'Social' },
+      { id: 'manga_longa', nome: 'Manga longa' },
+      { id: 'raglan', nome: 'Raglan' },
+      { id: 'estampa', nome: 'Estampa' },
+      { id: 'floral', nome: 'Floral' },
+      { id: 'cropped', nome: 'Cropped' },
+      { id: 'henley', nome: 'Henley' },
     ],
     shirtColors: ['#2f3a4d', '#3b4250', '#a0c3ec', '#c4b5fd', '#e75480', '#2f8a78', '#f4ae43', '#ff7a17', '#eceff3', '#1f2430'],
     shirtAccents: ['#eceff3', '#ffd166', '#1b1f27', '#e75480', '#a0c3ec', '#ff7a17'],
@@ -114,6 +122,9 @@
       { id: 'saia', nome: 'Saia' },
       { id: 'jogger', nome: 'Jogger' },
       { id: 'rasgada', nome: 'Jeans rasgada' },
+      { id: 'saia_jeans', nome: 'Saia jeans' },
+      { id: 'vestido', nome: 'Vestido' },
+      { id: 'shorts', nome: 'Shorts' },
     ],
     pantsColors: ['#1b1f27', '#1f2430', '#232a36', '#2a3140', '#2b2f3a', '#4a3728', '#3d5a80', '#5a6170'],
     shoeStyles: [
@@ -148,9 +159,51 @@
       { id: 'jaleco', nome: 'Jaleco' },
       { id: 'capa', nome: 'Capa' },
       { id: 'blazer', nome: 'Blazer' },
+      { id: 'moletom_capuz', nome: 'Moletom com capuz' },
+      { id: 'college', nome: 'College' },
+      { id: 'jeans', nome: 'Jeans' },
+      { id: 'puffer', nome: 'Puffer' },
+      { id: 'trench', nome: 'Trench' },
+      { id: 'militar', nome: 'Militar' },
+      { id: 'tech', nome: 'Tech' },
+      { id: 'esportiva', nome: 'Esportiva' },
     ],
     outerwearColors: ['#1f2430', '#3b4250', '#6b2d3b', '#2f5d46', '#4a3728', '#eceff3', '#7c3aed'],
   };
+
+  // Nomes em PT dos IDs novos do contrato de roupas (avatar-editor.js guarda só os IDs).
+  const NOMES_PT = {
+    topStyle: {
+      manga_longa: 'Manga longa',
+      raglan: 'Raglan',
+      estampa: 'Estampa',
+      floral: 'Floral',
+      cropped: 'Cropped',
+      henley: 'Henley',
+    },
+    outerwear: {
+      moletom_capuz: 'Moletom com capuz',
+      college: 'College',
+      jeans: 'Jeans',
+      puffer: 'Puffer',
+      trench: 'Trench',
+      militar: 'Militar',
+      tech: 'Tech',
+      esportiva: 'Esportiva',
+    },
+    bottomStyle: {
+      saia_jeans: 'Saia jeans',
+      vestido: 'Vestido',
+      shorts: 'Shorts',
+    },
+  };
+
+  const LOOKS_FILTROS = [
+    { id: 'todos', nome: 'Todos' },
+    { id: 'masc', nome: 'Masculino' },
+    { id: 'fem', nome: 'Feminino' },
+    { id: 'livre', nome: 'Livre' },
+  ];
 
   let modal = null;
   let el = {};
@@ -168,6 +221,15 @@
   let onResetCb = null;
   let focoAnterior = null;
   let miniaturasPendentes = false;
+  let looksFiltro = 'todos';
+  let presetAtivoId = '';
+
+  function comNomesPt(itens, mapa) {
+    return (itens || []).map((raw) => {
+      const item = normalizarItemOpcao(raw);
+      return mapa && mapa[item.id] ? { id: item.id, nome: mapa[item.id] } : item;
+    });
+  }
 
   function obterOpcoes() {
     const ext = (DL.AvatarEditor && DL.AvatarEditor.OPCOES) || {};
@@ -181,17 +243,17 @@
       hairAccents: ext.hairAccents || ext.coresMecha || ext.hairColors || ext.coresCabelo || OPCOES_FALLBACK.hairAccents,
       beardStyles: ext.beardStyles || ext.barbas || OPCOES_FALLBACK.beardStyles,
       beardColors: ext.beardColors || ext.coresBarba || ext.hairColors || ext.coresCabelo || OPCOES_FALLBACK.beardColors,
-      topStyles: ext.topStyles || ext.roupasSuperiores || ext.superiores || OPCOES_FALLBACK.topStyles,
+      topStyles: comNomesPt(ext.topStyles || ext.roupasSuperiores || ext.superiores || OPCOES_FALLBACK.topStyles, NOMES_PT.topStyle),
       shirtColors: ext.shirtColors || ext.coresRoupa || ext.coresCamisa || OPCOES_FALLBACK.shirtColors,
       shirtAccents: ext.shirtAccents || ext.coresDetalheCamisa || ext.shirtColors || ext.coresRoupa || OPCOES_FALLBACK.shirtAccents,
-      bottomStyles: ext.bottomStyles || ext.roupasInferiores || ext.inferiores || OPCOES_FALLBACK.bottomStyles,
+      bottomStyles: comNomesPt(ext.bottomStyles || ext.roupasInferiores || ext.inferiores || OPCOES_FALLBACK.bottomStyles, NOMES_PT.bottomStyle),
       pantsColors: ext.pantsColors || ext.coresCalca || OPCOES_FALLBACK.pantsColors,
       shoeStyles: ext.shoeStyles || ext.calcados || OPCOES_FALLBACK.shoeStyles,
       shoesColors: ext.shoesColors || ext.coresSapato || OPCOES_FALLBACK.shoesColors,
       shoeAccents: ext.shoeAccents || ext.coresDetalheSapato || ext.shoesColors || ext.coresSapato || OPCOES_FALLBACK.shoeAccents,
       hats: ext.hats || ext.chapeus || OPCOES_FALLBACK.hats,
       glassesStyles: ext.glassesStyles || ext.oculos || OPCOES_FALLBACK.glassesStyles,
-      outerwears: ext.outerwears || ext.capas || ext.jaquetas || OPCOES_FALLBACK.outerwears,
+      outerwears: comNomesPt(ext.outerwears || ext.capas || ext.jaquetas || OPCOES_FALLBACK.outerwears, NOMES_PT.outerwear),
       outerwearColors: ext.outerwearColors || ext.coresCapa || ext.coresJaqueta || OPCOES_FALLBACK.outerwearColors,
     };
   }
@@ -330,6 +392,7 @@
         desenharMiniatura(miniatura, criarLookMiniatura(conf.campo, btn.dataset.value), conf.foco);
       }
     }
+    if (tabPanels.looks && !tabPanels.looks.hidden) atualizarMiniaturasLooks();
   }
 
   function agendarMiniaturas() {
@@ -341,6 +404,116 @@
     };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(rodar);
     else setTimeout(rodar, 16);
+  }
+
+  function obterLooks() {
+    return Array.isArray(DL.AVATAR_LOOKS) ? DL.AVATAR_LOOKS : [];
+  }
+
+  function marcarPresetAtivo() {
+    if (!el.looksGrid || !el.looksGrid.children) return;
+    for (const btn of el.looksGrid.children) {
+      if (!btn || !btn.classList || !btn.dataset || btn.dataset.preset == null) continue;
+      const ativo = !!presetAtivoId && btn.dataset.preset === presetAtivoId;
+      btn.classList.toggle('is-active', ativo);
+      btn.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+    }
+  }
+
+  function limparPresetAtivo() {
+    if (!presetAtivoId) return;
+    presetAtivoId = '';
+    marcarPresetAtivo();
+  }
+
+  function aplicarPreset(preset) {
+    if (!preset || !preset.look || typeof preset.look !== 'object') return;
+    const combinado = Object.assign({}, draft, preset.look);
+    if (DL.AvatarEditor && typeof DL.AvatarEditor.sanitizar === 'function') {
+      try {
+        draft = clonarLook(DL.AvatarEditor.sanitizar(combinado, draft));
+      } catch (_) {
+        draft = combinado;
+      }
+    } else {
+      draft = combinado;
+    }
+    presetAtivoId = preset.id;
+    sincronizarControles();
+    desenharPreview();
+    marcarPresetAtivo();
+  }
+
+  function criarCardLook(preset) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'avatar-editor__look-card';
+    btn.dataset.preset = preset.id;
+    btn.setAttribute('aria-pressed', 'false');
+    btn.setAttribute('aria-label', preset.nome || preset.id);
+
+    const mini = MINIATURAS.corpo;
+    const canvas = document.createElement('canvas');
+    canvas.width = mini.sw * mini.escala;
+    canvas.height = mini.sh * mini.escala;
+    canvas.className = 'avatar-editor__look-canvas';
+    canvas.setAttribute('aria-hidden', 'true');
+
+    const label = document.createElement('span');
+    label.className = 'avatar-editor__look-name';
+    label.textContent = preset.nome || preset.id;
+
+    btn.appendChild(canvas);
+    btn.appendChild(label);
+    btn.addEventListener('click', () => aplicarPreset(preset));
+    return btn;
+  }
+
+  function popularLooks() {
+    if (el.looksFilters) {
+      el.looksFilters.innerHTML = '';
+      for (const filtro of LOOKS_FILTROS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'avatar-editor__look-filter';
+        btn.dataset.filtro = filtro.id;
+        btn.textContent = filtro.nome;
+        const ativo = filtro.id === looksFiltro;
+        btn.classList.toggle('is-active', ativo);
+        btn.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+        btn.addEventListener('click', () => {
+          looksFiltro = filtro.id;
+          popularLooks();
+        });
+        el.looksFilters.appendChild(btn);
+      }
+    }
+    if (!el.looksGrid) return;
+    el.looksGrid.innerHTML = '';
+    const todos = obterLooks();
+    const visiveis = todos.filter((preset) => looksFiltro === 'todos' || preset.grupo === looksFiltro);
+    if (!visiveis.length) {
+      const vazio = document.createElement('p');
+      vazio.className = 'avatar-editor__hint';
+      vazio.textContent = 'Nenhum look disponível.';
+      el.looksGrid.appendChild(vazio);
+      return;
+    }
+    for (const preset of visiveis) el.looksGrid.appendChild(criarCardLook(preset));
+    marcarPresetAtivo();
+  }
+
+  function atualizarMiniaturasLooks() {
+    if (!el.looksGrid || !el.looksGrid.children) return;
+    const porId = Object.create(null);
+    for (const preset of obterLooks()) porId[preset.id] = preset;
+    for (const btn of el.looksGrid.children) {
+      if (!btn || !btn.dataset || btn.dataset.preset == null) continue;
+      const preset = porId[btn.dataset.preset];
+      const canvas = btn.children && btn.children[0];
+      if (!preset || !canvas) continue;
+      desenharMiniatura(canvas, Object.assign({}, draft, preset.look), 'corpo');
+    }
   }
 
   function atualizarCartoes(grid, valor) {
@@ -425,6 +598,7 @@
       btn.setAttribute('aria-label', `${campo}: ${nome}`);
       btn.setAttribute('aria-pressed', 'false');
       btn.addEventListener('click', () => {
+        limparPresetAtivo();
         draft[campo] = cor;
         if (inputColor) inputColor.value = normalizarCorHex(cor, inputColor.value);
         atualizarSwatchesAtivos(container, cor);
@@ -464,6 +638,7 @@
 
     prepararEstilo(ops.outerwears, 'outerwear', 'torso');
     preencherSwatches(el.outerwearSwatches, ops.outerwearColors, 'outerwearColor', el.outerwearColor);
+    popularLooks();
   }
 
   function sincronizarControles() {
@@ -539,6 +714,7 @@
   function vincularSelect(select, campo, onChangeExtra) {
     if (!select) return;
     const aplicar = (valor) => {
+      limparPresetAtivo();
       select.value = valor;
       draft[campo] = valor;
       if (onChangeExtra) onChangeExtra(valor);
@@ -552,6 +728,7 @@
   function vincularCor(input, campo, swatches) {
     if (!input) return;
     input.addEventListener('input', () => {
+      limparPresetAtivo();
       draft[campo] = input.value;
       if (swatches) atualizarSwatchesAtivos(swatches, input.value);
       desenharPreview();
@@ -561,6 +738,7 @@
   function vincularToggle(input, campo, onChangeExtra) {
     if (!input) return;
     input.addEventListener('change', () => {
+      limparPresetAtivo();
       draft[campo] = !!input.checked;
       if (onChangeExtra) onChangeExtra(draft[campo]);
       desenharPreview();
@@ -602,6 +780,7 @@
         await DL.AvatarEditor.resetar(skinId);
       }
       draft = clonarLook(baseLook);
+      limparPresetAtivo();
       sincronizarControles();
       desenharPreview();
       if (typeof onResetCb === 'function') onResetCb();
@@ -635,6 +814,14 @@
           '</div>' +
           '<div class="avatar-editor__controls">' +
             '<div id="avatarEditorTabs" class="avatar-editor__tabs" role="tablist" aria-label="Categorias do avatar"></div>' +
+            '<div id="avatarEditorPanelLooks" class="avatar-editor__panel" role="tabpanel" hidden>' +
+              '<section class="avatar-editor__group">' +
+                '<span class="avatar-editor__label">Looks prontos</span>' +
+                '<p class="avatar-editor__hint">Aplica roupa e cores. Seu rosto, cabelo, corpo e acessórios continuam os mesmos.</p>' +
+                '<div id="avatarEditorLooksFilters" class="avatar-editor__looks-filters" role="group" aria-label="Filtrar looks"></div>' +
+                '<div id="avatarEditorLooksGrid" class="avatar-editor__looks-grid" role="group" aria-label="Looks prontos"></div>' +
+              '</section>' +
+            '</div>' +
             '<div id="avatarEditorPanelRostos" class="avatar-editor__panel" role="tabpanel">' +
               '<section class="avatar-editor__group">' +
                 '<span class="avatar-editor__label">Pele</span>' +
@@ -817,6 +1004,8 @@
       dirBtn: modal.querySelector('#avatarEditorDirBtn'),
       skinNome: modal.querySelector('#avatarEditorSkinNome'),
       tabs: modal.querySelector('#avatarEditorTabs'),
+      looksFilters: modal.querySelector('#avatarEditorLooksFilters'),
+      looksGrid: modal.querySelector('#avatarEditorLooksGrid'),
       skinSwatches: modal.querySelector('#avatarEditorSkinSwatches'),
       faceStyle: modal.querySelector('#avatarEditorFaceStyle'),
       faceStyleGrid: modal.querySelector('#avatarEditorFaceStyleGrid'),

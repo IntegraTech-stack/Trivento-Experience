@@ -8,6 +8,7 @@ const vm = require('vm');
 
 const raiz = path.join(__dirname, '..');
 const codigo = fs.readFileSync(path.join(raiz, 'assets/js/ui/avatar-editor-ui.js'), 'utf8');
+const codigoLooks = fs.readFileSync(path.join(raiz, 'assets/js/avatar-looks.js'), 'utf8');
 
 const LOOK_BASE = {
   skin: '#c98e66',
@@ -43,10 +44,10 @@ const OPCOES = {
   hairAccents: ['#eceff3', '#ffd166'],
   beardStyles: ['', 'rala', 'bigode', 'cheia'],
   beardColors: ['#1a1210', '#3a2a1f'],
-  topStyles: ['camiseta', 'gola_v', 'moletom'],
+  topStyles: ['camiseta', 'gola_v', 'moletom', 'manga_longa', 'raglan', 'estampa', 'floral', 'cropped', 'henley'],
   shirtColors: ['#2f3a4d', '#e75480', '#a0c3ec'],
   shirtAccents: ['#eceff3', '#ffd166'],
-  bottomStyles: ['calca', 'bermuda', 'saia'],
+  bottomStyles: ['calca', 'bermuda', 'saia', 'saia_jeans', 'vestido', 'shorts'],
   pantsColors: ['#1b1f27', '#2b2f3a', '#3d5a80'],
   shoeStyles: ['tenis', 'bota', 'cano_alto'],
   shoesColors: ['#16181d', '#2b2f38', '#eceff3'],
@@ -57,7 +58,7 @@ const OPCOES = {
     { id: 'beanie', nome: 'Gorro' },
   ],
   glassesStyles: ['', 'quadrado', 'redondo'],
-  outerwears: ['', 'jaqueta', 'capa'],
+  outerwears: ['', 'jaqueta', 'capa', 'moletom_capuz', 'college', 'jeans', 'puffer', 'trench', 'militar', 'tech', 'esportiva'],
   outerwearColors: ['#1f2430', '#3b4250', '#eceff3'],
 };
 
@@ -88,6 +89,8 @@ const IDS_OBRIGATORIOS = [
   'avatarEditorShoeStyle',
   'avatarEditorGlassesStyle',
   'avatarEditorOuterwear',
+  'avatarEditorLooksFilters',
+  'avatarEditorLooksGrid',
 ];
 
 function criarDom(byId) {
@@ -240,7 +243,7 @@ function montar() {
   const byId = new Map();
   const dom = criarDom(byId);
   const winListeners = new Map();
-  const chamadas = { previews: [], salvos: [], limpos: [], obterLook: [] };
+  const chamadas = { previews: [], salvos: [], limpos: [], obterLook: [], sanitizacoes: 0 };
   let skinAtual = 'player';
   let lookAtual = Object.assign({}, LOOK_BASE);
 
@@ -255,6 +258,10 @@ function montar() {
       obterLook(id, base) {
         chamadas.obterLook.push({ id, base });
         return Object.assign({}, lookAtual);
+      },
+      sanitizar(look, base) {
+        chamadas.sanitizacoes++;
+        return Object.assign({}, base, look);
       },
       desenharPreview(canvas, look, dir) {
         chamadas.previews.push({ canvas, look: Object.assign({}, look), dir });
@@ -278,6 +285,12 @@ function montar() {
     },
   };
 
+  vm.runInNewContext(codigoLooks, {
+    window: windowObj,
+    document: dom.document,
+    setTimeout,
+    console: { warn: () => {}, error: () => {}, log: () => {} },
+  }, { filename: 'avatar-looks.js' });
   vm.runInNewContext(codigo, {
     window: windowObj,
     document: dom.document,
@@ -505,7 +518,7 @@ async function testar(nome, fn) {
     assert.strictEqual(UI.aberto, false, 'fechar é idempotente');
   });
 
-  await testar('8 abas separadas alternam .is-active e deixam apenas 1 painel visível', async () => {
+  await testar('9 abas separadas alternam .is-active e deixam apenas 1 painel visível', async () => {
     const env = montar();
     const { UI, dom } = env;
     UI.abrir({ skinId: 'player', skinNome: 'Venti' });
@@ -517,15 +530,15 @@ async function testar(nome, fn) {
 
     const abas = tabsBox.querySelectorAll('.avatar-editor__tab');
     const paineis = modal.querySelectorAll('.avatar-editor__panel');
-    assert.strictEqual(abas.length, 8, '8 abas separadas');
-    assert.strictEqual(paineis.length, 8, '8 painéis separados');
+    assert.strictEqual(abas.length, 9, '9 abas separadas');
+    assert.strictEqual(paineis.length, 9, '9 painéis separados');
     assert.deepStrictEqual(
       abas.map((t) => t.dataset.tab),
-      ['rostos', 'cabelos', 'barbas', 'superiores', 'inferiores', 'calcados', 'acessorios', 'capas']
+      ['looks', 'rostos', 'cabelos', 'barbas', 'superiores', 'inferiores', 'calcados', 'acessorios', 'capas']
     );
     assert.ok(abas.every((t) => t.getAttribute('role') === 'tab'), 'todas as abas têm role=tab');
     assert.strictEqual(abas.filter((t) => t.classList.contains('is-active')).length, 1, 'abre com uma única aba ativa');
-    assert.strictEqual(modal.querySelectorAll('.avatar-editor__panel[hidden]').length, 7, '7 painéis ocultos no início');
+    assert.strictEqual(modal.querySelectorAll('.avatar-editor__panel[hidden]').length, 8, '8 painéis ocultos no início');
 
     for (const aba of abas) {
       aba.click();
@@ -535,9 +548,83 @@ async function testar(nome, fn) {
       assert.strictEqual(visiveis.length, 1, `aba ${aba.dataset.tab}: apenas 1 painel visível`);
       assert.strictEqual(visiveis[0].id, aba.getAttribute('aria-controls'));
       assert.strictEqual(visiveis[0].getAttribute('role'), 'tabpanel');
-      assert.strictEqual(modal.querySelectorAll('.avatar-editor__panel[hidden]').length, 7);
+      assert.strictEqual(modal.querySelectorAll('.avatar-editor__panel[hidden]').length, 8);
       assert.strictEqual(aba.getAttribute('aria-selected'), 'true');
     }
+  });
+
+  await testar('nomes PT dos IDs novos de roupas aparecem nos selects', async () => {
+    const env = montar();
+    const { UI, dom } = env;
+    UI.abrir({ skinId: 'player', skinNome: 'Venti' });
+    const opcoes = (id) => Object.fromEntries(dom.byId.get(id).children.map((o) => [o.value, o.textContent]));
+
+    const tops = opcoes('avatarEditorTopStyle');
+    assert.strictEqual(tops.manga_longa, 'Manga longa');
+    assert.strictEqual(tops.raglan, 'Raglan');
+    assert.strictEqual(tops.estampa, 'Estampa');
+    assert.strictEqual(tops.floral, 'Floral');
+    assert.strictEqual(tops.cropped, 'Cropped');
+    assert.strictEqual(tops.henley, 'Henley');
+
+    const capas = opcoes('avatarEditorOuterwear');
+    assert.strictEqual(capas.moletom_capuz, 'Moletom com capuz');
+    assert.strictEqual(capas.college, 'College');
+    assert.strictEqual(capas.jeans, 'Jeans');
+    assert.strictEqual(capas.puffer, 'Puffer');
+    assert.strictEqual(capas.trench, 'Trench');
+    assert.strictEqual(capas.militar, 'Militar');
+    assert.strictEqual(capas.tech, 'Tech');
+    assert.strictEqual(capas.esportiva, 'Esportiva');
+
+    const baixos = opcoes('avatarEditorBottomStyle');
+    assert.strictEqual(baixos.saia_jeans, 'Saia jeans');
+    assert.strictEqual(baixos.vestido, 'Vestido');
+    assert.strictEqual(baixos.shorts, 'Shorts');
+  });
+
+  await testar('aba Looks prontos aplica o preset no rascunho pelo sanitizar e filtra por grupo', async () => {
+    const env = montar();
+    const { UI, dom, DL, chamadas } = env;
+    UI.abrir({ skinId: 'player', skinNome: 'Venti' });
+    const d = dom.byId;
+    const abaLooks = d.get('avatarEditorTabs').querySelectorAll('.avatar-editor__tab').find((t) => t.dataset.tab === 'looks');
+    assert.ok(abaLooks, 'aba Looks prontos existe');
+    abaLooks.click();
+
+    const grid = d.get('avatarEditorLooksGrid');
+    assert.ok(grid.children.length >= 50, `grade tem ${grid.children.length} looks`);
+    assert.deepStrictEqual(
+      d.get('avatarEditorLooksFilters').children.map((b) => b.dataset.filtro),
+      ['todos', 'masc', 'fem', 'livre']
+    );
+    const card = grid.children.find((b) => b.dataset.preset === 'jaqueta-college');
+    assert.ok(card, 'preset Jaqueta College existe');
+
+    const antes = chamadas.sanitizacoes;
+    card.click();
+    assert.strictEqual(chamadas.sanitizacoes, antes + 1, 'aplicar preset passa pelo sanitizar');
+
+    const look = env.ultimoPreview().look;
+    assert.strictEqual(look.topStyle, 'camiseta');
+    assert.strictEqual(look.outerwear, 'college');
+    assert.strictEqual(look.outerwearColor, '#6b2d3b');
+    assert.strictEqual(look.shirt, '#eceff3');
+    assert.strictEqual(look.bottomStyle, 'calca');
+    assert.strictEqual(look.hairStyle, LOOK_BASE.hairStyle, 'preset não troca o cabelo');
+    assert.strictEqual(look.skin, LOOK_BASE.skin, 'preset não troca a pele');
+    assert.strictEqual(d.get('avatarEditorOuterwear').value, 'college', 'select de capa sincronizado');
+    assert.strictEqual(d.get('avatarEditorTopStyle').value, 'camiseta', 'select de peça superior sincronizado');
+    assert.ok(card.classList.contains('is-active'), 'card do preset fica marcado');
+
+    const fem = d.get('avatarEditorLooksFilters').children.find((b) => b.dataset.filtro === 'fem');
+    fem.click();
+    const esperados = Array.from(DL.AVATAR_LOOKS.filter((p) => p.grupo === 'fem'), (p) => p.id);
+    const visiveis = d.get('avatarEditorLooksGrid').children.map((b) => b.dataset.preset);
+    assert.deepStrictEqual(visiveis, esperados, 'filtro feminino mostra só os looks fem');
+    const filtroFemAtivo = d.get('avatarEditorLooksFilters').children.find((b) => b.dataset.filtro === 'fem');
+    assert.ok(filtroFemAtivo.classList.contains('is-active'));
+    assert.strictEqual(d.get('avatarEditorLooksGrid').children[0].getAttribute('aria-pressed'), 'false');
   });
 
   await testar('novas opções por categoria atualizam o preview via DL.AvatarEditor', async () => {

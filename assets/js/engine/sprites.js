@@ -106,7 +106,8 @@
       if (L.bottomStyle === 'rasgada') { R(g, x + 1, ay - 5 + dy, 1, 1, '#eceff3'); R(g, x + 1, ay - 3 + dy, 1, 1, '#eceff3'); }
       if (L.bottomStyle === 'jogger') R(g, x, ay - 2 + dy, 3, 1, pantsD);
       if (L.bottomStyle === 'bermuda') R(g, x, ay - 3 + dy, 3, 1, L.skin);
-      if (L.bottomStyle === 'saia' && !side) R(g, ax - 4, ay - 6 + dy, 8, 2, L.pants);
+      if (L.bottomStyle === 'shorts') { R(g, x, ay - 4 + dy, 3, 2, L.skin); R(g, x, ay - 5 + dy, 3, 1, pantsD); }
+      if ((L.bottomStyle === 'saia' || L.bottomStyle === 'saia_jeans') && !side) R(g, ax - 4, ay - 6 + dy, 8, 2, L.pants);
       if (L.shoeStyle === 'cano_alto' || L.shoeStyle === 'bota') R(g, x, ay - 3 + dy, 3, 2, L.shoes);
       if (L.shoeAccent) R(g, x + 1, ay - 2 + dy, 1, 1, L.shoeAccent);
     };
@@ -117,6 +118,7 @@
       R(g, ax - 2, ay - 4, 7, 3, L.pants);
       R(g, ax - 2, ay - 4, 7, 1, shade(L.pants, 0.12));
       R(g, ax + 3, ay - 1, 3, 2, pantsD);
+      if (L.bottomStyle === 'shorts') R(g, ax + 3, ay - 1, 3, 2, L.skin);
       R(g, ax + 3, ay + 1, 4, 1, L.shoes);
     } else if (sit) {
       // no legs
@@ -141,6 +143,12 @@
 
     // torso + arms
     const ty = ay - 13 + bob;
+    // roupas novas: a manga acompanha a peca externa (jaqueta) e pode ser longa
+    const outerNova = ['moletom_capuz','college','jeans','puffer','trench','militar','tech','esportiva'].includes(L.outerwear);
+    const sleeveBase = outerNova
+      ? (L.outerwear === 'college' ? (L.shirtAccent || '#eceff3') : (L.outerwearColor || shirtD))
+      : (L.topStyle === 'raglan' ? (L.shirtAccent || shirtL) : shirt);
+    const mangaLonga = L.topStyle === 'manga_longa' || outerNova;
     if (!side) {
       const sw = pose === 'A' || warmupA ? -1 : pose === 'B' || warmupB ? 1 : 0;
       R(g, ax - 4 - gd, ty, 8 + 2 * gd, 8, shirt);
@@ -149,31 +157,36 @@
       R(g, ax - 4 - gd, ty + 7, 8 + 2 * gd, 1, shirtD);
       if (L.listras) for (let x = ax - 3 - gd; x < ax + 3 + gd; x += 2) R(g, x, ty, 1, 7, L.listras);
       const arm = (x, dy) => {
-        R(g, x, ty + 1 + dy, 2, 5, shirt);
-        R(g, x, ty + 1 + dy, 2, 1, shirtL);
-        if (L.listras) R(g, x < ax ? x + 1 : x, ty + 1 + dy, 1, 5, L.listras);
+        R(g, x, ty + 1 + dy, 2, 5, sleeveBase);
+        R(g, x, ty + 1 + dy, 2, 1, shade(sleeveBase, 0.14));
+        if (L.listras && !outerNova && L.topStyle !== 'raglan') R(g, x < ax ? x + 1 : x, ty + 1 + dy, 1, 5, L.listras);
         if (L.camisa) R(g, x, ty + 3 + dy, 2, 1, L.camisa.faixa); // (atlética) a barra da manga
+        if (L.outerwear === 'esportiva') R(g, x, ty + 3 + dy, 2, 1, L.shirtAccent || '#eceff3');
         hand(x, ty + 6 + dy, 2, 2);
         R(g, x, ty + 7 + dy, 2, 1, handD);
+        if (mangaLonga) {
+          R(g, x, ty + 6 + dy, 2, 1, sleeveBase);
+          R(g, x, ty + 5 + dy, 2, 1, shade(sleeveBase, -0.25));
+        }
       };
       if (!sit && pose === 'reach') {
         // both hands up and forward: working on something at chest height
         arm(ax - 6, -3);
         arm(ax + 4, -3);
-        R(g, ax + 5, ty - 2, 1, 5, shirtD);
+        R(g, ax + 5, ty - 2, 1, 5, shade(sleeveBase, -0.3));
       } else if (!sit && pose === 'wave') {
         // one arm raised: greeting / calling someone
         arm(ax - 6, 0);
-        R(g, ax + 4, ty - 4, 2, 6, shirt);
-        R(g, ax + 4, ty - 4, 2, 1, shirtL);
+        R(g, ax + 4, ty - 4, 2, 6, sleeveBase);
+        R(g, ax + 4, ty - 4, 2, 1, shade(sleeveBase, 0.14));
         hand(ax + 4, ty - 7, 2, 3);
-        R(g, ax + 5, ty - 4, 1, 6, shirtD);
+        R(g, ax + 5, ty - 4, 1, 6, shade(sleeveBase, -0.3));
       } else if (!sit && pose === 'waveB') {
         // the waving hand at the other end of its swing: the forearm leans out
         arm(ax - 6, 0);
-        R(g, ax + 4, ty - 2, 2, 4, shirt);
-        R(g, ax + 5, ty - 5, 2, 3, shirt);
-        R(g, ax + 5, ty - 5, 2, 1, shirtL);
+        R(g, ax + 4, ty - 2, 2, 4, sleeveBase);
+        R(g, ax + 5, ty - 5, 2, 3, sleeveBase);
+        R(g, ax + 5, ty - 5, 2, 1, shade(sleeveBase, 0.14));
         hand(ax + 6, ty - 8, 2, 3);
       } else if (!sit && (pose === 'danceA' || pose === 'danceB')) {
         // dancing: one arm up and out (clear of the head), the other swinging low, switching on every beat
@@ -190,11 +203,11 @@
       } else if (dir === 'down') {
         // facing the viewer: upper arms at the sides, hands forward on the keyboard
         const ly = pose === 'sitA' ? -1 : 0, ry = pose === 'sitB' ? -1 : 0;
-        R(g, ax - 6, ty + 1, 2, 5, shirt);
-        R(g, ax - 6, ty + 1, 2, 1, shirtL);
-        R(g, ax + 4, ty + 1, 2, 5, shirt);
-        R(g, ax + 4, ty + 1, 2, 1, shirtL);
-        R(g, ax + 5, ty + 1, 1, 5, shirtD);
+        R(g, ax - 6, ty + 1, 2, 5, sleeveBase);
+        R(g, ax - 6, ty + 1, 2, 1, shade(sleeveBase, 0.14));
+        R(g, ax + 4, ty + 1, 2, 5, sleeveBase);
+        R(g, ax + 4, ty + 1, 2, 1, shade(sleeveBase, 0.14));
+        R(g, ax + 5, ty + 1, 1, 5, shade(sleeveBase, -0.3));
         hand(ax - 5, ty + 6 + ly, 2, 2);
         R(g, ax - 5, ty + 7 + ly, 2, 1, handD);
         hand(ax + 3, ty + 6 + ry, 2, 2);
@@ -202,12 +215,12 @@
       } else {
         // seen from behind: elbows out, alternating as the hands type
         const ly = pose === 'sitA' ? -1 : 0, ry = pose === 'sitB' ? -1 : 0;
-        R(g, ax - 6, ty + 1 + ly, 2, 4, shirt);
-        R(g, ax - 6, ty + 1 + ly, 2, 1, shirtL);
-        R(g, ax - 7, ty + 3 + ly, 1, 2, shirtD);
-        R(g, ax + 4, ty + 1 + ry, 2, 4, shirt);
-        R(g, ax + 4, ty + 1 + ry, 2, 1, shirtL);
-        R(g, ax + 6, ty + 3 + ry, 1, 2, shirtD);
+        R(g, ax - 6, ty + 1 + ly, 2, 4, sleeveBase);
+        R(g, ax - 6, ty + 1 + ly, 2, 1, shade(sleeveBase, 0.14));
+        R(g, ax - 7, ty + 3 + ly, 1, 2, shade(sleeveBase, -0.3));
+        R(g, ax + 4, ty + 1 + ry, 2, 4, sleeveBase);
+        R(g, ax + 4, ty + 1 + ry, 2, 1, shade(sleeveBase, 0.14));
+        R(g, ax + 6, ty + 3 + ry, 1, 2, shade(sleeveBase, -0.3));
       }
       if (dir === 'down' && L.camisa) {
         // (atlética) camisa oficial de frente: gola em V e a faixa no peito
@@ -255,31 +268,57 @@
       if (sit) {
         // seated in profile: elbow bent, forearm reaching for the keyboard (alternating while typing)
         const dy = pose === 'sitA' ? -1 : 0, rest = pose === 'sitR' || pose === 'sitL';
-        R(g, ax - 1, ty + 1, 2, 4, shirt);
-        R(g, ax - 2, ty + 1, 1, 4, shirtD);
-        R(g, ax - 1, ty + 1, 2, 1, shirtL);
-        R(g, ax - 1, ty + 4 + dy, rest ? 3 : 5, 2, shirt);
+        R(g, ax - 1, ty + 1, 2, 4, sleeveBase);
+        R(g, ax - 2, ty + 1, 1, 4, shade(sleeveBase, -0.3));
+        R(g, ax - 1, ty + 1, 2, 1, shade(sleeveBase, 0.14));
+        R(g, ax - 1, ty + 4 + dy, rest ? 3 : 5, 2, sleeveBase);
         hand(ax + (rest ? 2 : 4), ty + 4 + dy, 2, 2);
       } else if (pose === 'reach' || pose === 'wave') {
         // profile: forearm stretched out in front (raised a bit more when waving)
         const up = pose === 'wave' ? -3 : 0;
-        R(g, ax - 1, ty + 1, 2, 4, shirt);
-        R(g, ax - 2, ty + 1, 1, 4, shirtD);
-        R(g, ax - 1, ty + 3 + up, 5, 2, shirt);
+        R(g, ax - 1, ty + 1, 2, 4, sleeveBase);
+        R(g, ax - 2, ty + 1, 1, 4, shade(sleeveBase, -0.3));
+        R(g, ax - 1, ty + 3 + up, 5, 2, sleeveBase);
         hand(ax + 4, ty + 3 + up, 2, 2);
       } else {
-        R(g, ax - 1 + sw, ty + 1, 2, 5, shirt);
-        R(g, ax - 2 + sw, ty + 1, 1, 5, shirtD);
-        R(g, ax - 1 + sw, ty + 1, 2, 1, shirtL);
-        if (L.listras) R(g, ax - 1 + sw, ty + 1, 1, 5, L.listras);
-        hand(ax - 1 + sw, ty + 6, 2, 2);
+        const sx = ax - 1 + sw;
+        R(g, sx, ty + 1, 2, 5, sleeveBase);
+        R(g, ax - 2 + sw, ty + 1, 1, 5, shade(sleeveBase, -0.3));
+        R(g, sx, ty + 1, 2, 1, shade(sleeveBase, 0.14));
+        if (L.listras && !outerNova && L.topStyle !== 'raglan') R(g, sx, ty + 1, 1, 5, L.listras);
+        if (L.outerwear === 'esportiva') R(g, sx, ty + 3, 2, 1, L.shirtAccent || '#eceff3');
+        hand(sx, ty + 6, 2, 2);
+        if (mangaLonga) {
+          R(g, sx, ty + 6, 2, 1, sleeveBase);
+          R(g, sx, ty + 5, 2, 1, shade(sleeveBase, -0.25));
+        }
       }
     }
 
     // Variações de roupa desenhadas como sobreposições pequenas para manter a silhueta original.
-    if (!sit && !side && L.bottomStyle === 'saia') {
+    if (!sit && !side && (L.bottomStyle === 'saia' || L.bottomStyle === 'saia_jeans')) {
       R(g, ax - 4, ay - 7, 8, 2, L.pants);
       R(g, ax - 4, ay - 5, 1, 1, pantsD); R(g, ax + 3, ay - 5, 1, 1, pantsD);
+      if (L.bottomStyle === 'saia_jeans') R(g, ax - 4, ay - 6, 8, 1, shade(L.pants, 0.3));
+    } else if (!sit && side && (L.bottomStyle === 'saia' || L.bottomStyle === 'saia_jeans')) {
+      R(g, ax - 3, ay - 6, 6, 2, L.pants);
+      R(g, ax - 4, ay - 4, 7, 1, L.pants);
+      R(g, ax - 4, ay - 3, 7, 1, pantsD);
+      if (L.bottomStyle === 'saia_jeans') R(g, ax - 3, ay - 5, 6, 1, shade(L.pants, 0.3));
+    }
+    if (L.bottomStyle === 'vestido') {
+      const hem = shade(L.shirt, -0.22);
+      if (side) {
+        R(g, ax - 3, ay - 7, 6, 2, L.shirt);
+        R(g, ax - 4, ay - 5, 7, 2, L.shirt);
+        R(g, ax - 4, ay - 3, 7, 1, hem);
+        R(g, ax - 1, ay - 7, 2, 1, L.shirtAccent || hem);
+      } else {
+        R(g, ax - 4 - gd, ay - 7, 8 + 2 * gd, 2, L.shirt);
+        R(g, ax - 5 - gd, ay - 5, 10 + 2 * gd, 2, L.shirt);
+        R(g, ax - 5 - gd, ay - 3, 10 + 2 * gd, 1, hem);
+        R(g, ax - 1, ay - 7, 2, 1, L.shirtAccent || hem);
+      }
     }
     if (L.topStyle) {
       const accent = L.shirtAccent || L.listras || shirtL;
@@ -292,11 +331,161 @@
       if (L.topStyle === 'polo') { R(g, ax - 2, ty, 4, 1, accent); R(g, ax + 1, ty + 1, 1, 2, shirtD); }
       if (L.topStyle === 'moletom') { R(g, ax - 2, ty - 1, 4, 1, shirtD); R(g, ax - 4, ty + 7, 8, 1, shirtD); }
       if (L.topStyle === 'regata') { R(g, ax - 4, ty + 1, 1, 3, L.skin); R(g, ax + 3, ty + 1, 1, 3, L.skin); }
+      if (L.topStyle === 'manga_longa') {
+        R(g, ax - 4 - gd, ty, 1, 1, shirtD); R(g, ax + 3 + gd, ty, 1, 1, shirtD);
+      }
+      if (L.topStyle === 'raglan') {
+        const rag = L.shirtAccent || shirtL;
+        if (side) { R(g, ax - 3, ty, 2, 2, rag); R(g, ax + 1, ty, 2, 1, rag); }
+        else { R(g, ax - 4 - gd, ty, 2, 2, rag); R(g, ax + 2 + gd, ty, 2, 2, rag); }
+      }
+      if (L.topStyle === 'estampa') {
+        const logo = L.shirtAccent || L.listras || '#eceff3';
+        if (dir === 'down') { R(g, ax - 1, ty + 3, 3, 1, logo); R(g, ax, ty + 4, 1, 2, logo); }
+        else if (dir === 'up') { R(g, ax - 2, ty + 2, 4, 1, logo); R(g, ax - 1, ty + 3, 2, 1, logo); }
+        else { R(g, ax - 1, ty + 3, 2, 2, logo); }
+      }
+      if (L.topStyle === 'floral') {
+        const fl = L.shirtAccent || '#eceff3';
+        const pts = side ? [[ax - 2, ty + 2], [ax + 1, ty + 4], [ax - 1, ty + 6]]
+          : [[ax - 3, ty + 2], [ax + 1, ty + 1], [ax - 1, ty + 4], [ax + 2, ty + 5], [ax - 2, ty + 6]];
+        for (const [x, y] of pts) R(g, x, y, 1, 1, fl);
+        R(g, ax, ty + 2, 1, 1, shade(fl, -0.2));
+      }
+      if (L.topStyle === 'cropped') {
+        const cx = side ? ax - 3 : ax - 4 - gd, cw = side ? 6 : 8 + 2 * gd;
+        R(g, cx, ty + 5, cw, 3, L.skin);
+        R(g, ax - 1, ty + 6, 1, 1, shade(L.skin, -0.16));
+        if (!side) R(g, cx, ty + 4, cw, 1, shirtD);
+      }
+      if (L.topStyle === 'henley') {
+        const bt = L.shirtAccent || '#eceff3';
+        if (dir === 'down') {
+          R(g, ax - 1, ty, 2, 1, L.skin);
+          R(g, ax, ty + 1, 1, 4, shirtD);
+          R(g, ax, ty + 2, 1, 1, bt);
+          R(g, ax, ty + 4, 1, 1, bt);
+        } else if (side) {
+          R(g, ax - 1, ty, 3, 1, shirtD);
+          R(g, ax + 1, ty + 1, 1, 3, shirtD);
+        } else {
+          R(g, ax - 2, ty, 4, 1, shirtD);
+        }
+      }
     }
     if (L.outerwear) {
       const oc = L.outerwearColor || shirtD;
       if (L.outerwear === 'colete') { R(g, ax - 4, ty + 1, 2, 6, oc); R(g, ax + 2, ty + 1, 2, 6, oc); }
       else if (L.outerwear === 'capa' || L.outerwear === 'sobretudo' || L.outerwear === 'jaleco') { R(g, ax - 5, ty, 2, 8, oc); R(g, ax + 3, ty, 2, 8, oc); R(g, ax - 4, ty + 7, 8, 1, oc); }
+      else if (L.outerwear === 'moletom_capuz') {
+        const capD = shade(oc, -0.3), cord = L.shirtAccent || '#eceff3';
+        if (dir === 'down') {
+          R(g, ax - 4 - gd, ty, 8 + 2 * gd, 1, capD);
+          R(g, ax - 4 - gd, ty + 1, 2, 7, oc);
+          R(g, ax + 2 + gd, ty + 1, 2, 7, oc);
+          R(g, ax - 2, ty + 2, 1, 3, cord);
+          R(g, ax + 1, ty + 2, 1, 3, cord);
+        } else if (dir === 'up') {
+          R(g, ax - 4 - gd, ty, 8 + 2 * gd, 8, oc);
+          R(g, ax - 3 - gd, ty, 6 + 2 * gd, 1, capD);
+          R(g, ax - 4 - gd, ty + 7, 8 + 2 * gd, 1, capD);
+        } else {
+          R(g, ax - 3, ty, 6, 8, oc);
+          R(g, ax - 3, ty, 5, 1, shade(oc, 0.14));
+          R(g, ax - 3, ty + 7, 6, 1, capD);
+          R(g, ax + 1, ty + 2, 1, 3, cord);
+          R(g, ax + 2, ty + 1, 1, 6, shade(oc, -0.15));
+        }
+      }
+      else if (L.outerwear === 'college') {
+        const acc = L.shirtAccent || '#eceff3';
+        if (side) {
+          R(g, ax - 3, ty, 6, 8, oc);
+          R(g, ax + 2, ty + 1, 1, 6, shade(oc, 0.18));
+          R(g, ax - 3, ty + 7, 6, 1, acc);
+        } else {
+          R(g, ax - 4 - gd, ty, 8 + 2 * gd, 8, oc);
+          R(g, ax, ty, 1, 8, shade(oc, -0.35));
+          R(g, ax - 4 - gd, ty + 7, 8 + 2 * gd, 1, acc);
+          if (dir === 'down') { R(g, ax - 2, ty + 2, 2, 2, acc); R(g, ax - 1, ty + 3, 2, 1, acc); }
+          else { R(g, ax - 2, ty + 2, 4, 1, shade(oc, 0.2)); }
+        }
+      }
+      else if (L.outerwear === 'jeans') {
+        const seam = shade(oc, 0.35), dark = shade(oc, -0.3);
+        if (side) {
+          R(g, ax - 3, ty, 6, 8, oc);
+          R(g, ax - 1, ty, 1, 8, seam);
+          R(g, ax + 1, ty + 2, 1, 2, seam);
+          R(g, ax - 3, ty + 7, 6, 1, dark);
+        } else {
+          R(g, ax - 4 - gd, ty, 8 + 2 * gd, 8, oc);
+          R(g, ax - 4 - gd, ty, 1, 8, seam);
+          R(g, ax + 3 + gd, ty, 1, 8, seam);
+          R(g, ax, ty, 1, 8, dark);
+          R(g, ax - 3, ty + 1, 2, 1, seam); R(g, ax + 1, ty + 1, 2, 1, seam);
+          R(g, ax - 4 - gd, ty + 7, 8 + 2 * gd, 1, dark);
+        }
+      }
+      else if (L.outerwear === 'puffer') {
+        const dark = shade(oc, -0.28), light = shade(oc, 0.18);
+        const px = side ? ax - 3 : ax - 4 - gd, pw = side ? 6 : 8 + 2 * gd;
+        R(g, px, ty, pw, 8, oc);
+        for (let yy = ty + 2; yy < ty + 8; yy += 2) R(g, px, yy, pw, 1, dark);
+        R(g, px, ty, pw, 1, light);
+        if (!side) R(g, ax, ty, 1, 8, shade(oc, -0.4));
+      }
+      else if (L.outerwear === 'trench') {
+        const dark = shade(oc, -0.3), light = shade(oc, 0.2), longH = sit ? 8 : 10;
+        if (side) {
+          R(g, ax - 4, ty + 1, 7, longH - 1, oc);
+          R(g, ax - 4, ty, 2, 1, light);
+          R(g, ax - 4, ty + 5, 7, 1, dark);
+          R(g, ax + 1, ty + 5, 1, 1, L.shirtAccent || '#eceff3');
+          R(g, ax - 4, ty + longH - 1, 7, 1, dark);
+          R(g, ax + 2, ty + 1, 1, 4, shade(oc, -0.15));
+        } else {
+          const tx = ax - 4 - gd, tw = 8 + 2 * gd;
+          R(g, tx, ty, tw, longH, oc);
+          R(g, tx, ty, 2, 1, light); R(g, tx + tw - 2, ty, 2, 1, light);
+          R(g, tx, ty + 5, tw, 1, dark);
+          R(g, ax - 1, ty + 5, 2, 1, L.shirtAccent || '#eceff3');
+          R(g, ax, ty, 1, 5, shade(oc, -0.15));
+          R(g, tx, ty + longH - 1, tw, 1, dark);
+        }
+      }
+      else if (L.outerwear === 'militar') {
+        const dark = shade(oc, -0.3), light = shade(oc, 0.18);
+        const mx = side ? ax - 3 : ax - 4 - gd, mw = side ? 6 : 8 + 2 * gd;
+        R(g, mx, ty, mw, 8, oc);
+        R(g, mx, ty, mw, 1, dark);
+        if (side) {
+          R(g, ax - 2, ty + 2, 2, 2, dark); R(g, ax - 2, ty + 2, 2, 1, light);
+          R(g, ax + 1, ty + 5, 1, 1, L.shirtAccent || '#eceff3');
+        } else {
+          R(g, ax - 3, ty + 2, 2, 2, dark); R(g, ax - 3, ty + 2, 2, 1, light);
+          R(g, ax + 1, ty + 2, 2, 2, dark); R(g, ax + 1, ty + 2, 2, 1, light);
+          R(g, ax - 3, ty + 5, 2, 2, dark); R(g, ax + 1, ty + 5, 2, 2, dark);
+          R(g, ax, ty + 1, 1, 5, shade(oc, -0.4));
+        }
+      }
+      else if (L.outerwear === 'tech') {
+        const acc = L.shirtAccent || '#a0c3ec';
+        const tx = side ? ax - 3 : ax - 4 - gd, tw = side ? 6 : 8 + 2 * gd;
+        R(g, tx, ty, tw, 8, oc);
+        R(g, tx, ty + 4, tw, 1, acc);
+        R(g, tx, ty + 7, tw, 1, shade(oc, -0.35));
+        if (side) R(g, ax + 2, ty, 1, 8, '#eceff3');
+        else { R(g, ax, ty, 1, 8, '#eceff3'); R(g, ax - 1, ty, 3, 1, shade(oc, 0.2)); }
+      }
+      else if (L.outerwear === 'esportiva') {
+        const acc = L.shirtAccent || '#eceff3';
+        const ex = side ? ax - 3 : ax - 4 - gd, ew = side ? 6 : 8 + 2 * gd;
+        R(g, ex, ty, ew, 8, oc);
+        R(g, ex, ty, ew, 1, acc);
+        if (side) R(g, ax - 3, ty + 1, 1, 6, acc);
+        else { R(g, ax - 4 - gd, ty + 1, 1, 6, acc); R(g, ax + 3 + gd, ty + 1, 1, 6, acc); }
+      }
       else { R(g, ax - 4, ty + 1, 1, 6, oc); R(g, ax + 3, ty + 1, 1, 6, oc); R(g, ax - 4, ty, 8, 1, oc); }
     }
     if (L.backpack) {
@@ -379,6 +568,20 @@
     // hair
     const H = (x, y, w, h, c) => R(g, hx + x, hy + y, w, h, c || hair);
     const style = L.hairStyle;
+    const hatTop = { cap: 4, beanie: 4, bucket: 3, boina: 2, bandana: 2, headscarf: dir === 'down' ? 1 : 2 }[L.hat];
+    const podeClipar = typeof g.save === 'function' && typeof g.beginPath === 'function' &&
+      typeof g.rect === 'function' && typeof g.clip === 'function' && typeof g.restore === 'function';
+    const clipHair = hatTop != null && podeClipar;
+    if (clipHair) {
+      g.save();
+      g.beginPath();
+      g.rect(hx - 50, hy + hatTop, 100, 100);
+      g.clip();
+      if (style !== 'careca' && style !== 'moicano') {
+        if (side) { H(-5, hatTop, 5, 8 - hatTop); H(-5, 8, 4, 1, hairD); }
+        else if (dir === 'up') { H(-5, hatTop, 10, 8 - hatTop); H(-4, 8, 8, 1, hairD); }
+      }
+    }
     if (style === 'careca' && dir !== 'up') { H(dir === 'down' ? -2 : -1, 1, 3, 1, shade(L.skin, 0.28)); H(dir === 'down' ? -3 : -2, 2, 1, 1, shade(L.skin, 0.16)); } // (o brilho)
     else if (style === 'careca') H(-2, 1, 3, 1, shade(L.skin, 0.28));
     if (style === 'short' || style === 'bun' || style === 'long') {
@@ -443,6 +646,10 @@
       else { H(-4, -1, 8, 1); H(-5, 0, 10, 3); H(-6, 2, 6, 7); H(1, 3, 3, 1); H(-6, 8, 6, 1, hairD); H(-2, 0, 4, 1, hairL); }
     } else if (style === 'baguncado' || style === 'topete' || style === 'moicano' || style === 'franja' || style === 'dividido' || style === 'trancas') {
       H(-4, -1, 8, 1); H(-5, 0, 10, 3);
+      if (style !== 'moicano') {
+        if (dir === 'up') { H(-5, 3, 10, 5); H(-4, 8, 8, 1, hairD); }
+        else if (side) { H(-5, 3, 5, 4); H(-4, 7, 3, 1, hairD); }
+      } else if (dir === 'up') { H(-1, 3, 2, 6); }
       if (style === 'baguncado') { H(-6, -2, 3, 2); H(-1, -3, 3, 3); H(3, -2, 3, 2); H(-5, 3, 2, 4); H(4, 3, 2, 4); }
       if (style === 'topete') { H(-3, -3, 6, 3); H(-4, -2, 7, 2, hairL); }
       if (style === 'moicano') { H(-1, -4, 2, 8); H(-2, -3, 4, 2, hairL); }
@@ -452,6 +659,7 @@
       if (L.hairAccent) { H(-3, 0, 2, 1, L.hairAccent); H(2, 1, 1, 2, L.hairAccent); }
     }
     if (L.hairAccent && style !== 'careca') H(1, 0, 1, 2, L.hairAccent);
+    if (clipHair) g.restore();
 
     // hats sit on top of any hairstyle
     if (L.hat === 'cap') {
@@ -509,9 +717,18 @@
     if (L.headset) {
       const hs = '#2b2f38';
       H(-4, -2, 8, 1, hs);
-      if (dir === 'down') { H(-6, 4, 2, 3, hs); H(4, 4, 2, 3, hs); H(-5, 7, 1, 1, hs); H(-4, 8, 2, 1, C.twilight); }
-      else if (dir === 'up') { H(-6, 4, 2, 3, hs); H(4, 4, 2, 3, hs); }
-      else { H(-2, 4, 2, 3, hs); H(0, 7, 3, 1, hs); H(3, 7, 1, 1, C.twilight); }
+      if (dir === 'down') {
+        H(-5, -1, 1, 1, hs); H(4, -1, 1, 1, hs);
+        H(-6, 0, 1, 4, hs); H(5, 0, 1, 4, hs);
+        H(-6, 4, 2, 3, hs); H(4, 4, 2, 3, hs); H(-5, 7, 1, 1, hs); H(-4, 8, 2, 1, C.twilight);
+      } else if (dir === 'up') {
+        H(-5, -1, 1, 1, hs); H(4, -1, 1, 1, hs);
+        H(-6, 0, 1, 4, hs); H(5, 0, 1, 4, hs);
+        H(-6, 4, 2, 3, hs); H(4, 4, 2, 3, hs);
+      } else {
+        H(-1, -1, 1, 5, hs);
+        H(-2, 4, 2, 3, hs); H(0, 7, 3, 1, hs); H(3, 7, 1, 1, C.twilight);
+      }
     }
   }
 

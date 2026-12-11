@@ -515,6 +515,79 @@ body:has(.perfil-publico.is-open) .perfil-hud-btn { visibility: hidden; pointer-
   pointer-events: none;
 }
 .avatar-editor__style-name { overflow-wrap: anywhere; }
+.avatar-editor__hint { margin: 0; font-size: 11px; line-height: 1.45; color: #D8C7C0; }
+.avatar-editor__looks-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.avatar-editor__look-filter {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 2px solid #2B1429;
+  border-radius: 0;
+  background: #4A2545;
+  color: #FFE8A3;
+  font: 700 10px/1.2 var(--font, monospace);
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: inset 0 2px #5D2E46, 0 2px #3D1C3A;
+  transition: transform .08s, filter .12s;
+}
+.avatar-editor__look-filter:hover { filter: brightness(1.15); }
+.avatar-editor__look-filter.is-active {
+  background: linear-gradient(#FFE8A3 0 3px, #F4A261 3px 42%, #F28430 42%);
+  color: #2B1429;
+  border-color: #FFD166;
+  text-shadow: 0 1px #FFD166;
+}
+.avatar-editor__look-filter:focus-visible { outline: 3px solid #FFE8A3; outline-offset: 2px; }
+.avatar-editor__look-filter:active { transform: translateY(2px); }
+.avatar-editor__looks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+  min-width: 0;
+  max-height: 360px;
+  padding-right: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #F4A261 #4A2545;
+}
+.avatar-editor__look-card {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 5px 5px;
+  border: 2px solid #2B1429;
+  border-radius: 0;
+  background: #4A2545;
+  color: #FFE8A3;
+  font: 700 10px/1.25 var(--font, monospace);
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: inset 0 2px #5D2E46, 0 2px #3D1C3A;
+  transition: transform .08s, filter .12s;
+}
+.avatar-editor__look-card:hover { filter: brightness(1.15); }
+.avatar-editor__look-card.is-active {
+  border-color: #FFD166;
+  outline: 2px solid #FFE8A3;
+  outline-offset: 1px;
+  background: #5D2E46;
+  box-shadow: inset 0 2px #F4A261, 0 2px #2B1429;
+}
+.avatar-editor__look-card:focus-visible { outline: 3px solid #FFE8A3; outline-offset: 2px; }
+.avatar-editor__look-card:active { transform: translateY(2px); }
+.avatar-editor__look-canvas {
+  display: block;
+  width: 100%;
+  max-width: 72px;
+  height: auto;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.avatar-editor__look-name { overflow-wrap: anywhere; }
 .avatar-editor__color-row {
   display: flex;
   align-items: center;
