@@ -28,7 +28,9 @@
   const NA_PORTA = { x: P.porta, y: P.fachada + 22 };
   // no saguão (aeroporto.js): logo depois da porta automática, já dentro da sala de lazer
   // (dois passos para dentro: na porta, a laje da marquise lá de fora cobria o jogador)
-  const NO_SAGUAO = { px: 44 * T + 4, py: 10 * T + 1, dir: 'left' };
+  // (as colunas vêm do próprio saguão: as salas ficaram mais largas e a porta andou para a direita)
+  const AP = DL.Aeroporto, PORTA_SAGUAO = AP && AP.LAZER ? AP.LAZER.x1 : 48;
+  const NO_SAGUAO = { px: (PORTA_SAGUAO - 4) * T + 4, py: 10 * T + 1, dir: 'left' };
 
   const st = { t: 0, fase: 'jogo', atravessou: false, entrou: false, voltou: false };
   let missaoAntes = null;
@@ -84,7 +86,7 @@
   // e aparece através do vidro) e as colunas
   const COB = CA.COB;
   peca({ id: 'COBERTURA', arte: 'cobertura', isoRect: [COB.x0, COB.y1 - 1, COB.x1, COB.y1], isoH: COB.z + 10 });
-  for (const x of COB.colunas) peca({ arte: 'coluna', dx: x, dy: COB.y1 - 2, isoRect: [x - 3, COB.y1 - 5, x + 3, COB.y1 + 1], isoH: COB.z, tx: Math.floor(x / T), ty: L.CT[1] - 1, solid: true, sombra: { poste: [x, COB.y1 - 2, COB.z - 4, 0] } });
+  for (const x of COB.colunas) peca({ arte: 'coluna', dx: x, dy: COB.y1 - 2, isoRect: [x - 3, COB.y1 - 5, x + 3, COB.y1 + 1], isoH: COB.z, tx: Math.floor(x / T), ty: L.CT_COB - 1, solid: true, sombra: { poste: [x, COB.y1 - 2, COB.z - 4, 0] } });
   // a calçada do terminal: vasos com palmeira, bancos, lixeiras, os carrinhos de bagagem
   const CT0 = L.CT[0];
   for (const tx of [47, 51, 61, 65, 79, 83, 91]) {
@@ -95,9 +97,6 @@
   for (const tx of [43, 87, 93]) peca({ arte: 'banco', dx: tx * T, dy: CT0 * T + 3, tx, ty: CT0, tw: 2, solid: true, isoRect: [tx * T, CT0 * T + 3, tx * T + 32, CT0 * T + 13], isoH: 16 });
   for (const tx of [49, 59, 81, 95]) peca({ arte: 'lixeira', dx: tx * T + 8, dy: CT0 * T + 8, tx, ty: CT0, solid: true, isoRect: [tx * T + 4, CT0 * T + 4, tx * T + 12, CT0 * T + 12], isoH: 16 });
   peca({ arte: 'carrinhos', dx: 73 * T, dy: CT0 * T + 2, tx: 73, ty: CT0, tw: 3, solid: true, isoRect: [73 * T, CT0 * T + 2, 73 * T + 44, CT0 * T + 14], isoH: 18 });
-  // as placas da calçada: o ponto de táxi (à direita da porta) e a que indica táxi e ônibus
-  peca({ arte: 'placaTaxi', dx: 76 * T + 2, dy: L.CT[1] * T - 5, tx: 76, ty: L.CT[1] - 1, solid: true, isoRect: [76 * T, L.CT[1] * T - 7, 76 * T + 30, L.CT[1] * T - 3], isoH: 40, sombra: { poste: [76 * T + 6, L.CT[1] * T - 5, 32, 0] } });
-  peca({ arte: 'placaTaxiOnibus', dx: 62 * T, dy: L.CT[1] * T - 5, tx: 62, ty: L.CT[1] - 1, tw: 1, solid: true, isoRect: [62 * T, L.CT[1] * T - 7, 62 * T + 70, L.CT[1] * T - 3], isoH: 40, sombra: { poste: [62 * T + 4, L.CT[1] * T - 5, 32, 0] } });
   // as pontas das calçadas: sebe alta (a mata começa depois dela)
   for (const [tx, y0, y1] of [[L.XA, L.CT[0], L.CT[1]], [L.XB - 1, L.CT[0], L.CT[1]], [L.XA, L.CB[0], L.CB[1]], [L.XB - 1, L.CB[0], L.CB[1]]]) {
     peca({ arte: 'sebe' + (y1 - y0), dx: tx * T, dy: y0 * T, tx, ty: y0, th: y1 - y0, solid: true, isoRect: [tx * T, y0 * T, tx * T + T, y1 * T], isoH: 24 });
@@ -116,11 +115,23 @@
     peca({ arte: 'posteN', dx: x, dy: y, tx, ty: L.CB[0], solid: true, isoRect: [x - 2, y - 2, x + 2, y + 2], isoH: 66, sombra: { poste: [x, y, 58, 3] } });
     LUZES.push([x, y - 11, 48, 0.12]);
   }
-  for (const tx of [39, 42, 98, 101]) {
-    const x = tx * T + 8, y = L.CT[1] * T - 3;
-    peca({ arte: 'posteS', dx: x, dy: y, tx, ty: L.CT[1] - 1, solid: true, isoRect: [x - 2, y - 2, x + 2, y + 2], isoH: 66, sombra: { poste: [x, y, 58, 3] } });
-    LUZES.push([x, y + 11, 44, 0.1]);
+  /* A faixa de serviço da calçada do terminal (linha L.CT_COB, fora da cobertura): postes, bancos virados para
+     a rua, canteiros, lixeiras e as placas, num ritmo regular. Ficam LIVRES (ninguém tropeça):
+       · a zona de embarque (colunas 48..62: os carros param ali e as pessoas descem com a mala)
+       · o ponto de táxi (76..79: quem pega o táxi vai até o carro)
+       · a rampa da faixa de pedestres (L.FAIXA ± 1) */
+  const SV = L.CT_COB, SVY = SV * T;
+  for (const tx of [40, 47, 63, 74, 84, 94, 101]) {
+    const x = tx * T + 8, y = SVY + 8;
+    peca({ arte: 'posteS', dx: x, dy: y, tx, ty: SV, solid: true, isoRect: [x - 2, y - 2, x + 2, y + 2], isoH: 66, sombra: { poste: [x, y, 58, 3] } });
+    LUZES.push([x, y + 11, 46, 0.11]);
   }
+  for (const tx of [42, 86, 96]) peca({ arte: 'banco', dx: tx * T, dy: SVY + 3, tx, ty: SV, tw: 2, solid: true, isoRect: [tx * T, SVY + 3, tx * T + 32, SVY + 13], isoH: 16, sombra: { caixa: [tx * T + 1, SVY + 3, tx * T + 31, SVY + 11, 8] } });
+  for (const tx of [44, 88, 98]) peca({ arte: 'lixeira', dx: tx * T + 8, dy: SVY + 8, tx, ty: SV, solid: true, isoRect: [tx * T + 4, SVY + 4, tx * T + 12, SVY + 12], isoH: 16 });
+  for (const tx of [37, 45, 64, 81, 89, 99]) peca({ arte: 'canteiro', dx: tx * T + 2, dy: SVY + 3, tx, ty: SV, tw: 2, solid: true, isoRect: [tx * T + 2, SVY + 3, tx * T + 30, SVY + 13], isoH: 22, sombra: { caixa: [tx * T + 2, SVY + 3, tx * T + 30, SVY + 13, 12] } });
+  // as placas: travessia de pedestres dos dois lados da rampa e o ponto de táxi logo depois do lugar do embarque
+  for (const tx of [L.FAIXA[0] - 2, L.FAIXA[1] + 1]) peca({ arte: 'placaPedestre', dx: tx * T + 1, dy: SVY + 12, tx, ty: SV, solid: true, isoRect: [tx * T, SVY + 10, tx * T + 16, SVY + 14], isoH: 46, sombra: { poste: [tx * T + 8, SVY + 12, 40, 0] } });
+  peca({ arte: 'placaTaxi', dx: 79 * T + 2, dy: SVY + 12, tx: 79, ty: SV, solid: true, isoRect: [79 * T, SVY + 10, 79 * T + 30, SVY + 14], isoH: 40, sombra: { poste: [79 * T + 6, SVY + 12, 32, 0] } });
   // arbustos baixos no canteiro
   for (let tx = 2; tx < L.W - 1; tx += 3) {
     if (tx >= L.ILHA[0] - 1 && tx <= L.ILHA[1]) continue;
@@ -149,15 +160,18 @@
     const H = 38 + Math.floor(DL.hash(jx * 7 + jy * 13) * 16);
     arvoreEm(jx * T + 8 + (DL.hash(jx + jy) - 0.5) * 6, jy * T + 8 + (DL.hash(jx * 3 + jy) - 0.5) * 6, H, jx * 31 + jy * 17);
   }
-  for (const [tx, ty] of [[42, 48], [58, 48], [44, 52], [56, 52], [47, 44], [55, 44]]) {
+  for (const [tx, ty0] of [[42, 48], [58, 48], [44, 52], [56, 52], [47, 44], [55, 44]]) {
+    const ty = ty0 + L.DY;
     if (andavel(tx, ty) || andavel(tx + 1, ty)) continue;
     peca({ arte: 'bancoPraca', dx: tx * T + 3, dy: ty * T + 6, isoRect: [tx * T + 3, ty * T + 6, tx * T + 29, ty * T + 15], isoH: 16 });
   }
-  for (const [tx, ty, w, d] of [[45, 46, 2, 1], [55, 46, 2, 1], [45, 52, 1, 1], [57, 52, 1, 1]]) {
+  for (const [tx, ty0, w, d] of [[45, 46, 2, 1], [55, 46, 2, 1], [45, 52, 1, 1], [57, 52, 1, 1]]) {
+    const ty = ty0 + L.DY;
     if (andavel(tx, ty)) continue;
     peca({ arte: 'flores' + w + d, dx: tx * T + 2, dy: ty * T + 2, isoRect: [tx * T + 2, ty * T + 2, tx * T + w * T - 2, ty * T + d * T - 2], isoH: 10 });
   }
-  for (const [tx, ty] of [[42, 46], [60, 46], [42, 53], [60, 53]]) {
+  for (const [tx, ty0] of [[42, 46], [60, 46], [42, 53], [60, 53]]) {
+    const ty = ty0 + L.DY;
     if (andavel(tx, ty)) continue;
     const x = tx * T + 8, y = ty * T + 8;
     peca({ arte: 'posteP', dx: x, dy: y, isoRect: [x - 2, y - 2, x + 2, y + 2], isoH: 44, sombra: { poste: [x, y, 36, 3] } });
@@ -174,7 +188,7 @@
   peca({ arte: 'guarita', dx: L.ENTRA[1] * T + 16, dy: EST.y0 * T + 20, isoRect: [L.ENTRA[1] * T + 4, EST.y0 * T + 10, L.ENTRA[1] * T + 28, EST.y0 * T + 30], isoH: 30, sombra: { caixa: [L.ENTRA[1] * T + 6, EST.y0 * T + 12, L.ENTRA[1] * T + 26, EST.y0 * T + 28, 26] } });
   peca({ arte: 'guarita', dx: L.SAI[0] * T - 16, dy: EST.y0 * T + 20, isoRect: [L.SAI[0] * T - 28, EST.y0 * T + 10, L.SAI[0] * T - 4, EST.y0 * T + 30], isoH: 30, sombra: { caixa: [L.SAI[0] * T - 26, EST.y0 * T + 12, L.SAI[0] * T - 6, EST.y0 * T + 28, 26] } });
   for (const c of [CANC.entra, CANC.sai]) peca({ isoRect: [c.x - 2, c.y - 2, c.x + 2, c.y + 2], isoH: 50, drawIso: (g, sc) => CA.cancela(g, sc, c.x, c.y, c.k, c.lado) });
-  for (const [i, y0] of [[0, 800], [1, 848]]) peca({ arte: 'vagas' + i, isoRect: [EST.x0 * T + 8, y0, EST.x1 * T - 8, y0 + 34], isoH: 34, sombra: { laje: [EST.x0 * T + 8, y0 - 2, EST.x1 * T - 8, y0 + 36, 26] } });
+  for (const [i, y0] of [[0, 800 + L.DY * T], [1, 848 + L.DY * T]]) peca({ arte: 'vagas' + i, isoRect: [EST.x0 * T + 8, y0, EST.x1 * T - 8, y0 + 34], isoH: 34, sombra: { laje: [EST.x0 * T + 8, y0 - 2, EST.x1 * T - 8, y0 + 36, 26] } });
   peca({ arte: 'placaEst', dx: 82 * T, dy: EST.y0 * T + 12, isoRect: [82 * T, EST.y0 * T + 10, 82 * T + 110, EST.y0 * T + 14], isoH: 44, sombra: { poste: [82 * T + 4, EST.y0 * T + 12, 34, 0] } });
   // o pátio: a cerca (em trechos) e os três aviões com as pontes de embarque
   for (let x = 0; x < L.W * T; x += 320) peca({ arte: 'cerca' + x, cerca: [x, Math.min(L.W * T, x + 320)], isoRect: [x, L.CERCA * T + 6, Math.min(L.W * T, x + 320), L.CERCA * T + 10], isoH: 30 });
@@ -183,7 +197,7 @@
     drawIso: (g, sc) => { const v = PR['aviao' + i]; if (!v) return null; K.isoT(g, sc); g.globalAlpha = 0.28; g.drawImage(v.sb.c, v.sb.X0, v.sb.Y0); g.globalAlpha = 1; g.drawImage(v.s.c, v.s.X0, v.s.Y0); DL.AviaoModelo.vivo(g, v.s, v.s.X0, v.s.Y0, 0); g.drawImage(v.ponte.c, v.ponte.X0, v.ponte.Y0); return null; } }));
   // a mata das bordas (em blocos grandes; cada um é um sprite só)
   const MATAS = [
-    [0, 15 * T, 31 * T, 26 * T], [31 * T, 21 * T, L.XA * T, 26 * T], [107 * T, 15 * T, L.W * T, 26 * T], [L.XB * T, 22 * T, 107 * T, 26 * T],
+    [0, 15 * T, 31 * T, L.CT[1] * T], [31 * T, 21 * T, L.XA * T, L.CT[1] * T], [107 * T, 15 * T, L.W * T, L.CT[1] * T], [L.XB * T, 22 * T, 107 * T, L.CT[1] * T],
     [0, L.CB[0] * T, L.XA * T, L.H * T], [L.XA * T, PRC.y1 * T, PRC.x1 * T, L.H * T], [PRC.x1 * T, PRC.y0 * T, EST.x0 * T, L.H * T],
     [EST.x0 * T, EST.y1 * T, L.XB * T, L.H * T], [L.XB * T, L.CB[0] * T, L.W * T, L.H * T],
   ];
@@ -206,11 +220,11 @@
     Object.assign(PR, {
       terminal: Q.terminal(), torres: Q.torres(), anexo: Q.anexo(), cobertura: Q.cobertura(), coluna: Q.coluna(),
       vaso: Q.vaso(7), banco: Q.banco(2), lixeira: Q.lixeira(), carrinhos: Q.carrinhos(6),
-      placaTaxi: Q.placa(['TÁXI'], '#c98a12', 32), placaTaxiOnibus: Q.placa(['Táxi / Ônibus'], '#1f4fa0', 32),
+      placaTaxi: Q.placa(['TÁXI'], '#c98a12', 32), placaPedestre: Q.placaPedestre(), canteiro: Q.canteiro(28, 5),
       poste2: Q.poste(0), posteN: Q.poste(-1), posteS: Q.poste(1), posteP: Q.poste(1, 36),
       paradaS: Q.parada(1), paradaN: Q.parada(-1), placaOnibus: Q.placaOnibus(),
       fonte: Q.fonte(), bancoPraca: Q.bancoPraca(), flores21: Q.flores(28, 12, 3), flores11: Q.flores(12, 12, 9),
-      guarita: Q.guarita(), vagas0: Q.coberturaVagas(L.EST.x0 * T + 8, L.EST.x1 * T - 8, 800, 3), vagas1: Q.coberturaVagas(L.EST.x0 * T + 8, L.EST.x1 * T - 8, 848, 11),
+      guarita: Q.guarita(), vagas0: Q.coberturaVagas(L.EST.x0 * T + 8, L.EST.x1 * T - 8, 800 + L.DY * T, 3), vagas1: Q.coberturaVagas(L.EST.x0 * T + 8, L.EST.x1 * T - 8, 848 + L.DY * T, 11),
       placaEst: Q.placa(['Estacionamento'], '#1f4fa0', 34, 'E'),
     });
     for (const e of ITENS) {
@@ -345,14 +359,15 @@
     ap.spawn = [NO_SAGUAO.px / T - 0.5, NO_SAGUAO.py / T - 0.625];
     ap.spawnDir = 'left';
     const volta = [];
-    for (let ty = 3; ty < 17; ty++) for (let tx = 49; tx < 52; tx++) volta.push({ tx, ty, to: ID });
+    const CAL = (AP && AP.CALCADA) || { x0: 49, x1: 52, y0: 3, y1: 17 };
+    for (let ty = CAL.y0; ty < CAL.y1; ty++) for (let tx = CAL.x0; tx < CAL.x1; tx++) volta.push({ tx, ty, to: ID });
     ap.portals = (ap.portals || []).concat(volta);
     const sairDe = ap.leave;
     ap.leave = function (game) {
       if (sairDe) sairDe.call(this, game);
       // saiu pela porta de vidro (pisou na calçada): aparece aqui na frente da porta
       const p = game.player;
-      if (p && Math.floor(p.x / T) >= 49) st.voltou = true;
+      if (p && Math.floor(p.x / T) >= CAL.x0) st.voltou = true;
     };
   }
 

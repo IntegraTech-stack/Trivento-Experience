@@ -83,12 +83,24 @@
   /* ------------------------------------------------------------------ */
   /* Layout (tiles de 16 px)                                             */
   /* ------------------------------------------------------------------ */
-  const W = 52, H = 19;                            // as duas salas, a calçada da entrada e as vidraças
-  const SALAO = { x0: 1, y0: 2, x1: 29, y1: 18 };  // a sala do check-in (o saguão de sempre): x 1..28, y 2..17
-  const LAZER = { x0: 30, x1: 48 };                // a sala de lazer: x 30..47 (a parede de vidro entre as salas é a coluna 29)
-  const PASSA = { y0: 7, y1: 12 };                 // a passagem larga entre as salas (linhas 7..11 da coluna 29)
-  const PORTA_L = { y0: 9, y1: 11 };               // a porta automática da entrada, na vidraça da direita (coluna 48)
-  const CALCADA = { x0: 49, x1: 52, y0: 3, y1: 17 }; // a calçada lá fora (dá para andar), embaixo da marquise
+  /* As salas ficaram mais largas (2026-12-11): o check-in ganhou DX1 colunas no lado leste (o lugar de um
+     4º portão: as portas dos portões ficam a cada 9 tiles, 6 · 15 · 24 · 33) e a sala de lazer ganhou DX2
+     colunas no lado leste, entre a lanchonete e a porta da entrada (lá fica o ESPAÇO DA LOJA, abaixo).
+     Tudo o que era da sala de lazer andou OX px para a direita (as posições abaixo são "OX + o x antigo"). */
+  const DX1 = 9, DX2 = 10, OX = DX1 * T;
+  const SALAO = { x0: 1, y0: 2, x1: 29 + DX1, y1: 18 };  // a sala do check-in (o saguão de sempre): x 1..37, y 2..17
+  const LAZER = { x0: SALAO.x1 + 1, x1: 48 + DX1 + DX2 }; // a sala de lazer: x 39..66 (a parede de vidro entre as salas é a coluna 38)
+  const PASSA = { y0: 7, y1: 12 };                 // a passagem larga entre as salas (linhas 7..11 da coluna SALAO.x1)
+  const PORTA_L = { y0: 9, y1: 11 };               // a porta automática da entrada, na vidraça da direita (coluna LAZER.x1)
+  const CALCADA = { x0: LAZER.x1 + 1, x1: LAZER.x1 + 4, y0: 3, y1: 17 }; // a calçada lá fora (dá para andar), embaixo da marquise
+  const W = CALCADA.x1, H = 19;                    // as duas salas, a calçada da entrada e as vidraças
+  /* ===== ESPAÇO DA LOJA =====
+     Reservado para a loja (com música e papel de parede) que vem depois: no fundo da sala de lazer, encostado
+     na parede, logo à direita da lanchonete. Fica VAZIO: nenhum móvel, mesa, NPC ou caminho de NPC passa por
+     aqui (x 57..65, y 2..6, em tiles; LOJA.px em px do chão). A parede do fundo, em cima dele, também está
+     livre para o letreiro da loja. Quem entra pela porta passa embaixo dele (linhas 9 e 10). */
+  const LOJA = { x0: 48 + DX1, x1: LAZER.x1 - 1, y0: 2, y1: 7 };
+  LOJA.px = { x0: LOJA.x0 * T, x1: LOJA.x1 * T, y0: LOJA.y0 * T, y1: LOJA.y1 * T };
   const PORTAO = { x0: 24, x1: 26 };               // o vão do Portão 1 na vidraça de baixo (tiles 24 e 25)
   const VY = SALAO.y1 * T, VX = SALAO.x1 * T;      // a linha da vidraça de baixo (y) e a da parede de vidro entre as salas (x)
   const VX2 = LAZER.x1 * T;                        // a vidraça da frente da sala de lazer (a da entrada)
@@ -215,8 +227,9 @@
       }
     }
     // o tapete dos sofás (vinho com borda dourada) e o capacho cinza da porta
-    R(g, 488, 220, 236, 40, '#7a2e40'); R(g, 490, 222, 232, 36, '#8a3a4c');
-    for (let x = 490; x < 722; x += 6) { R(g, x, 222, 3, 1, '#d8a84a'); R(g, x, 257, 3, 1, '#d8a84a'); }
+    const TX0 = OX + 488, TW = SOFAS[SOFAS.length - 1][0] + 56 - TX0; // (o tapete vai do 1º ao último sofá)
+    R(g, TX0, 220, TW, 40, '#7a2e40'); R(g, TX0 + 2, 222, TW - 4, 36, '#8a3a4c');
+    for (let x = TX0 + 2; x < TX0 + TW - 2; x += 6) { R(g, x, 222, 3, 1, '#d8a84a'); R(g, x, 257, 3, 1, '#d8a84a'); }
     R(g, VX2 - 28, LZ.porta[0] - 6, 28, LZ.porta[1] - LZ.porta[0] + 12, '#4a4f58');
     for (let y = LZ.porta[0] - 4; y < LZ.porta[1] + 6; y += 3) R(g, VX2 - 26, y, 24, 1, '#5d6573');
     // a soleira de pedra da passagem entre as salas
@@ -677,49 +690,50 @@
   const items = [];
   const add = (o) => { items.push(Object.assign({ tw: 1, th: 1, solid: false, isoH: 80 }, o)); return o; };
   const semSombra = {}; // (host vazio: o motor não pinta a sombra quadrada embaixo; cada peça traz a sua)
-  add({ id: 'PAREDE-N', kind: 'ap', tx: 0, ty: 1, tw: 29, th: 1, isoRect: [8, 24, VX, 32], isoH: HP + 10, host: semSombra, drawIso: blit('paredeN') });
+  add({ id: 'PAREDE-N', kind: 'ap', tx: 0, ty: 1, tw: SALAO.x1, th: 1, isoRect: [8, 24, VX, 32], isoH: HP + 10, host: semSombra, drawIso: blit('paredeN') });
   add({ id: 'PAREDE-O', kind: 'ap', tx: 0, ty: 2, tw: 1, th: 16, isoRect: [8, 32, 16, VY], isoH: HP + 10, host: semSombra, drawIso: blit('paredeO') });
   add({ id: 'PAINEL', kind: 'ap', tx: 2, ty: 2, tw: 9, th: 1, isoRect: [SALAO.x0 * T + 16, 32, SALAO.x0 * T + 16 + PW + 4, 33], isoH: HP, host: semSombra, drawIso: desenhaPainel });
-  add({ id: 'VIDRO-S', kind: 'ap', tx: 1, ty: 18, tw: 47, th: 1, isoRect: [16, VY - 2, VX2, VY + 2], isoH: HV + 6, host: semSombra, drawIso: blit('vidroS') });
-  add({ id: 'VIDRO-L', kind: 'ap', tx: 29, ty: 2, tw: 1, th: 16, isoRect: [VX - 2, 32, VX + 2, VY], isoH: HV + 6, host: semSombra, drawIso: blit('vidroL') });
+  add({ id: 'VIDRO-S', kind: 'ap', tx: 1, ty: 18, tw: LAZER.x1 - 1, th: 1, isoRect: [16, VY - 2, VX2, VY + 2], isoH: HV + 6, host: semSombra, drawIso: blit('vidroS') });
+  add({ id: 'VIDRO-L', kind: 'ap', tx: SALAO.x1, ty: 2, tw: 1, th: 16, isoRect: [VX - 2, 32, VX + 2, VY], isoH: HV + 6, host: semSombra, drawIso: blit('vidroL') });
   add({ id: 'PORTAO', kind: 'ap', x0: PORTA_X.portao, tx: PORTAO.x0, ty: 18, tw: 2, th: 1, isoRect: [PORTA_X.portao, VY - 2, PORTA_X.portao + 32, VY + 2], isoH: HV + 10, host: semSombra, open: 0, drawIso: desenhaPorta });
 
   /* ---- a sala de lazer (aeroporto-lazer.js e o café de aeroporto-lojas.js) ---- */
-  add({ id: 'PAREDE-N2', kind: 'ap', tx: 29, ty: 1, tw: 19, th: 1, isoRect: [VX, 24, VX2, 32], isoH: HP + 10, host: semSombra, drawIso: blit('paredeN2') });
-  add({ id: 'VIDRO-L2', kind: 'ap', tx: 48, ty: 2, tw: 1, th: 16, isoRect: [VX2 - 2, 32, VX2 + 2, VY], isoH: HV + 6, host: semSombra, drawIso: blit('vidroL2') });
-  add({ id: 'ENTRADA', kind: 'ap', xv: VX2, a: LZ.porta[0], b: LZ.porta[1], tx: 48, ty: PORTA_L.y0, tw: 1, th: 2, isoRect: [VX2 - 2, LZ.porta[0], VX2 + 2, LZ.porta[1]], isoH: HV + 10, host: semSombra, open: 0, drawIso: (g, sc, e) => DL.AeroLazer.desenhaPortaLeste(g, sc, e) });
+  add({ id: 'PAREDE-N2', kind: 'ap', tx: SALAO.x1, ty: 1, tw: LAZER.x1 - SALAO.x1, th: 1, isoRect: [VX, 24, VX2, 32], isoH: HP + 10, host: semSombra, drawIso: blit('paredeN2') });
+  add({ id: 'VIDRO-L2', kind: 'ap', tx: LAZER.x1, ty: 2, tw: 1, th: 16, isoRect: [VX2 - 2, 32, VX2 + 2, VY], isoH: HV + 6, host: semSombra, drawIso: blit('vidroL2') });
+  add({ id: 'ENTRADA', kind: 'ap', xv: VX2, a: LZ.porta[0], b: LZ.porta[1], tx: LAZER.x1, ty: PORTA_L.y0, tw: 1, th: 2, isoRect: [VX2 - 2, LZ.porta[0], VX2 + 2, LZ.porta[1]], isoH: HV + 10, host: semSombra, open: 0, drawIso: (g, sc, e) => DL.AeroLazer.desenhaPortaLeste(g, sc, e) });
   // a marquise: os pilares entram na ordem de profundidade; a laje e o letreiro AEROPORTO vão no overlay (por cima de tudo)
-  [LZ.porta[0] - 46, LZ.porta[1] + 46].forEach((y, i) => add({ id: 'MARQUISE-P' + i, kind: 'ap', tx: 51, ty: Math.floor(y / T), solid: true, isoRect: [VX2 + 49, y - 2, VX2 + 53, y + 2], isoH: 70, host: semSombra, drawIso: (g, sc, e) => { const s = PR && PR.marquiseP && PR.marquiseP[i]; if (s) { K.isoT(g, sc); g.drawImage(s.c, s.X0, s.Y0); } } }));
-  add({ id: 'JARD-0', kind: 'ap', tx: 29, ty: 5, tw: 1, th: 2, isoRect: [VX + 2, 80, VX + 14, LZ.passa[0] - 2], isoH: 26, host: semSombra, drawIso: blit('jard0') });
-  add({ id: 'JARD-1', kind: 'ap', tx: 29, ty: 12, tw: 1, th: 6, isoRect: [VX + 2, LZ.passa[1] + 2, VX + 14, VY - 2], isoH: 26, host: semSombra, drawIso: blit('jard1') });
+  [LZ.porta[0] - 46, LZ.porta[1] + 46].forEach((y, i) => add({ id: 'MARQUISE-P' + i, kind: 'ap', tx: CALCADA.x0 + 2, ty: Math.floor(y / T), solid: true, isoRect: [VX2 + 49, y - 2, VX2 + 53, y + 2], isoH: 70, host: semSombra, drawIso: (g, sc, e) => { const s = PR && PR.marquiseP && PR.marquiseP[i]; if (s) { K.isoT(g, sc); g.drawImage(s.c, s.X0, s.Y0); } } }));
+  add({ id: 'JARD-0', kind: 'ap', tx: SALAO.x1, ty: 5, tw: 1, th: 2, isoRect: [VX + 2, 80, VX + 14, LZ.passa[0] - 2], isoH: 26, host: semSombra, drawIso: blit('jard0') });
+  add({ id: 'JARD-1', kind: 'ap', tx: SALAO.x1, ty: 12, tw: 1, th: 6, isoRect: [VX + 2, LZ.passa[1] + 2, VX + 14, VY - 2], isoH: 26, host: semSombra, drawIso: blit('jard1') });
   // o café e a lanchonete no fundo (o balcão da frente é onde se pede)
-  add({ id: 'CAFE-FUNDO', kind: 'ap', tx: 31, ty: 2, tw: 7, th: 1, solid: true, isoRect: [496, 32, 608, 44], isoH: 44, host: semSombra, drawIso: blit('cafeFundo') });
-  add({ id: 'CAFE', kind: 'ap', tx: 31, ty: 3, tw: 7, th: 2, solid: true, isoRect: [496, 58, 608, 70], isoH: 40, host: semSombra, ix: 552, iy: 88, drawIso: (g, sc, e) => { blit('cafeFrente')(g, sc, e); vapor(g, sc, 534, 41, 38, 1); } });
-  add({ id: 'LANCH-FUNDO', kind: 'ap', tx: 40, ty: 2, tw: 7, th: 1, solid: true, isoRect: [640, 32, 752, 46], isoH: 56, host: semSombra, drawIso: (g, sc, e) => { blit('lanchFundo')(g, sc, e); for (const x of [652, 668]) vapor(g, sc, x, 40, 21, 0.6); } });
-  add({ id: 'LANCH', kind: 'ap', tx: 40, ty: 3, tw: 7, th: 2, solid: true, isoRect: [640, 58, 752, 70], isoH: 40, host: semSombra, ix: 696, iy: 88, drawIso: blit('lanchFrente') });
+  add({ id: 'CAFE-FUNDO', kind: 'ap', tx: 31 + DX1, ty: 2, tw: 7, th: 1, solid: true, isoRect: [OX + 496, 32, OX + 608, 44], isoH: 44, host: semSombra, drawIso: blit('cafeFundo') });
+  add({ id: 'CAFE', kind: 'ap', tx: 31 + DX1, ty: 3, tw: 7, th: 2, solid: true, isoRect: [OX + 496, 58, OX + 608, 70], isoH: 40, host: semSombra, ix: OX + 552, iy: 88, drawIso: (g, sc, e) => { blit('cafeFrente')(g, sc, e); vapor(g, sc, OX + 534, 41, 38, 1); } });
+  add({ id: 'LANCH-FUNDO', kind: 'ap', tx: 40 + DX1, ty: 2, tw: 7, th: 1, solid: true, isoRect: [OX + 640, 32, OX + 752, 46], isoH: 56, host: semSombra, drawIso: (g, sc, e) => { blit('lanchFundo')(g, sc, e); for (const x of [652, 668]) vapor(g, sc, OX + x, 40, 21, 0.6); } });
+  add({ id: 'LANCH', kind: 'ap', tx: 40 + DX1, ty: 3, tw: 7, th: 2, solid: true, isoRect: [OX + 640, 58, OX + 752, 70], isoH: 40, host: semSombra, ix: OX + 696, iy: 88, drawIso: blit('lanchFrente') });
   // as mesinhas com as cadeiras (dá para sentar e tomar o café)
-  const MESAS = [[33, 7], [37, 7], [42, 7], [46, 7], [33, 12], [37, 12], [42, 12]];
+  const MESAS = [[33, 7], [37, 7], [42, 7], [46, 7], [33, 12], [37, 12], [42, 12], [50, 12]].map(([tx, ty]) => [tx + DX1, ty]);
   MESAS.forEach(([tx, ty], i) => {
     add({ id: 'MESA-' + i, kind: 'ap', tx, ty, solid: true, isoH: 18, host: semSombra, drawIso: (g, sc, e) => { blit('mesa' + i)(g, sc, e); xicara(g, sc, i); } });
     for (const [dx, face] of [[-1, 'L'], [1, 'O']]) add({ id: 'CADEIRA-' + i + face, kind: 'ap-cadeira', face, tuck: 0, tx: tx + dx, ty, solid: true, isoH: 22, host: semSombra, drawIso: blit('cad' + face + i), ix: (tx + dx) * T + 8, iy: ty * T + 14, useDist: 14 });
   });
   // os sofás virados para o pátio (dá para ver o avião e a pista), a mesinha entre eles e as plantas
-  const SOFAS = [[500, 232], [584, 232], [668, 232]]; // (longe da vidraça de baixo: os montantes não cruzam o sofá)
+  const SOFAS = [[500, 232], [584, 232], [668, 232], [752, 232]].map(([x, y]) => [OX + x, y]); // (longe da vidraça de baixo: os montantes não cruzam o sofá)
   SOFAS.forEach(([x, y], i) => add({ id: 'SOFA-' + i, kind: 'ap', tx: Math.floor(x / T), ty: 14, tw: 3, th: 2, solid: true, isoRect: [x, y, x + 48, y + 14], isoH: 24, host: semSombra, ix: x + 24, iy: y + 24, useDist: 20, drawIso: blit('sofa' + i) }));
-  add({ id: 'MESINHA', kind: 'ap', tx: 35, ty: 14, th: 2, solid: true, isoRect: [554, 234, 578, 246], isoH: 16, host: semSombra, drawIso: blit('mesinha') });
+  add({ id: 'MESINHA', kind: 'ap', tx: 35 + DX1, ty: 14, th: 2, solid: true, isoRect: [OX + 554, 234, OX + 578, 246], isoH: 16, host: semSombra, drawIso: blit('mesinha') });
   const PLANTAS_L = []; // (sem vasos soltos: os dos cantos encostavam nas vidraças e nos balcões; o verde fica nas jardineiras)
   PLANTAS_L.forEach(([tx, ty], i) => add({ id: 'PLANTA-L' + i, kind: 'ap', tx, ty, solid: true, isoH: 60, drawIso: blit('plantaL' + i) }));
-  add({ id: 'LIXO-2', kind: 'ap', tx: 39, ty: 5, solid: true, isoH: 20, drawIso: blit('lixo2') });
+  add({ id: 'LIXO-2', kind: 'ap', tx: 39 + DX1, ty: 5, solid: true, isoH: 20, drawIso: blit('lixo2') });
   add({ id: 'BALCAO', kind: 'ap', tx: 11, ty: 3, tw: 9, th: 1, solid: true, isoRect: [172, 40, 324, 64], isoH: 40, drawIso: (g, sc, e) => { blit('balcao')(g, sc, e); blit('logosBalcao')(g, sc, e); } });
   for (const [tx, ty] of [[10, 2], [10, 3], [20, 2], [20, 3]]) add({ kind: 'ap-bloq', tx, ty, solid: true, host: semSombra, isoRect: [tx * T, ty * T, tx * T + 1, ty * T + 1], drawIso: () => null });
   add({ id: 'FILA', kind: 'ap', tx: 11, ty: 6, tw: 8, th: 1, solid: true, isoRect: [176, 100, 308, 108], isoH: 20, host: semSombra, drawIso: blit('fila') });
   // os bancos: o mesmo par de fileiras de 5 lugares (linhas 11 e 14) à esquerda de cada portão (tiles d-5..d-1)
   // (os do Portão 1 param antes da fila dele, em x 400)
-  const CADEIRAS = [[1, 11, 5], [10, 11, 5], [1, 14, 5], [10, 14, 5], [19, 11, 5], [19, 14, 5]];
+  // (a parte nova do leste ganhou o mesmo par de fileiras, à esquerda de onde ficaria a porta de um 4º portão, na coluna 33)
+  const CADEIRAS = [[1, 11, 5], [10, 11, 5], [1, 14, 5], [10, 14, 5], [19, 11, 5], [19, 14, 5], [28, 11, 5], [28, 14, 5]];
   CADEIRAS.forEach(([tx, ty, n], i) => add({ id: 'CAD-' + i, kind: 'ap', tx, ty, tw: n, th: 1, solid: true, isoH: 30, drawIso: blit('cad' + i) }));
   add({ id: 'PILAR-0', kind: 'ap', tx: 10, ty: 8, solid: true, isoH: HP + 6, drawIso: blit('pilar0') });
   add({ id: 'PILAR-1', kind: 'ap', tx: 21, ty: 8, solid: true, isoH: HP + 6, drawIso: blit('pilar1') });
-  const PLANTAS = [[2, 3], [27, 3], [1, 9], [27, 16]]; // (a do canto de baixo à esquerda subiu: ali fica a placa do Portão 3)
+  const PLANTAS = [[2, 3], [SALAO.x1 - 2, 3], [1, 9], [SALAO.x1 - 2, 16], [27, 3]]; // (a do canto de baixo à esquerda subiu: ali fica a placa do Portão 3)
   PLANTAS.forEach(([tx, ty], i) => add({ id: 'PLANTA-' + i, kind: 'ap', tx, ty, solid: true, isoH: 60, drawIso: blit('planta' + i) }));
   add({ id: 'LIXO-0', kind: 'ap', tx: 9, ty: 14, solid: true, isoH: 20, drawIso: blit('lixo0') });
   add({ id: 'LIXO-1', kind: 'ap', tx: 18, ty: 11, solid: true, isoH: 20, drawIso: blit('lixo1') });
@@ -774,7 +788,7 @@
   ];
   // quem passa de um lado para o outro (sempre o mesmo caminho)
   const PASSANTES = [
-    { look: { skin: '#c98e66', hair: '#1a1210', hairStyle: 'ponytail', shirt: '#e86a5a', pants: '#2b2f3a', shoes: '#eceff3' }, eixo: 'x', y: 9.45, a: 3, b: 26, v: 17, x: 8, mala: '#4a7ac8' },
+    { look: { skin: '#c98e66', hair: '#1a1210', hairStyle: 'ponytail', shirt: '#e86a5a', pants: '#2b2f3a', shoes: '#eceff3' }, eixo: 'x', y: 9.45, a: 3, b: 26 + DX1, v: 17, x: 8, mala: '#4a7ac8' },
     { look: { skin: '#8d5a3b', hair: '#0f0b0a', hairStyle: 'buzz', shirt: '#2f6a4a', pants: '#3b4250', shoes: '#16181d' }, eixo: 'y', x: 26.4, a: 5, b: 12.5, v: -14, y: 9, mala: '#2a2f38' },
     { look: { skin: '#f2c8a0', hair: '#6b4a2a', hairStyle: 'long', shirt: '#c4b5fd', pants: '#2a3140', shoes: '#eceff3' }, eixo: 'x', y: 15.4, a: 3.5, b: 19.5, v: 15, x: 14, mala: '#f2c14e' },
   ];
@@ -1109,8 +1123,8 @@
       V.passantes.push({ a, q, v: q.v, m });
     }
     // a sala de lazer: a barista e o chapeiro atrás dos balcões, quem toma café nas mesinhas, quem olha os aviões do sofá
-    V.barista = new DL.Actor(BARISTA, 552, 50, 'down'); sc.drawables.push(V.barista); vivo(V.barista, 'trabalha', { xa: 516, xb: 588 });
-    V.chapeiro = new DL.Actor(CHAPEIRO, 668, 50, 'down'); sc.drawables.push(V.chapeiro); vivo(V.chapeiro, 'trabalha', { xa: 656, xb: 736 });
+    V.barista = new DL.Actor(BARISTA, OX + 552, 50, 'down'); sc.drawables.push(V.barista); vivo(V.barista, 'trabalha', { xa: OX + 516, xb: OX + 588 });
+    V.chapeiro = new DL.Actor(CHAPEIRO, OX + 668, 50, 'down'); sc.drawables.push(V.chapeiro); vivo(V.chapeiro, 'trabalha', { xa: OX + 656, xb: OX + 736 });
     V.cafeMesas = [];
     for (const p of NO_CAFE) {
       const [tx, ty] = MESAS[p.mesa], x = (tx + (p.face === 'L' ? -1 : 1)) * T + 8, y = ty * T + 8, dir = p.face === 'L' ? 'right' : 'left';
@@ -1121,8 +1135,8 @@
     }
     // no sofá: no meio da almofada (SOFAS[s] + 10 + 14·k), afundado nela, virado para a vidraça (o pátio)
     for (const p of NO_SOFA) { const [sx, sy] = SOFAS[p.sofa]; vivo(sentado(sc, p.look, sx + 10 + 14 * p.k, sy + 8, 'down', 6), p.faz, { lado: p.lado, par: p.par }); }
-    { const a = new DL.Actor(CLIENTES[0], 528, 88, 'up'); sc.drawables.push(a); vivo(a, 'olha'); }   // esperando o café
-    { const a = new DL.Actor(CLIENTES[1], 716, 88, 'up'); sc.drawables.push(a); vivo(a, 'olha'); }   // pedindo um lanche
+    { const a = new DL.Actor(CLIENTES[0], OX + 528, 88, 'up'); sc.drawables.push(a); vivo(a, 'olha'); }   // esperando o café
+    { const a = new DL.Actor(CLIENTES[1], OX + 716, 88, 'up'); sc.drawables.push(a); vivo(a, 'olha'); }   // pedindo um lanche
     // a fila: dois nos guichês (com a mala do lado), três esperando
     GUICHES.forEach((g, k) => { const p = pessoa(sc, visual(), g.x, g.y, 'up', corMala()); V.guiche[k] = { p, t: 4 + k * 5, pronto: true }; });
     for (let i = 0; i < 3; i++) { const p = pessoa(sc, visual(), FILA_POS[i][0], FILA_POS[i][1], 'left', corMala()); V.fila.push(p); }
@@ -1243,16 +1257,16 @@
       paredeN2: DL.AeroLazer.paredeN(LZ, HP), vidroL2: fazVidracaL2(),
       marquise: DL.AeroLazer.marquise(VX2, LZ.porta[0], LZ.porta[1], 'teto'), marquiseP: DL.AeroLazer.marquise(VX2, LZ.porta[0], LZ.porta[1], 'pilares'),
       jard0: DL.AeroLazer.jardineira(VX + 2, VX + 14, 80, LZ.passa[0] - 2, 3), jard1: DL.AeroLazer.jardineira(VX + 2, VX + 14, LZ.passa[1] + 2, VY - 2, 9),
-      cafeFundo: DL.AeroLojas.cafeFundo(496, 608, 34), cafeFrente: DL.AeroLojas.cafeFrente(496, 608, 58),
-      lanchFundo: DL.AeroLazer.lanchFundo(640, 752, 34), lanchFrente: DL.AeroLazer.lanchFrente(640, 752, 58),
-      mesinha: DL.AeroLazer.mesaCentro(554, 234, 578, 246), lixo2: fazLixeira(39, 5),
+      cafeFundo: DL.AeroLojas.cafeFundo(OX + 496, OX + 608, 34), cafeFrente: DL.AeroLojas.cafeFrente(OX + 496, OX + 608, 58),
+      lanchFundo: DL.AeroLazer.lanchFundo(OX + 640, OX + 752, 34), lanchFrente: DL.AeroLazer.lanchFrente(OX + 640, OX + 752, 58),
+      mesinha: DL.AeroLazer.mesaCentro(OX + 554, 234, OX + 578, 246), lixo2: fazLixeira(39 + DX1, 5),
     };
     MESAS.forEach(([tx, ty], i) => {
       PR['mesa' + i] = DL.AeroLojas.mesaCafe(tx * T + 8, ty * T + 8);
       PR['cadL' + i] = DL.AeroLojas.cadeiraCafe((tx - 1) * T + 8, ty * T + 8, 'L');
       PR['cadO' + i] = DL.AeroLojas.cadeiraCafe((tx + 1) * T + 8, ty * T + 8, 'O');
     });
-    SOFAS.forEach(([x, y], i) => (PR['sofa' + i] = DL.AeroLazer.sofa(x, y, 3, ['#2f9e8f', '#d8a048', '#2f6a8a'][i])));
+    SOFAS.forEach(([x, y], i) => (PR['sofa' + i] = DL.AeroLazer.sofa(x, y, 3, ['#2f9e8f', '#d8a048', '#2f6a8a', '#8a4a6a'][i])));
     PLANTAS_L.forEach(([tx, ty], i) => (PR['plantaL' + i] = fazPlanta(tx, ty, i * 11 + 5)));
     CADEIRAS.forEach(([tx, ty, n], i) => (PR['cad' + i] = fazCadeiras(tx, ty, n)));
     PLANTAS.forEach(([tx, ty], i) => (PR['planta' + i] = fazPlanta(tx, ty, i * 7 + 3)));
@@ -1296,9 +1310,50 @@
   /* ------------------------------------------------------------------ */
   /* Estado, missão e o check-in                                         */
   /* ------------------------------------------------------------------ */
-  const st = { t: 0, fase: 'jogo', passagem: false, checkin: false, tc: 0, assento: null, cafe: false, cafePedido: null, fala: null };
+  const st = { t: 0, fase: 'jogo', passagem: false, checkin: false, tc: 0, assento: null, cafe: false, pedido: null, fala: null };
   // quem atende fala num balão (DL.Baloes)
   function diz(ator, texto, dur) { st.fala = { ator, texto, ate: st.t + (dur || 3) }; }
+
+  /* A CAFETERIA (o cardápio é de aeroporto-cafe.js): pediu → a barista prepara → o pedido vai para a mão →
+     uns goles (ou mordidas) → acabou. st.pedido = { item, fase: 'prepara' | 'segura' | 'usa', t, k, resta }.
+     Sentado numa mesinha, a bebida fica na mesa (xicara) e os goles esperam ele levantar. */
+  const CAFE_T = { prepara: 1.6, antes: 0.6, gole: 0.8, entre: 0.4, goles: 3 };
+  const FIM_PEDIDO = { cafezinho: 'Hum, que cafezinho bom!', cappuccino: 'Que cappuccino cremoso!', paoqueijo: 'Pão de queijo mineiro é outro nível!', suco: 'Suco geladinho, que delícia!' };
+  function pedeNoCafe(game, it) {
+    st.pedido = { item: it, fase: 'prepara', t: 0, k: 0, resta: CAFE_T.goles };
+    st.cafe = false;
+    game.player.dir = 'up';
+    game.toast('Você pediu ' + it.artigo + ' ' + it.nome.toLowerCase() + '!', 'ok');
+    diz(V.barista, 'Saindo ' + it.artigo + ' ' + it.nome.toLowerCase() + '!', CAFE_T.prepara);
+  }
+  function pedidoPasso(game, dt) {
+    const P = st.pedido, pl = game.player;
+    if (!P) return;
+    P.t += dt;
+    if (P.fase === 'prepara') {
+      if (P.t >= CAFE_T.prepara) {
+        P.fase = 'segura'; P.t = CAFE_T.entre - CAFE_T.antes; st.cafe = P.item.tipo === 'bebe';
+        diz(V.barista, 'Prontinho! Bom proveito.', 2.4);
+        // (vira de frente para a câmera com o pedido, para os goles aparecerem; de costas o copo some atrás da cabeça)
+        if (!pl.sitting && !pl.moving && pl.dir === 'up') pl.dir = 'down';
+        if (DL.sfx) DL.sfx.blip();
+      }
+      return;
+    }
+    if (pl.sitting) { P.t = Math.min(P.t, CAFE_T.entre); return; } // (na mesa: espera levantar)
+    if (P.fase === 'segura' && P.t >= CAFE_T.entre) { P.fase = 'usa'; P.t = 0; P.k = 0; }
+    if (P.fase === 'usa') {
+      P.k = P.t / CAFE_T.gole;
+      const meio = P.k > 0.35 && P.k < 0.8;
+      if (!pl.anim) pl.pose = meio ? (Math.floor(P.t * 9) % 2 ? 'talk' : null) : null;
+      if (P.k >= 0.55 && !P.som) { P.som = true; if (DL.sfx) (P.item.tipo === 'come' ? DL.sfx.crunch() : DL.sfx.water()); }
+      if (P.k >= 1) {
+        P.resta--; P.som = false; P.fase = 'segura'; P.t = 0; P.k = 0;
+        if (!pl.anim) pl.pose = null;
+        if (P.resta <= 0) { st.pedido = null; st.cafe = false; game.toast(FIM_PEDIDO[P.item.id] || 'Que delícia!', 'ok'); }
+      }
+    }
+  }
   const LANCHES = ['Saindo uma coxinha quentinha!', 'Pão de queijo fresquinho, acabou de sair do forno!', 'Hoje o suco de cupuaçu está uma delícia.', 'Um pastel de queijo? É para a viagem!'];
   let missaoAntes = null;
   const PASSOS = [
@@ -1456,7 +1511,7 @@
     name: 'Aeroporto',
     tiles: ROWS,
     items,
-    spawn: [50, 9],
+    spawn: [CALCADA.x0 + 1, 9],
     spawnDir: 'left',
     rooms: [],
     camera: { tilesWide: 26, minTilesHigh: 11, noBase: true, pixelH: 360, minS: 1 },
@@ -1465,7 +1520,7 @@
       const sc = game.scene, w = game.world;
       prepara();
       GAME = game;
-      Object.assign(st, { t: 0, fase: 'jogo', passagem: false, checkin: false, tc: 0, assento: null, pretoSai: 0, avisoEm: null, avisoAte: null, falaEm: null, cafe: false, cafePedido: null, fala: null });
+      Object.assign(st, { t: 0, fase: 'jogo', passagem: false, checkin: false, tc: 0, assento: null, pretoSai: 0, avisoEm: null, avisoAte: null, falaEm: null, cafe: false, pedido: null, fala: null });
       pintaChao(sc.floor);
       sc.camFree = false;
       sc.background = (g) => {
@@ -1494,6 +1549,9 @@
       $('carry').classList.remove('is-on');
       missao();
       const pl = game.player;
+      // (save antigo: as salas ficaram mais largas; se a posição guardada caiu dentro de um móvel ou parede,
+      //  o jogador volta para logo depois da porta da entrada)
+      if (game._restoringSave && sc.hits && sc.hits(pl.x, pl.y)) { pl.x = (LAZER.x1 - 4) * T + 4; pl.y = 10 * T + 1; pl.dir = 'left'; }
       sc.cam.x = pl.x; sc.cam.y = pl.y;
     },
 
@@ -1502,7 +1560,7 @@
       viraPainel(dt);
       vidaPasso(game, dt);
       // o café pedido fica pronto em 2 s
-      if (st.cafePedido != null && st.t - st.cafePedido >= 2.2) { st.cafePedido = null; st.cafe = true; diz(V.barista, 'Café pronto! Sente numa mesinha para tomar.', 3); }
+      pedidoPasso(game, dt);
       if (st.avisoEm != null && st.t >= st.avisoEm) { st.avisoEm = Infinity; tocaAviso(); }
       if (st.falaEm != null && st.t >= st.falaEm) { st.falaEm = null; fala(AVISO); }
       if (st.avisoAte != null && st.t >= st.avisoAte) { st.avisoAte = null; avisoNaTela(false); }
@@ -1513,6 +1571,7 @@
     key(game, ev) {
       if (DL.Passagens && DL.Passagens.aberto()) return DL.Passagens.tecla(ev);
       if (DL.AeroPortoes && DL.AeroPortoes.cartaoAberto()) return true; // (o cartão trata o Esc)
+      if (DL.AeroCafe && DL.AeroCafe.aberto()) return true; // (o cardápio trata as teclas)
       if (st.fase === 'embarque') {
         if (ev.type === 'keydown' && !ev.repeat && (ev.code === 'Escape' || ev.code === 'Enter' || ev.code === 'Space')) pula(game);
         ev.preventDefault();
@@ -1527,7 +1586,7 @@
       if (e.id === 'TOTEM') return st.passagem ? 'Totem · ver a passagem' : 'Totem · escolher o destino';
       if (e.id === 'PORTAO') return st.passagem ? 'Embarcar · Portão 1' : 'Portão 1 · compre a passagem no check-in';
       if (e.kind === 'ap-portao') return 'Portão ' + e.portao.numero + ' – ' + e.portao.faculdade.replace(/^Faculdade /, '') + ' · ' + e.portao.cidade;
-      if (e.id === 'CAFE') return st.cafe ? 'Café · seu café está pronto' : st.cafePedido != null ? null : 'Pedir um café';
+      if (e.id === 'CAFE') return st.pedido ? (st.pedido.fase === 'prepara' ? 'Café · o seu pedido está saindo' : null) : 'Pedir no café';
       if (e.id === 'LANCH') return 'Lanchonete · pedir um lanche';
       if (e.id && e.id.indexOf('SOFA-') === 0) return 'Olhar os aviões pela vidraça';
       if (e.kind === 'ap-cadeira') { const sentado = game.player.sitting; return sentado === e ? 'Levantar' : e.ocupada ? null : st.cafe ? 'Sentar e tomar o café' : 'Sentar'; }
@@ -1537,8 +1596,10 @@
       if (e.id === 'BALCAO' || e.id === 'TOTEM') return abrePainel(game);
       if (e.kind === 'ap-portao') return DL.AeroPortoes.abreCartao(game, e.portao); // (só vitrine da unidade: sem XP)
       if (e.id === 'CAFE') {
-        if (st.cafe) return game.toast('Seu café está no balcão. Sente numa mesinha para tomar!');
-        st.cafePedido = st.t; diz(V.barista, 'Saindo um cafezinho!', 2.2);
+        if (st.pedido) return game.toast('Já está saindo! Só um instante.');
+        if (!DL.AeroCafe) return;
+        diz(V.barista, DL.AeroCafe.BOAS_VINDAS, 4);
+        DL.AeroCafe.abre(game, (it) => pedeNoCafe(game, it));
         return;
       }
       if (e.id === 'LANCH') { diz(V.chapeiro, LANCHES[Math.floor(st.t) % LANCHES.length], 3); return; }
@@ -1563,6 +1624,8 @@
       if (st.falaJog && st.t < st.falaJog.ate && GAME && GAME.player && DL.Baloes) DL.Baloes.dizer('ap-jog', sc, GAME.player, st.falaJog.texto, { alto: 34, prioridade: 3 });
       // a laje da marquise com o letreiro AEROPORTO: bem acima da cabeça de todos, sempre por cima
       if (PR.marquise) { g.save(); K.isoT(g, sc); g.drawImage(PR.marquise.c, PR.marquise.X0, PR.marquise.Y0); g.restore(); }
+      // o pedido do café na mão do jogador (por cima, como o lanche da rua)
+      if (st.pedido && st.pedido.fase !== 'prepara' && GAME && DL.AeroCafe) { g.save(); DL.AeroCafe.naMao(g, sc, GAME.player, st.pedido); g.restore(); }
       g.save();
       g.setTransform(1, 0, 0, 1, 0, 0);
       const cw = sc.canvas.width, ch = sc.canvas.height;
@@ -1586,6 +1649,9 @@
       if (window.speechSynthesis) try { window.speechSynthesis.cancel(); } catch (e) { /* tudo bem */ }
       if (DL.Passagens && DL.Passagens.aberto()) DL.Passagens.fecha();
       if (DL.AeroPortoes) DL.AeroPortoes.fechaCartao();
+      if (DL.AeroCafe) DL.AeroCafe.fecha();
+      if (st.pedido && game.player && !game.player.anim) game.player.pose = null;
+      st.pedido = null; st.cafe = false;
       if (missaoAntes != null) { $('mission').querySelector('p').textContent = missaoAntes; $('missionSteps').innerHTML = ''; }
       if (game.player.sitting) game.stand();
       game.scene.background = null;
@@ -1604,5 +1670,5 @@
     g.globalAlpha = 1;
   }
   // vivo(g, s, X, Y, t): as pás dos motores girando por cima do sprite do avião
-  DL.Aeroporto = { st, ROWS, AV, ROSA, ROSA_ESC, ROSA_CLARO, NUMERO_VOO, isoSpr, plana, logo, luz, poe, forro, VY, VX, VX2, LZ, fazAviao, fazSombraAviao, fazTrator, fazCone, fazGerador, vivo: (g, s, X, Y, t) => DL.AviaoModelo.vivo(g, s, X, Y, t), UNIDADES, hora: () => hora(PAINEL.min) };
+  DL.Aeroporto = { st, ROWS, SALAO, LAZER, CALCADA, PORTA_L, LOJA, AV, ROSA, ROSA_ESC, ROSA_CLARO, NUMERO_VOO, isoSpr, plana, logo, luz, poe, forro, VY, VX, VX2, LZ, fazAviao, fazSombraAviao, fazTrator, fazCone, fazGerador, vivo: (g, s, X, Y, t) => DL.AviaoModelo.vivo(g, s, X, Y, t), UNIDADES, hora: () => hora(PAINEL.min) };
 })();

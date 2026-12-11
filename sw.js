@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-11-avatar-boot-celular-2';
+const RELEASE = '2026-12-11-aeroporto-cafe-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -238,6 +238,7 @@ const PRECACHE = [
     "/assets/js/maps/aeroporto-mapa.js",
     "/assets/js/maps/aeroporto-passagens.js",
     "/assets/js/maps/aeroporto-portoes.js",
+    "/assets/js/maps/aeroporto-cafe.js",
     "/assets/js/maps/arte.js",
     "/assets/js/maps/cabine.js",
     "/assets/js/maps/chegada.js",

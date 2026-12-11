@@ -32,7 +32,7 @@
   const ILHA_Y = L.CANT[0] * T + 22;
   const CB_Y = L.CB[0] * T + 12;
   const PORTA = { x: P.porta, y: P.fachada + 3 }, PORTA_D = { x: P.portaD, y: P.fachada + 3 };
-  const ENTRA_X = (L.ENTRA[0] + L.ENTRA[1]) / 2 * T, SAI_X = (L.SAI[0] + L.SAI[1]) / 2 * T, CORREDOR = 744;
+  const ENTRA_X = (L.ENTRA[0] + L.ENTRA[1]) / 2 * T, SAI_X = (L.SAI[0] + L.SAI[1]) / 2 * T, CORREDOR = 744 + L.DY * T;
   const EST_Y0 = L.EST.y0 * T;
   const PARA_O = { x: 1296, lane: P.avO[0] };                // o ônibus para a esquerda para na ilha
   const PARA_L = { x: 960, lane: P.avL[1] };                 // o ônibus para a direita para na calçada de baixo
@@ -476,7 +476,7 @@
   const PRACA_PTS = (() => {
     const F = CA.FONTE, r = [];
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; r.push([(F.x + Math.cos(a) * 3.6) * T, (F.y + Math.sin(a) * 3.6) * T]); }
-    r.push([F.x * T, (L.PRACA.y0 + 1) * T], [40.2 * T, 49.5 * T], [62 * T, 49.5 * T], [F.x * T, 54.3 * T], [40.2 * T, 54.3 * T], [61.8 * T, 54.3 * T]);
+    r.push([F.x * T, (L.PRACA.y0 + 1) * T], [40.2 * T, F.y * T], [62 * T, F.y * T], [F.x * T, (54.3 + L.DY) * T], [40.2 * T, (54.3 + L.DY) * T], [61.8 * T, (54.3 + L.DY) * T]);
     return r;
   })();
   function andaNaPraca(p) {

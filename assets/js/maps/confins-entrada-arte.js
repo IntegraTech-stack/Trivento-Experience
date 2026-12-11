@@ -25,23 +25,25 @@
   /* O mapa (em tiles de 16 px)                                          */
   /* ------------------------------------------------------------------ */
   const L = {
-    W: 140, H: 60,
+    W: 140, H: 62,
+    DY: 2,                         // (a calçada do terminal ganhou 2 linhas: tudo da pista para baixo desceu DY tiles)
     PATIO: [0, 14], CERCA: 14,
     TERM: { x0: 40, x1: 100, y0: 15, y1: 22, h: 66 },          // o terminal (h em px)
     TORRES: [{ x0: 32, x1: 34.5, y0: 16, y1: 18.5, h: 128 }, { x0: 35.5, x1: 38, y0: 18, y1: 20.5, h: 128 }],
     ANEXO: { x0: 100, x1: 107, y0: 17, y1: 22, h: 40 },
-    CT: [22, 26],                  // a calçada do terminal (linhas)
-    PISTA: [26, 30],               // embarque e desembarque, mão única (para a esquerda da tela)
-    CANT: [30, 32],                // o canteiro
-    AV: [32, 40],                  // a avenida (2 faixas para cada lado)
-    CB: [40, 43],                  // a calçada de baixo
+    CT: [22, 28],                  // a calçada do terminal (linhas): 22..25 debaixo da cobertura, 26 a faixa dos postes e bancos, 27 a beira com o piso tátil
+    CT_COB: 26,                    // até onde vai a cobertura de vidro (linha)
+    PISTA: [28, 32],               // embarque e desembarque, mão única (para a esquerda da tela)
+    CANT: [32, 34],                // o canteiro
+    AV: [34, 42],                  // a avenida (2 faixas para cada lado)
+    CB: [42, 45],                  // a calçada de baixo
     XA: 36, XB: 104,               // até onde vão as calçadas (depois, mata)
     FAIXA: [68, 72],               // a faixa de pedestres (colunas)
     PORTA: [69, 71],               // a porta principal (colunas, na fachada)
     PORTA_D: [55, 57],             // a porta do desembarque (só para quem sai)
     ILHA: [68, 84],                // a ilha do canteiro (com a parada de ônibus)
-    PRACA: { x0: 38, x1: 64, y0: 43, y1: 56 },
-    EST: { x0: 68, x1: 104, y0: 43, y1: 56 },
+    PRACA: { x0: 38, x1: 64, y0: 45, y1: 58 },
+    EST: { x0: 68, x1: 104, y0: 45, y1: 58 },
     ENTRA: [75, 78], SAI: [95, 98], // a entrada e a saída de carros do estacionamento (colunas)
   };
   // em px do mundo
@@ -55,15 +57,15 @@
     portaoPe: 86 * T + 8,          // o portãozinho de pedestres do estacionamento (na sebe)
   };
   // a praça: o anel em volta da fonte e os caminhos (tiles andáveis)
-  const FONTE = { x: 51, y: 49.5, r: 2.3, anel: 4.6 };
+  const FONTE = { x: 51, y: 49.5 + L.DY, r: 2.3, anel: 4.6 };
   function pracaAnda(x, y) { // x, y = centro do tile
     const d = Math.hypot(x - FONTE.x, y - FONTE.y);
     if (d < FONTE.r + 0.4) return false;          // a fonte
     if (d < FONTE.anel) return true;              // o anel de pedra
-    if (y < 44.5) return true;                    // a borda de cima (colada na calçada)
+    if (y < 44.5 + L.DY) return true;                    // a borda de cima (colada na calçada)
     if (Math.abs(x - FONTE.x) < 1.2) return true;  // o caminho do meio (norte–sul)
     if (Math.abs(y - FONTE.y) < 1.0) return x > 39 && x < 63.5; // o caminho leste–oeste
-    if (y > 53.5 && y < 55) return x > 39.5 && x < 62.5; // o caminho de baixo
+    if (y > 53.5 + L.DY && y < 55 + L.DY) return x > 39.5 && x < 62.5; // o caminho de baixo
     if ((x > 39.5 && x < 41) || (x > 61 && x < 62.5)) return y < 55;  // os dois caminhos das pontas
     return false;
   }
@@ -123,7 +125,7 @@
       const ch = ROWS[ty][tx], px = tx * T, py = ty * T;
       switch (ch) {
         case 'ǎ': case 'ǒ': asfalto(g, px, py, tx, ty); break;
-        case 'ǐ': case 'ǜ': calcada(g, px, py, tx, ty); break;
+        case 'ǐ': case 'ǜ': if (ty >= L.CT[0] && ty < L.CT[1]) calcadaTerminal(g, px, py, tx, ty); else calcada(g, px, py, tx, ty); break;
         case 'ǩ': R(g, px, py, T, T, C.ilha); R(g, px, py + T - 1, T, 1, C.calcJ); R(g, px + T - 1, py, 1, T, C.calcJ); break;
         case 'ǖ': praca(g, px, py, tx, ty); break;
         case 'ǚ': R(g, px, py, T, T, h(tx, ty) < 0.5 ? C.est : C.est2); break;
@@ -149,6 +151,56 @@
     R(g, px, py, T, T, hash(tx * 7 + ty * 13) < 0.82 ? C.calc : C.calc2);
     R(g, px, py, T, 1, C.calcJ); R(g, px, py, 1, T, C.calcJ);
     if (hash(tx * 3 + ty * 29) < 0.3) R(g, px + 4 + Math.floor(hash(tx + ty) * 8), py + 5 + Math.floor(hash(tx * 5 + ty) * 6), 1, 1, C.calcJ);
+  }
+  /* A calçada do terminal (CT): três faixas, como numa calçada de aeroporto de verdade
+       · debaixo da cobertura: placas grandes de granito claro (32 × 16, assentadas em amarração)
+       · a faixa de serviço (linha CT_COB): mosaico escuro de pedrinhas, onde ficam postes, bancos e canteiros
+       · a beira (última linha): placas claras com o piso tátil amarelo correndo ao lado do meio-fio
+     Na faixa de pedestres a calçada desce em rampa (piso de alerta amarelo, sem degrau). */
+  const CT_COR = {
+    gran: ['#ddd6c9', '#d6cfc1', '#e1dbcf', '#d2cabb'], granJ: '#bfb5a3', granL: '#ebe6dc',
+    pedra: ['#8f8a82', '#98938a', '#87827a', '#a09a90'], pedraJ: '#77726b',
+    tatil: '#d9a92e', tatilL: '#f0c654', tatilE: '#b88a1c',
+    rampa: '#cfc6b4', rampaJ: '#b8ae9b',
+  };
+  const naRampa = (tx) => tx >= L.FAIXA[0] - 1 && tx < L.FAIXA[1] + 1;
+  function calcadaTerminal(g, px, py, tx, ty) {
+    const C2 = CT_COR, beira = ty === L.CT[1] - 1, servico = ty === L.CT_COB;
+    if ((beira || servico) && naRampa(tx)) {
+      // a rampa da faixa: concreto liso com junta; na beira, o piso de alerta (bolinhas)
+      R(g, px, py, T, T, C2.rampa);
+      R(g, px, py, T, 1, C2.rampaJ);
+      if (beira) {
+        R(g, px, py + 2, T, T - 4, C2.tatil);
+        for (let y = 3; y < T - 3; y += 3) for (let x = (y % 2) + 1; x < T; x += 3) { R(g, px + x, py + y, 1, 1, C2.tatilL); R(g, px + x, py + y + 1, 1, 1, C2.tatilE); }
+      }
+      return;
+    }
+    if (servico) {
+      // mosaico de pedrinhas escuras (8 × 8, com a junta), e a borda clara dos dois lados
+      for (let y = 0; y < T; y += 8) for (let x = 0; x < T; x += 8) {
+        const k = hash((px + x) * 3 + (py + y) * 7);
+        R(g, px + x, py + y, 8, 8, C2.pedra[Math.floor(k * 4)]);
+        R(g, px + x, py + y, 8, 1, C2.pedraJ); R(g, px + x, py + y, 1, 8, C2.pedraJ);
+        if (k > 0.7) R(g, px + x + 2 + Math.floor(k * 4), py + y + 3, 1, 1, '#a8a297');
+      }
+      R(g, px, py, T, 1, C2.granL); R(g, px, py + T - 1, T, 1, C2.granJ);
+      return;
+    }
+    // granito: placas de 32 × 16 em amarração (uma linha deslocada meia placa)
+    const off = (ty % 2) * 16, i = Math.floor((px + off) / 32), k = hash(i * 17 + ty * 101);
+    R(g, px, py, T, T, C2.gran[Math.floor(k * 4)]);
+    R(g, px, py, T, 1, C2.granJ);
+    if ((px + off) % 32 === 0) R(g, px, py, 1, T, C2.granJ);
+    // um brilho do granito aqui e ali
+    for (let n = 0; n < 3; n++) { const q = hash(tx * 13 + ty * 29 + n * 5); if (q < 0.55) R(g, px + 1 + Math.floor(q * 26) % 14, py + 2 + Math.floor(hash(q * 99 + n) * 12), 1, 1, q < 0.25 ? C2.granL : C2.granJ); }
+    if (beira) {
+      // o piso tátil direcional (as frisas correm junto ao meio-fio)
+      R(g, px, py + 5, T, 6, C2.tatil);
+      R(g, px, py + 6, T, 1, C2.tatilL); R(g, px, py + 9, T, 1, C2.tatilL);
+      R(g, px, py + 10, T, 1, C2.tatilE);
+      if (tx % 2 === 0) R(g, px, py + 5, 1, 6, C2.tatilE);
+    }
   }
   function praca(g, px, py, tx, ty) {
     const d = Math.hypot(tx + 0.5 - FONTE.x, ty + 0.5 - FONTE.y);
@@ -216,11 +268,11 @@
     R(g, 0, L.CERCA * T - 6, L.W * T, 2, '#c84a3a');
     // estacionamento: corredor e vagas
     const es = L.EST, ex0 = es.x0 * T, ex1 = es.x1 * T;
-    for (let x = ex0 + 8; x < ex1 - 8; x += 40) R(g, x, 776 - 16, 1, 32, C.branco);
-    for (let x = ex0 + 4; x < ex1 - 4; x += 12) R(g, x, 744, 6, 1, C.branco);
-    for (let k = 0; k < 2; k++) for (let x = ex0 + 8; x < ex1 - 8; x += 36) R(g, x, 800 + k * 48, 1, 30, C.branco);
+    for (let x = ex0 + 8; x < ex1 - 8; x += 40) R(g, x, 776 + L.DY * T - 16, 1, 32, C.branco);
+    for (let x = ex0 + 4; x < ex1 - 4; x += 12) R(g, x, 744 + L.DY * T, 6, 1, C.branco);
+    for (let k = 0; k < 2; k++) for (let x = ex0 + 8; x < ex1 - 8; x += 36) R(g, x, 800 + L.DY * T + k * 48, 1, 30, C.branco);
     // a seta de entrada e de saída pintadas
-    seta(g, (L.ENTRA[0] + 1.5) * T, 705, 1); seta(g, (L.SAI[0] + 1.5) * T, 705, -1);
+    seta(g, (L.ENTRA[0] + 1.5) * T, 705 + L.DY * T, 1); seta(g, (L.SAI[0] + 1.5) * T, 705 + L.DY * T, -1);
   }
   function seta(g, x, y, d) {
     R(g, x - 1, y - 8, 3, 16, C.branco);
@@ -236,7 +288,13 @@
       if (!rua(ch)) continue;
       const px = tx * T, py = ty * T;
       // o meio-fio do lado de cima (o asfalto encosta numa calçada ao norte): a face do meio-fio aparece
-      if (alto(at(tx, ty - 1))) { R(g, px, py, T, 2, C.guiaF); R(g, px, py + 2, T, 2, 'rgba(20,16,30,0.28)'); }
+      if (alto(at(tx, ty - 1))) {
+        if (ty === L.CT[1] && tx >= L.XA && tx < L.XB) {
+          // o meio-fio da calçada do terminal: mais alto (face de 3 px e sombra); na rampa da faixa, rebaixado
+          if (naRampa(tx)) { R(g, px, py, T, 1, CT_COR.rampaJ); R(g, px, py + 1, T, 1, 'rgba(20,16,30,0.18)'); }
+          else { R(g, px, py, T, 3, C.guiaF); R(g, px, py, T, 1, '#b3a994'); R(g, px, py + 3, T, 3, 'rgba(20,16,30,0.3)'); }
+        } else { R(g, px, py, T, 2, C.guiaF); R(g, px, py + 2, T, 2, 'rgba(20,16,30,0.28)'); }
+      }
       // do lado de baixo: só a borda clara (o topo do meio-fio fica na calçada)
       if (alto(at(tx, ty + 1))) { R(g, px, py + T - 1, T, 1, C.guia); }
     }
@@ -244,6 +302,11 @@
     for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
       const ch = ROWS[ty][tx];
       if (!alto(ch) || !rua(at(tx, ty + 1))) continue;
+      if (ty === L.CT[1] - 1 && tx >= L.XA && tx < L.XB) {
+        // a pedra do meio-fio (o topo, clara, com a quina) — menos na rampa
+        if (!naRampa(tx)) { R(g, tx * T, ty * T + T - 3, T, 3, C.guia); R(g, tx * T, ty * T + T - 3, T, 1, '#fffaf0'); if (tx % 3 === 0) R(g, tx * T, ty * T + T - 3, 1, 3, C.guiaF); }
+        continue;
+      }
       R(g, tx * T, ty * T + T - 2, T, 2, ch === 'ǔ' ? '#b9b19f' : C.guia);
     }
     // a guia baixa do canteiro (grama) contra o asfalto e a da calçada contra a grama
@@ -477,7 +540,7 @@
   /* A calçada do terminal                                                */
   /* ------------------------------------------------------------------ */
   // a cobertura de vidro (alta, transparente: não esconde quem está embaixo) — só o teto; as colunas à parte
-  const COB = { x0: 44 * T, x1: 96 * T, y0: L.TERM.y1 * T, y1: L.CT[1] * T - 10, z: 46, colunas: [] };
+  const COB = { x0: 44 * T, x1: 96 * T, y0: L.TERM.y1 * T, y1: L.CT_COB * T - 10, z: 46, colunas: [] };
   for (let x = COB.x0 + 40; x < COB.x1; x += 112) if (x < P.faixa[0] - 20 || x > P.faixa[1] + 20) COB.colunas.push(x);
   function cobertura() {
     const { x0, x1, y0, y1, z } = COB;
@@ -584,6 +647,36 @@
       K.box(g, 0, 0, w, d, h, h + 2.5, { s: '#5d6573', e: '#4a515d', t: '#9aa3b0' });
       K.poly(g, [[0, d + 0.05, h + 0.6], [w, d + 0.05, h + 0.6], [w, d + 0.05, h + 1.6], [0, d + 0.05, h + 1.6]], '#1f4fa0');
     });
+  }
+  // o canteiro da calçada do terminal: caixa baixa de granito com terra, um arbusto redondo e flores
+  function canteiro(w, seed) {
+    const d = 10;
+    return isoSpr(0, 0, w, d, 22, 2, (o, g) => {
+      K.box(g, 0, 0, w, d, 0, 6, { s: '#cfc7b8', e: '#b3aa98', t: '#e6e0d4' });
+      K.poly(g, [[1.5, 1.5, 6.05], [w - 1.5, 1.5, 6.05], [w - 1.5, d - 1.5, 6.05], [1.5, d - 1.5, 6.05]], '#5a4632');
+      // os arbustos (bolas de folha, com a luz da tarde de um lado)
+      const n = Math.max(1, Math.round(w / 14));
+      for (let i = 0; i < n; i++) {
+        const cx = (w / n) * (i + 0.5), cy = d / 2, r = 4.2 + hash(seed + i * 7) * 1.2;
+        K.box(g, cx - r, cy - r * 0.8, cx + r, cy + r * 0.8, 6, 6 + r * 2.2, { s: '#4f7f34', e: '#3f6a2a', t: '#6ea34a' });
+        K.box(g, cx - r * 0.6, cy - r * 0.5, cx + r * 0.6, cy + r * 0.5, 6 + r * 2.2, 7.5 + r * 2.4, { s: '#5e9440', e: '#4f7f34', t: '#7db556' });
+      }
+      // flores na frente
+      for (let i = 0; i < w / 3; i++) {
+        const x = 2 + hash(i * 3 + seed) * (w - 4), y = d - 3 + hash(i * 5 + seed) * 1.5, c = ['#f2c14e', '#e86a5a', '#ffffff', '#ff7ab8'][Math.floor(hash(i + seed * 3) * 4)];
+        K.box(g, x - 0.8, y - 0.8, x + 0.8, y + 0.8, 6, 8, { s: '#3f7a3a', e: '#356a30', t: c });
+      }
+    });
+  }
+  // a placa de travessia de pedestres (o bonequinho andando no quadrado azul, numa haste)
+  function placaPedestre() {
+    const img = plana(14, 14, (g) => {
+      R(g, 0, 0, 14, 14, '#f4f6fa'); R(g, 1, 1, 12, 12, '#1f4fa0');
+      // o triângulo branco e o bonequinho preto
+      for (let y = 0; y < 9; y++) { const w = Math.round(y * 1.1) + 1; R(g, 7 - Math.floor(w / 2), 3 + y, w, 1, '#ffffff'); }
+      R(g, 7, 5, 1, 1, '#16181d'); R(g, 6, 7, 2, 3, '#16181d'); R(g, 5, 10, 1, 2, '#16181d'); R(g, 8, 10, 1, 2, '#16181d'); R(g, 8, 8, 1, 1, '#16181d'); R(g, 5, 8, 1, 1, '#16181d');
+    });
+    return isoSpr(-2, -2, 16, 2, 44, 2, (o, g) => { K.box(g, 6, -1, 8, 1, 0, 30, { s: '#9aa3b0', e: '#7d8590' }); o.parede(img, [0, 0.6, 44], [1, 0, 0]); });
   }
   // a placa de ponto de ônibus (o "P" azul numa haste)
   function placaOnibus() {
@@ -902,5 +995,5 @@
 
   DL.CEArte = { L, P, ROWS, at, SOLIDOS, FONTE, C, SOL, COB, AVIAO_K, CORES_CARRO, FORA, pintaFora, preparaFora, pintaChao, pintaSombras, pintaLuzes, casco, isoSpr, plana, blit, escreve, largura,
     terminal, torres, anexo, portaPrincipal, cobertura, coluna, banco, lixeira, carrinhos, vaso, poste, placa, parada, placaOnibus,
-    arvore, quente, mata, fonte, aguaFonte, bancoPraca, flores, cerca, aviaoParado, coberturaVagas, guarita, cancela, carro, onibus, mala };
+    canteiro, placaPedestre, arvore, quente, mata, fonte, aguaFonte, bancoPraca, flores, cerca, aviaoParado, coberturaVagas, guarita, cancela, carro, onibus, mala };
 })();

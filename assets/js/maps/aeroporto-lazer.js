@@ -41,9 +41,10 @@
       for (const sx of [tx0 - 12, tx0 - 9]) { R(g, sx, 6, 1, 2, '#f4f1ea'); R(g, sx + 1, 4, 1, 2, '#f4f1ea'); }
       txt(g, 'CAFÉ', tx0, 7, 2, '#ffe2a8');
       R(g, cx + 2, 22, 100, 24, '#24302a'); R(g, cx + 1, 21, 102, 1, '#8a5a34'); R(g, cx + 1, 46, 102, 1, '#8a5a34');
-      [['ESPRESSO', '6'], ['CAPPUCCINO', '9'], ['PÃO DE QUEIJO', '7']].forEach(([s, p], i) => {
+      // (o mesmo cardápio do balcão, aeroporto-cafe.js: sem preço, é cortesia da casa; um pontinho verde em cada)
+      [['CAFEZINHO'], ['CAPPUCCINO'], ['PÃO DE QUEIJO']].forEach(([s], i) => {
         txt(g, s, cx + 7, 25 + i * 7, 1, i % 2 ? '#f4f1ea' : '#ffe2a8');
-        txt(g, p, cx + 96 - txtW(p, 1), 25 + i * 7, 1, '#7ee0a1');
+        R(g, cx + 93, 27 + i * 7, 2, 2, '#7ee0a1');
       });
       // o relógio redondo entre as duas lojas
       const rx = 154, ry = 22;
