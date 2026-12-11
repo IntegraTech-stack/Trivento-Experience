@@ -144,3 +144,86 @@ html.a11y-contraste .apcafe__item { background: #000; color: #fff; box-shadow: 0
 html.a11y-contraste :is(.apcafe__txt b, .apcafe__txt small, .apcafe__fala, .apcafe__fala b) { color: #fff; background: transparent; }
 html.a11y-contraste :is(.apcafe__item:hover, .apcafe__item.is-sel) { box-shadow: 0 0 0 3px #ffe600; }
 @media (prefers-reduced-motion: reduce) { .apcafe__item { transition: none; } }
+
+/* ---- a TRIVENTO SHOP: a janela da loja (aeroporto-shop.js) ----
+   Roxo-noite com o neon rosa da Trivento, cartões claros com a prévia do papel de parede. Como o cardápio
+   do café: o .panel segue o tamanho da interface e os font-size em px seguem o tamanho das letras. */
+.tshop { z-index: 12; background: rgba(10, 4, 16, 0.74); }
+.tshop__box { position: relative; display: grid; gap: 10px; width: min(860px, 100%); max-height: calc(100dvh - 24px); overflow: auto; padding: 14px 16px 12px; color: #fbeff6; background: #1a0f22;
+  background-image: radial-gradient(circle at 90% 0, rgba(254, 1, 120, 0.22), transparent 45%), repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 4px);
+  box-shadow: 0 0 0 3px #0a060e, 0 0 0 6px #fe0178, 0 0 0 9px #0a060e, 0 0 26px 9px rgba(254, 1, 120, 0.35); overscroll-behavior: contain; }
+.tshop__topo { display: flex; align-items: center; gap: 14px; }
+.tshop__placaimg { display: block; width: 120px; height: 32px; image-rendering: pixelated; image-rendering: crisp-edges; }
+.tshop__cab { flex: 1; min-width: 0; }
+.tshop__cab h2 { margin: 0; color: #ff9ccb; font: 800 22px/1.1 var(--font); letter-spacing: 0.06em; text-transform: uppercase; text-shadow: 0 0 8px rgba(254, 1, 120, 0.7); }
+.tshop__sub { margin: 4px 0 0; color: #d9c4d2; font-size: 13px; }
+.tshop__saldo { display: grid; justify-items: end; padding: 6px 12px; background: #0a060e; box-shadow: 0 0 0 2px #56f2b1; }
+.tshop__saldo span { color: #a8e8cc; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
+.tshop__saldo b { color: #56f2b1; font: 800 22px/1.1 var(--font); }
+.tshop__saldo b::after { content: ' XP'; font-size: 13px; }
+.tshop__abas { display: flex; gap: 8px; }
+.tshop__aba { min-height: 40px; padding: 8px 14px; border: 0; background: #2a1a36; color: #d9c4d2; font: 800 13px var(--font); cursor: pointer; box-shadow: 0 0 0 2px #0a060e; }
+.tshop__aba.is-on { background: #fe0178; color: #fff; box-shadow: 0 0 0 2px #0a060e, 0 0 0 4px #ff9ccb; }
+.tshop__aba:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+.tshop__aba kbd { margin-right: 4px; padding: 0 4px; background: rgba(0, 0, 0, 0.3); color: inherit; font: inherit; }
+.tshop__grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.tshop__item { display: grid; grid-template-columns: auto 1fr; gap: 10px; padding: 8px; background: #f6eef3; color: #2a1a36; box-shadow: inset 0 -4px 0 #dccbd6, 0 0 0 2px #0a060e; }
+.tshop__item.is-sel { box-shadow: inset 0 -4px 0 #dccbd6, 0 0 0 2px #0a060e, 0 0 0 5px #ff9ccb; }
+.tshop__item.is-uso { background: #e6fbf1; }
+.tshop__prev { display: block; width: 60px; height: 120px; image-rendering: pixelated; image-rendering: crisp-edges; box-shadow: 0 0 0 2px #16181d, 0 0 0 4px #c9ced8; border-radius: 6px; }
+.tshop__info { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.tshop__info b { font: 800 14px/1.2 var(--font); }
+.tshop__col { justify-self: start; padding: 1px 6px; font: 800 10px var(--font); letter-spacing: 0.08em; text-transform: uppercase; color: #fff; }
+.tshop__col--trivento { background: #fe0178; }
+.tshop__col--serra { background: #0b5a3c; box-shadow: inset 0 -2px 0 #ec7a1c; }
+.tshop__info small { font-size: 12px; line-height: 1.35; color: #5a4a60; }
+.tshop__btn { align-self: end; margin-top: 4px; min-height: 40px; padding: 8px 10px; border: 0; background: #fe0178; color: #fff; font: 800 12px var(--font); cursor: pointer; box-shadow: inset 0 -3px 0 #b3004f, 0 0 0 2px #0a060e; text-align: center; }
+.tshop__btn:hover { filter: brightness(1.08); }
+.tshop__btn:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 #b3004f, 0 0 0 2px #0a060e; }
+.tshop__btn:focus-visible { outline: 3px solid #2a1a36; outline-offset: 3px; }
+.tshop__btn.is-confirma { background: #f2c14e; color: #2a1a36; box-shadow: inset 0 -3px 0 #c9982a, 0 0 0 2px #0a060e; animation: tshop-pisca 0.5s steps(2) infinite; }
+.is-tem .tshop__btn { background: #2f7d4f; box-shadow: inset 0 -3px 0 #1f5a36, 0 0 0 2px #0a060e; }
+.is-uso .tshop__btn { background: transparent; color: #2f7d4f; box-shadow: 0 0 0 2px #2f7d4f; cursor: default; }
+.is-falta .tshop__btn { background: #d9c4d2; color: #5a4a60; box-shadow: inset 0 -3px 0 #bba6b4, 0 0 0 2px #0a060e; }
+@keyframes tshop-pisca { 50% { filter: brightness(1.15); } }
+.tshop__breve { display: flex; align-items: center; gap: 18px; padding: 18px; background: #24123a; box-shadow: 0 0 0 2px #0a060e; }
+.tshop__disco { width: 120px; height: 120px; flex: none; image-rendering: pixelated; image-rendering: crisp-edges; animation: tshop-gira 3.2s steps(16) infinite; }
+.tshop__breve b { display: block; margin-bottom: 6px; color: #ff9ccb; font: 800 20px var(--font); }
+.tshop__breve span { color: #e8d8e2; font-size: 14px; line-height: 1.5; }
+@keyframes tshop-gira { to { transform: rotate(360deg); } }
+.tshop__msg { min-height: 1.4em; margin: 0; color: #e8d8e2; font-size: 13px; }
+.tshop__msg.is-ok { color: #7ee0a1; }
+.tshop__msg.is-aviso { color: #ffd27a; }
+.tshop__rodape { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tshop__dica { color: #b8a4b2; font-size: 12px; }
+.tshop__fechar { flex: none; min-height: 44px; padding: 10px 16px; border: 0; background: transparent; color: #ff9ccb; font: 800 13px var(--font); cursor: pointer; box-shadow: 0 0 0 2px #ff9ccb; }
+.tshop__fechar:hover { background: rgba(255, 156, 203, 0.12); }
+.tshop__fechar:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+.tshop__fechar kbd { margin-left: 4px; }
+@media (max-width: 760px) { .tshop__grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) {
+  .tshop__grade { grid-template-columns: 1fr; }
+  .tshop__topo { flex-wrap: wrap; gap: 8px; }
+  .tshop__placaimg { width: 90px; height: 24px; }
+  .tshop__cab h2 { font-size: 18px; }
+  .tshop__sub, .tshop__dica { display: none; }
+}
+@media (max-height: 520px) {
+  .tshop__box { gap: 6px; padding: 8px 10px; }
+  .tshop__sub, .tshop__dica { display: none; }
+  .tshop__prev { width: 45px; height: 90px; }
+  .tshop__info small { display: none; }
+  .tshop__breve { padding: 10px; } .tshop__disco { width: 72px; height: 72px; }
+}
+/* no celular o .panel do jogo estica a janela até embaixo: aqui ela fica do tamanho do conteúdo, no meio */
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 640px), (max-height: 520px) {
+  .panel.tshop { place-items: center; align-items: center; padding: max(10px, env(safe-area-inset-top)) max(72px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(72px, env(safe-area-inset-left)); }
+  .tshop__box { height: auto; max-height: calc(100dvh - 20px); }
+}
+@media (max-width: 640px) { .panel.tshop { padding: 64px 10px 10px; } .tshop__box { max-height: calc(100dvh - 74px); } }
+@media (pointer: coarse), (any-pointer: coarse) { .tshop__fechar, .tshop__aba kbd { display: none; } .tshop__rodape { justify-content: center; } }
+html.a11y-contraste .tshop__box { background: #000; box-shadow: 0 0 0 3px #fff; }
+html.a11y-contraste .tshop__item { background: #000; color: #fff; box-shadow: 0 0 0 2px #fff; }
+html.a11y-contraste :is(.tshop__info small, .tshop__sub, .tshop__dica, .tshop__msg) { color: #fff; }
+html.a11y-contraste .tshop__item.is-sel { box-shadow: 0 0 0 3px #ffe600; }
+@media (prefers-reduced-motion: reduce) { .tshop__disco, .tshop__btn.is-confirma { animation: none; } }

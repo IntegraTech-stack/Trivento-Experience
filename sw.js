@@ -1,15 +1,17 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-11-aeroporto-cafe-1';
+const RELEASE = '2026-12-11-trivento-shop-2';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
     "/assets/css/celular.css?v=ios-1",
     "/assets/css/celular-tutorial.css?v=1",
-    "/assets/css/celular-temas.css?v=ios-1",
+    "/assets/css/celular-temas.css?v=shop-1",
     "/assets/js/ui/celular.js?v=ios-1",
-    "/assets/js/celular-temas.js?v=ios-1",
+    "/assets/js/ui/carteira.js",
+    "/assets/js/ui/shop-fundos.js",
+    "/assets/js/celular-temas.js?v=shop-1",
     "/assets/js/ui/celular-apps.js?v=ios-2",
     "/assets/js/ui/celular-tutorial.js?v=1",
     "/assets/css/celular-tutorial.css",
@@ -239,6 +241,7 @@ const PRECACHE = [
     "/assets/js/maps/aeroporto-passagens.js",
     "/assets/js/maps/aeroporto-portoes.js",
     "/assets/js/maps/aeroporto-cafe.js",
+    "/assets/js/maps/aeroporto-shop.js",
     "/assets/js/maps/arte.js",
     "/assets/js/maps/cabine.js",
     "/assets/js/maps/chegada.js",

@@ -497,3 +497,7 @@
     -webkit-backdrop-filter: none;
   }
 }
+
+/* o aviso da Trivento Shop embaixo dos papéis de parede (os outros fundos são comprados com XP no aeroporto) */
+.cel-temas__loja { margin: 8px 0 4px; padding: 8px 10px; border: 1px dashed var(--cel-acento, #56f2b1); border-radius: 8px; background: var(--cel-superficie-alt, rgba(10, 23, 31, 0.86)); color: var(--cel-texto, #e4f0ed); font-size: 12px; line-height: 1.4; }
+.cel-temas__loja::before { content: '🛍 '; }

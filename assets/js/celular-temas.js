@@ -108,18 +108,22 @@
       sombra: 'rgba(86, 242, 177, 0.28)', blur: '12px',
     },
   ];
+  // Papéis de parede: só o Original (grátis, o padrão) e "Minha imagem"; os outros vêm da TRIVENTO SHOP,
+  // no aeroporto (ui/shop-fundos.js, comprados com XP: ui/carteira.js). Só aparecem os que o jogador já tem;
+  // um id antigo ou de um fundo que ele não tem volta para o Original sem mexer no tema nem na cor.
   const WALLPAPERS = [
     { id: 'padrao', nome: 'Original', background: 'linear-gradient(rgba(25,50,64,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(25,50,64,.18) 1px,transparent 1px),radial-gradient(ellipse at 48% 18%,#112735 0,#08111b 55%,#050a11 100%)' },
-    { id: 'trivento', nome: 'Trivento', background: 'radial-gradient(circle at 80% 10%,#fe017855,transparent 55%),linear-gradient(145deg,#44102d,#180b22 65%,#b3004f)' },
-    { id: 'serra-dourada', nome: 'Serra Dourada', background: 'linear-gradient(135deg,transparent 60%,#ec7a1c44 60%,transparent 80%),linear-gradient(160deg,#0b5a3c,#041d17 75%)' },
-    { id: 'anoitecer', nome: 'Anoitecer', background: 'linear-gradient(160deg,#3a1e48,#682a52 40%,#a8323e 75%,#f07a2a)' },
-    { id: 'ondas', nome: 'Ondas', background: 'repeating-radial-gradient(ellipse at 0 100%,#092735 0 20px,#154257 22px 24px,#092735 26px 44px)' },
-    { id: 'estrelas', nome: 'Estrelas', background: 'radial-gradient(circle,#e4f0ed88 1px,transparent 2px) 0 0 / 26px 26px,linear-gradient(#16102c,#050a11)' },
-    { id: 'aurora', nome: 'Aurora', background: 'radial-gradient(circle at 20% 20%,rgba(0,245,212,.38),transparent 52%),radial-gradient(circle at 85% 75%,rgba(147,51,234,.42),transparent 55%),linear-gradient(160deg,#071324,#0d0821)' },
-    { id: 'minimal', nome: 'Claro iOS', background: 'radial-gradient(circle at 80% 15%,rgba(0,122,255,.22),transparent 50%),radial-gradient(circle at 15% 85%,rgba(175,82,222,.18),transparent 52%),linear-gradient(165deg,#f8fafc,#e2e8f0)' },
-    { id: 'cyber-grid', nome: 'Cyber Grid', background: 'linear-gradient(rgba(252,238,10,.14) 1px,transparent 1px),linear-gradient(90deg,rgba(0,240,255,.14) 1px,transparent 1px),radial-gradient(circle at 75% 15%,rgba(255,0,85,.35),transparent 50%),linear-gradient(165deg,#070912,#12081c)' },
     { id: 'custom', nome: 'Minha imagem', background: 'linear-gradient(#112735,#050a11)' },
   ];
+  const FUNDO_PADRAO = WALLPAPERS[0].background;
+  const daLoja = (id) => !!(DL.ShopFundos && DL.ShopFundos.LISTA.some((f) => f.id === id));
+  const existe = (id) => WALLPAPERS.some((w) => w.id === id) || daLoja(id);
+  const tenho = (id) => WALLPAPERS.some((w) => w.id === id) || (daLoja(id) && !!(DL.Carteira && DL.Carteira.tem(id)));
+  // a lista que o app mostra: o Original + os da loja que já são do jogador (com a arte pronta)
+  function fundosMeus() {
+    const meus = DL.ShopFundos ? DL.ShopFundos.LISTA.filter((f) => tenho(f.id)).map((f) => ({ id: f.id, nome: f.nome, background: DL.ShopFundos.imagem(f.id) || FUNDO_PADRAO, loja: true })) : [];
+    return WALLPAPERS.map((w) => ({ ...w })).concat(meus);
+  }
   const COR = /^#[0-9a-f]{6}$/i, MAX_FOTO = 400000, MAX_ARQUIVO = 5 * 1024 * 1024;
   const key = (uid) => 'venti-cel-tema:' + (uid || 'local');
   const fotoKey = (uid) => 'venti-cel-imagem:' + (uid || 'local');
@@ -128,8 +132,8 @@
   let iniciado = false, salvando = 0, fila = Promise.resolve();
   const uid = () => usuario && usuario.id;
   function valida(v) {
-    if (!v || !TEMAS.some((t) => t.id === v.tema) || !WALLPAPERS.some((w) => w.id === v.wallpaper) || !COR.test(v.cor)) return null;
-    return { tema: v.tema, wallpaper: v.wallpaper, cor: v.cor.toLowerCase() };
+    if (!v || !TEMAS.some((t) => t.id === v.tema) || !COR.test(v.cor)) return null;
+    return { tema: v.tema, wallpaper: existe(v.wallpaper) ? v.wallpaper : 'padrao', cor: v.cor.toLowerCase() };
   }
   function le(id) {
     try { const v = JSON.parse(localStorage.getItem(key(id))); return valida(v) ? { ...valida(v), pendente: !!v.pendente } : null; }
@@ -161,9 +165,13 @@
     root.style.setProperty('--cel-notificacao', t.notificacao);
     root.style.setProperty('--cel-sombra', t.sombra);
     root.style.setProperty('--cel-blur', t.blur);
-    root.style.setProperty('--cel-wallpaper', imagem ? 'url("' + imagem + '")' : WALLPAPERS.find((w) => w.id === estado.wallpaper).background);
+    // (um fundo da loja que não é deste navegador, ou que ainda não deu para desenhar, aparece como o Original)
+    const loja = daLoja(estado.wallpaper) && tenho(estado.wallpaper) ? DL.ShopFundos.imagem(estado.wallpaper) : '';
+    const base = WALLPAPERS.find((w) => w.id === estado.wallpaper);
+    const visto = imagem ? 'custom' : loja ? estado.wallpaper : base && base.id !== 'custom' ? base.id : 'padrao';
+    root.style.setProperty('--cel-wallpaper', imagem ? 'url("' + imagem + '")' : loja || (base && base.id !== 'custom' ? base.background : FUNDO_PADRAO));
     root.setAttribute('data-cel-tema', estado.tema);
-    root.setAttribute('data-cel-wallpaper', estado.wallpaper);
+    root.setAttribute('data-cel-wallpaper', visto);
     window.dispatchEvent(new CustomEvent('venti:cel-tema', { detail: DL.CelularTema.atual() }));
   }
   function sincroniza() {
@@ -256,6 +264,7 @@
       button.dataset.wallpaperId = w.id;
       const amostra = el('span', 'cel-temas__fundo');
       amostra.style.background = w.background;
+      if (w.loja) { amostra.style.backgroundSize = 'cover'; amostra.style.backgroundPosition = 'center 35%'; amostra.style.imageRendering = 'pixelated'; }
       button.append(amostra, el('span', 'cel-temas__nome', w.nome));
       button.addEventListener('click', () => {
         T.aplicar({ wallpaper: w.id });
@@ -342,6 +351,7 @@
       corLabel,
       el('h2', '', 'Papéis de parede'),
       fundos,
+      el('p', 'cel-temas__loja', 'Mais papéis de parede da Trivento e da Serra Dourada na Trivento Shop, no aeroporto de Confins. Pague com o XP dos minigames.'),
       fotoLabel,
       fotoPreview,
       acoesFoto,
@@ -359,7 +369,8 @@
     atual: () => ({ tema: estado.tema, wallpaper: estado.wallpaper }),
     cor: () => estado.cor,
     temas: () => TEMAS.map((t) => ({ ...t })),
-    wallpapers: () => WALLPAPERS.map((w) => ({ ...w })),
+    wallpapers: fundosMeus,
+    tem: tenho,
     temFoto: () => !!foto(uid()),
     previaImagem: () => { const v = foto(uid()); return v ? 'url("' + v + '")' : ''; },
     montar,
@@ -407,6 +418,9 @@
   };
   estado = valida(le(null)) || padrao();
   desenha();
+  // comprou um fundo (Trivento Shop): redesenha; a arte usa maps/arte.js, que pode carregar depois
+  window.addEventListener('venti:carteira', () => desenha());
+  window.addEventListener('load', () => { if (daLoja(estado.wallpaper)) desenha(); }, { once: true });
   const pronto = Promise.resolve(DL.Supa && DL.Supa.pronto).then((s) => {
     client = s && s.client;
     carregar(s && s.user, revisao > 0);

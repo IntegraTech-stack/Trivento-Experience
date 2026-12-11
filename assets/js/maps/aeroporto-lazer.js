@@ -255,21 +255,42 @@
     if (parte === 'pilares') {
       return [y0 + 6, y1 - 6].map((y) => iso(x1 - 5, y - 2, x1 - 1, y + 2, z0 + 4, 2, (o, g) => K.box(g, x1 - 5, y - 2, x1 - 1, y + 2, 0, z0, PILAR)));
     }
-    const letreiro = plana(y1 - y0 - 8, 14, (g) => {
-      const w = y1 - y0 - 8;
-      R(g, 0, 0, w, 14, '#f4f1ea');
-      txt(g, 'AEROPORTO', Math.round((w - txtW('AEROPORTO', 2)) / 2) + 6, 4, 2, '#2a3550');
-      // o logo do avião (um aviãozinho de traço) antes do nome
-      const ax = Math.round((w - txtW('AEROPORTO', 2)) / 2) - 8;
-      R(g, ax, 7, 10, 1, '#fe0178'); R(g, ax + 4, 4, 2, 7, '#fe0178'); R(g, ax, 5, 1, 2, '#fe0178'); R(g, ax + 9, 6, 1, 2, '#fe0178');
+    // o letreiro (de frente para a rua): a faixa azul "AEROPORTO", o aviãozinho rosa com CONFINS embaixo e
+    // o friso rosa (as cores da Trivento). Só letra de 2 px: a placa fica de lado, e a letra de 1 px se
+    // desmancha na diagonal. Baixo de propósito, para não tampar a loja lá dentro.
+    const LH = 33;
+    const letreiro = plana(y1 - y0 - 8, LH, (g) => {
+      const w = y1 - y0 - 8, mid = Math.round(w / 2);
+      R(g, 0, 0, w, LH, '#f4f1ea');
+      R(g, 0, 0, w, 12, '#2a3550'); R(g, 0, 12, w, 1, '#1b2338');
+      for (const x of [6, w - 9]) { R(g, x, 4, 3, 3, '#f2c14e'); R(g, x + 1, 5, 1, 1, '#fff3c0'); } // as estrelinhas da faixa
+      const t1 = 'AEROPORTO';
+      txt(g, t1, mid - Math.round(txtW(t1, 2) / 2), 1, 2, '#ffffff');
+      const t2 = 'CONFINS', w2 = txtW(t2, 3), x2 = mid - Math.round((w2 + 18) / 2) + 18;
+      txt(g, t2, x2, 15, 3, '#2a3550');
+      // o aviãozinho decolando (rosa), antes do nome
+      const ax = x2 - 18, ay = 17;
+      R(g, ax, ay + 5, 11, 2, '#fe0178'); R(g, ax + 9, ay + 4, 3, 2, '#fe0178');  // a fuselagem subindo
+      R(g, ax + 4, ay + 1, 2, 4, '#fe0178');                                       // a asa
+      R(g, ax + 3, ay + 7, 3, 2, '#b3004f');                                       // a asa de baixo
+      R(g, ax, ay + 2, 2, 3, '#fe0178');                                           // a cauda
+      R(g, 0, LH - 2, w, 2, '#fe0178');
     });
-    return iso(x0, y0, x1 + 2, y1, z1 + 20, 3, (o, g) => {
+    return iso(x0, y0, x1 + 2, y1, z1 + LH + 12, 3, (o, g) => {
       K.box(g, x0, y0, x1, y1, z0, z1, { s: '#e9ecef', e: '#c8ccd2', t: '#f7f8fa' });
+      // o friso rosa na borda da laje, do lado da rua e do lado de baixo
+      K.box(g, x1 - 0.6, y0, x1, y1, z0 + 1.2, z0 + 2.2, { e: '#fe0178' });
+      K.box(g, x0, y1 - 0.6, x1, y1, z0 + 1.2, z0 + 2.2, { s: '#fe0178' });
       // a luz embaixo da laje (spots)
       for (let y = y0 + 12; y < y1 - 8; y += 18) K.box(g, x1 - 22, y - 1, x1 - 20, y + 1, z0 - 0.6, z0, { s: '#fff3c0', e: '#fff3c0', t: '#fff3c0' });
-      // o letreiro em cima da laje, de frente para a rua
-      K.box(g, x1 - 4, y0 + 4, x1 - 1, y1 - 4, z1, z1 + 15, { s: '#d9d2c6', e: '#cbc5b9', t: '#ffffff' });
-      o.parede(letreiro, [x1 - 0.95, y1 - 4, z1 + 15], [0, -1, 0]);
+      // o letreiro em cima da laje, de frente para a rua, com a moldura escura
+      K.box(g, x1 - 5, y0 + 3, x1 - 1, y1 - 3, z1, z1 + LH + 2, { s: '#3a3f47', e: '#2a2e35', t: '#5d6573' });
+      o.parede(letreiro, [x1 - 0.95, y1 - 4, z1 + LH + 1], [0, -1, 0]);
+      // dois refletores no alto, apontados para o letreiro
+      for (const y of [y0 + 18, y1 - 18]) {
+        K.box(g, x1 - 3, y - 0.5, x1 + 1, y + 0.5, z1 + LH + 2, z1 + LH + 3, { s: '#5d6573', e: '#3a3f47', t: '#8a929c' });
+        K.box(g, x1 + 0.5, y - 1.5, x1 + 2, y + 1.5, z1 + LH + 1, z1 + LH + 4, { s: '#2a2e35', e: '#fff3c0', t: '#3a3f47' });
+      }
     });
   }
 

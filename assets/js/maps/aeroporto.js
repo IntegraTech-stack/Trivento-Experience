@@ -94,11 +94,11 @@
   const PORTA_L = { y0: 9, y1: 11 };               // a porta automática da entrada, na vidraça da direita (coluna LAZER.x1)
   const CALCADA = { x0: LAZER.x1 + 1, x1: LAZER.x1 + 4, y0: 3, y1: 17 }; // a calçada lá fora (dá para andar), embaixo da marquise
   const W = CALCADA.x1, H = 19;                    // as duas salas, a calçada da entrada e as vidraças
-  /* ===== ESPAÇO DA LOJA =====
-     Reservado para a loja (com música e papel de parede) que vem depois: no fundo da sala de lazer, encostado
-     na parede, logo à direita da lanchonete. Fica VAZIO: nenhum móvel, mesa, NPC ou caminho de NPC passa por
-     aqui (x 57..65, y 2..6, em tiles; LOJA.px em px do chão). A parede do fundo, em cima dele, também está
-     livre para o letreiro da loja. Quem entra pela porta passa embaixo dele (linhas 9 e 10). */
+  /* ===== ESPAÇO DA LOJA: a TRIVENTO SHOP =====
+     No fundo da sala de lazer, encostado na parede, logo à direita da lanchonete (x 57..65, y 2..6, em
+     tiles; LOJA.px em px do chão). Os móveis, o letreiro e a janela de compras são de aeroporto-shop.js
+     (DL.AeroShop); aqui ficam só os itens do mapa, o piso e a vendedora. Nenhum NPC ou caminho de NPC passa
+     por aqui. Quem entra pela porta passa embaixo dele (linhas 9 e 10). */
   const LOJA = { x0: 48 + DX1, x1: LAZER.x1 - 1, y0: 2, y1: 7 };
   LOJA.px = { x0: LOJA.x0 * T, x1: LOJA.x1 * T, y0: LOJA.y0 * T, y1: LOJA.y1 * T };
   const PORTAO = { x0: 24, x1: 26 };               // o vão do Portão 1 na vidraça de baixo (tiles 24 e 25)
@@ -230,6 +230,7 @@
     const TX0 = OX + 488, TW = SOFAS[SOFAS.length - 1][0] + 56 - TX0; // (o tapete vai do 1º ao último sofá)
     R(g, TX0, 220, TW, 40, '#7a2e40'); R(g, TX0 + 2, 222, TW - 4, 36, '#8a3a4c');
     for (let x = TX0 + 2; x < TX0 + TW - 2; x += 6) { R(g, x, 222, 3, 1, '#d8a84a'); R(g, x, 257, 3, 1, '#d8a84a'); }
+    if (DL.AeroShop) DL.AeroShop.chao(g, LOJA); // o piso da Trivento Shop
     R(g, VX2 - 28, LZ.porta[0] - 6, 28, LZ.porta[1] - LZ.porta[0] + 12, '#4a4f58');
     for (let y = LZ.porta[0] - 4; y < LZ.porta[1] + 6; y += 3) R(g, VX2 - 26, y, 24, 1, '#5d6573');
     // a soleira de pedra da passagem entre as salas
@@ -710,6 +711,19 @@
   add({ id: 'CAFE', kind: 'ap', tx: 31 + DX1, ty: 3, tw: 7, th: 2, solid: true, isoRect: [OX + 496, 58, OX + 608, 70], isoH: 40, host: semSombra, ix: OX + 552, iy: 88, drawIso: (g, sc, e) => { blit('cafeFrente')(g, sc, e); vapor(g, sc, OX + 534, 41, 38, 1); } });
   add({ id: 'LANCH-FUNDO', kind: 'ap', tx: 40 + DX1, ty: 2, tw: 7, th: 1, solid: true, isoRect: [OX + 640, 32, OX + 752, 46], isoH: 56, host: semSombra, drawIso: (g, sc, e) => { blit('lanchFundo')(g, sc, e); for (const x of [652, 668]) vapor(g, sc, OX + x, 40, 21, 0.6); } });
   add({ id: 'LANCH', kind: 'ap', tx: 40 + DX1, ty: 3, tw: 7, th: 2, solid: true, isoRect: [OX + 640, 58, OX + 752, 70], isoH: 40, host: semSombra, ix: OX + 696, iy: 88, drawIso: blit('lanchFrente') });
+  // a TRIVENTO SHOP (aeroporto-shop.js): o letreiro na parede, a prateleira, o canto do som, a vitrine dos
+  // celulares e o balcão onde se compra (com XP: ui/carteira.js)
+  const SHOP = DL.AeroShop ? DL.AeroShop.geo(LOJA) : null;
+  if (SHOP) {
+    const caixa = (b) => ({ tx: Math.floor(b.x0 / T), ty: Math.floor(b.y0 / T), tw: Math.ceil(b.x1 / T) - Math.floor(b.x0 / T), th: Math.ceil(b.y1 / T) - Math.floor(b.y0 / T), isoRect: [b.x0, b.y0, b.x1, b.y1] });
+    add({ id: 'SHOP-PAREDE', kind: 'ap', tx: LOJA.x0, ty: 1, tw: LOJA.x1 - LOJA.x0, th: 1, isoRect: [LOJA.px.x0 + 2, 32, LOJA.px.x1 - 2, 33], isoH: HP, host: semSombra, drawIso: blit('shopParede') });
+    add(Object.assign({ id: 'SHOP-PRAT', kind: 'ap', solid: true, isoH: 44, host: semSombra, drawIso: blit('shopPrat') }, caixa(SHOP.PRAT)));
+    add(Object.assign({ id: 'SHOP-SOM', kind: 'ap', solid: true, isoH: 34, host: semSombra, drawIso: blit('shopSom') }, caixa(SHOP.SOM)));
+    add(Object.assign({ id: 'SHOP-VITRINE', kind: 'ap', solid: true, isoH: 30, host: semSombra, ix: (SHOP.VITRINE.x0 + SHOP.VITRINE.x1) / 2, iy: SHOP.VITRINE.y1 + 14, useDist: 22, drawIso: blit('shopVitrine') }, caixa(SHOP.VITRINE)));
+    // (os vãos que levam para trás do balcão, onde a vendedora anda: na ponta da lanchonete e junto da vidraça)
+    for (const [tx, ty] of [[LOJA.x0 - 1, 3], [LOJA.x1 - 1, 4], [LOJA.x1, 3]]) add({ kind: 'ap-bloq', tx, ty, solid: true, host: semSombra, isoRect: [tx * T, ty * T, tx * T + 1, ty * T + 1], drawIso: () => null });
+    add(Object.assign({ id: 'SHOP', kind: 'ap', solid: true, isoH: 34, host: semSombra, ix: (SHOP.BALCAO.x0 + SHOP.BALCAO.x1) / 2, iy: SHOP.BALCAO.y1 + 16, useDist: 24, drawIso: blit('shopBalcao') }, caixa(SHOP.BALCAO)));
+  }
   // as mesinhas com as cadeiras (dá para sentar e tomar o café)
   const MESAS = [[33, 7], [37, 7], [42, 7], [46, 7], [33, 12], [37, 12], [42, 12], [50, 12]].map(([tx, ty]) => [tx + DX1, ty]);
   MESAS.forEach(([tx, ty], i) => {
@@ -772,6 +786,7 @@
   const ATENDENTE = { skin: '#e0ac7e', hair: '#2a1c16', hairStyle: 'bun', shirt: ROSA, pants: '#232a36', shoes: '#16181d' };
   // a sala de lazer: a barista do café, o chapeiro da lanchonete, quem lancha nas mesinhas e quem olha os aviões no sofá
   const BARISTA = { skin: '#c98e66', hair: '#1a1210', hairStyle: 'bun', shirt: '#6e4628', pants: '#2a2f38', shoes: '#16181d' };
+  const VENDEDORA = { skin: '#8a5a3c', hair: '#2a1410', hairStyle: 'long', shirt: '#fe0178', pants: '#2a2f38', shoes: '#f4f1ea' };
   const CHAPEIRO = { skin: '#e0ac7e', hair: '#3a2a1c', hairStyle: 'cap', cap: '#c8262e', shirt: '#ffffff', pants: '#2a2f38', shoes: '#16181d' };
   const NO_CAFE = [
     { look: { skin: '#6b4430', hair: '#0f0b0a', hairStyle: 'afro', shirt: '#f2c14e', pants: '#2a2f38', shoes: '#eceff3' }, mesa: 0, face: 'L', faz: 'cafe' },
@@ -1125,6 +1140,8 @@
     // a sala de lazer: a barista e o chapeiro atrás dos balcões, quem toma café nas mesinhas, quem olha os aviões do sofá
     V.barista = new DL.Actor(BARISTA, OX + 552, 50, 'down'); sc.drawables.push(V.barista); vivo(V.barista, 'trabalha', { xa: OX + 516, xb: OX + 588 });
     V.chapeiro = new DL.Actor(CHAPEIRO, OX + 668, 50, 'down'); sc.drawables.push(V.chapeiro); vivo(V.chapeiro, 'trabalha', { xa: OX + 656, xb: OX + 736 });
+    // a vendedora da Trivento Shop, atrás do balcão
+    if (SHOP) { const b = SHOP.BALCAO, y = b.y0 - 10; V.vendedora = new DL.Actor(VENDEDORA, (b.x0 + b.x1) / 2, y, 'down'); sc.drawables.push(V.vendedora); vivo(V.vendedora, 'trabalha', { xa: b.x0 + 8, xb: b.x1 - 8 }); }
     V.cafeMesas = [];
     for (const p of NO_CAFE) {
       const [tx, ty] = MESAS[p.mesa], x = (tx + (p.face === 'L' ? -1 : 1)) * T + 8, y = ty * T + 8, dir = p.face === 'L' ? 'right' : 'left';
@@ -1261,6 +1278,10 @@
       lanchFundo: DL.AeroLazer.lanchFundo(OX + 640, OX + 752, 34), lanchFrente: DL.AeroLazer.lanchFrente(OX + 640, OX + 752, 58),
       mesinha: DL.AeroLazer.mesaCentro(OX + 554, 234, OX + 578, 246), lixo2: fazLixeira(39 + DX1, 5),
     };
+    if (SHOP) {
+      const p = DL.AeroShop.pecas(LOJA, HP);
+      Object.assign(PR, { shopParede: p.parede, shopPrat: p.prateleira, shopSom: p.cantoSom, shopVitrine: p.vitrine, shopBalcao: p.balcao });
+    }
     MESAS.forEach(([tx, ty], i) => {
       PR['mesa' + i] = DL.AeroLojas.mesaCafe(tx * T + 8, ty * T + 8);
       PR['cadL' + i] = DL.AeroLojas.cadeiraCafe((tx - 1) * T + 8, ty * T + 8, 'L');
@@ -1572,6 +1593,7 @@
       if (DL.Passagens && DL.Passagens.aberto()) return DL.Passagens.tecla(ev);
       if (DL.AeroPortoes && DL.AeroPortoes.cartaoAberto()) return true; // (o cartão trata o Esc)
       if (DL.AeroCafe && DL.AeroCafe.aberto()) return true; // (o cardápio trata as teclas)
+      if (DL.AeroShop && DL.AeroShop.aberto()) return true; // (a loja trata as teclas)
       if (st.fase === 'embarque') {
         if (ev.type === 'keydown' && !ev.repeat && (ev.code === 'Escape' || ev.code === 'Enter' || ev.code === 'Space')) pula(game);
         ev.preventDefault();
@@ -1586,6 +1608,8 @@
       if (e.id === 'TOTEM') return st.passagem ? 'Totem · ver a passagem' : 'Totem · escolher o destino';
       if (e.id === 'PORTAO') return st.passagem ? 'Embarcar · Portão 1' : 'Portão 1 · compre a passagem no check-in';
       if (e.kind === 'ap-portao') return 'Portão ' + e.portao.numero + ' – ' + e.portao.faculdade.replace(/^Faculdade /, '') + ' · ' + e.portao.cidade;
+      if (e.id === 'SHOP') return 'Trivento Shop · comprar com XP';
+      if (e.id === 'SHOP-VITRINE') return 'Trivento Shop · ver os papéis de parede';
       if (e.id === 'CAFE') return st.pedido ? (st.pedido.fase === 'prepara' ? 'Café · o seu pedido está saindo' : null) : 'Pedir no café';
       if (e.id === 'LANCH') return 'Lanchonete · pedir um lanche';
       if (e.id && e.id.indexOf('SOFA-') === 0) return 'Olhar os aviões pela vidraça';
@@ -1595,6 +1619,13 @@
     use(game, e) {
       if (e.id === 'BALCAO' || e.id === 'TOTEM') return abrePainel(game);
       if (e.kind === 'ap-portao') return DL.AeroPortoes.abreCartao(game, e.portao); // (só vitrine da unidade: sem XP)
+      if (e.id === 'SHOP' || e.id === 'SHOP-VITRINE') {
+        if (!DL.AeroShop) return;
+        const C = DL.Carteira, novo = C && !Object.keys(C.compras()).length;
+        diz(V.vendedora, novo ? 'Bem-vindo à Trivento Shop! Aqui você paga com XP.' : 'Oi de novo! Dá uma olhada nas novidades.', 3.5);
+        DL.AeroShop.abre(game, { aoComprar: (f) => diz(V.vendedora, 'Ótima escolha! "' + f.nome + '" já está no seu celular.', 3.5) });
+        return;
+      }
       if (e.id === 'CAFE') {
         if (st.pedido) return game.toast('Já está saindo! Só um instante.');
         if (!DL.AeroCafe) return;
@@ -1650,6 +1681,7 @@
       if (DL.Passagens && DL.Passagens.aberto()) DL.Passagens.fecha();
       if (DL.AeroPortoes) DL.AeroPortoes.fechaCartao();
       if (DL.AeroCafe) DL.AeroCafe.fecha();
+      if (DL.AeroShop) DL.AeroShop.fecha();
       if (st.pedido && game.player && !game.player.anim) game.player.pose = null;
       st.pedido = null; st.cafe = false;
       if (missaoAntes != null) { $('mission').querySelector('p').textContent = missaoAntes; $('missionSteps').innerHTML = ''; }

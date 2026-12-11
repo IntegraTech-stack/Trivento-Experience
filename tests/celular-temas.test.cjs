@@ -106,9 +106,10 @@ test('aplicar é imediato, parcial, valida IDs/cor e persiste offline', async ()
 test('metadata carrega no login e salva só IDs/cor sem alterar skin', async () => {
   const f = setup({ user: { id: 'u1', user_metadata: { skin: 'marina', celular_tema: prefs() } } }); await flush();
   assert.equal(f.T.atual().tema, 'trivento');
+  // (os fundos antigos, como 'ondas', saíram: agora vêm da Trivento Shop; um id antigo vira o Original)
   f.T.aplicar({ tema: 'serra-dourada', wallpaper: 'ondas' }); await flush();
   assert.deepEqual(Object.keys(f.chamadas[0].data), ['celular_tema']);
-  assert.deepEqual(JSON.parse(JSON.stringify(f.chamadas[0].data.celular_tema)), prefs('serra-dourada', 'ondas'));
+  assert.deepEqual(JSON.parse(JSON.stringify(f.chamadas[0].data.celular_tema)), prefs('serra-dourada', 'padrao'));
   assert.equal(JSON.parse(f.store.get('venti-cel-tema:u1')).pendente, false);
 });
 

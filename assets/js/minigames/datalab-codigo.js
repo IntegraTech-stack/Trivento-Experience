@@ -372,7 +372,7 @@
     if (game) game.locked = false;
   }
 
-  DL.DataLabCodigo = { abrir, fechar, aberto: () => tela !== 'fechado', FILA, XP, desafios, feitos };
+  DL.DataLabCodigo = { abrir, fechar, aberto: () => tela !== 'fechado', FILA, XP, desafios, feitos, xpTotal };
   DL.Minigames = DL.Minigames || {};
   DL.Minigames[ID] = { titulo: TITULO, curso: 'ads', ranking: false, abrir: (jogo) => abrir(jogo), aberto: () => tela !== 'fechado' };
   if (DL.DataLabADS) {
