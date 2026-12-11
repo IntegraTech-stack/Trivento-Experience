@@ -774,10 +774,9 @@
 
   async function restaurarPadrao() {
     try {
+      // só a skin aberta (limpar sincroniza a conta); resetar() apagaria a roupa de TODAS as skins e a conta
       if (DL.AvatarEditor && typeof DL.AvatarEditor.limpar === 'function') {
         await DL.AvatarEditor.limpar(skinId);
-      } else if (DL.AvatarEditor && typeof DL.AvatarEditor.resetar === 'function') {
-        await DL.AvatarEditor.resetar(skinId);
       }
       draft = clonarLook(baseLook);
       limparPresetAtivo();

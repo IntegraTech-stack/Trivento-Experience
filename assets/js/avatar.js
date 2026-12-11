@@ -152,7 +152,12 @@
   if (cacheInicial && !cacheInicial.userId) aplicar(cacheInicial.skin);
   // Fora do callback Auth: não chamar o cliente Supabase dentro de onAuthStateChange.
   const inicial = revisao;
-  if (DL.Supa) Promise.resolve(DL.Supa.pronto).then((s) => {
+  // avatar-editor.js (e outros) vêm DEPOIS deste arquivo no index.html. Com a sessão já salva, DL.Supa.pronto
+  // resolve entre um <script> e outro, antes de o AvatarEditor existir: carregar() pulava a personalização e o
+  // boneco voltava ao padrão a cada reinício. Espera todos os scripts síncronos (DOMContentLoaded) antes de carregar.
+  const scriptsProntos = typeof document !== 'undefined' && document.readyState === 'loading' && document.addEventListener
+    ? new Promise((r) => document.addEventListener('DOMContentLoaded', r, { once: true })) : null;
+  if (DL.Supa) Promise.all([DL.Supa.pronto, scriptsProntos]).then(([s]) => {
     if (!s) return;
     if (revisao === inicial) carregar(s.user);
     if (s.client.auth.onAuthStateChange) s.client.auth.onAuthStateChange((evento, session) => {

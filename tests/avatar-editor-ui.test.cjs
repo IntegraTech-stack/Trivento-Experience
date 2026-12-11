@@ -505,6 +505,38 @@ async function testar(nome, fn) {
     assert.strictEqual(UI.aberto, true, 'restaurar mantém o editor aberto');
   });
 
+  await testar('restaurar uma skin não apaga a roupa de outra (AvatarEditor real)', async () => {
+    const env = montar();
+    const { UI, dom, DL } = env;
+    const store = new Map();
+    DL.LOOKS = { player: Object.assign({}, LOOK_BASE) };
+    vm.runInNewContext(fs.readFileSync(path.join(raiz, 'assets/js/avatar-editor.js'), 'utf8'), {
+      window: { DL }, console: { warn: () => {}, error: () => {}, log: () => {} },
+      localStorage: { getItem: (k) => store.get(k) || null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) },
+    }, { filename: 'avatar-editor.js' });
+    const E = DL.AvatarEditor;
+    await E.salvar('player', { shirt: '#e75480' });
+    await E.salvar('marina', { shirt: '#c4b5fd' });
+    UI.abrir({ skinId: 'marina', skinNome: 'Marina' });
+    dom.byId.get('avatarEditorResetBtn').click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.strictEqual(E.temCustom('marina'), false, 'a skin aberta volta ao padrão');
+    assert.strictEqual(E.temCustom('player'), true, 'a roupa da outra skin continua');
+    assert.strictEqual(JSON.parse(store.get('venti-avatar-custom')).items.player.shirt, '#e75480', 'e continua salva no aparelho');
+  });
+
+  await testar('restaurar nunca chama AvatarEditor.resetar (apagaria todas as skins)', async () => {
+    const env = montar();
+    const { UI, dom, DL } = env;
+    let resetou = 0;
+    delete DL.AvatarEditor.limpar;
+    DL.AvatarEditor.resetar = () => { resetou++; };
+    UI.abrir({ skinId: 'player', skinNome: 'Venti' });
+    dom.byId.get('avatarEditorResetBtn').click();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.strictEqual(resetou, 0);
+  });
+
   await testar('Escape fecha o modal e interrompe a propagação', async () => {
     const env = montar();
     const { UI, dom } = env;

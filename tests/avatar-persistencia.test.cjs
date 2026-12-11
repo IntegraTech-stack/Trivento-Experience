@@ -162,5 +162,24 @@ function boot({ storage = new Map(), user = null, offline = false, gate = null }
     const e2 = boot({ storage: st3, user: { id: 'u13', user_metadata: {} } }); await flush(); await flush();
     assert.equal(e2.DL.Avatar.atual(), 'bia', 'cache da própria conta prevalece');
   }
+  { // ordem real do index.html: avatar.js ANTES de avatar-editor.js; com sessão já salva, DL.Supa.pronto
+    // resolve entre um script e outro (reproduzido no Edge com o supabase-js real: AvatarEditor ainda não existia)
+    const storage = new Map();
+    const a = boot({ storage, user: { id: 'u14', user_metadata: {} } }); await flush();
+    await a.E.salvar('player', { shirt: '#e75480', outerwear: 'puffer' });
+    const user = a.user(), doc = { readyState: 'loading', handlers: [], addEventListener(ev, fn) { if (ev === 'DOMContentLoaded') this.handlers.push(fn); } };
+    const DL = { T: 16, Supa: { pronto: Promise.resolve({ client: { auth: { onAuthStateChange() {}, getSession: async () => ({ data: { session: { user } } }), updateUser: async () => ({ data: { user } }) } }, user }) },
+      makeSheet: (look) => ({ look }) };
+    const context = vm.createContext({ window: { DL, addEventListener() {} }, console, setTimeout, document: doc,
+      localStorage: { getItem: (k) => storage.get(k) || null, setItem: (k, v) => storage.set(k, v), removeItem: (k) => storage.delete(k) } });
+    vm.runInContext(read('engine/world.js'), context);
+    vm.runInContext(read('avatar.js'), context);
+    await flush(); await flush();                       // a sessão resolve antes do próximo <script>
+    vm.runInContext(read('avatar-editor.js'), context);
+    doc.readyState = 'interactive'; for (const fn of doc.handlers) fn();
+    await flush(); await flush();
+    assert.equal(DL.meuLook().outerwear, 'puffer', 'boot com sessão salva carrega a roupa mesmo com avatar-editor.js depois');
+    assert.equal(DL.meuLook().shirt, '#e75480');
+  }
   console.log('avatar-persistencia: Auth sem user, logout, reinício (visitante e logado) e DL.meuLook OK');
 })().catch((e) => { console.error(e); process.exitCode = 1; });
