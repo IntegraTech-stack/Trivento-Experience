@@ -26,6 +26,8 @@
   const CORES = ['skin','hair','hairAccent','eyeColor','beardColor','shirt','shirtAccent','pants','shoes','shoeAccent','cap','capColor','glassesColor','backpackColor','outerwearColor','vest','listras','shorts'];
   const BOOLS = ['glasses','beard','earrings','headset','backpack','gordinho'];
   const WHITELISTS = { faceStyle:OPCOES.rostos, hairStyle:OPCOES.cabelos.map(x=>x.id), beardStyle:OPCOES.barbas, topStyle:OPCOES.roupasSuperiores, bottomStyle:OPCOES.roupasInferiores, shoeStyle:OPCOES.calcados, hat:OPCOES.chapeus.map(x=>x.id), glassesStyle:OPCOES.oculos, outerwear:OPCOES.capasJaquetas, body:['','m','f'] };
+  // chaves que o editor controla (o look personalizado que viaja na presence online usa só estas)
+  const CHAVES = Object.freeze([...CORES, ...BOOLS, ...Object.keys(WHITELISTS)]);
   let account = null;
   let customs = Object.create(null);
   function storageRead() { try { const x = JSON.parse(localStorage.getItem(KEY) || 'null'); return x && x.userId === (account || null) && x.items && typeof x.items === 'object' ? x.items : Object.create(null); } catch (_) { return Object.create(null); } }
@@ -85,6 +87,11 @@
       }
     } catch (_) { /* persistência local continua disponível offline */ }
   }
+  // os outros jogadores online passam a ver o visual novo (re-publica a presence)
+  function publicarOnline() {
+    const R = DL.Online && DL.Online.Realtime;
+    if (R && typeof R.atualizarAvatar === 'function') R.atualizarAvatar();
+  }
   async function salvar(id, raw) {
     if (typeof id !== 'string' || !id) return Promise.reject(new Error('Skin inválida.'));
     const base = DL.Avatar && typeof DL.Avatar.look === 'function' ? DL.Avatar.look(id) : undefined;
@@ -92,13 +99,15 @@
     customs[id] = look; storageWrite();
     await syncSupa(account);
     if (DL.Avatar && typeof DL.Avatar.reaplicar === 'function') DL.Avatar.reaplicar();
+    publicarOnline();
     return look;
   }
   async function limpar(id) {
     delete customs[id]; storageWrite();
     await syncSupa(account);
     if (DL.Avatar && typeof DL.Avatar.reaplicar === 'function') DL.Avatar.reaplicar();
+    publicarOnline();
   }
-  DL.AvatarEditor = Object.freeze({ OPCOES, sanitizar, desenharPreview, obterLook, temCustom, salvar, limpar, carregar, resetar });
+  DL.AvatarEditor = Object.freeze({ OPCOES, CHAVES, sanitizar, desenharPreview, obterLook, temCustom, salvar, limpar, carregar, resetar });
   try { customs = storageRead(); } catch (_) {}
 })();

@@ -14,14 +14,20 @@
     remotos.delete(id);
   }
   R.on('saiu', (p) => remove(p.id));
-  // a skin do catálogo e, se estiver vestindo, a camisa da atlética (com o número fixo daquela conta)
+  // a skin do catálogo (ou o visual personalizado dela, já sanitizado pelo realtimeManager) e,
+  // se estiver vestindo, a camisa da atlética (com o número fixo daquela conta)
   function lookDe(member) {
     if (!DL.Avatar) return DL.LOOKS.player;
     const A = DL.Atleticas, atl = member.camisa && A ? A.valida(member.atletica) : null;
-    return DL.Avatar.look(member.skin, atl, atl && A ? A.numero(member.id) : undefined);
+    return DL.Avatar.look(member.skin, atl, atl && A ? A.numero(member.id) : undefined, member.av || undefined);
   }
+  // muda só quando skin/camisa/visual mudam: o sprite não é refeito a cada pacote de posição
+  const chaveLook = (m) => JSON.stringify([m.skin, !!m.camisa, m.atletica || null, m.av || null]);
   function atualizar(r, member) {
-    // Somente IDs do catálogo local chegam ao sprite; nunca objetos vindos da rede.
+    // Do payload da rede só chega ao sprite o id do catálogo ou o av validado em realtimeManager.presence().
+    const chave = chaveLook(member);
+    if (r.chave === chave) { r.apelido = member.apelido; return; }
+    r.chave = chave;
     const look = lookDe(member);
     if (r.actor.look !== look) {
       r.actor.look = look; r.actor.sheet = DL.makeSheet(look); r.actor._poseCache = null;
@@ -41,7 +47,7 @@
       const actor = new DL.Actor(lookDe(member), p.x, p.y, p.dir);
       actor.navIgnore = true;
       actor.skate = null;
-      r = { actor, packets: [], apelido: member.apelido, lastT: -1 };
+      r = { actor, packets: [], apelido: member.apelido, lastT: -1, chave: chaveLook(member) };
       remotos.set(p.id, r);
       scene.remoteActors.push(actor); scene.drawables.push(actor);
     }

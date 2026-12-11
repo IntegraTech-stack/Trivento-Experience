@@ -409,5 +409,48 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
     assert.equal(c.tracks.at(-1).desde, 10000, 'editar tag mantém a ordem do Presence');
     R.sair();
   }
-  console.log('online-realtime: eleição, sucessão, validação, throttle, solo, tags acadêmicas e ciclo de canais OK');
+  { // (avatar online) o visual personalizado viaja na presence: publicado ao salvar, validado ao receber
+    const t = setup(), R = t.R, DL = t.DL;
+    const base = { skin: '#f2c8a0', hair: '#1a1210', hairStyle: 'short', shirt: '#2f3a4d', pants: '#1b1f27', shoes: '#2b2f38' };
+    DL.LOOKS = { player: base };
+    DL.Avatar = { lista: () => [{ id: 'player' }, { id: 'marina' }], atual: () => 'player', look: () => base };
+    const store = {};
+    vm.runInNewContext(fs.readFileSync('assets/js/avatar-editor.js', 'utf8'), { window: { DL },
+      localStorage: { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } } });
+    const E = DL.AvatarEditor;
+    E.carregar(null);
+    await R.entrar('rua'); const c = t.channels.at(-1); c.status('SUBSCRIBED');
+    assert.equal(c.tracks.at(-1).av, undefined, 'sem personalização não envia av');
+    const antesSalvar = c.tracks.length;
+    await E.salvar('player', { shirt: '#e75480', outerwear: 'puffer', outerwearColor: '#a0c3ec' });
+    assert.equal(c.tracks.length, antesSalvar + 1, 'salvar gera 1 track');
+    R.atualizarAvatar(); // o USER_UPDATED do Auth (avatar.js carregar -> aplicar) re-publica o mesmo visual
+    assert.equal(c.tracks.length, antesSalvar + 1, 'track idêntico é pulado: salvar gera 1 track só');
+    const av = c.tracks.at(-1).av;
+    assert.equal(av.outerwear, 'puffer'); assert.equal(av.shirt, '#e75480', 'salvar no editor re-publica a presence');
+    assert(Object.keys(av).every((k) => E.CHAVES.includes(k)), 'av só leva chaves do editor');
+    assert.equal(c.tracks.at(-1).desde, 10000);
+    const updates = []; R.on('atualizou', (p) => updates.push(p));
+    c.state = { local: [{ ...member(10000), skin: 'player', av }],
+      outro: [{ ...member(1), skin: 'player', av: { shirt: '#E75480', outerwear: 'college', hairStyle: 'afro', glasses: true } }] };
+    c.fire('presence', 'sync');
+    const outro = () => R.jogadores().find((p) => p.id === 'outro');
+    assert.equal(outro().av.shirt, '#e75480', 'cor normalizada'); assert.equal(outro().av.outerwear, 'college');
+    assert.equal(outro().av.pants, base.pants, 'o resto vem do catálogo da skin');
+    assert.equal(R.jogadores().find((p) => p.id === 'local').av.outerwear, 'puffer', 'o próprio av ida e volta');
+    c.state.outro[0].av = { shirt: '#e75480', outerwear: 'trench' }; c.fire('presence', 'sync');
+    assert.equal(updates.at(-1).id, 'outro'); assert.equal(updates.at(-1).av.outerwear, 'trench', 'mudar av emite atualizou');
+    const n = updates.length; c.fire('presence', 'sync');
+    assert.equal(updates.length, n, 'av igual não emite de novo');
+    for (const ruim of [{ shirt: 'red' }, { outerwear: 'armadura' }, { shirt: '#fff000', sprite: 'data:image/png' },
+      { glasses: 'sim' }, { hairStyle: 'cap' }, ['#fff000'], 'puffer', {}, { shirt: '#fff000', __lookGetter__: 1 },
+      { shirt: '#fff000', outerwear: 'puffer' + ' '.repeat(3000) }, // av gigante (> 2 KB): descartado antes do sanitizar
+      { shirt: '#fff000', topStyle: 'x'.repeat(33) }]) {               // texto acima de 32 caracteres
+      c.state.outro[0].av = ruim; c.fire('presence', 'sync');
+      assert.equal(outro().av, null, 'av malicioso descartado: ' + JSON.stringify(ruim));
+      assert.equal(outro().skin, 'player', 'o jogador continua visível com a skin do catálogo');
+    }
+    R.sair();
+  }
+  console.log('online-realtime: eleição, sucessão, validação, throttle, solo, tags acadêmicas, avatar online e ciclo de canais OK');
 })().catch((e) => { console.error(e); process.exitCode = 1; });

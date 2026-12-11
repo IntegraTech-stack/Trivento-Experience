@@ -138,7 +138,7 @@
     }
     if (id === meuId() && gameRef && gameRef.player && gameRef.player.look) return gameRef.player.look;
     const p = perfis.get(id);
-    if (p && p.skin && DL.Avatar && DL.Avatar.look) return DL.Avatar.look(p.skin);
+    if (p && p.skin && DL.Avatar && DL.Avatar.look) return DL.Avatar.look(p.skin, undefined, undefined, p.av || undefined); // av: visual personalizado validado na presence
     return (gameRef && gameRef.player && gameRef.player.look) || (DL.Avatar && DL.Avatar.look ? DL.Avatar.look('player') : null);
   }
 

@@ -19,6 +19,7 @@
   let members = new Map(), host = null, timer = null, ready = false;
   let lastPos = null, lastSent = -Infinity;
   let retrack = null;
+  let ultimoTrack = null; // JSON da última presence publicada: track idêntico é pulado
   let localDigitando = false, digitandoEnviado = false, ultimoDigitando = -Infinity;
   const digitacoesRecebidas = new Map();
   const INTERVALO_DIGITANDO = 1500;
@@ -62,6 +63,34 @@
         !timeOK(p.t) || p.t > 8640000000000000) return null;
     return { id: p.id, texto: p.texto, t: p.t };
   }
+  // (avatar online) o visual personalizado viaja como dados, nunca como sprite: só chaves do editor,
+  // e cada valor tem de sobreviver intacto ao sanitizar; qualquer desvio descarta o av inteiro (fica a skin).
+  function avatarPayload(av, skin) {
+    const E = DL.AvatarEditor;
+    if (!av || typeof av !== 'object' || Array.isArray(av) || !E || !Array.isArray(E.CHAVES) ||
+        typeof E.sanitizar !== 'function') return null;
+    const keys = Object.keys(av);
+    // limite barato antes do sanitizar: payload inteiro <= 2 KB e nenhum texto acima de 32 caracteres
+    let tamanho;
+    try { tamanho = JSON.stringify(av).length; } catch (_) { return null; }
+    if (!(tamanho <= 2048) || keys.some((k) => typeof av[k] === 'string' && av[k].length > 32)) return null;
+    if (!keys.length || keys.length > E.CHAVES.length || keys.some((k) => !E.CHAVES.includes(k))) return null;
+    let look;
+    try { look = E.sanitizar(av, DL.Avatar && DL.Avatar.look ? DL.Avatar.look(skin) : undefined); } catch (_) { return null; }
+    for (const k of keys) {
+      const v = av[k];
+      if (typeof v === 'string' ? look[k] !== v.toLowerCase() : look[k] !== v) return null;
+    }
+    return look;
+  }
+  // o próprio visual personalizado da skin atual, compacto (só as chaves do editor); sem custom -> null
+  function meuAvatar(skin) {
+    const E = DL.AvatarEditor;
+    if (!E || !Array.isArray(E.CHAVES) || typeof E.temCustom !== 'function' || !E.temCustom(skin) || !DL.Avatar) return null;
+    const look = E.obterLook(skin, DL.Avatar.look(skin)), av = {};
+    for (const k of E.CHAVES) if (look[k] !== undefined) av[k] = look[k];
+    return avatarPayload(av, skin) ? av : null;
+  }
   function presence(id, p) {
     if (!idOK(id) || !p || typeof p.apelido !== 'string' || p.look !== 'player' ||
         !['jogador', 'polo'].includes(p.papel) || !timeOK(p.desde) ||
@@ -69,8 +98,10 @@
     const tag = DL.Academico ? DL.Academico.normalizar(p) : { curso: null, periodo: null };
     // a atlética (clã) e se está com a camisa: só ids do catálogo local (atleticas.js)
     const clube = DL.Atleticas ? DL.Atleticas.normalizar(p) : { atletica: null, camisa: false };
+    const skin = skinValida(p.skin);
     return { id, apelido: p.apelido.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 18) || 'Visitante',
-      look: 'player', skin: skinValida(p.skin), papel: p.papel, desde: p.desde, visivel: p.visivel !== false, ...tag, ...clube };
+      look: 'player', skin, av: p.av === undefined ? null : avatarPayload(p.av, skin),
+      papel: p.papel, desde: p.desde, visivel: p.visivel !== false, ...tag, ...clube };
   }
   function position(p) {
     if (!p || !idOK(p.id) || !numberOK(p.x) || !numberOK(p.y) ||
@@ -121,7 +152,8 @@
     for (const [id, p] of next) {
       const old = previous.get(id);
       if (old && (old.skin !== p.skin || old.apelido !== p.apelido || old.curso !== p.curso || old.periodo !== p.periodo ||
-          old.atletica !== p.atletica || old.camisa !== p.camisa)) emit('atualizou', Object.assign({}, p, { minha: id === userId }));
+          old.atletica !== p.atletica || old.camisa !== p.camisa ||
+          JSON.stringify(old.av) !== JSON.stringify(p.av))) emit('atualizou', Object.assign({}, p, { minha: id === userId }));
     }
   }
   function send(event, payload) {
@@ -154,7 +186,7 @@
     generation++;
     clearInterval(timer); timer = null;
     const old = channel, oldClient = client;
-    channel = client = null; retrack = null; ready = false; lastPos = null; lastSent = -Infinity;
+    channel = client = null; retrack = null; ultimoTrack = null; ready = false; lastPos = null; lastSent = -Infinity;
     if (salaAtual !== null) { salaAtual = null; emit('sala', { sala: null }); }
     const previous = members; members = new Map(); elect();
     for (const p of previous.values()) emit('saiu', Object.assign({}, p));
@@ -202,10 +234,16 @@
         const perfil = DL.Perfil && DL.Perfil.atual();
         const tag = DL.Academico ? DL.Academico.atual() : {};
         const clube = DL.Atleticas ? DL.Atleticas.atual() : {};
+        const skin = skinValida(DL.Avatar && DL.Avatar.atual()), av = meuAvatar(skin);
         const p = presence(userId, { apelido: perfil && perfil.apelido || 'Visitante', look: 'player',
-          skin: DL.Avatar && DL.Avatar.atual(), papel: 'jogador', desde,
+          skin, av: av || undefined, papel: 'jogador', desde,
           visivel: typeof document === 'undefined' || document.visibilityState === 'visible', ...tag, atletica: clube.atletica, camisa: clube.camisa });
-        try { Promise.resolve(c.track({ apelido: p.apelido, look: p.look, skin: p.skin, papel: p.papel, desde, visivel: p.visivel, curso: p.curso, periodo: p.periodo, atletica: p.atletica, camisa: p.camisa })).catch(() => {}); } catch (_) { /* offline */ }
+        const pacote = { apelido: p.apelido, look: p.look, skin: p.skin, papel: p.papel, desde, visivel: p.visivel, curso: p.curso, periodo: p.periodo, atletica: p.atletica, camisa: p.camisa, ...(av && p.av ? { av } : {}) };
+        // salvar no editor re-publica e o USER_UPDATED do Auth (avatar.js carregar -> aplicar) re-publicaria igual
+        const json = JSON.stringify(pacote);
+        if (json === ultimoTrack) return;
+        ultimoTrack = json;
+        try { Promise.resolve(c.track(pacote)).catch(() => {}); } catch (_) { /* offline */ }
       };
       for (const event of ['sync', 'join', 'leave']) c.on('presence', { event }, () => { if (active()) sync(c); });
       c.on('broadcast', { event: 'pos' }, ({ payload }) => {
@@ -270,6 +308,7 @@
         ready = status === 'SUBSCRIBED';
         emit('conexao', { pronta: ready });
         if (ready) {
+          ultimoTrack = null; // (re)inscrição: o servidor não tem nossa presence, publica de novo
           retrack();
           lastPos = null; lastSent = -Infinity;
           ultimoDigitando = -Infinity; digitandoEnviado = false;

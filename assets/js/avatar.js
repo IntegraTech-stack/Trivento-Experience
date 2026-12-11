@@ -65,8 +65,9 @@
   DL.Avatar = {
     lista: () => catalogo.map(({ id, nome }) => ({ id, nome })),
     atual: () => atual,
-    // look(id) = o visual do catálogo; look(id, atletica, numero) = com a camisa daquela atlética vestida
-    look: (id, atletica, num) => comCamisa(looks.get(normalizar(id)), atletica, num),
+    // look(id) = o visual do catálogo; look(id, atletica, numero) = com a camisa daquela atlética vestida;
+    // custom = visual personalizado JÁ sanitizado (jogador remoto, via presence) no lugar do catálogo
+    look: (id, atletica, num, custom) => comCamisa(custom && typeof custom === 'object' ? custom : looks.get(normalizar(id)), atletica, num),
     // o visual do próprio jogador agora (skin + camisa, se estiver vestindo)
     meuLook,
     // troca só a roupa do boneco (a camisa mudou); não mexe na skin escolhida
