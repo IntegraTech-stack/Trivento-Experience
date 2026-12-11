@@ -120,7 +120,7 @@
       };
     },
     ponteiro(tipo, p) { if (s && !s.fim) ponteiro(tipo, p); },
-    desenhar(g, t) { if (s) desenhar(g, t); },
+    desenhar(g, t, px) { if (s) desenhar(g, t, px); },
     geometria: { DENTES, FRENTE, GENGIVA, BOCA },   // posições na tela (800 × 500), usadas pelos testes de navegador
     estado: () => s,
   };
@@ -130,7 +130,7 @@
   function perder(texto, pontos) { s.perdas.push(V.perda(texto, pontos)); }
   function agitar(qtd, motivo) {
     if (!s.cavalo) return;
-    if (s.cavalo.agitar(qtd, motivo)) { api.aviso('Cavalo agitado! ' + (motivo || 'Vá com calma.'), 'alerta', 3); api.som('blip'); }
+    if (s.cavalo.agitar(qtd, motivo)) { api.aviso('Cavalo agitado! ' + (motivo || 'Vá com calma.'), 'alerta', 3); api.som('blip'); if (api.reagir) api.reagir('grave'); }
   }
   function concluirEtapa(id, extras) {
     if (!s.proc.concluir(id, s.perdas.concat(extras || []))) return false;
@@ -520,219 +520,157 @@
     if (s.testouDir + s.testouEsq !== antes) { api.som('blip'); renderLado(); }
   }
 
-  /* ================================================================ desenho */
-  function rr(g, x, y, w, h, r) {
-    g.beginPath();
-    g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
-    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  /* ================================================================ desenho (pixel art, no padrão da Biomedicina) */
+  /* Tudo nas coordenadas de sempre (800 × 500); px (vet.js) converte para os pixels do campo, sem suavizar. */
+  const K_ = '#1b1422';
+  function tom(hex, k) {
+    const n = parseInt(hex.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)));
+    return '#' + [f((n >> 16) & 255), f((n >> 8) & 255), f(n & 255)].map((v) => v.toString(16).padStart(2, '0')).join('');
   }
-  function texto(g, t, x, y, cor, tam, alinhar, peso) {
-    g.font = (peso || '600') + ' ' + (tam || 12) + 'px system-ui, sans-serif';
-    g.textAlign = alinhar || 'center'; g.textBaseline = 'middle';
-    g.fillStyle = cor; g.fillText(t, x, y);
+  // caixa com contorno escuro (dente, gengiva, bochecha...): base, luz em cima, sombra embaixo
+  function bloco(px, x, y, w, h, cor, luz) {
+    px.R(x - 2.5, y - 2.5, w + 5, h + 5, K_);
+    px.R(x, y, w, h, cor);
+    if (luz !== false) { px.R(x, y, w, Math.max(2.5, h * 0.18), tom(cor, 0.25)); px.R(x, y + h - Math.max(2.5, h * 0.16), w, Math.max(2.5, h * 0.16), tom(cor, -0.18)); }
   }
 
-  function desenhar(g, t) {
-    const W = api.W, H = api.H;
-    g.fillStyle = '#e6efe9'; g.fillRect(0, 0, W, H);
-    if (s.tarefa === 'cavalo' || s.tarefa === 'contencao' || s.tarefa === 'especulo') desenharPerfil(g, t);
-    else if (s.tarefa === 'limpeza') desenharFrente(g, t);
-    else if (s.tarefa === 'oclusao' || s.tarefa === 'prontuario') desenharOclusao(g, t);
-    else desenharOdontograma(g, t);
-    // tremor quando agitado
-    if (s.cavalo && s.cavalo.agitado) {
-      g.strokeStyle = 'rgba(179,38,30,' + (0.35 + 0.25 * Math.sin(t * 12)) + ')'; g.lineWidth = 8; g.strokeRect(4, 4, W - 8, H - 8);
-    }
+  function desenhar(g, t, px) {
+    px.R(0, 0, api.W, api.H, '#e6efe9');
+    if (s.tarefa === 'cavalo' || s.tarefa === 'contencao' || s.tarefa === 'especulo') desenharPerfil(px, t);
+    else if (s.tarefa === 'limpeza') desenharFrente(px, t);
+    else if (s.tarefa === 'oclusao' || s.tarefa === 'prontuario') desenharOclusao(px, t);
+    else desenharOdontograma(px, t);
+    // agitado: a borda pisca em vermelho; parado: a tela escurece com o aviso
+    if (s.cavalo && s.cavalo.agitado && Math.floor(t * 8) % 2) { px.contorno(4, 4, api.W - 8, api.H - 8, '#b3261e'); px.contorno(10, 10, api.W - 20, api.H - 20, '#b3261e'); }
     if (s.cavalo && s.cavalo.parado) {
-      g.fillStyle = 'rgba(110,20,16,0.45)'; g.fillRect(0, 0, W, H);
-      texto(g, 'Cavalo agitado: espere ' + Math.ceil(s.cavalo.pausa) + ' s', W / 2, H / 2, '#fff', 24, 'center', '800');
+      px.g.globalAlpha = 0.5; px.R(0, 0, api.W, api.H, '#3a0a08'); px.g.globalAlpha = 1;
+      px.texto('Cavalo agitado: espere ' + Math.ceil(s.cavalo.pausa) + ' s', api.W / 2, api.H / 2, '#ffffff');
     }
-    desenharCursor(g);
+    desenharCursor(px);
   }
 
-  function desenharPerfil(g, t) {
-    // baia com o cavalo de perfil
-    g.fillStyle = '#c9b48a'; g.fillRect(0, 380, api.W, 120);
-    g.fillStyle = '#8b6b45';
-    for (let x = 0; x < api.W; x += 60) g.fillRect(x, 60, 8, 320);
-    g.fillRect(0, 60, api.W, 10); g.fillRect(0, 200, api.W, 8);
-    if (!s.caso) {
-      texto(g, 'Escolha o cavalo no painel ao lado →', 400, 250, '#044C34', 20, 'center', '700');
-      return;
-    }
-    const c = s.caso, bob = s.cavalo ? Math.sin(t * (s.cavalo.agitado ? 14 : 1.5)) * (s.cavalo.agitado ? 4 : 1.5) : 0;
-    g.save(); g.translate(0, bob);
-    // pescoço
-    g.fillStyle = c.pelagem;
-    g.beginPath(); g.moveTo(170, 500); g.quadraticCurveTo(220, 250, 360, 170); g.lineTo(450, 200); g.quadraticCurveTo(340, 300, 360, 500); g.closePath(); g.fill();
-    // crina
-    g.fillStyle = c.crina;
-    g.beginPath(); g.moveTo(178, 470); g.quadraticCurveTo(222, 240, 360, 158); g.lineTo(372, 178); g.quadraticCurveTo(250, 260, 210, 480); g.closePath(); g.fill();
-    // cabeça
-    g.fillStyle = c.pelagem;
-    g.beginPath(); g.moveTo(350, 170); g.quadraticCurveTo(420, 140, 470, 170); g.lineTo(630, 290); g.quadraticCurveTo(650, 330, 610, 350);
-    g.lineTo(560, 345); g.quadraticCurveTo(470, 300, 420, 290); g.quadraticCurveTo(380, 260, 350, 170); g.closePath(); g.fill();
-    // orelhas, olho, narina, boca
-    g.beginPath(); g.moveTo(380, 160); g.lineTo(392, 105); g.lineTo(410, 150); g.fill();
-    g.fillStyle = '#1b120b'; g.beginPath(); g.ellipse(462, 196, 9, 7, 0.4, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#fff'; g.beginPath(); g.arc(465, 194, 2, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#2b1d12'; g.beginPath(); g.ellipse(612, 300, 8, 5, 0.6, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#2b1d12'; g.lineWidth = 3; g.beginPath(); g.moveTo(560, 335); g.quadraticCurveTo(590, 330, 616, 338); g.stroke();
-    // cabresto
-    g.strokeStyle = '#ED721B'; g.lineWidth = 6;
-    g.beginPath(); g.moveTo(420, 160); g.lineTo(440, 300); g.stroke();
-    g.beginPath(); g.moveTo(440, 262); g.quadraticCurveTo(540, 255, 590, 280); g.stroke();
-    if (s.contencao) { g.strokeStyle = '#6b4a2a'; g.lineWidth = 3; g.beginPath(); g.moveTo(440, 300); g.quadraticCurveTo(300, 420, 120, 380); g.stroke(); }
-    // espéculo
-    if (s.tarefa === 'especulo') {
-      g.strokeStyle = 'rgba(237,114,27,' + (0.5 + 0.4 * Math.sin(t * 5)) + ')'; g.lineWidth = 3; g.setLineDash([6, 5]);
-      g.beginPath(); g.arc(BOCA.x, BOCA.y, BOCA.r, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
-      texto(g, 'boca', BOCA.x, BOCA.y + BOCA.r + 14, '#a24b0c', 12);
-    }
-    g.restore();
+  // a baia com o cavalo de perfil (pescoço, crina, cabeça com luz e sombra, cabresto laranja)
+  function desenharPerfil(px, t) {
+    px.R(0, 0, api.W, 380, '#d9c9a2');
+    for (let y = 0; y < 380; y += 30) px.R(0, y, api.W, 2.5, '#cdb98e');
+    px.R(0, 380, api.W, 120, '#c9b48a'); px.R(0, 380, api.W, 5, '#b39b70');
+    for (let i = 0; i < 40; i++) px.R((i * 97) % 800, 395 + ((i * 53) % 90), 10, 2.5, '#e2d4a8');   // palha
+    for (let x = 0; x < api.W; x += 60) { px.R(x, 60, 10, 320, '#5c4027'); px.R(x, 60, 3, 320, '#8b6b45'); }
+    px.R(0, 60, api.W, 12, '#5c4027'); px.R(0, 60, api.W, 4, '#8b6b45'); px.R(0, 200, api.W, 10, '#5c4027'); px.R(0, 200, api.W, 3, '#8b6b45');
+    if (!s.caso) { px.texto('Escolha o cavalo no painel ao lado', 400, 250, '#044C34'); return; }
+    const c = s.caso, ag = s.cavalo && s.cavalo.agitado, bob = s.cavalo ? Math.round(Math.sin(t * (ag ? 14 : 1.5)) * (ag ? 4 : 1.5)) : 0;
+    const Pm = c.pelagem, Pe = tom(c.pelagem, -0.3), Pc = tom(c.pelagem, 0.22), Cr = c.crina;
+    const sob = (pts) => pts.map(([x, y]) => [x, y + bob]);
+    // o pescoço e a crina
+    const pescoco = sob([[170, 500], [190, 360], [250, 240], [360, 170], [450, 200], [380, 280], [350, 380], [360, 500]]);
+    px.poli(pescoco.map(([x, y]) => [x - 4, y - 4]), K_); px.poli(pescoco, Pm);
+    px.poli(sob([[200, 420], [240, 290], [330, 200], [360, 190], [300, 260], [260, 360], [250, 430]]), Pc);
+    px.poli(sob([[178, 470], [200, 330], [262, 230], [360, 158], [372, 178], [280, 250], [220, 360], [210, 480]]), Cr);
+    for (let i = 0; i < 9; i++) px.R(196 + i * 18, 300 - i * 14 + bob, 6, 30, tom(Cr, 0.2));
+    // a cabeça: contorno, base, luz na testa, sombra na bochecha
+    const cab = sob([[350, 170], [420, 145], [470, 168], [630, 290], [640, 322], [610, 350], [560, 345], [470, 300], [420, 290], [372, 255]]);
+    px.poli(cab.map(([x, y]) => [x - 4, y - 4]), K_); px.poli(cab.map(([x, y]) => [x + 4, y + 4]), K_); px.poli(cab, Pm);
+    px.poli(sob([[380, 170], [430, 152], [470, 172], [600, 270], [560, 268], [460, 210], [400, 200]]), Pc);
+    px.poli(sob([[430, 260], [520, 300], [560, 340], [470, 300]]), Pe);
+    px.poli(sob([[560, 300], [630, 290], [640, 322], [610, 350], [560, 345]]), tom(Pm, 0.35));  // o focinho mais claro
+    // as orelhas (em pé; para trás quando agitado)
+    const orelha = ag ? sob([[370, 165], [330, 128], [395, 150]]) : sob([[380, 160], [392, 102], [410, 150]]);
+    px.poli(orelha.map(([x, y]) => [x - 3, y - 3]), K_); px.poli(orelha, Pm); px.poli(orelha.map(([x, y], i) => (i === 1 ? [x, y + 10] : [x + (i ? -3 : 3), y])), Pe);
+    // o olho (calmo ou arregalado), a narina e a boca
+    if (ag) { px.elipse(462, 196 + bob, 12, 11, K_); px.elipse(462, 196 + bob, 10, 9, '#ffffff'); px.disco(464, 197 + bob, 4, K_); px.R(463, 193 + bob, 2.5, 2.5, '#ffffff'); }
+    else { px.elipse(462, 196 + bob, 10, 8, K_); px.R(456, 190 + bob, 5, 5, '#ffffff'); }
+    px.elipse(612, 300 + bob, 9, 6, K_); px.linha(560, 335 + bob, 616, 338 + bob, K_, 1);
+    // o cabresto (laranja) e a corda da contenção
+    px.linha(420, 160 + bob, 440, 300 + bob, '#ED721B', 2); px.linha(440, 262 + bob, 590, 280 + bob, '#ED721B', 2);
+    if (s.contencao) { px.linha(440, 300 + bob, 300, 380, '#6b4a2a', 1); px.linha(300, 380, 120, 380, '#6b4a2a', 1); }
+    if (s.tarefa === 'especulo' && Math.floor(t * 4) % 2) { px.anel(BOCA.x, BOCA.y, BOCA.r, '#ED721B', 2); px.texto('boca', BOCA.x, BOCA.y + BOCA.r + 18, '#a24b0c'); }
     const tc = { sedacao: 'Contido: cabresto + sedação leve', curto: 'Contido: cabeça amarrada curta', nenhuma: 'Sem contenção' }[s.contencao];
-    if (tc) texto(g, tc, 20, 30, '#044C34', 14, 'left', '700');
+    if (tc) px.texto(tc, 20 + 220, 30, '#ffffff');
   }
 
-  function desenharOdontograma(g, t) {
-    // boca aberta vista de cima: palato, língua, gengivas, bochechas
-    rr(g, 10, 80, 780, 340, 40); g.fillStyle = '#c9707e'; g.fill();
-    g.fillStyle = '#e3a0a7'; rr(g, 60, 100, 680, 100, 18); g.fill(); rr(g, 60, 300, 680, 100, 18); g.fill();   // gengivas
-    g.fillStyle = '#d4848f'; g.beginPath(); g.ellipse(400, 250, 300, 38, 0, 0, Math.PI * 2); g.fill();          // língua
-    texto(g, 'língua', 400, 250, '#8a3a46', 12);
-    texto(g, 'ARCADA SUPERIOR', 400, 92, '#fff', 11, 'center', '700');
-    texto(g, 'ARCADA INFERIOR', 400, 410, '#fff', 11, 'center', '700');
-    texto(g, 'lado direito do cavalo', 182, 60, '#4d6359', 12);
-    texto(g, 'lado esquerdo do cavalo', 612, 60, '#4d6359', 12);
-    const ficha = s.caso ? V.fichaDesgaste(s.caso.achados) : [];
-    const hover = s.ponteiro ? denteEm(s.ponteiro, 4) : null;
+  // a boca aberta vista de cima: palato, gengivas, língua, bochechas e os dentes (com os achados)
+  function desenharOdontograma(px, t) {
+    bloco(px, 10, 80, 780, 340, '#c9707e', false); px.R(10, 80, 780, 10, '#d98a96');
+    bloco(px, 60, 100, 680, 100, '#e3a0a7'); bloco(px, 60, 300, 680, 100, '#e3a0a7');
+    px.elipse(400, 250, 302, 40, '#a85a66'); px.elipse(400, 250, 300, 38, '#d4848f'); px.elipse(380, 242, 200, 14, '#e6a2ab');
+    px.mini('língua', 400, 250, '#ffe0e4');
+    px.mini('arcada superior', 400, 88, '#ffffff'); px.mini('arcada inferior', 400, 414, '#ffffff');
+    px.mini('lado direito do cavalo', 182, 62, '#ffffff'); px.mini('lado esquerdo do cavalo', 612, 62, '#ffffff');
+    const ficha = s.caso ? V.fichaDesgaste(s.caso.achados) : [], hover = s.ponteiro ? denteEm(s.ponteiro, 4) : null;
     for (const d of DENTES) {
       const achado = s.caso.achados.find((a) => a.dente === d.id);
       if (d.tipo === 'bochecha') {
-        rr(g, d.x, d.y, d.w, d.h, 12); g.fillStyle = '#b85e6c'; g.fill();
-        texto(g, 'bochecha', d.x + d.w / 2, d.y + d.h + 12, '#4d6359', 10);
+        bloco(px, d.x, d.y, d.w, d.h, '#b85e6c');
+        px.mini('bochecha', d.x + d.w / 2, d.y + d.h + 12, '#ffffff');
         if (achado && achado.tipo === 'ferida' && !s.tratados.includes(d.id)) {
           const perto = dente(achado.perto), y = perto ? perto.y + perto.h / 2 : d.y + d.h / 2;
-          g.fillStyle = '#d64561'; g.beginPath(); g.ellipse(d.x + d.w / 2, y, 11, 16, 0, 0, Math.PI * 2); g.fill();
-          g.fillStyle = '#f7d36b'; g.beginPath(); g.ellipse(d.x + d.w / 2, y, 5, 8, 0, 0, Math.PI * 2); g.fill();
-        } else if (achado && s.tratados.includes(d.id)) {
-          g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.ellipse(d.x + d.w / 2, d.y + d.h / 2, 10, 14, 0, 0, Math.PI * 2); g.fill();
-        }
+          px.elipse(d.x + d.w / 2, y, 13, 18, K_); px.elipse(d.x + d.w / 2, y, 11, 16, '#f0832a'); px.elipse(d.x + d.w / 2, y, 5, 8, '#ffd23a');   // a ferida: um alerta, sem nada gráfico
+        } else if (achado && s.tratados.includes(d.id)) px.elipse(d.x + d.w / 2, d.y + d.h / 2, 10, 14, '#f6ecd2');
       } else {
-        rr(g, d.x, d.y, d.w, d.h, d.tipo === 'molar' ? 6 : 4);
-        g.fillStyle = '#fbf6e8'; g.fill();
-        g.strokeStyle = '#cbbf9f'; g.lineWidth = 1; g.stroke();
-        if (d.tipo === 'molar') { g.strokeStyle = '#e1d6b8'; g.beginPath(); g.moveTo(d.x + 6, d.y + d.h / 2); g.lineTo(d.x + d.w - 6, d.y + d.h / 2); g.stroke(); }
-        if (achado) desenharAchado(g, d, achado, ficha);
-        if (s.realizado[d.id] && !ficha.some((f) => f.dente === d.id)) { g.fillStyle = 'rgba(179,38,30,0.35)'; rr(g, d.x + 3, d.y + 3, d.w - 6, d.h - 6, 4); g.fill(); }
-        texto(g, d.id, d.x + d.w / 2, d.row === 'sup' ? d.y - 9 : d.y + d.h + 10, '#fff', d.tipo === 'molar' ? 11 : 9, 'center', '700');
+        bloco(px, d.x, d.y, d.w, d.h, '#fbf6e8');
+        if (d.tipo === 'molar') px.R(d.x + 6, d.y + d.h / 2, d.w - 12, 2.5, '#e1d6b8');
+        if (achado) desenharAchado(px, d, achado, ficha);
+        if (s.realizado[d.id] && !ficha.some((f) => f.dente === d.id)) px.R(d.x + 3, d.y + 3, d.w - 6, d.h - 6, '#e7b9a8');
+        px.mini(d.id, d.x + d.w / 2, d.row === 'sup' ? d.y - 10 : d.y + d.h + 10, '#ffffff', d.w + 6);
       }
       const marca = s.marcados.find((m) => m.dente === d.id);
-      if (s.tarefa === 'diagnostico' && marca) {
-        g.strokeStyle = G.tipos[marca.tipo].cor; g.lineWidth = 4; rr(g, d.x - 4, d.y - 4, d.w + 8, d.h + 8, 8); g.stroke();
-        g.fillStyle = G.tipos[marca.tipo].cor; g.beginPath(); g.arc(d.x + d.w, d.y, 7, 0, Math.PI * 2); g.fill();
-        texto(g, '✓', d.x + d.w, d.y + 0.5, '#fff', 10, 'center', '800');
-      }
-      if (hover === d && (s.tarefa === 'diagnostico' || s.tarefa === 'limagem' || s.tarefa === 'tratamento')) {
-        g.strokeStyle = 'rgba(4,76,52,0.7)'; g.lineWidth = 2; rr(g, d.x - 2, d.y - 2, d.w + 4, d.h + 4, 7); g.stroke();
-      }
+      if (s.tarefa === 'diagnostico' && marca) { const cor = G.tipos[marca.tipo].cor; px.contorno(d.x - 5, d.y - 5, d.w + 10, d.h + 10, cor); px.contorno(d.x - 7.5, d.y - 7.5, d.w + 15, d.h + 15, cor); px.disco(d.x + d.w, d.y, 9, K_); px.disco(d.x + d.w, d.y, 7, cor); }
+      if (hover === d && (s.tarefa === 'diagnostico' || s.tarefa === 'limagem' || s.tarefa === 'tratamento')) px.contorno(d.x - 3, d.y - 3, d.w + 6, d.h + 6, '#044C34');
     }
-    // espéculo nas bordas
-    g.strokeStyle = '#9aa3a7'; g.lineWidth = 6;
-    g.beginPath(); g.moveTo(12, 250); g.lineTo(60, 250); g.moveTo(740, 250); g.lineTo(788, 250); g.stroke();
-    if (s.tarefa === 'tratamento' && s.seq) {
-      for (const a of s.seq.proximas()) {
-        g.strokeStyle = 'rgba(237,114,27,' + (0.45 + 0.35 * Math.sin(t * 5)) + ')'; g.lineWidth = 2.5;
-        g.beginPath(); g.arc(a.x, a.y, a.r, 0, Math.PI * 2); g.stroke();
-      }
-    }
+    // o espéculo nas bordas
+    px.R(12, 246, 48, 8, '#6b717b'); px.R(740, 246, 48, 8, '#6b717b'); px.R(12, 246, 48, 3, '#c9ccd3'); px.R(740, 246, 48, 3, '#c9ccd3');
+    if (s.tarefa === 'tratamento' && s.seq && Math.floor(t * 4) % 2) for (const a of s.seq.proximas()) px.anel(a.x, a.y, a.r, '#ED721B', 2);
   }
-  function desenharAchado(g, d, a, ficha) {
-    const f = ficha.find((x) => x.dente === d.id);
-    const resto = f ? Math.max(0, 1 - (s.realizado[d.id] || 0) / f.desgaste) : 1;
-    if (a.tipo === 'ponta' && resto > 0) {
-      const tam = 12 * resto, y = d.row === 'sup' ? d.y : d.y;   // ponta na borda voltada para a bochecha/língua
-      g.fillStyle = G.tipos.ponta.cor;
-      g.beginPath(); g.moveTo(d.x + 6, y); g.lineTo(d.x + d.w / 2, y - tam); g.lineTo(d.x + d.w - 6, y); g.closePath(); g.fill();
-    }
+  function desenharAchado(px, d, a, ficha) {
+    const f = ficha.find((x) => x.dente === d.id), resto = f ? Math.max(0, 1 - (s.realizado[d.id] || 0) / f.desgaste) : 1;
+    if (a.tipo === 'ponta' && resto > 0) { const tam = 12 * resto; px.poli([[d.x + 6, d.y], [d.x + d.w / 2, d.y - tam], [d.x + d.w - 6, d.y]], G.tipos.ponta.cor); }
     if (a.tipo === 'gancho' && resto > 0) {
-      const tam = 16 * resto;
-      const frente = (d.id.endsWith('06') ? 1 : -1) * (d.id[0] === '1' || d.id[0] === '4' ? 1 : -1);   // 06 aponta para o centro, 11 para fora
-      const x = frente > 0 ? d.x + d.w : d.x;
-      g.fillStyle = G.tipos.gancho.cor;
-      g.beginPath(); g.moveTo(x, d.y + 8); g.lineTo(x + frente * tam, d.y + d.h / 2); g.lineTo(x, d.y + d.h - 8); g.closePath(); g.fill();
+      const tam = 16 * resto, frente = (d.id.endsWith('06') ? 1 : -1) * (d.id[0] === '1' || d.id[0] === '4' ? 1 : -1), x = frente > 0 ? d.x + d.w : d.x;
+      px.poli([[x, d.y + 8], [x + frente * tam, d.y + d.h / 2], [x, d.y + d.h - 8]], G.tipos.gancho.cor);
     }
-    if (a.tipo === 'carie' && !s.tratados.includes(d.id)) {
-      const feito = s.seq ? s.seq.feitas.includes(d.id + '-0') : false;
-      g.fillStyle = feito ? '#e9e0c6' : G.tipos.carie.cor;
-      g.beginPath(); g.ellipse(d.x + d.w / 2, d.y + d.h / 2, 9, 12, 0, 0, Math.PI * 2); g.fill();
-    } else if (a.tipo === 'carie') {
-      g.fillStyle = '#d9e4e8'; g.beginPath(); g.ellipse(d.x + d.w / 2, d.y + d.h / 2, 9, 12, 0, 0, Math.PI * 2); g.fill();
-    }
-    if (a.tipo === 'tartaro' && !s.proc.etapas[1].concluida) {
-      g.fillStyle = G.tipos.tartaro.cor;
-      if (d.row === 'inf') rr(g, d.x + 1, d.y + d.h - 16, d.w - 2, 15, 4); else rr(g, d.x + 1, d.y + 1, d.w - 2, 15, 4);
-      g.fill();
-    }
-    if (f && (s.realizado[d.id] || 0) > f.desgaste + G.toleranciaDesgaste) {   // passou do ponto: polpa exposta
-      g.fillStyle = '#c0392b'; g.beginPath(); g.arc(d.x + d.w / 2, d.y + d.h / 2, 5, 0, Math.PI * 2); g.fill();
-    }
+    if (a.tipo === 'carie' && !s.tratados.includes(d.id)) { const feito = s.seq ? s.seq.feitas.includes(d.id + '-0') : false; px.elipse(d.x + d.w / 2, d.y + d.h / 2, 9, 12, feito ? '#e9e0c6' : G.tipos.carie.cor); }
+    else if (a.tipo === 'carie') px.elipse(d.x + d.w / 2, d.y + d.h / 2, 9, 12, '#d9e4e8');
+    if (a.tipo === 'tartaro' && !s.proc.etapas[1].concluida) { if (d.row === 'inf') px.R(d.x + 1, d.y + d.h - 16, d.w - 2, 15, G.tipos.tartaro.cor); else px.R(d.x + 1, d.y + 1, d.w - 2, 15, G.tipos.tartaro.cor); }
+    if (f && (s.realizado[d.id] || 0) > f.desgaste + G.toleranciaDesgaste) px.disco(d.x + d.w / 2, d.y + d.h / 2, 6, '#f0832a');   // passou do ponto (alerta)
   }
 
-  function desenharFrente(g) {
-    rr(g, 60, 20, 680, 450, 40); g.fillStyle = '#7d3640'; g.fill();
-    texto(g, 'Vista aproximada · incisivos e caninos', 400, 12, '#044C34', 13, 'center', '700');
-    for (const r of ['sup', 'inf']) { const gg = GENGIVA[r]; rr(g, xsFrente.x0 - 20, gg.y, xsFrente.x1 - xsFrente.x0 + 40, gg.h, 14); g.fillStyle = '#e88a98'; g.fill(); }
-    texto(g, 'gengiva', xsFrente.x1 + 50, GENGIVA.sup.y + 17, '#fff', 11);
-    texto(g, 'gengiva', xsFrente.x1 + 50, GENGIVA.inf.y + 17, '#fff', 11);
-    for (const d of FRENTE) {
-      rr(g, d.x, d.y, d.w, d.h, 10); g.fillStyle = '#fbf6e8'; g.fill();
-      g.strokeStyle = '#cbbf9f'; g.lineWidth = 1.5; g.stroke();
-      texto(g, d.id, d.x + d.w / 2, d.row === 'sup' ? d.y + d.h - 12 : d.y + 14, '#b0a37f', 11, 'center', '700');
-    }
-    for (const t of s.tartaro) {
-      const gr = t.grade;
+  // a vista de frente (incisivos e caninos) com o tártaro em grade
+  function desenharFrente(px) {
+    bloco(px, 60, 20, 680, 450, '#7d3640', false);
+    px.texto('Vista aproximada · incisivos e caninos', 400, 8, '#044C34');
+    for (const r of ['sup', 'inf']) { const gg = GENGIVA[r]; bloco(px, xsFrente.x0 - 20, gg.y, xsFrente.x1 - xsFrente.x0 + 40, gg.h, '#e88a98'); }
+    px.texto('gengiva', xsFrente.x1 + 50, GENGIVA.sup.y + 17, '#ffffff'); px.texto('gengiva', xsFrente.x1 + 50, GENGIVA.inf.y + 17, '#ffffff');
+    for (const d of FRENTE) { bloco(px, d.x, d.y, d.w, d.h, '#fbf6e8'); px.mini(d.id, d.x + d.w / 2, d.row === 'sup' ? d.y + d.h - 14 : d.y + 16, '#8a7d5a', d.w); }
+    for (const tt of s.tartaro) {
+      const gr = tt.grade;
       for (let l = 0; l < gr.lins; l++) for (let k = 0; k < gr.cols; k++) {
         if (gr.v[l * gr.cols + k]) continue;
-        g.fillStyle = (k + l) % 3 ? '#b8963b' : '#a5832e';
-        g.fillRect(gr.ret.x + k * gr.cel, gr.ret.y + l * gr.cel, gr.cel + 0.5, gr.cel + 0.5);
+        px.R(gr.ret.x + k * gr.cel, gr.ret.y + l * gr.cel, gr.cel, gr.cel, (k + l) % 3 ? '#b8963b' : '#a5832e');
       }
     }
   }
 
-  function desenharOclusao(g, t) {
-    texto(g, 'Teste de excursão lateral (vista de frente)', 400, 30, '#044C34', 15, 'center', '700');
+  // o teste de oclusão (vista de frente): a arcada de cima fixa, a mandíbula arrasta no trilho
+  function desenharOclusao(px, t) {
+    px.texto('Teste de excursão lateral (vista de frente)', 400, 30, '#044C34');
     const lim = limiteJaw();
-    // arcada superior (fixa)
-    rr(g, 220, 110, 360, 110, 30); g.fillStyle = '#b07a6a'; g.fill();
-    g.fillStyle = '#fbf6e8';
-    for (let i = 0; i < 12; i++) rr(g, 236 + i * 28, 196, 22, 26, 4), g.fill();
-    // mandíbula (móvel)
-    g.save(); g.translate(s.jaw, 0);
-    rr(g, 220, 250, 360, 110, 30); g.fillStyle = '#9c6a5c'; g.fill();
-    g.fillStyle = '#fbf6e8';
-    for (let i = 0; i < 12; i++) rr(g, 236 + i * 28, 228, 22, 26, 4), g.fill();
-    texto(g, '⟵ arraste a mandíbula ⟶', 400, 310, '#fff', 14, 'center', '700');
-    g.restore();
-    if (s.travou > 0) {
-      g.fillStyle = 'rgba(192,57,43,' + (s.travou / 0.6) + ')';
-      const x = s.jaw > 0 ? 560 + s.jaw : 240 + s.jaw;
-      g.beginPath(); g.arc(x, 225, 16, 0, Math.PI * 2); g.fill();
-    }
-    // trilho
-    g.fillStyle = '#c9dbd2'; rr(g, 300, 400, 200, 10, 5); g.fill();
-    g.fillStyle = '#2ea062'; rr(g, 400 - lim * 1.2, 400, lim * 2.4, 10, 5); g.fill();
-    g.fillStyle = '#ED721B'; g.beginPath(); g.arc(400 + s.jaw * 1.2, 405, 9, 0, Math.PI * 2); g.fill();
-    texto(g, s.testouEsq ? '✓ esquerda' : 'esquerda', 270, 405, s.testouEsq ? '#044C34' : '#4d6359', 12, 'right');
-    texto(g, s.testouDir ? 'direita ✓' : 'direita', 530, 405, s.testouDir ? '#044C34' : '#4d6359', 12, 'left');
-    if (s.tarefa === 'prontuario') texto(g, 'Registrado: ' + (s.registro === 'adequada' ? 'oclusão adequada' : 'com interferência'), 400, 460, '#044C34', 15, 'center', '700');
-    void t;
+    bloco(px, 220, 110, 360, 110, '#b07a6a');
+    for (let i = 0; i < 12; i++) bloco(px, 236 + i * 28, 196, 22, 26, '#fbf6e8');
+    const j = s.jaw;
+    bloco(px, 220 + j, 250, 360, 110, '#9c6a5c');
+    for (let i = 0; i < 12; i++) bloco(px, 236 + i * 28 + j, 228, 22, 26, '#fbf6e8');
+    px.texto('< arraste a mandíbula >', 400 + j, 312, '#ffffff');
+    if (s.travou > 0 && Math.floor(t * 10) % 2) { const x = j > 0 ? 560 + j : 240 + j; px.disco(x, 225, 18, K_); px.disco(x, 225, 16, '#f0832a'); }
+    bloco(px, 300, 400, 200, 10, '#c9dbd2', false); px.R(400 - lim * 1.2, 400, lim * 2.4, 10, '#2ea062');
+    px.disco(400 + j * 1.2, 405, 11, K_); px.disco(400 + j * 1.2, 405, 9, '#ED721B');
+    px.texto(s.testouEsq ? 'esquerda ok' : 'esquerda', 240, 405, s.testouEsq ? '#044C34' : '#4d6359');
+    px.texto(s.testouDir ? 'direita ok' : 'direita', 560, 405, s.testouDir ? '#044C34' : '#4d6359');
+    if (s.tarefa === 'prontuario') px.texto('Registrado: ' + (s.registro === 'adequada' ? 'oclusão adequada' : 'com interferência'), 400, 460, '#044C34');
   }
 
-  function desenharCursor(g) {
+  function desenharCursor(px) {
     const p = s.ponteiro, f = api.ferramenta;
-    if (!p || !f) return;
-    g.font = '18px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.fillStyle = '#13281f'; g.fillText(INST[f].icone, p.x + 10, p.y + 12);
+    if (!p || !f || !DL.VetArte) return;
+    DL.VetArte.instrumento(px.g, f, Math.round(p.x * px.K) + 4, Math.round(p.y * px.K) + 4);
   }
 })();

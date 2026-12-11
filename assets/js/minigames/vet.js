@@ -1,559 +1,519 @@
 /* Trivento Experience — minigame de MEDICINA VETERINÁRIA "Clínica Veterinária" · JANELA E TELAS COMUNS.
 
-   Telas: início (escolha do modo) → instruções do modo → procedimento (5 etapas, cronômetro) → resultado + ranking.
-   Ranking: por modo (Pequenos / Grandes) e geral da Veterinária (soma dos dois recordes).
-   Os modos ficam em vet-pequenos.js e vet-grandes.js (DL.VetModos); regras e pontuação em vet-logica.js;
-   casos e textos clínicos em vet-casos.js (arquivo para o professor revisar).
+   No padrão dos minigames (módulo comum ui-minigame.js, DL.MG): a mesma janela de pixel art da Biomedicina e da
+   Engenharia (barra do topo, fundo azul-marinho com pontinhos, fonte, botões, resultado com 3 critérios,
+   medalha, nível, figurinhas).
 
-   Pontos, recorde e ranking: desafios.js (DL.Desafios / DL.Ranking). Com o Supabase configurado e o jogador
-   logado (login do menu), as partidas vão para minigame_partidas / ranking_minigames; sem Supabase, tudo fica
-   no localStorage deste aparelho (o próprio desafios.js decide: não há nada a trocar aqui).
+   Telas: início (escolha do modo) → instruções do modo → procedimento (5 etapas, cronômetro) → resultado →
+   figurinha → de novo. Ranking: por modo (Pequenos / Grandes) e geral da Veterinária (soma dos dois recordes).
+   Os modos ficam em vet-pequenos.js e vet-grandes.js (DL.VetModos); regras e pontuação em vet-logica.js; casos
+   e textos clínicos em vet-casos.js; a arte em pixel (cachorro de lado, cavalo, monitor, instrumentos,
+   figurinhas) em vet-arte.js (DL.VetArte). NADA de regra, fase ou pontuação mudou: só o visual.
+
+   A TELA DO PROCEDIMENTO: o campo (800 × 500 nas contas dos modos) é desenhado em pixel, 2,5× menor
+   (api.px: ajudas de desenho nas coordenadas de sempre); embaixo dele o PACIENTE (o cachorro deitado de lado,
+   respirando e reagindo) e o MONITOR cardíaco; à direita o painel da tarefa (o HTML dos modos, desenhado em pixel
+   pelo MG.PainelHTML: os mesmos botões e handlers); embaixo, a bandeja de instrumentos (teclas 1–9 e 0).
+
+   As REAÇÕES do paciente (api.reagir): 'leve' (orelha mexe, "?" e um ganido baixinho), 'grave' (arregala os
+   olhos, a tela treme, o monitor acelera e apita em vermelho; passa em ~2 s ou no próximo acerto), 'acerto'
+   (o rabo abana) e 'fim' (abre os olhos tranquilo, abana o rabo e ganha um curativo estampado).
+   Os avisos dos modos já disparam 'leve' (aviso de alerta) e 'acerto' (aviso ok); os modos chamam 'grave'.
+
+   Pontos, recorde e ranking: desafios.js (DL.Desafios / DL.Ranking), como antes.
    Aberto pela mesa cirúrgica da Sala 5 (faculdade-salas.js → DL.Minigame.abrir('vet_pequenos')). */
 (function () {
   'use strict';
-  const DL = window.DL, V = DL.VetLogica, CASOS = DL.VetCasos;
+  const DL = window.DL, V = DL.VetLogica, CASOS = DL.VetCasos, MG = DL.MG;
   const ID_PEQ = 'vet_pequenos';
   const ID_GRA = 'vet_grandes';
   const TITULO = 'Clínica Veterinária';
-  const W = 800, H = 500;
-  const MODOS = { pequenos: { id: ID_PEQ, casos: CASOS.PEQUENOS, icone: '🐕' }, grandes: { id: ID_GRA, casos: CASOS.GRANDES, icone: '🐎' } };
+  const W = 800, H = 500, K = 0.4, FW = W * K, FH = H * K;   // o campo: 320 × 200 pixels de arte
+  const MODOS = { pequenos: { id: ID_PEQ, casos: CASOS.PEQUENOS }, grandes: { id: ID_GRA, casos: CASOS.GRANDES } };
+  const C = MG.COR, R = MG.R, escreve = MG.escreve, cabe = MG.cabe, ALT = MG.ALT_BARRA, U = MG.U;
+  const Px = () => DL.Bio.Px;
+  const A = () => DL.VetArte;
 
-  let painel, conteudo, game = null, tela = 'fechado';
-  let modo = null, sessao = null, raf = 0, ultimo = 0, partida = null, resultadoAtual = null, abaRanking = 'pequenos';
-  let canvas = null, ctx = null, ferramenta = null, ferramentasAtuais = [], alerta = { texto: '', ate: 0, tipo: '' };
+  let game = null, aberto = false, modo = null, sessao = null, partida = null, proc = null;
+  let ferramenta = null, ferramentasAtuais = [], alerta = { texto: '', ate: 0, tipo: '' };
+  let lado = null, painel = null;   // o HTML do painel da tarefa (escondido) e quem o desenha
 
   DL.VetModos = DL.VetModos || {};
-  const registro = { titulo: TITULO, curso: 'medvet', abrir: (jogo) => abrir(jogo), aberto: () => tela !== 'fechado' };
+  const registro = { titulo: TITULO, curso: 'medvet', abrir: (jogo) => abrir(jogo), aberto: () => aberto };
   DL.Minigames = DL.Minigames || {};
   DL.Minigames[ID_PEQ] = registro;
   DL.Minigames[ID_GRA] = registro;
 
   /* ================================================================ utilidades */
-  const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const som = (nome) => { try { if (DL.sfx && DL.sfx[nome]) DL.sfx[nome](); } catch (e) { /* sem som */ } };
+  const SONS = { blip: 'clique', chord: 'estrela' };
+  const som = (nome) => { try { const f = MG.SOM[SONS[nome] || nome]; if (f) f(); } catch (e) { /* sem som */ } };
   const fmtRelogio = (s) => { const t = Math.max(0, Math.floor(s)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
   const fmtS = (t) => (Math.round(t * 10) / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' s';
   // celular: tela pequena. Tablet e computador jogam normalmente.
   const celular = () => Math.min(window.innerWidth, window.innerHeight) < 500 || window.innerWidth < 640;
+  const $ = (id) => document.getElementById(id);
 
-  /* ================================================================ janela */
-  const HTML = `
-  <div id="vetPanel" class="panel vet mgp" role="dialog" aria-modal="true" aria-labelledby="vetTitulo">
-    <section class="vet__box mgp-box" id="vetBox">
-      <header class="vet__head">
-        <button id="vetVoltar" class="vet__voltar" type="button">← Voltar</button>
-        <div class="vet__titulo"><span class="vet__marca">Desafio · Medicina Veterinária</span><h2 id="vetTitulo">${TITULO}</h2></div>
-        <ol class="vet__etapas" id="vetEtapas" aria-label="Etapas"></ol>
-        <button id="vetFechar" class="vet__fechar" type="button" aria-label="Fechar">Fechar <kbd>Esc</kbd></button>
-      </header>
-      <div id="vetConfirma" class="vet__confirma" hidden>
-        <span>Abandonar o procedimento? O progresso desta partida será perdido.</span>
-        <button type="button" class="vet__btn vet__btn--mini" id="vetConfirmaSim">Sim, sair</button>
-        <button type="button" class="vet__btn vet__btn--mini vet__btn--ghost" id="vetConfirmaNao">Continuar</button>
-      </div>
-      <div id="vetConteudo" class="vet__conteudo"></div>
-    </section>
-  </div>`;
+  /* ================================================================ figurinhas da Veterinária */
+  // a lendária ("Cirurgião de Ouro") só sai com 3 estrelas (PERFEITO!)
+  const FIGURINHAS = [
+    { id: 'vet_estetoscopio', grupo: 'pequenos', nome: 'Estetoscópio', raridade: 'comum', desenho: 'vet_estetoscopio', frase: 'Escuta o coração e o pulmão: o primeiro passo de todo exame.', quando: 'Conclua uma cirurgia' },
+    { id: 'vet_paciente_feliz', grupo: 'pequenos', nome: 'Paciente Feliz', raridade: 'comum', desenho: 'vet_paciente_feliz', frase: 'Cão operado, curativo no lugar e rabo abanando: alta!', quando: 'Opere o cão' },
+    { id: 'vet_gatinho', grupo: 'pequenos', nome: 'Gatinho Curado', raridade: 'rara', desenho: 'vet_gatinho', frase: 'Gatos escondem a dor: o veterinário observa cada sinal.', quando: 'Opere o gato' },
+    { id: 'vet_bisturi', grupo: 'pequenos', nome: 'Bisturi', raridade: 'rara', desenho: 'vet_bisturi', frase: 'Corte no ritmo certo: nem raso, nem fundo demais.', quando: 'Cirurgia com 2 estrelas ou mais' },
+    { id: 'vet_ferradura', grupo: 'grandes', nome: 'Ferradura', raridade: 'comum', desenho: 'vet_ferradura', frase: 'O cavalo saudável come bem, e para isso precisa de dentes em ordem.', quando: 'Conclua um atendimento do cavalo' },
+    { id: 'vet_lima', grupo: 'grandes', nome: 'Lima Dental', raridade: 'rara', desenho: 'vet_lima', frase: 'A grosa nivela as pontas dos dentes, uma passada calma de cada vez.', quando: 'Atendimento com 2 estrelas ou mais' },
+    { id: 'vet_cavalo', grupo: 'grandes', nome: 'Cavalo Sorridente', raridade: 'rara', desenho: 'vet_cavalo', frase: 'Cavalo calmo é atendimento seguro: para ele e para você.', quando: 'Atenda sem agitar o cavalo' },
+    { id: 'vet_ouro', grupo: 'ouro', nome: 'Cirurgião de Ouro', raridade: 'lendaria', desenho: 'vet_ouro', frase: 'Rápido, preciso e com o paciente tranquilo: perfeito!', quando: 'Faça um PERFEITO! (3 estrelas)' },
+  ];
+  const Figurinhas = MG.Colecao('trivento-figurinhas-vet', FIGURINHAS);
+  const figPorId = (id) => FIGURINHAS.find((f) => f.id === id);
 
-  function montar() {
-    if (painel) return;
-    document.body.insertAdjacentHTML('beforeend', HTML);
-    painel = $('vetPanel'); conteudo = $('vetConteudo');
-    $('vetFechar').onclick = () => pedirSaida(fechar);
-    $('vetVoltar').onclick = voltar;
-    $('vetConfirmaNao').onclick = () => { $('vetConfirma').hidden = true; };
+  /* ================================================================ o paciente: reações */
+  const paciente = { olhos: 'sono', olhosAte: 0, orelha: 0, duvida: 0, rabo: 0, alarme: 0, fim: false, t: 0 };
+  function reagir(tipo) {
+    const p = paciente;
+    if (tipo === 'leve') { p.orelha = 0.7; p.duvida = 1.4; MG.SOM.ganido(); }
+    else if (tipo === 'grave') { p.olhos = 'arregalado'; p.olhosAte = 2.2; p.alarme = 2.2; MG.tremer(0.3); MG.SOM.alarme(); }
+    else if (tipo === 'acerto') { p.rabo = 0.7; if (p.olhos === 'arregalado') { p.olhos = 'sono'; p.olhosAte = 0; p.alarme = Math.min(p.alarme, 0.3); } }
+    else if (tipo === 'fim') { p.fim = true; p.olhos = 'tranquilo'; p.olhosAte = 0; p.alarme = 0; p.rabo = 99; }
   }
-  function mostrar(html, titulo) {
-    conteudo.innerHTML = html;
-    conteudo.scrollTop = 0;
-    $('vetTitulo').textContent = titulo || TITULO;
-    $('vetConfirma').hidden = true;
-    $('vetBox').classList.toggle('is-jogo', tela === 'jogo');
-    if (tela !== 'jogo') etapas(null);
-    const p = conteudo.querySelector('[data-primario]');
-    if (p) p.focus({ preventScroll: true });
-  }
-  function etapas(proc) {
-    const ol = $('vetEtapas');
-    if (!proc) { ol.innerHTML = ''; ol.hidden = true; return; }
-    ol.hidden = false;
-    ol.innerHTML = proc.etapas.map((e, i) => {
-      const st = proc.estado(e.id);
-      return `<li class="is-${st}" title="${esc(e.nome)}${st === 'bloqueada' ? ' (bloqueada: termine a etapa anterior)' : ''}">${st === 'bloqueada' ? '🔒 ' : ''}${i + 1} · ${esc(e.nome)}</li>`;
-    }).join('');
+  function pacientePasso(dt) {
+    const p = paciente;
+    p.t += dt;
+    p.orelha = Math.max(0, p.orelha - dt); p.duvida = Math.max(0, p.duvida - dt); p.alarme = Math.max(0, p.alarme - dt);
+    if (!p.fim) p.rabo = Math.max(0, p.rabo - dt);
+    if (p.olhosAte > 0) { p.olhosAte -= dt; if (p.olhosAte <= 0 && !p.fim) p.olhos = 'sono'; }
   }
 
+  /* ================================================================ as ajudas de desenho do campo (api.px) */
+  // os modos desenham nas coordenadas de sempre (800 × 500); aqui vira pixel do campo (× 0,4), sem suavizar
+  function fazPx(g) {
+    const k = (v) => Math.round(v * K);
+    const px = {
+      g, K,
+      R: (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(k(x), k(y), Math.max(1, k(x + w) - k(x)), Math.max(1, k(y + h) - k(y))); },
+      ponto: (x, y, c, t) => { g.fillStyle = c; g.fillRect(k(x), k(y), t || 1, t || 1); },
+      disco: (x, y, r, c) => MG.disco(g, k(x), k(y), Math.max(1, k(r)), c),
+      elipse: (x, y, rx, ry, c) => {
+        const cx = k(x), cy = k(y), a = Math.max(1, rx * K), b = Math.max(1, ry * K);
+        g.fillStyle = c;
+        for (let j = -Math.round(b); j <= Math.round(b); j++) { const w = Math.round(a * Math.sqrt(Math.max(0, 1 - (j * j) / (b * b)))); g.fillRect(cx - w, cy + j, 2 * w + 1, 1); }
+      },
+      anel: (x, y, r, c, esp) => { const n = Math.max(12, Math.round(r * K * 7)); g.fillStyle = c; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; g.fillRect(Math.round(k(x) + Math.cos(a) * r * K), Math.round(k(y) + Math.sin(a) * r * K), esp || 1, esp || 1); } },
+      linha: (x1, y1, x2, y2, c, esp) => {
+        let xa = k(x1), ya = k(y1); const xb = k(x2), yb = k(y2), e0 = esp || 1, o = Math.floor((e0 - 1) / 2);
+        const dx = Math.abs(xb - xa), dy = -Math.abs(yb - ya), sx = xa < xb ? 1 : -1, sy = ya < yb ? 1 : -1;
+        let e = dx + dy;
+        g.fillStyle = c;
+        for (;;) { g.fillRect(xa - o, ya - o, e0, e0); if (xa === xb && ya === yb) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; xa += sx; } if (e2 <= dx) { e += dx; ya += sy; } }
+      },
+      tracejado: (x1, y1, x2, y2, c) => {
+        const ax = k(x1), ay = k(y1), bx = k(x2), by = k(y2), n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay)));
+        g.fillStyle = c;
+        for (let i = 0; i <= n; i++) if (i % 5 < 3) g.fillRect(Math.round(ax + ((bx - ax) * i) / n), Math.round(ay + ((by - ay) * i) / n), 1, 1);
+      },
+      // texto na fonte do jogo, com contorno escuro (para ler em cima do campo)
+      texto: (t, x, y, cor, alinha) => escreve(g, MG.limpaTexto(t), k(x), k(y) - 3, cor || C.branco, { alinha: alinha || 'c', contorno: 'rgba(20,16,24,0.85)' }),
+      // texto pequeno (a fonte 3 × 5 do jogo), com contorno; maxW (coordenadas de sempre): se não couber, não escreve
+      mini: (t, x, y, cor, maxW) => {
+        const f = DL.MapaBrasil && DL.MapaBrasil.fonte; if (!f) return;
+        const s0 = MG.limpaTexto(t).toUpperCase(), w = f.largura(s0, 0);
+        if (maxW != null && w > maxW * K + 2) return;
+        const x0 = Math.round(x * K - w / 2), y0 = Math.round(y * K - 2);
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) f.texto(g, s0, x0 + dx, y0 + dy, 'rgba(20,16,24,0.85)', 0);
+        f.texto(g, s0, x0, y0, cor || '#ffffff', 0);
+      },
+      // polígono cheio (pontos nas coordenadas de sempre), preenchido linha a linha, sem suavizar
+      poli: (pts, c) => {
+        const q = pts.map(([x, y]) => [x * K, y * K]);
+        let y0 = Infinity, y1 = -Infinity;
+        for (const [, y] of q) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        g.fillStyle = c;
+        for (let py = Math.floor(y0); py <= Math.ceil(y1); py++) {
+          const xs = [], cy = py + 0.5;
+          for (let i = 0; i < q.length; i++) { const [ax, ay] = q[i], [bx, by] = q[(i + 1) % q.length]; if ((ay <= cy && by > cy) || (by <= cy && ay > cy)) xs.push(ax + ((cy - ay) / (by - ay)) * (bx - ax)); }
+          xs.sort((a, b) => a - b);
+          for (let i = 0; i + 1 < xs.length; i += 2) { const a = Math.round(xs[i]), b = Math.round(xs[i + 1]); if (b > a) g.fillRect(a, py, b - a, 1); }
+        }
+      },
+      contorno: (x, y, w, h, c) => { const a = k(x), b = k(y), w2 = k(x + w) - a, h2 = k(y + h) - b; g.fillStyle = c; g.fillRect(a, b, w2, 1); g.fillRect(a, b + h2 - 1, w2, 1); g.fillRect(a, b, 1, h2); g.fillRect(a + w2 - 1, b, 1, h2); },
+    };
+    return px;
+  }
+
+  /* ================================================================ abrir e fechar */
   function abrir(jogo) {
-    montar();
     game = jogo || DL.game || null;
-    if (game) { game.locked = true; if (game.keys) game.keys.clear(); }
-    painel.classList.add('is-open');
-    telaInicio();
-    // a tela de início no padrão dos minigames (mg-padrao.js); por baixo já fica a escolha do atendimento
-    DL.MgPadrao.intro($('vetBox'), {
-      antes: conteudo, arte: 'vet',
-      titulo: 'Você é o veterinário de plantão.',
-      texto: 'Os pacientes do Hospital Veterinário precisam de você no centro cirúrgico. Siga cada etapa do procedimento com cuidado e no tempo certo.',
-      fases: [
-        ['Fase 1 · Escolha o atendimento', 'Pequenos animais (cirurgia em cão ou gato) ou grandes animais (dentes de um cavalo).'],
-        ['Fase 2 · Procedimento', 'Faça as 5 etapas do procedimento na ordem, antes de o tempo acabar. Cada etapa libera a próxima.'],
-      ],
-      dica: 'Não precisa saber veterinária: cada etapa explica o que fazer e avisa quando algo sai errado.',
-      botao: 'Escolher o atendimento',
-      comecar: () => { const p = conteudo.querySelector('[data-primario]'); if (p) p.focus({ preventScroll: true }); },
-    });
+    aberto = true;
+    MG.abrir(game, telaInicio(), { rotulo: 'Minigame de Medicina Veterinária', placar: 0, base: [480, 540, 330, 370], aoFechar: aoFechar });
   }
+  function aoFechar() { pararSessao(); aberto = false; }
   function pararSessao() {
-    cancelAnimationFrame(raf);
     if (sessao && modo && modo.sair) { try { modo.sair(); } catch (e) { console.warn('[Trivento] vet sair', e); } }
-    sessao = null; canvas = null; ctx = null;
+    sessao = null; proc = null;
+    if (lado) lado.innerHTML = '';
   }
-  function fechar() {
-    if (!painel || tela === 'fechado') return;
-    pararSessao();
-    tela = 'fechado';
-    DL.MgPadrao.fecharIntro($('vetBox'));
-    painel.classList.remove('is-open');
-    $('vetBox').classList.remove('is-jogo');
-    if (game) game.locked = false;
-  }
-  // durante o procedimento, sair pede confirmação (dentro da janela, sem diálogo do navegador)
-  function pedirSaida(acao) {
-    if (tela !== 'jogo' || !sessao || sessao.terminou) { acao(); return; }
-    $('vetConfirma').hidden = false;
-    $('vetConfirmaSim').onclick = () => { $('vetConfirma').hidden = true; acao(); };
-    $('vetConfirmaSim').focus();
-  }
-  function voltar() {
-    if (tela === 'inicio' || tela === 'celular') { fechar(); return; }
-    pedirSaida(() => { pararSessao(); telaInicio(); });
+  // durante o procedimento, sair pede confirmação (um cartão, dentro da janela)
+  function confirmaSaida(acao) {
+    if (!sessao || sessao.terminou) { acao(); return; }
+    let sim = false;
+    MG.cartao({ titulo: 'SAIR?', texto: 'Abandonar o procedimento? O progresso desta partida será perdido. Toque fora do botão para continuar.', botao: 'Sim, sair', cor: C.vermelhoC }, () => { if (sim) acao(); });
+    sim = true;
   }
 
-  /* ================================================================ início: escolha do modo */
+  /* ================================================================ TELA: início (escolha do modo) */
   function telaInicio() {
     pararSessao();
-    if (celular()) { telaCelular(); return; }
-    tela = 'inicio';
-    const cartao = (chave) => {
-      const m = MODOS[chave], c = m.casos;
-      const rec = DL.Desafios && DL.Desafios.recordeJogo ? DL.Desafios.recordeJogo(m.id) : null;
-      return `<button type="button" class="vet__cartao" data-modo="${chave}" ${chave === 'pequenos' ? 'data-primario' : ''}>
-        <span class="vet__cartao-arte" aria-hidden="true"><canvas width="360" height="200" data-capa="${chave}"></canvas></span>
-        <span class="vet__cartao-texto">
-          <b>${esc(c.titulo)}</b>
-          <small>${esc(c.subtitulo)} · ${chave === 'pequenos' ? 'cão ou gato' : 'cavalo'}</small>
-          <span>${esc(c.descricao)}</span>
-          <span class="vet__cartao-meta"><span>⏱ até ${fmtRelogio(c.tempoMax)}</span><span>5 etapas</span>${rec ? `<span>Seu recorde: ${rec.pontos}</span>` : ''}</span>
-        </span>
-      </button>`;
+    if (celular()) return telaCelular();
+    const L = () => {
+      const cw = Math.floor((U.W - 18) / 2), ch = U.H - ALT - 62;
+      return { c: (i) => [6 + i * (cw + 6), ALT + 8, cw, ch], rank: [6, U.H - 28, 120, 22], fig: [132, U.H - 28, 130, 22] };
     };
-    mostrar(`
-      <div class="vet__inicio">
-        <p class="vet__lead">Você está no centro cirúrgico do Hospital Veterinário. Escolha o atendimento:</p>
-        <div class="vet__cartoes">${cartao('pequenos')}${cartao('grandes')}</div>
-        <div class="vet__acoes vet__acoes--centro">
-          <button type="button" class="vet__btn vet__btn--ghost" id="vetVerRanking">🏆 Ver ranking</button>
-        </div>
-        <p class="vet__obs">Conteúdo educativo e simplificado para o jogo. Revisado pelo curso de Medicina Veterinária.</p>
-      </div>`);
-    conteudo.querySelectorAll('[data-modo]').forEach((b) => { b.onclick = () => telaInstrucoes(b.dataset.modo); });
-    conteudo.querySelectorAll('[data-capa]').forEach((cv) => desenharCapa(cv, cv.dataset.capa));
-    $('vetVerRanking').onclick = () => telaRanking();
+    const cartao = (chave, i) => {
+      const b = new MG.Botao({ rotulo: '', principal: i === 0, r: () => L().c(i), acao: () => MG.ir(telaInstrucoes(chave)) });
+      b.draw = function (g, t) {
+        const [x, y, w, h] = this.rect(), d = this.apertado ? 1 : 0, c = MODOS[chave].casos;
+        MG.caixa(g, x, y + d, w, h - d, C.creme, { sombra: !this.apertado });
+        // a capa em pixel (o cachorro na mesa / o cavalo)
+        const ah = Math.min(96, h - 70);
+        R(g, x + 6, y + 6 + d, w - 12, ah, C.contorno);
+        g.save(); g.beginPath(); g.rect(x + 7, y + 7 + d, w - 14, ah - 2); g.clip();
+        A().capa(g, chave, x + 7, y + 7 + d, w - 14, ah - 2, t);
+        g.restore();
+        let yy = y + ah + 12 + d;
+        escreve(g, c.titulo, x + 8, yy, C.verdeE); yy += 11;
+        escreve(g, cabe(c.subtitulo + (chave === 'pequenos' ? ' · cão ou gato' : ' · cavalo'), w - 16), x + 8, yy, C.cinzaE); yy += 13;
+        const rec = DL.Desafios && DL.Desafios.recordeJogo ? DL.Desafios.recordeJogo(MODOS[chave].id) : null;
+        const ls = MG.quebra(MG.limpaTexto(c.descricao), w - 16, 1);
+        for (const l of ls) { if (yy > y + h - 24) break; escreve(g, l, x + 8, yy, C.tinta); yy += 10; }
+        escreve(g, 'até ' + fmtRelogio(c.tempoMax) + ' · 5 etapas' + (rec ? ' · recorde ' + rec.pontos : ''), x + 8, y + h - 14 + d, C.azulE);
+        if (b.principal) { const a = 0.25 + 0.25 * Math.sin(t * 5); g.globalAlpha = a; MG.caixa(g, x - 2, y - 2, w + 4, h + 4, 'rgba(255,255,255,0)', { borda: C.branco, sombra: false, luz: 'rgba(0,0,0,0)', escuro: 'rgba(0,0,0,0)' }); g.globalAlpha = 1; }
+      };
+      return b;
+    };
+    const rank = new MG.Botao({ rotulo: 'Ranking', icone: 'estrela', cor: C.amarelo, r: () => L().rank, acao: () => MG.ir(telaRanking('pequenos')) });
+    const fig = new MG.Botao({ rotulo: 'Figurinhas', icone: 'livro', cor: C.azulC, r: () => L().fig, acao: () => MG.ir(telaAlbum()) });
+    return {
+      titulo: [TITULO + ' · Escolha o atendimento', TITULO],
+      botoes: [cartao('pequenos', 0), cartao('grandes', 1), rank, fig],
+      update() { fig.rotulo = 'Figurinhas ' + Figurinhas.total() + '/' + FIGURINHAS.length; },
+      draw(g, t) {
+        MG.fundoFesta(g, t * 0.4, U.W, U.H);
+        escreve(g, 'Conteúdo educativo, revisado pelo curso.', U.W - 8, U.H - 21, C.cremeE, { alinha: 'd' });
+      },
+    };
   }
-
   function telaCelular() {
-    tela = 'celular';
-    mostrar(`
-      <div class="vet__celular">
-        <div class="vet__celular-icone" aria-hidden="true">💻</div>
-        <h3>Use um computador ou tablet</h3>
-        <p>A Clínica Veterinária precisa de uma tela maior para os instrumentos e o campo cirúrgico. Abra o jogo num computador ou tablet para jogar.</p>
-        <button type="button" class="vet__btn" id="vetCelularSair" data-primario>Voltar à sala</button>
-      </div>`);
-    $('vetCelularSair').onclick = fechar;
+    const sair = new MG.Botao({ rotulo: 'Voltar à sala', icone: 'voltar', cor: C.amarelo, principal: true, r: () => [Math.round(U.W / 2 - 60), U.H - 40, 120, 24], acao: () => MG.fechar() });
+    return {
+      titulo: TITULO, botoes: [sair],
+      draw(g, t) {
+        MG.fundoFesta(g, t * 0.4, U.W, U.H);
+        const w = U.W - 24, x = 12, y = ALT + 16, h = U.H - ALT - 70;
+        MG.caixa(g, x, y, w, h, C.creme);
+        A().capa(g, 'pequenos', x + 8, y + 8, w - 16, 70, t);
+        let yy = y + 86;
+        escreve(g, 'Use um computador ou tablet', x + w / 2, yy, C.verdeE, { alinha: 'c' }); yy += 16;
+        MG.paragrafo(g, 'A Clínica Veterinária precisa de uma tela maior para os instrumentos e o campo cirúrgico. Abra o jogo num computador ou tablet para jogar.', x + 10, yy, w - 20, C.tinta);
+      },
+    };
   }
 
-  /* ================================================================ instruções do modo */
+  /* ================================================================ TELA: instruções do modo */
   function telaInstrucoes(chave) {
     pararSessao();
-    tela = 'instrucoes';
-    modo = DL.VetModos[chave];
-    const c = MODOS[chave].casos;
-    mostrar(`
-      <div class="vet__instrucoes">
-        <div class="vet__instrucoes-arte" aria-hidden="true"><canvas width="360" height="200" data-capa="${chave}"></canvas></div>
-        <div>
-          <span class="vet__selo">${esc(c.subtitulo)}</span>
-          <h3>${esc(c.titulo)}: como jogar</h3>
-          <ol class="vet__passos">${V.C[chave === 'pequenos' ? 'PEQUENOS' : 'GRANDES'].map((e) => `<li><b>${esc(e.nome)}</b></li>`).join('')}</ol>
-          <ul class="vet__regras">${c.instrucoes.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-          <p class="vet__dica">⏱ Tempo máximo: <b>${fmtRelogio(c.tempoMax)}</b>. O cronômetro começa ao clicar em Começar.</p>
-          <div class="vet__acoes">
-            <button type="button" class="vet__btn vet__btn--ghost" id="vetTrocar">Trocar de modo</button>
-            <button type="button" class="vet__btn" id="vetComecar" data-primario>Começar <kbd>Enter</kbd></button>
-          </div>
-        </div>
-      </div>`, c.titulo);
-    conteudo.querySelectorAll('[data-capa]').forEach((cv) => desenharCapa(cv, cv.dataset.capa));
-    $('vetTrocar').onclick = telaInicio;
-    $('vetComecar').onclick = () => comecar(chave);
+    const c = MODOS[chave].casos, etapas = V.C[chave === 'pequenos' ? 'PEQUENOS' : 'GRANDES'];
+    const comecar = new MG.Botao({ rotulo: 'Começar', icone: 'play', cor: C.verdeC, principal: true, pulsa: true, r: () => [U.W - 136, U.H - 30, 130, 24], acao: () => comecarJogo(chave) });
+    const trocar = new MG.Botao({ rotulo: 'Trocar de modo', icone: 'voltar', cor: C.cinzaC, r: () => [U.W - 276, U.H - 30, 134, 24], acao: () => MG.ir(telaInicio()) });
+    return {
+      titulo: [c.titulo + ' · Como jogar', c.titulo],
+      botoes: [trocar, comecar],
+      draw(g, t) {
+        MG.fundoFesta(g, t * 0.4, U.W, U.H);
+        const x = 6, y = ALT + 7, w = U.W - 12, h = U.H - ALT - 44;
+        MG.caixa(g, x, y, w, h, C.creme);
+        const aw = Math.round(w * 0.4), ah = Math.min(h - 16, 150);
+        R(g, x + 8, y + 8, aw, ah, C.contorno);
+        g.save(); g.beginPath(); g.rect(x + 9, y + 9, aw - 2, ah - 2); g.clip(); A().capa(g, chave, x + 9, y + 9, aw - 2, ah - 2, t); g.restore();
+        const tx = x + aw + 16, tw = w - aw - 24;
+        let yy = y + 9;
+        escreve(g, c.subtitulo.toUpperCase(), tx, yy, C.cinzaE); yy += 12;
+        escreve(g, c.titulo + ': como jogar', tx, yy, C.verdeE); yy += 14;
+        etapas.forEach((e, i) => { MG.disco(g, tx + 5, yy + 3, 5, C.contorno); MG.disco(g, tx + 5, yy + 3, 4, C.verde); escreve(g, String(i + 1), tx + 5, yy, C.branco, { alinha: 'c' }); escreve(g, e.nome, tx + 14, yy, C.tinta); yy += 12; });
+        yy += 3;
+        for (const s0 of c.instrucoes) { const ls = MG.quebra(MG.limpaTexto(s0), tw - 10, 1); if (yy + ls.length * 10 > y + h - 18) break; escreve(g, '·', tx, yy, C.cinzaE); ls.forEach((l, i) => escreve(g, l, tx + 8, yy + i * 10, '#4d4256')); yy += ls.length * 10 + 3; }
+        MG.icone(g, 'relogio', x + 8, y + h - 18);
+        escreve(g, 'Tempo máximo ' + fmtRelogio(c.tempoMax) + '. O cronômetro começa ao tocar em Começar.', x + 24, y + h - 15, C.azulE);
+      },
+    };
   }
 
-  /* ================================================================ procedimento */
-  function comecar(chave) {
+  /* ================================================================ TELA: o procedimento */
+  function comecarJogo(chave) {
     pararSessao();
-    if (celular()) { telaCelular(); return; }
-    tela = 'jogo';
+    if (celular()) { MG.ir(telaCelular()); return; }
     modo = DL.VetModos[chave];
     const m = MODOS[chave], c = m.casos;
-    mostrar(`
-      <div class="vet__jogo">
-        <div class="vet__hud">
-          <div class="vet__hud-item"><span>Tempo <small>(máx. ${fmtRelogio(c.tempoMax)})</small></span><b id="vetTempo">0:00</b></div>
-          <div class="vet__hud-item vet__hud-barra"><span id="vetMedidorNome">—</span><div class="vet__barra"><i id="vetMedidor"></i></div><b id="vetMedidorValor">—</b></div>
-          <div class="vet__hud-item"><span id="vetExtraNome">—</span><b id="vetExtra">—</b></div>
-          <div class="vet__hud-item"><span>Pontos das etapas</span><b id="vetPontos">0</b></div>
-        </div>
-        <div class="vet__area">
-          <div class="vet__palco" id="vetPalco">
-            <canvas id="vetCanvas" width="${W * 2}" height="${H * 2}" tabindex="0" aria-label="Campo do procedimento"></canvas>
-            <div class="vet__alerta" id="vetAlerta" role="status" aria-live="polite"></div>
-            <div class="vet__fim-palco" id="vetFimPalco" hidden></div>
-          </div>
-          <aside class="vet__lado" id="vetLado"></aside>
-        </div>
-        <div class="vet__ferramentas" id="vetFerramentas" role="toolbar" aria-label="Instrumentos"></div>
-      </div>`, c.titulo);
-    canvas = $('vetCanvas'); ctx = canvas.getContext('2d');
-    ligarPonteiro(canvas);
-    ferramenta = null; ferramentasAtuais = [];
+    if (!lado) { lado = document.createElement('div'); lado.id = 'vetLado'; lado.className = 'vet-lado-oculto'; lado.hidden = true; document.body.appendChild(lado); painel = MG.PainelHTML(lado); }
+    lado.innerHTML = '';
+    ferramenta = null; ferramentasAtuais = []; alerta = { texto: '', ate: 0, tipo: '' };
+    Object.assign(paciente, { olhos: 'sono', olhosAte: 0, orelha: 0, duvida: 0, rabo: 0, alarme: 0, fim: false });
     const cron = V.criarCronometro(c.tempoMax);
     partida = DL.Desafios ? DL.Desafios.iniciarMinigame(m.id) : Promise.resolve(null);
-    sessao = { chave, cron, terminou: false, id: m.id };
+    sessao = { chave, cron, terminou: false, id: m.id, graves: 0 };
     modo.iniciar(api, sessao);
     cron.iniciar();
-    ultimo = performance.now();
-    raf = requestAnimationFrame(quadro);
+    MG.ir(telaJogo(chave));
   }
 
-  function quadro(agora) {
-    if (!sessao) return;
-    const dt = Math.min(0.05, (agora - ultimo) / 1000);
-    ultimo = agora;
-    if (!sessao.terminou) {
-      sessao.cron.tick(dt);
-      if (sessao.cron.esgotado) modo.tempoEsgotado();
+  function telaJogo(chave) {
+    const c = MODOS[chave].casos;
+    // o layout: campo à esquerda, paciente + monitor embaixo dele, painel à direita, bandeja embaixo de tudo
+    function L() {
+      const fx = 6, fy = ALT + 5, px = fx + FW + 6, pw = U.W - px - 6, by = U.H - 31;
+      return { campo: [fx, fy, FW, FH], paciente: [fx, fy + FH + 4, 206, by - (fy + FH + 4) - 4], monitor: [fx + 210, fy + FH + 4, FW - 210, by - (fy + FH + 4) - 4], painel: [px, fy, pw, by - fy - 4], bandeja: [6, by, U.W - 12, 27] };
     }
-    if (!sessao) return;   // o modo pode ter encerrado a sessão
-    modo.quadro(dt, agora / 1000);
-    ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-    modo.desenhar(ctx, agora / 1000);
-    desenharAlerta(agora);
-    atualizarHud();
-    raf = requestAnimationFrame(quadro);
-  }
-  function atualizarHud() {
-    const t = $('vetTempo');
-    if (!t) return;
-    t.textContent = fmtRelogio(sessao.cron.tempo);
-    t.classList.toggle('is-urgente', sessao.cron.restante <= 30);
-    const h = modo.hud();
-    $('vetMedidorNome').textContent = h.medidor.nome;
-    const barra = $('vetMedidor');
-    barra.style.width = Math.max(0, Math.min(100, h.medidor.valor)) + '%';
-    barra.dataset.nivel = h.medidor.nivel || 'ok';
-    $('vetMedidorValor').textContent = Math.round(h.medidor.valor) + '%';
-    $('vetExtraNome').textContent = h.extra.nome;
-    const ex = $('vetExtra');
-    ex.textContent = h.extra.valor;
-    ex.dataset.nivel = h.extra.nivel || 'ok';
-    $('vetPontos').textContent = h.pontos;
-  }
-
-  // ponteiro → coordenadas do campo (800 × 500)
-  function ligarPonteiro(cv) {
-    let preso = false;
-    const pos = (ev, r) => {
-      r = r || cv.getBoundingClientRect();
-      const t = ev.timeStamp > 0 ? ev.timeStamp : performance.now();
-      return { x: ((ev.clientX - r.left) / r.width) * W, y: ((ev.clientY - r.top) / r.height) * H, t: t / 1000 };
+    const botoesFerr = () => ferramentasAtuais.map((id, i) => {
+      const n = ferramentasAtuais.length;
+      const b = new MG.Botao({ rotulo: '', r: () => { const [x, y, w, h] = L().bandeja, bw = Math.floor((w - (n - 1) * 3) / n); return [x + i * (bw + 3), y, bw, h]; }, acao: () => api.escolher(id), semClique: true });
+      b.draw = function (g) {
+        const [x, y, w, h] = this.rect(), d = this.apertado ? 1 : 0, on = id === ferramenta, ok = !(sessao && sessao.terminou);
+        MG.caixa(g, x, y + d, w, h - d, on ? C.amarelo : ok ? C.creme : '#cfc6b6', { sombra: !this.apertado });
+        A().instrumento(g, id, x + Math.round(w / 2) - 6, y + 3 + d);
+        const nome = CASOS.INSTRUMENTOS[id] ? CASOS.INSTRUMENTOS[id].nome : id;
+        escreve(g, cabe(w >= 70 ? nome : (i + 1) % 10 + '', w - 4), x + w / 2, y + 16 + d, on ? C.tinta : '#4d4256', { alinha: 'c' });
+      };
+      return b;
+    });
+    let bFerr = null, ferrChave = '', segura = false;
+    const menu = new MG.Botao({ rotulo: 'Sair do procedimento', r: [0, 0, 0, 0], visivel: false });
+    return {
+      titulo: () => { const e = proc && proc.atual, i = proc ? proc.indice + 1 : 1; return [c.titulo + ' · Etapa ' + Math.min(5, i) + '/5' + (e ? ' · ' + e.nome : ''), c.titulo + ' · Etapa ' + Math.min(5, i) + '/5', c.titulo]; },
+      get botoes() {
+        const ch = ferramentasAtuais.join(',') + '|' + U.W;
+        if (ch !== ferrChave) { ferrChave = ch; bFerr = botoesFerr(); }
+        return bFerr.concat([menu]);
+      },
+      update(dt) {
+        if (!sessao) return;
+        if (!sessao.terminou) { sessao.cron.tick(dt); if (sessao.cron.esgotado) modo.tempoEsgotado(); }
+        if (!sessao) return;
+        modo.quadro(dt, MG.t());
+        pacientePasso(dt);
+        const h = modo.hud();
+        MG.placar.valor = h.pontos;
+        // o bipe do monitor no ritmo do coração (mais rápido e agudo no alarme)
+        const fc = fcAtual();
+        sessao.batida = (sessao.batida || 0) + dt * fc / 60;
+        if (sessao.batida >= 1) { sessao.batida -= 1; if (paciente.alarme > 0) MG.SOM.alarme(); else if (!sessao.terminou) MG.SOM.bipe(); }
+      },
+      draw(g, t) {
+        Px().dither(g, 0, 0, U.W, U.H, '#24304e', '#202a45');
+        const Lo = L();
+        if (!sessao) return;
+        // o campo
+        const [fx, fy] = Lo.campo;
+        R(g, fx - 2, fy - 2, FW + 4, FH + 4, C.contorno);
+        g.save(); g.translate(fx, fy); g.beginPath(); g.rect(0, 0, FW, FH); g.clip();
+        modo.desenhar(g, t, fazPx(g));
+        desenharAlerta(g, t);
+        g.restore();
+        // o paciente (de lado) e o monitor
+        caixaEscura(g, Lo.paciente); A().paciente(g, chave, Lo.paciente, paciente, sessao, t, modo.estado && modo.estado());
+        caixaEscura(g, Lo.monitor); A().monitor(g, Lo.monitor, { fc: fcAtual(), alarme: paciente.alarme > 0, medidor: modo.hud().medidor, t, fim: sessao.terminou });
+        // o painel da tarefa (cabeçalho com o relógio e as etapas + o HTML do modo)
+        const [px, py, pw, ph] = Lo.painel;
+        MG.caixa(g, px, py, pw, ph, C.creme);
+        cabecalhoPainel(g, px + 5, py + 5, pw - 10, t);
+        painel.draw(g, px + 5, py + 36, pw - 8, ph - 41, t);
+      },
+      toque(tipo, x, y) {
+        if (!sessao) return;
+        const Lo = L();
+        if (tipo === 'down' && painel.toque('down', x, y)) { segura = 'painel'; return; }
+        if (segura === 'painel') { painel.toque(tipo, x, y); if (tipo === 'up' || tipo === 'cancel') segura = false; return; }
+        const [fx, fy] = Lo.campo, noCampo = MG.dentro(x, y, Lo.campo);
+        const p = { x: (x - fx) / K, y: (y - fy) / K, t: performance.now() / 1000 };
+        if (sessao.terminou) return;
+        if (tipo === 'down') { if (!noCampo) return; segura = 'campo'; modo.ponteiro('down', p); return; }
+        if (tipo === 'move') { if (segura === 'campo') modo.ponteiro('move', p); return; }
+        if (tipo === 'hover') { if (noCampo) modo.ponteiro('hover', p); else modo.ponteiro('leave', null); return; }
+        if (tipo === 'up' || tipo === 'cancel') { if (segura === 'campo') modo.ponteiro('up', p); segura = false; }
+      },
+      roda(dy, x, y) { if (MG.dentro(x, y, L().painel)) return painel.roda(dy); return false; },
+      tecla(ev) {
+        if (!sessao || sessao.terminou) return false;
+        if (ev.key === 'Escape') return false;
+        const n = parseInt(ev.key, 10), idx = n === 0 ? 9 : n - 1;
+        if (n >= 0 && n <= 9 && ferramentasAtuais[idx]) { api.escolher(ferramentasAtuais[idx]); return true; }
+        if (modo.tecla && modo.tecla(ev)) return true;
+        if (ev.key === 'Enter' && !ev.repeat) { const b = painel.principal(); if (b) { MG.SOM.clique(); b.click(); return true; } }
+        return false;
+      },
+      sair() { /* (a sessão só para ao trocar de tela de propósito: pararSessao) */ },
     };
-    cv.addEventListener('pointerdown', (ev) => {
-      if (!sessao || sessao.terminou) return;
-      preso = true;
-      try { cv.setPointerCapture(ev.pointerId); } catch (e) { /* sem captura */ }
-      modo.ponteiro('down', pos(ev));
-      ev.preventDefault();
+  }
+  function caixaEscura(g, r) { const [x, y, w, h] = r; R(g, x - 1, y - 1, w + 2, h + 2, C.contorno); R(g, x, y, w, h, '#16212e'); R(g, x, y, w, 1, '#2c3a4c'); }
+  function fcAtual() {
+    const s = modo && modo.estado && modo.estado();
+    let base = 110;
+    if (s && s.caso && s.caso.sinais && s.caso.sinais[0]) base = parseInt(s.caso.sinais[0].valor, 10) || base;
+    const med = modo && sessao ? modo.hud().medidor : null;
+    const est = med ? (sessao.chave === 'pequenos' ? med.valor : 100 - med.valor) : 100;
+    return Math.round(base * (sessao && sessao.chave === 'grandes' ? 0.4 : 1) + (100 - est) * 0.5 + (paciente.alarme > 0 ? 50 : 0));
+  }
+  function cabecalhoPainel(g, x, y, w, t) {
+    // o relógio (vermelho nos últimos 30 s) e as 5 etapas em bolinhas
+    const cr = sessao.cron, urg = cr.restante <= 30 && Math.floor(t * 3) % 2;
+    MG.icone(g, 'relogio', x, y);
+    escreve(g, fmtRelogio(cr.tempo) + ' / ' + fmtRelogio(cr.tempo + cr.restante), x + 15, y + 3, urg ? C.vermelhoE : C.tinta);
+    if (!proc) return;
+    const n = proc.etapas.length, cw = 12, ex = x + w - n * cw + 6;
+    proc.etapas.forEach((e, i) => {
+      const st = proc.estado(e.id), cx = ex + i * cw, cy = y + 6;
+      MG.disco(g, cx, cy, 5, C.contorno);
+      MG.disco(g, cx, cy, 4, st === 'concluida' ? C.verde : st === 'atual' ? C.amarelo : '#9c94a6');
+      if (st === 'concluida') { R(g, cx - 2, cy, 1, 1, C.branco); R(g, cx - 1, cy + 1, 1, 1, C.branco); R(g, cx, cy, 1, 1, C.branco); R(g, cx + 1, cy - 1, 1, 1, C.branco); R(g, cx + 2, cy - 2, 1, 1, C.branco); }
+      else escreve(g, String(i + 1), cx + 1, cy - 3, st === 'atual' ? C.tinta : C.cremeE, { alinha: 'c' });
     });
-    // o navegador junta vários movimentos num evento por quadro: os juntados (coalesced) mantêm o traço fiel
-    // (importante no vaivém da grosa e no ritmo do bisturi)
-    cv.addEventListener('pointermove', (ev) => {
-      if (!sessao || sessao.terminou) return;
-      if (!preso) { modo.ponteiro('hover', pos(ev)); return; }
-      const r = cv.getBoundingClientRect();
-      const lista = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [];
-      for (const e of lista.length ? lista : [ev]) { if (!sessao || sessao.terminou) return; modo.ponteiro('move', pos(e, r)); }
-    });
-    const soltar = (ev) => { if (!preso) return; preso = false; if (sessao && !sessao.terminou) modo.ponteiro('up', pos(ev)); };
-    cv.addEventListener('pointerup', soltar);
-    cv.addEventListener('pointercancel', soltar);
-    cv.addEventListener('pointerleave', () => { if (!preso && sessao && !sessao.terminou) modo.ponteiro('leave', null); });
+    R(g, x, y + 16, w, 1, C.cremeE);
+    const nomeF = ferramenta && CASOS.INSTRUMENTOS[ferramenta] ? CASOS.INSTRUMENTOS[ferramenta].nome : 'nenhum';
+    escreve(g, cabe('Instrumento: ' + nomeF, w), x, y + 19, C.cinzaE);
+  }
+  function desenharAlerta(g, t) {
+    const on = alerta.texto && performance.now() < alerta.ate;
+    if (!on) return;
+    const cor = alerta.tipo === 'ok' ? C.verdeC : alerta.tipo === 'alerta' ? C.vermelhoC : C.creme;
+    const ls = MG.quebra(MG.limpaTexto(alerta.texto), FW - 24, 1).slice(0, 3), h = ls.length * 10 + 8, y = FH - h - 4;
+    MG.caixa(g, 6, y, FW - 12, h, cor, { sombra: false });
+    ls.forEach((l, i) => escreve(g, l, FW / 2, y + 4 + i * 10, C.tinta, { alinha: 'c' }));
+    void t;
   }
 
-  /* ---------------- api entregue aos modos ---------------- */
+  /* ---------------- api entregue aos modos (os mesmos nomes de antes) ---------------- */
   const api = {
-    W, H, esc, som, fmtS, fmtRelogio, CASOS, V,
+    W, H, esc, som, fmtS, fmtRelogio, CASOS, V, K,
     get ferramenta() { return ferramenta; },
     get tempo() { return sessao ? sessao.cron.tempo : 0; },
-    // barra de instrumentos: ids de CASOS.INSTRUMENTOS (teclas 1–9)
+    // a bandeja de instrumentos: ids de CASOS.INSTRUMENTOS (teclas 1–9 e 0)
     ferramentas(ids, selecionada) {
       ferramentasAtuais = ids || [];
       if (!ferramentasAtuais.includes(ferramenta)) ferramenta = selecionada || null;
-      const barra = $('vetFerramentas');
-      if (!barra) return;
-      barra.innerHTML = ferramentasAtuais.length ? ferramentasAtuais.map((id, i) => {
-        const f = CASOS.INSTRUMENTOS[id];
-        return `<button type="button" class="vet__ferramenta${id === ferramenta ? ' is-on' : ''}" data-f="${id}" title="${esc(f.dica)}" aria-pressed="${id === ferramenta}">
-          <span class="vet__ferramenta-icone" aria-hidden="true">${f.icone}</span><span>${esc(f.nome)}</span>${i < 10 ? `<kbd>${(i + 1) % 10}</kbd>` : ''}</button>`;
-      }).join('') : '<p class="vet__obs">Sem instrumentos nesta tarefa.</p>';
-      barra.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => api.escolher(b.dataset.f); });
     },
     escolher(id) {
-      if (!ferramentasAtuais.includes(id)) return;
+      if (!ferramentasAtuais.includes(id) || !sessao || sessao.terminou) return;
       ferramenta = id;
-      som('blip');
-      const barra = $('vetFerramentas');
-      if (barra) barra.querySelectorAll('[data-f]').forEach((b) => { const on = b.dataset.f === id; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+      MG.SOM.seleciona();
       if (modo.ferramentaEscolhida) modo.ferramentaEscolhida(id);
     },
+    // o painel da tarefa: o modo manda o HTML (com os handlers dele); aqui ele é desenhado em pixel
     lado(html) {
-      const l = $('vetLado');
-      if (!l) return null;
-      l.innerHTML = html;
-      return l;
+      if (!lado) return null;
+      const antes = lado.firstElementChild && lado.firstElementChild.textContent;
+      lado.innerHTML = html;
+      if (painel && antes !== (lado.firstElementChild && lado.firstElementChild.textContent)) painel.topo();
+      return lado;
     },
     $: (id) => $(id),
-    aviso(texto, tipo, segundos) { alerta = { texto, tipo: tipo || 'info', ate: performance.now() + (segundos || 2.4) * 1000 }; },
-    etapas(proc) { etapas(proc); },
+    aviso(texto, tipo, segundos) {
+      alerta = { texto, tipo: tipo || 'info', ate: performance.now() + (segundos || 2.4) * 1000 };
+      if (tipo === 'alerta') reagir('leve'); else if (tipo === 'ok') reagir('acerto');
+    },
+    // erro grave (corte fundo, vaso atingido, contaminação, cavalo agitado): o paciente se assusta
+    reagir(tipo) { if (tipo === 'grave' && sessao) sessao.graves++; reagir(tipo); },
+    etapas(p) { proc = p; },
     // fim do procedimento: para o cronômetro e mostra o resultado
     fim(final, extra) {
       if (!sessao || sessao.terminou) return;
       sessao.terminou = true;
       sessao.cron.parar();
-      som(final.falhou ? 'blip' : 'chord');
-      const aviso = $('vetFimPalco');
-      if (aviso) {
-        aviso.innerHTML = final.falhou ? `<b>Procedimento interrompido</b><span>${esc(final.motivo)}</span>` : '<b>Procedimento concluído! ✓</b>';
-        aviso.hidden = false;
-        aviso.dataset.tipo = final.falhou ? 'falha' : 'ok';
-      }
-      const fer = $('vetFerramentas');
-      if (fer) fer.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      if (final.falhou) { MG.SOM.derrota(); MG.banner('INTERROMPIDO', C.vermelho, 2.2); }
+      else { reagir('fim'); MG.SOM.vitoria(); setTimeout(() => { if (aberto) MG.SOM.latido(); }, 500); MG.banner('CONCLUÍDO!', C.verde, 1.6); }
       const s = sessao;
-      setTimeout(() => { if (sessao === s) telaResultado(final, extra); }, final.falhou ? 2600 : 1400);
+      setTimeout(() => { if (sessao === s && aberto) MG.ir(telaResultado(final, s)); }, final.falhou ? 2600 : 2200);
+      void extra;
     },
   };
 
-  function desenharAlerta(agora) {
-    const el = $('vetAlerta');
-    if (!el) return;
-    const on = alerta.texto && agora < alerta.ate;
-    if (el.textContent !== (on ? alerta.texto : '')) el.textContent = on ? alerta.texto : '';
-    el.classList.toggle('is-on', !!on);
-    el.dataset.tipo = alerta.tipo;
-  }
-
-  /* ================================================================ resultado */
-  async function telaResultado(final, extra) {
-    const chave = sessao ? sessao.chave : 'pequenos';
-    const m = MODOS[chave];
+  /* ================================================================ TELA: resultado (3 critérios, medalha, figurinha) */
+  function telaResultado(final, s) {
+    const chave = s.chave, m = MODOS[chave], c = m.casos, est0 = modo.estado ? modo.estado() : null;
+    const concluidas = final.etapas.filter((e) => e.concluida).length;
+    const rapido = !final.falhou && final.tempo <= c.tempoBom;
+    const tranquilo = chave === 'pequenos' ? !s.graves && !(est0 && est0.contaminacoes) : !s.graves && !(est0 && est0.cavalo && est0.cavalo.episodios);
+    const linhas = [
+      { icone: 'coracao', nome: chave === 'pequenos' ? 'Cirurgia concluída' : 'Atendimento concluído', valor: concluidas + '/5', ok: !final.falhou },
+      { icone: 'relogio', nome: 'Velocidade', valor: MG.minSeg(final.tempo * 1000), ok: rapido },
+      { icone: 'estrela', nome: chave === 'pequenos' ? 'Paciente tranquilo' : 'Cavalo calmo', valor: tranquilo ? 'perfeito!' : (s.graves || 1) + ((s.graves || 1) === 1 ? ' susto' : ' sustos'), ok: tranquilo },
+    ];
+    const est = final.falhou ? 1 : 1 + (rapido ? 1 : 0) + (tranquilo ? 1 : 0);
+    // o melhor deste modo (para o "RECORDE!" e o nível) e o resultado salvo do mesmo jeito para todos
+    const antes = MG.melhor(m.id), nivelAntes = MG.nivel();
+    const recorde = !final.falhou && (!antes || final.total > antes.xp);
+    MG.salvaResultado({ minigame: m.id, fase: 0, tempo_ms: final.tempo * 1000, estrelas: final.falhou ? 0 : est, xp: final.total });
+    if (!final.falhou) MG.gravaMelhor(m.id, { estrelas: est, xp: final.total, tempo_ms: final.tempo * 1000 });
+    // a figurinha: a primeira nova que ele merece (a de ouro só com 3 estrelas)
+    let figura = null, nova = false;
+    if (!final.falhou) {
+      const cands = chave === 'pequenos'
+        ? [est === 3 && 'vet_ouro', est0 && est0.chaveCaso === 'gato' ? 'vet_gatinho' : 'vet_paciente_feliz', est >= 2 && 'vet_bisturi', 'vet_estetoscopio']
+        : [est === 3 && 'vet_ouro', tranquilo && 'vet_cavalo', est >= 2 && 'vet_lima', 'vet_ferradura'];
+      const lista = cands.filter(Boolean);
+      const id = lista.find((x) => !Figurinhas.tem(x)) || lista[0];
+      figura = figPorId(id); nova = Figurinhas.ganha(id);
+    }
+    const rodape = [{ texto: c.titulo + ' · ' + final.total + ' pts · ' + (final.falhou ? 'fora do ranking' : recorde ? 'RECORDE!' : 'recorde ' + antes.xp), cor: recorde ? Px().c('h') : C.tinta, ponto: chave === 'pequenos' ? C.verde : C.laranja }];
+    const avisos = [{ texto: 'Etapas ' + final.somaEtapas + ' + tempo ' + final.bonus + ' - penalidades ' + final.penalidade + ' · ' + fmtS(final.tempo), cor: C.cinzaE }];
+    if (final.falhou) avisos.push({ texto: MG.limpaTexto(final.motivo), cor: C.vermelhoE });
+    const salvo = { texto: final.valeRanking ? 'Salvando sua pontuação…' : 'Procedimento interrompido: não entra no ranking.', cor: C.azulE };
+    avisos.push(salvo);
+    if (!Figurinhas.tem('vet_ouro') && est < 3 && !final.falhou) avisos.push({ texto: 'Figurinha LENDÁRIA: só no PERFEITO! (3 estrelas)', cor: Px().c('e') });
+    // o ranking (o mesmo de antes): grava e conta o que aconteceu
+    if (final.valeRanking && DL.Desafios) {
+      Promise.resolve().then(() => DL.Desafios.registrarMinigame(m.id, final.total, partida, final.tempo)).then((res) => {
+        if (res && res.motivo === 'recorde') { salvo.texto = 'Novo recorde! +' + res.ganho + ' pontos no ranking geral (tecla R).'; if (game && game.toast) game.toast('+' + res.ganho + ' pts · Medicina Veterinária', 'ok'); }
+        else if (res && res.motivo === 'sem-recorde') { const rj = res.recordeJogo; salvo.texto = res.melhorouJogo ? 'Novo recorde no ranking deste modo!' : rj ? 'Seu recorde continua ' + rj.pontos + ' pontos.' : 'Pontuação registrada.'; }
+        else if (res && res.motivo === 'sem-perfil') salvo.texto = 'Sem cadastro, a pontuação não entra no ranking (tecla R: Cadastrar).';
+        else salvo.texto = 'Sem conexão com o servidor: a pontuação não foi registrada.';
+      }).catch((e) => { console.warn('[Trivento] registrar ' + m.id, e); salvo.texto = 'Sem conexão: a pontuação não foi registrada.'; });
+    } else if (final.valeRanking) salvo.texto = 'Pontuação registrada neste aparelho.';
     pararSessao();
-    tela = 'resultado';
-    resultadoAtual = { chave, final };
-    const secaoEtapa = (e) => `
-      <section class="vet__parte${e.concluida ? '' : ' is-pendente'}">
-        <h4>${esc(e.nome)} <b>${e.pontos} / ${e.max}</b></h4>
-        <ul>${!e.concluida ? '<li class="is-pen"><span>Etapa não realizada</span><b>0</b></li>'
-          : e.perdas.length ? e.perdas.map((p) => `<li class="is-pen"><span>${esc(p.texto)}</span><b>−${p.pontos}</b></li>`).join('')
-            : '<li class="is-ok"><span>Sem erros nesta etapa</span><b>✓</b></li>'}</ul>
-      </section>`;
-    mostrar(`
-      <div class="vet__fim">
-        <div class="vet__fim-esq">
-          ${final.falhou ? `<div class="vet__falha"><b>Procedimento interrompido</b><span>${esc(final.motivo)}</span></div>` : ''}
-          <div class="vet__total"><span>Pontuação final</span><b>${final.total}</b><small>de ${V.C.BRUTO_MAX}</small></div>
-          <p class="vet__conta">Etapas <b>${final.somaEtapas}</b> + bônus de tempo <b>${final.bonus}</b> − penalidades <b>${final.penalidade}</b> · tempo <b>${fmtS(final.tempo)}</b></p>
-          ${final.etapas.map(secaoEtapa).join('')}
-          <section class="vet__parte">
-            <h4>Bônus de tempo <b>${final.bonus} / ${V.C.BONUS_MAX}</b></h4>
-            <p>${final.falhou ? 'Sem bônus: o procedimento não foi concluído.'
-              : `Concluído em ${fmtS(final.tempo)}: bônus de ${final.bonusBase} pelo tempo × ${final.corretas} de ${final.etapas.length} etapas corretas.`}</p>
-          </section>
-          <section class="vet__parte">
-            <h4>Penalidades <b>−${final.penalidade}</b></h4>
-            <ul>${final.penalidades.length ? final.penalidades.map((p) => `<li class="is-pen"><span>${esc(p.texto)}</span><b>−${p.pontos}</b></li>`).join('')
-              : '<li class="is-ok"><span>Nenhuma penalidade</span><b>✓</b></li>'}</ul>
-          </section>
-          ${extra || ''}
-        </div>
-        <div class="vet__fim-dir">
-          <section class="vet__ranking">
-            <h4>🏆 Ranking · ${esc(m.casos.titulo)}</h4>
-            <p class="vet__salvo" id="vetSalvo">${final.valeRanking ? 'Salvando sua pontuação…' : 'Procedimento interrompido: esta partida não entra no ranking.'}</p>
-            <div id="vetRankingTabela" class="vet__tabela"><p class="vet__obs">Carregando…</p></div>
-          </section>
-          <div class="vet__acoes vet__acoes--coluna">
-            <button type="button" class="vet__btn" id="vetDeNovo" data-primario>Jogar de novo <kbd>Enter</kbd></button>
-            <button type="button" class="vet__btn vet__btn--ghost" id="vetOutroModo">Trocar de modo</button>
-            <button type="button" class="vet__btn vet__btn--ghost" id="vetRankingCompleto">Ranking completo</button>
-          </div>
-        </div>
-      </div>`, 'Resultado · ' + m.casos.titulo);
-    $('vetDeNovo').onclick = () => telaInstrucoes(chave);
-    $('vetOutroModo').onclick = telaInicio;
-    $('vetRankingCompleto').onclick = () => telaRanking(chave);
-
-    if (final.valeRanking) {
-      let res = { motivo: 'falha' };
-      if (DL.Desafios) {
-        try { res = await DL.Desafios.registrarMinigame(m.id, final.total, partida, final.tempo); }
-        catch (e) { console.warn('[Trivento] registrar ' + m.id, e); }
-      }
-      if (tela !== 'resultado' || resultadoAtual.final !== final) return;
-      const salvo = $('vetSalvo');
-      if (res.motivo === 'recorde') {
-        salvo.textContent = `Novo recorde! +${res.ganho} pontos no ranking geral do jogo (tecla R).`;
-        if (game && game.toast) game.toast('+' + res.ganho + ' pts · Medicina Veterinária', 'ok');
-      } else if (res.motivo === 'sem-recorde') {
-        const rj = res.recordeJogo;
-        salvo.textContent = res.melhorouJogo ? 'Novo recorde no ranking deste modo!'
-          : rj ? `Seu recorde continua ${rj.pontos} pontos${rj.tempo != null ? ' em ' + fmtS(rj.tempo) : ''}. Tente de novo!` : 'Pontuação registrada.';
-      } else if (res.motivo === 'sem-perfil') salvo.textContent = 'Sem cadastro, a pontuação não entra no ranking. Abra o ranking (tecla R) e toque em “Cadastrar agora”.';
-      else salvo.textContent = 'Sem conexão com o servidor: a pontuação não foi registrada.';
-      salvo.dataset.tipo = res.motivo;
-    } else $('vetSalvo').dataset.tipo = 'falha';
-    tabelaRanking($('vetRankingTabela'), chave, 10);
+    const depois = () => [
+      { rotulo: 'Jogar de novo', icone: 'play', principal: true, acao: () => MG.ir(telaInstrucoes(chave)) },
+      { rotulo: 'Trocar de modo', icone: 'voltar', acao: () => MG.ir(telaInicio()) },
+    ];
+    return MG.telaResultado({ titulo: ['Resultado · ' + c.titulo, 'Resultado'], linhas, estrelas: est, rodape, avisos, ganho: final.total, unidade: 'pts', placarAntes: 0,
+      nivelAntes, nivelDepois: MG.nivel(),
+      continuar: () => MG.ir(figura ? MG.telaFigurinha({ figura, nova, botoes: depois() }) : telaInicio()) });
   }
 
-  /* ================================================================ ranking */
-  async function linhasRanking(chave) {
-    if (!DL.Ranking || !DL.Ranking.listarMinigame) return [];
-    if (chave === 'geral') {
-      const [p, g] = await Promise.all([DL.Ranking.listarMinigame(ID_PEQ), DL.Ranking.listarMinigame(ID_GRA)]);
-      return V.rankingGeral(p, g);
-    }
-    return V.ordenarRanking(await DL.Ranking.listarMinigame(MODOS[chave].id));
-  }
-  async function tabelaRanking(caixa, chave, limite) {
-    if (!caixa) return;
-    let linhas;
-    try { linhas = await linhasRanking(chave); }
-    catch (e) { console.warn('[Trivento] ranking vet', e); caixa.innerHTML = '<p class="vet__obs">Não foi possível carregar o ranking.</p>'; return; }
-    if (!caixa.isConnected) return;
-    if (!linhas.length) { caixa.innerHTML = '<p class="vet__obs">Ninguém no ranking ainda. Seja o primeiro!</p>'; return; }
-    const eu = DL.Perfil && DL.Perfil.atual() ? DL.Perfil.atual().id : null;
-    const comPos = V.comPosicao(linhas);
-    let visiveis = comPos.slice(0, limite);
-    const minha = comPos.find((l) => l.id === eu);
-    if (minha && minha.pos > limite && !visiveis.includes(minha)) visiveis = visiveis.concat([{ reticencias: true }, minha]);
-    const geral = chave === 'geral', cols = geral ? 6 : 4;
-    caixa.innerHTML = `<table>
-      <thead><tr><th>#</th><th>Jogador</th>${geral ? '<th>Peq.</th><th>Gr.</th>' : ''}<th>Pontos</th><th>Tempo</th></tr></thead>
-      <tbody>${visiveis.map((l) => l.reticencias ? `<tr class="is-gap"><td colspan="${cols}">…</td></tr>`
-        : `<tr class="${l.id === eu ? 'is-eu' : ''}"><td>${l.pos}º</td><td>${esc(l.apelido)}${l.id === eu ? ' <small>(você)</small>' : ''}</td>${geral ? `<td>${l.pequenos || '—'}</td><td>${l.grandes || '—'}</td>` : ''}<td>${l.pontos}</td><td>${l.tempo == null ? '—' : fmtS(l.tempo)}</td></tr>`).join('')}</tbody>
-    </table>${DL.Ranking.modo && DL.Ranking.modo() === 'local' ? '<p class="vet__obs">Modo demonstração: ranking deste aparelho.</p>' : ''}`;
-  }
-  function telaRanking(chave) {
-    pararSessao();
-    tela = 'ranking';
-    abaRanking = chave || abaRanking;
-    const abas = [['pequenos', '🐕 Pequenos Animais'], ['grandes', '🐎 Grandes Animais'], ['geral', '🏆 Geral da Veterinária']];
-    mostrar(`
-      <div class="vet__rank">
-        <div class="vet__abas" role="tablist">${abas.map(([id, nome]) => `<button type="button" role="tab" class="vet__aba" data-aba="${id}" aria-selected="${id === abaRanking}">${nome}</button>`).join('')}</div>
-        <p class="vet__obs" id="vetRankDesc"></p>
-        <div id="vetRankTabela" class="vet__tabela vet__tabela--grande"><p class="vet__obs">Carregando…</p></div>
-        <div class="vet__acoes">
-          <button type="button" class="vet__btn" id="vetRankVoltar" data-primario>Escolher modo</button>
-        </div>
-      </div>`, 'Ranking · ' + TITULO);
-    const desc = {
-      pequenos: 'Melhor partida de cada jogador na cirurgia de pequenos animais. Empate: menor tempo.',
-      grandes: 'Melhor partida de cada jogador na odontologia equina. Empate: menor tempo.',
-      geral: 'Recorde em Pequenos + recorde em Grandes. Empate: menor soma dos tempos.',
-    };
-    const trocar = (id) => {
-      abaRanking = id;
-      conteudo.querySelectorAll('[data-aba]').forEach((b) => b.setAttribute('aria-selected', b.dataset.aba === id));
-      $('vetRankDesc').textContent = desc[id];
-      $('vetRankTabela').innerHTML = '<p class="vet__obs">Carregando…</p>';
-      tabelaRanking($('vetRankTabela'), id, 20);
-    };
-    conteudo.querySelectorAll('[data-aba]').forEach((b) => { b.onclick = () => trocar(b.dataset.aba); });
-    $('vetRankVoltar').onclick = telaInicio;
-    trocar(abaRanking);
+  /* ================================================================ TELA: ranking (a tela comum do módulo) */
+  function telaRanking(aba) {
+    const lista = (id) => (DL.Ranking && DL.Ranking.listarMinigame ? DL.Ranking.listarMinigame(id) : Promise.resolve([]));
+    return MG.telaRanking({ titulo: 'Ranking · ' + TITULO, aba, rotuloVoltar: 'Escolher modo', voltar: () => MG.ir(telaInicio()), fmtTempo: fmtS,
+      abas: [
+        { id: 'pequenos', nome: 'Pequenos', desc: 'Melhor partida de cada jogador na cirurgia. Empate: menor tempo.', carregar: () => lista(ID_PEQ).then((l) => V.ordenarRanking(l)) },
+        { id: 'grandes', nome: 'Grandes', desc: 'Melhor partida na odontologia equina. Empate: menor tempo.', carregar: () => lista(ID_GRA).then((l) => V.ordenarRanking(l)) },
+        { id: 'geral', nome: 'Geral', desc: 'Recorde em Pequenos + recorde em Grandes.', carregar: () => Promise.all([lista(ID_PEQ), lista(ID_GRA)]).then(([p, g]) => V.rankingGeral(p, g)) },
+      ] });
   }
 
-  /* ================================================================ capas dos cartões */
-  function desenharCapa(cv, chave) {
-    const g = cv.getContext('2d'), w = cv.width, h = cv.height;
-    const fundo = g.createLinearGradient(0, 0, 0, h);
-    fundo.addColorStop(0, chave === 'pequenos' ? '#0b6447' : '#5b8a4a');
-    fundo.addColorStop(1, chave === 'pequenos' ? '#044C34' : '#3d6a35');
-    g.fillStyle = fundo; g.fillRect(0, 0, w, h);
-    if (chave === 'pequenos') {
-      // mesa cirúrgica com o foco de luz e o campo verde
-      g.fillStyle = 'rgba(255,255,240,0.18)';
-      g.beginPath(); g.ellipse(w / 2, h / 2 + 10, 150, 70, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#8fa3ad'; g.fillRect(70, 120, 220, 16);
-      g.fillStyle = '#2f8f6f'; g.fillRect(80, 92, 200, 30);
-      g.fillStyle = '#f0c9b0'; g.fillRect(160, 98, 50, 18);
-      g.strokeStyle = '#ED721B'; g.setLineDash([4, 3]); g.lineWidth = 2;
-      g.beginPath(); g.moveTo(170, 107); g.lineTo(200, 107); g.stroke(); g.setLineDash([]);
-      g.font = '54px serif'; g.textAlign = 'center'; g.fillText('🐕', 70, 80); g.fillText('🐈', 300, 80);
-      // luz cirúrgica
-      g.fillStyle = '#dfe7ea'; g.beginPath(); g.ellipse(w / 2, 26, 46, 14, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#fffbe0'; g.beginPath(); g.ellipse(w / 2, 30, 30, 7, 0, 0, Math.PI * 2); g.fill();
-    } else {
-      g.fillStyle = '#7aa556'; g.fillRect(0, 150, w, 50);
-      g.font = '96px serif'; g.textAlign = 'center'; g.fillText('🐎', w / 2 - 40, 150);
-      // dentes estilizados
-      g.fillStyle = '#fbf6e8';
-      for (let i = 0; i < 6; i++) { g.fillRect(230 + i * 18, 60, 14, 22); g.fillRect(230 + i * 18, 90, 14, 22); }
-      g.fillStyle = '#ED721B';
-      g.beginPath(); g.moveTo(230 + 2 * 18 + 14, 60); g.lineTo(230 + 2 * 18 + 20, 66); g.lineTo(230 + 2 * 18 + 14, 72); g.fill();
-    }
+  /* ================================================================ TELA: o álbum da Veterinária */
+  function telaAlbum() {
+    return MG.telaAlbum({ titulo: 'Figurinhas da Veterinária', colecao: Figurinhas, voltar: () => MG.ir(telaInicio()),
+      grupos: [
+        { nome: 'Pequenos', sub: 'cirurgia', itens: FIGURINHAS.filter((f) => f.grupo === 'pequenos') },
+        { nome: 'Grandes', sub: 'odontologia', itens: FIGURINHAS.filter((f) => f.grupo === 'grandes') },
+        { nome: 'Lendária', sub: 'só no PERFEITO!', itens: FIGURINHAS.filter((f) => f.grupo === 'ouro') },
+      ],
+      falta: (it) => it.quando });
   }
 
-  /* ================================================================ teclado */
-  function onTecla(ev) {
-    if (tela === 'fechado') return;
-    ev.stopImmediatePropagation();
-    if (ev.type !== 'keydown') return;
-    if (ev.key === 'Enter' && !ev.repeat && DL.MgPadrao.temIntro($('vetBox'))) { ev.preventDefault(); DL.MgPadrao.enter($('vetBox')); return; }
-    if (ev.key === 'Escape') {
-      if (!$('vetConfirma').hidden) $('vetConfirma').hidden = true;
-      else if (tela === 'jogo') voltar();
-      else fechar();
-      ev.preventDefault();
-      return;
-    }
-    if (tela === 'jogo' && sessao && !sessao.terminou) {
-      const n = parseInt(ev.key, 10), idx = n === 0 ? 9 : n - 1;
-      if (n >= 0 && n <= 9 && ferramentasAtuais[idx] && !(ev.target && /INPUT|TEXTAREA/.test(ev.target.tagName))) { api.escolher(ferramentasAtuais[idx]); ev.preventDefault(); return; }
-      if (modo.tecla && modo.tecla(ev)) { ev.preventDefault(); return; }
-    }
-    if (ev.key === 'Enter' && !ev.repeat) {
-      if (ev.target && ev.target.tagName === 'BUTTON') return;   // o próprio botão já responde ao Enter
-      const b = conteudo.querySelector('[data-primario]:not([disabled])');
-      if (b) { b.click(); ev.preventDefault(); }
-    }
-  }
-  window.addEventListener('keydown', onTecla, true);
-  window.addEventListener('keyup', (ev) => { if (tela !== 'fechado') ev.stopImmediatePropagation(); }, true);
-  window.addEventListener('resize', () => { if (tela === 'inicio' && celular()) telaCelular(); });
+  // o nível do jogador conta a melhor nota (estrelas) de cada modo
+  MG.registraEstrelas(() => [ID_PEQ, ID_GRA].reduce((a, id) => a + ((MG.melhor(id) || {}).estrelas || 0), 0));
 
   const problemas = V.validarCasos(CASOS);
   if (problemas.length) console.warn('[Trivento] vet-casos.js com problemas:', problemas);
+  DL.VetUI = { figurinhas: Figurinhas, FIGURINHAS, paciente, reagir, api, aberto: () => aberto }; // (para os testes)
 })();

@@ -81,7 +81,7 @@
       };
     },
     ponteiro(tipo, p) { if (s && !s.fim) ponteiro(tipo, p); },
-    desenhar(g, t) { if (s) desenhar(g, t); },
+    desenhar(g, t, px) { if (s) desenhar(g, t, px); },
     estado: () => s,   // para os testes de navegador
   };
   DL.VetModos = DL.VetModos || {};
@@ -294,6 +294,7 @@
     s.flash = 0.6;
     api.som('blip');
     api.aviso('Contaminação! Você tocou fora do campo estéril.', 'alerta', 2.6);
+    if (api.reagir) api.reagir('grave');
   }
 
   function ponteiro(tipo, p) {
@@ -379,7 +380,7 @@
       s.profAgora = d > LINHA.tolerancia ? 'fora' : V.profundidade(vel);
       if (s.profAgora === 'fundo') s.acumFundo += Math.max(len, 4);
       if (s.profAgora === 'fora') s.acumFora += len;
-      if (s.acumFundo >= 30 && s.focosErro < 4) { s.acumFundo = 0; s.focosErro++; s.paciente.sangrar(p.x, p.y, 'vaso', 0.7, 'incisao'); api.aviso('Corte fundo demais: atingiu um vaso!', 'alerta'); }
+      if (s.acumFundo >= 30 && s.focosErro < 4) { s.acumFundo = 0; s.focosErro++; s.paciente.sangrar(p.x, p.y, 'vaso', 0.7, 'incisao'); api.aviso('Corte fundo demais: atingiu um vaso!', 'alerta'); if (api.reagir) api.reagir('grave'); }
       if (s.acumFora >= 40 && s.focosErro < 4) { s.acumFora = 0; s.focosErro++; s.paciente.sangrar(p.x, p.y, 'capilar', 0.4, 'incisao'); api.aviso('Fora da linha marcada!', 'alerta'); }
       return;
     }
@@ -426,7 +427,7 @@
     if (r.resultado === 'ferramenta') {
       api.aviso('Instrumento errado para este passo.', 'alerta');
       // instrumento cortante no lugar errado piora o sangramento
-      if (f === 'bisturi' || f === 'tesoura') { s.paciente.sangrar(p.x, p.y, 'capilar', 0.5, 'erro'); }
+      if (f === 'bisturi' || f === 'tesoura') { s.paciente.sangrar(p.x, p.y, 'capilar', 0.5, 'erro'); if (api.reagir) api.reagir('grave'); }
     } else if (r.resultado === 'fora') {
       api.aviso('Não é aqui. Leia o passo atual no painel.', 'info');
       if (prox) { s.ajuda[prox.id] = (s.ajuda[prox.id] || 0) + 1; renderLado(); }
@@ -526,342 +527,273 @@
     terminar(false, '');
   }
 
-  /* ================================================================ desenho */
-  function rr(g, x, y, w, h, r) {
-    g.beginPath();
-    g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
-    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  /* ================================================================ desenho (pixel art, no padrão da Biomedicina) */
+  /* Tudo nas coordenadas de sempre (800 × 500); px (vet.js) converte para os pixels do campo, sem suavizar.
+     Nada de sangue: os "sangramentos" da regra aparecem como alertas amarelos pulsando; o corte e os pontos
+     são linhas simples. */
+  const K_ = '#1b1422';
+  const TONS = (base) => ({ e: sombra(base, -0.32), m: base, c: sombra(base, 0.22) });
+  function sombra(hex, k) {
+    const n = parseInt(hex.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k)));
+    return '#' + [f((n >> 16) & 255), f((n >> 8) & 255), f(n & 255)].map((v) => v.toString(16).padStart(2, '0')).join('');
   }
-  function texto(g, t, x, y, cor, tam, alinhar, peso) {
-    g.font = (peso || '600') + ' ' + (tam || 12) + 'px system-ui, sans-serif';
-    g.textAlign = alinhar || 'center'; g.textBaseline = 'middle';
-    g.fillStyle = cor; g.fillText(t, x, y);
-  }
-
-  function desenhar(g, t) {
-    const W = api.W, H = api.H;
-    // piso e mesa
-    const piso = g.createLinearGradient(0, 0, 0, H);
-    piso.addColorStop(0, '#16352d'); piso.addColorStop(1, '#0f2620');
-    g.fillStyle = piso; g.fillRect(0, 0, W, H);
-    g.fillStyle = 'rgba(255,255,230,0.06)';
-    g.beginPath(); g.ellipse(400, 250, 330, 230, 0, 0, Math.PI * 2); g.fill();
-    rr(g, 175, 30, 450, 440, 24); g.fillStyle = '#9aa8ae'; g.fill();
-    rr(g, 183, 38, 434, 424, 20); g.fillStyle = '#b8c3c8'; g.fill();
-
+  function desenhar(g, t, px) {
+    // o piso da sala, o foco de luz e a mesa cirúrgica de aço (com borda e sombra)
+    px.R(0, 0, api.W, api.H, '#16352d');
+    for (let y = 0; y < api.H; y += 25) px.R(0, y, api.W, 2.5, '#13302a');
+    px.elipse(400, 250, 340, 236, '#1c4237');
+    px.R(170, 36, 460, 440, '#0c211c');
+    px.R(175, 30, 450, 440, '#6b7880'); px.R(180, 34, 440, 430, '#9aa8ae'); px.R(186, 40, 428, 418, '#b8c3c8');
+    px.R(186, 40, 428, 3, '#dfe7ea'); px.R(186, 452, 428, 6, '#8a979d');
     if (!s.caso) {
-      texto(g, 'Escolha o paciente no painel ao lado →', 400, 250, '#e9f2ee', 18);
-      desenharMonitor(g, t);
+      px.texto('Escolha o paciente no painel ao lado', 400, 240, '#e9f2ee');
+      px.texto('>', 560, 262, '#ffd23a');
       return;
     }
-    desenharAnimal(g, t);
-    if (s.esteril) desenharCampo(g);
-    if (s.aberto && !s.proc.etapas[3].concluida && s.tarefa !== 'camadas') desenharCavidade(g, t);
-    else if (s.tarefa === 'camadas' || s.proc.etapas[3].concluida) desenharFerida(g);
-    else desenharPele(g, t);
-    desenharFocos(g, t);
-    if (s.tarefa === 'nos' || s.tarefa === 'corte' || s.tarefa === 'checagem') desenharLupa(g, t);
-    desenharMonitor(g, t);
-    if (s.flash > 0) { g.strokeStyle = 'rgba(230,40,30,' + (s.flash / 0.6) + ')'; g.lineWidth = 10; g.strokeRect(5, 5, W - 10, H - 10); }
-    desenharCursor(g);
+    desenharAnimal(px, t);
+    if (s.esteril) desenharCampo(px, t);
+    if (s.aberto && !s.proc.etapas[3].concluida && s.tarefa !== 'camadas') desenharCavidade(px, t);
+    else if (s.tarefa === 'camadas' || s.proc.etapas[3].concluida) desenharFerida(px);
+    else desenharPele(px, t);
+    desenharFocos(px, t);
+    if (s.tarefa === 'nos' || s.tarefa === 'corte' || s.tarefa === 'checagem') desenharLupa(px, t);
+    if (s.flash > 0 && Math.floor(s.flash * 10) % 2) { px.contorno(4, 4, api.W - 8, api.H - 8, '#ff5a4f'); px.contorno(10, 10, api.W - 20, api.H - 20, '#ff5a4f'); }
+    desenharCursor(px);
   }
 
-  function desenharAnimal(g, t) {
-    const c = s.caso, gato = s.chaveCaso === 'gato';
-    // cabeça (no topo), membros abertos (decúbito dorsal) e cauda
-    g.fillStyle = c.peloEscuro;
+  // o paciente de barriga para cima (decúbito dorsal), visto de cima: patas, cabeça grande, pelagem em 3 tons
+  function membro(px, x1, y1, x2, y2, larg, cor) {
+    px.linha(x1, y1, x2, y2, K_, Math.round(larg * px.K) + 2);
+    px.linha(x1, y1, x2, y2, cor.m, Math.round(larg * px.K));
+    px.linha(x1 - 4, y1 - 4, x2 - 4, y2 - 4, cor.c, 1);
+  }
+  function cabeca(px, t) {
+    const c = s.caso, gato = s.chaveCaso === 'gato', P = TONS(c.pelo), E = TONS(c.peloEscuro);
+    const r = gato ? 42 : 50, ry = gato ? 36 : 44;
+    // orelhas (atrás da cabeça)
+    if (gato) for (const sx of [-1, 1]) { px.linha(400 + sx * 18, 48, 400 + sx * 40, 22, K_, 6); px.linha(400 + sx * 22, 48, 400 + sx * 38, 28, E.m, 4); }
+    else for (const sx of [-1, 1]) { px.elipse(400 + sx * 46, 74, 16, 30, K_); px.elipse(400 + sx * 46, 74, 13, 27, E.m); px.elipse(400 + sx * 44, 66, 7, 14, E.c); }
+    px.elipse(400, 72, r + 3, ry + 3, K_); px.elipse(400, 72, r, ry, P.m); px.elipse(388, 60, r * 0.55, ry * 0.45, P.c);
+    px.elipse(400, 100, r * 0.5, ry * 0.28, P.e);
+    // olhos fechadinhos (anestesiado) e a máscara de anestesia com o tubo
+    for (const sx of [-1, 1]) px.R(400 + sx * 18 - 6, 64, 12, 3, K_);
+    px.elipse(400, 44, 18, 13, K_); px.elipse(400, 44, 16, 11, '#c8e6f0'); px.elipse(396, 41, 7, 4, '#ffffff');
+    px.R(398, 4, 5, 30, '#6b8a96'); px.R(398, 4, 2, 30, '#9cc6d8');
+    void t;
+  }
+  function rabo(px, t) {
+    const c = s.caso, gato = s.chaveCaso === 'gato', P = TONS(c.peloEscuro), mexe = Math.round(Math.sin(t * 2) * 4);
+    const xm = gato ? 470 : 432, xf = gato ? 520 : 470, e = gato ? 6 : 8;
+    px.linha(400, 410, xm, 448 + mexe, K_, e + 2); px.linha(xm, 448 + mexe, xf, 452 + mexe, K_, e + 2);
+    px.linha(400, 410, xm, 448 + mexe, P.m, e); px.linha(xm, 448 + mexe, xf, 452 + mexe, P.m, e);
+    px.linha(xm, 446 + mexe, xf - 2, 449 + mexe, P.c, 1);
+  }
+  function desenharAnimal(px, t) {
+    const c = s.caso, gato = s.chaveCaso === 'gato', P = TONS(c.pelo), E = TONS(c.peloEscuro);
+    // as quatro patas abertas, com a amarração em cada uma, e o rabo
     for (const [x1, y1, x2, y2] of [[300, 150, 215, 95], [500, 150, 585, 95], [300, 360, 220, 430], [500, 360, 580, 430]]) {
-      g.lineCap = 'round'; g.strokeStyle = c.peloEscuro; g.lineWidth = gato ? 26 : 34;
-      g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
-      g.strokeStyle = '#efe7da'; g.lineWidth = 3; g.beginPath(); g.moveTo(x2 - 8, y2 - 4); g.lineTo(x2 + 8, y2 + 4); g.stroke();   // amarração
+      membro(px, x1, y1, x2, y2, gato ? 26 : 34, E);
+      px.linha(x2 - 9, y2 - 5, x2 + 9, y2 + 5, '#efe7da', 2);
     }
-    g.strokeStyle = c.peloEscuro; g.lineWidth = gato ? 14 : 18;
-    g.beginPath(); g.moveTo(400, 410); g.quadraticCurveTo(gato ? 470 : 430, 450, gato ? 520 : 470, 452); g.stroke();
-    g.fillStyle = c.pelo;
-    g.beginPath(); g.ellipse(400, 72, gato ? 42 : 50, gato ? 36 : 44, 0, 0, Math.PI * 2); g.fill();
-    // orelhas
-    g.fillStyle = c.peloEscuro;
-    if (gato) { for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(400 + sx * 18, 44); g.lineTo(400 + sx * 40, 24); g.lineTo(400 + sx * 38, 56); g.fill(); } }
-    else { for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(400 + sx * 44, 70, 12, 26, sx * 0.4, 0, Math.PI * 2); g.fill(); } }
-    // máscara de anestesia
-    g.fillStyle = 'rgba(200,230,240,0.85)'; g.beginPath(); g.ellipse(400, 46, 16, 12, 0, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#6b8a96'; g.lineWidth = 3; g.beginPath(); g.moveTo(400, 36); g.lineTo(400, 4); g.stroke();
-    // tronco com pelo
-    g.fillStyle = c.pelo;
-    g.beginPath(); g.ellipse(400, 255, gato ? 130 : 145, 165, 0, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = c.peloEscuro; g.lineWidth = 1.2;
+    rabo(px, t);
+    cabeca(px, t);
+    // o tronco: contorno, base, luz em cima à esquerda, sombra embaixo à direita
+    const rx = gato ? 130 : 145;
+    px.elipse(400, 255, rx + 4, 169, K_);
+    px.elipse(400, 255, rx, 165, P.m);
+    px.elipse(380, 222, rx * 0.72, 112, P.c);
+    px.elipse(418, 300, rx * 0.7, 96, P.m);
+    px.elipse(430, 330, rx * 0.5, 70, P.e);
+    px.elipse(400, 262, rx * 0.42, 120, P.m);
+    // os pelinhos (onde ainda não foi tosado)
     for (let i = 0; i < 160; i++) {
-      const a = (i * 2.399) % (Math.PI * 2), r = ((i * 37) % 100) / 100;
-      const x = 400 + Math.cos(a) * r * 128, y = 255 + Math.sin(a) * r * 150;
+      const a = (i * 2.399) % (Math.PI * 2), r0 = ((i * 37) % 100) / 100;
+      const x = 400 + Math.cos(a) * r0 * 128, y = 255 + Math.sin(a) * r0 * 150;
       if (s.grade.marcada(x, y)) continue;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + 3, y + 6); g.stroke();
+      px.ponto(x, y, i % 3 ? P.e : P.c);
     }
-    // pele tosada e antisséptico (células da grade)
+    // a pele tosada e o antisséptico (as células da grade)
     const gr = s.grade;
     for (let l = 0; l < gr.lins; l++) for (let k = 0; k < gr.cols; k++) {
       if (!gr.v[l * gr.cols + k]) continue;
       const x = gr.ret.x + k * gr.cel, y = gr.ret.y + l * gr.cel;
-      g.fillStyle = c.pele; g.fillRect(x, y, gr.cel + 0.5, gr.cel + 0.5);
-      if (s.antis.v[l * gr.cols + k]) { g.fillStyle = 'rgba(205,110,70,0.38)'; g.fillRect(x, y, gr.cel + 0.5, gr.cel + 0.5); }
+      px.R(x, y, gr.cel, gr.cel, s.antis.v[l * gr.cols + k] ? '#e3a684' : c.pele);
     }
     const fo = s.gradeFora;
     for (let l = 0; l < fo.lins; l++) for (let k = 0; k < fo.cols; k++) {
       if (!fo.v[l * fo.cols + k]) continue;
       const x = fo.ret.x + k * fo.cel, y = fo.ret.y + l * fo.cel;
       if (V.dentro(AREA, x + 1, y + 1)) continue;
-      if (Math.hypot((x - 400) / (gato ? 130 : 145), (y - 255) / 165) > 1) continue;
-      g.fillStyle = c.pele; g.fillRect(x, y, fo.cel + 0.5, fo.cel + 0.5);
+      if (Math.hypot((x - 400) / rx, (y - 255) / 165) > 1) continue;
+      px.R(x, y, fo.cel, fo.cel, c.pele);
     }
     if (!s.esteril && (s.tarefa === 'tricotomia' || s.tarefa === 'antissepsia' || s.tarefa === 'sinais')) {
-      g.setLineDash([7, 5]); g.strokeStyle = '#ED721B'; g.lineWidth = 2.5;
-      g.strokeRect(AREA.x, AREA.y, AREA.w, AREA.h); g.setLineDash([]);
-      texto(g, 'área cirúrgica', AREA.x + AREA.w / 2, AREA.y - 10, '#ED721B', 12);
+      px.tracejado(AREA.x, AREA.y, AREA.x + AREA.w, AREA.y, '#ED721B'); px.tracejado(AREA.x, AREA.y + AREA.h, AREA.x + AREA.w, AREA.y + AREA.h, '#ED721B');
+      px.tracejado(AREA.x, AREA.y, AREA.x, AREA.y + AREA.h, '#ED721B'); px.tracejado(AREA.x + AREA.w, AREA.y, AREA.x + AREA.w, AREA.y + AREA.h, '#ED721B');
+      px.texto('área cirúrgica', AREA.x + AREA.w / 2, AREA.y - 14, '#ffb35a');
       if (s.tarefa === 'antissepsia') {
-        g.fillStyle = 'rgba(237,114,27,' + (0.25 + 0.15 * Math.sin(t * 4)) + ')';
-        g.beginPath(); g.arc(CENTRO.x, CENTRO.y, 10, 0, Math.PI * 2); g.fill();
-        texto(g, 'comece aqui', CENTRO.x, CENTRO.y + 22, '#a24b0c', 11);
+        const pulsa = Math.floor(t * 4) % 2;
+        px.disco(CENTRO.x, CENTRO.y, pulsa ? 12 : 9, '#ED721B'); px.disco(CENTRO.x, CENTRO.y, pulsa ? 6 : 4, '#ffd23a');
+        px.texto('comece aqui', CENTRO.x, CENTRO.y + 30, '#ffb35a');
       }
     }
   }
 
-  function desenharCampo(g) {
-    const J = { x: AREA.x - 6, y: AREA.y - 6, w: AREA.w + 12, h: AREA.h + 12 };
-    g.save();
-    g.beginPath(); g.rect(0, 0, api.W, api.H); g.rect(J.x + J.w, J.y, -J.w, J.h);
-    g.fillStyle = '#2d7c66'; g.fill('evenodd');
-    g.strokeStyle = 'rgba(0,0,0,0.12)'; g.lineWidth = 2;
-    for (let x = 30; x < api.W; x += 46) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 30, api.H); g.stroke(); }
-    g.restore();
-    g.strokeStyle = '#1d5a4a'; g.lineWidth = 4; g.strokeRect(J.x, J.y, J.w, J.h);
-    for (const [x, y] of [[J.x, J.y], [J.x + J.w, J.y], [J.x, J.y + J.h], [J.x + J.w, J.y + J.h]]) {   // pinças de campo
-      g.strokeStyle = '#d5dde0'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 7, 0, Math.PI * 2); g.stroke();
-    }
-    texto(g, 'campo estéril', J.x + J.w / 2, J.y + J.h + 14, '#bfe7d3', 11);
+  // o lençol verde cirúrgico (o campo): cobre tudo menos a janela; a cabeça com a máscara e o rabo ficam de fora
+  function desenharCampo(px, t) {
+    const J = { x: AREA.x - 6, y: AREA.y - 6, w: AREA.w + 12, h: AREA.h + 12 }, L = { e: '#1d5a4a', m: '#2d7c66', c: '#3f9a7f', l: '#6cc4a2' };
+    const parte = (x, y, w, h) => { if (w > 0 && h > 0) px.R(x, y, w, h, L.m); };
+    parte(186, 110, 428, J.y - 110); parte(186, J.y + J.h, 428, 452 - J.y - J.h); parte(186, J.y, J.x - 186, J.h); parte(J.x + J.w, J.y, 614 - J.x - J.w, J.h);
+    // as dobras (faixas escuras) e o brilho do pano
+    for (let x = 200; x < 614; x += 46) { px.R(x, 110, 5, J.y - 110, L.e); px.R(x, J.y + J.h, 5, 452 - J.y - J.h, L.e); if (x < J.x || x > J.x + J.w) px.R(x, J.y, 5, J.h, L.e); }
+    px.R(186, 110, 428, 5, L.c); px.R(186, 115, 428, 2, L.l); px.R(186, 446, 428, 6, L.e);
+    // a borda da janela e as pinças de campo nos cantos
+    px.contorno(J.x - 3, J.y - 3, J.w + 6, J.h + 6, L.e); px.contorno(J.x - 1, J.y - 1, J.w + 2, J.h + 2, '#123d32');
+    for (const [x, y] of [[J.x, J.y], [J.x + J.w, J.y], [J.x, J.y + J.h], [J.x + J.w, J.y + J.h]]) { px.disco(x, y, 9, K_); px.disco(x, y, 7, '#d5dde0'); px.disco(x, y, 3, L.m); }
+    // a cabeça (com a máscara) e o rabo aparecendo para fora do lençol
+    cabeca(px, t);
+    rabo(px, t);
+    px.texto('campo estéril', J.x + J.w / 2, J.y + J.h + 22, '#bfe7d3');
   }
 
-  function desenharPele(g, t) {
+  // a linha da incisão e os traços do bisturi (linhas simples, sem nada gráfico)
+  function desenharPele(px, t) {
     if (s.tarefa !== 'incisao') return;
-    g.setLineDash([8, 6]); g.strokeStyle = '#ED721B'; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(LINHA.x1, LINHA.y1); g.lineTo(LINHA.x2, LINHA.y2); g.stroke(); g.setLineDash([]);
+    px.tracejado(LINHA.x1, LINHA.y1, LINHA.x2, LINHA.y2, '#ED721B');
+    px.tracejado(LINHA.x1 + 2.5, LINHA.y1, LINHA.x2 + 2.5, LINHA.y2, '#ED721B');
     for (const tr of s.tracos) {
       for (let i = 1; i < tr.length; i++) {
         const a = tr[i - 1], b = tr[i];
         const vel = Math.hypot(b.x - a.x, b.y - a.y) / Math.max(1e-3, b.t - a.t);
-        const fora = V.distanciaSegmento(b.x, b.y, LINHA).d > LINHA.tolerancia;
-        const prof = V.profundidade(vel);
-        g.strokeStyle = fora ? '#c0392b' : prof === 'raso' ? 'rgba(160,60,60,0.45)' : prof === 'fundo' ? '#7d0f14' : '#a3202a';
-        g.lineWidth = prof === 'fundo' ? 5 : prof === 'raso' ? 1.5 : 3;
-        g.lineCap = 'round'; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+        const fora = V.distanciaSegmento(b.x, b.y, LINHA).d > LINHA.tolerancia, prof = V.profundidade(vel);
+        px.linha(a.x, a.y, b.x, b.y, fora ? '#7d5a8a' : prof === 'raso' ? '#d9a58c' : prof === 'fundo' ? '#7a3a3a' : '#b5524f', prof === 'fundo' ? 2 : 1);
       }
     }
-    // medidor de profundidade ao lado do bisturi
+    // o medidor de profundidade ao lado do bisturi
     if (s.traco && s.ponteiro) {
-      const p = s.ponteiro, x = p.x + 18, y = p.y - 34;
-      rr(g, x, y, 14, 68, 4); g.fillStyle = 'rgba(0,0,0,0.55)'; g.fill();
-      const cores = { raso: '#f3c86a', bom: '#5fbf86', fundo: '#e74c3c', fora: '#e74c3c' };
-      const altura = { raso: 18, bom: 38, fundo: 62, fora: 62 }[s.profAgora || 'bom'];
-      g.fillStyle = cores[s.profAgora || 'bom']; g.fillRect(x + 3, y + 65 - altura, 8, altura);
-      texto(g, { raso: 'raso', bom: 'ok', fundo: 'fundo', fora: 'fora' }[s.profAgora || 'bom'], x + 7, y - 9, '#fff', 11);
+      const p = s.ponteiro, x = p.x + 22, y = p.y - 40;
+      px.R(x - 2.5, y - 2.5, 20, 85, K_); px.R(x, y, 15, 80, '#2a1f2e');
+      const cores = { raso: '#f3c86a', bom: '#5fbf86', fundo: '#e74c3c', fora: '#e74c3c' }, alt = { raso: 22, bom: 46, fundo: 75, fora: 75 }[s.profAgora || 'bom'];
+      px.R(x + 2.5, y + 77.5 - alt, 10, alt, cores[s.profAgora || 'bom']);
+      px.texto({ raso: 'raso', bom: 'ok', fundo: 'fundo', fora: 'fora' }[s.profAgora || 'bom'], x + 7, y - 14, '#ffffff');
     }
     void t;
   }
 
-  function desenharCavidade(g, t) {
-    const K = CAVIDADE;
-    g.fillStyle = s.caso.pele; g.beginPath(); g.ellipse(K.x, K.y, K.rx + 12, K.ry + 12, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#f2d38a'; g.beginPath(); g.ellipse(K.x, K.y, K.rx + 5, K.ry + 5, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#8e2f3e'; g.beginPath(); g.ellipse(K.x, K.y, K.rx, K.ry, 0, 0, Math.PI * 2); g.fill();
-    g.save();
-    g.beginPath(); g.ellipse(K.x, K.y, K.rx, K.ry, 0, 0, Math.PI * 2); g.clip();
-    // alças ao fundo
-    g.fillStyle = '#d98c8c';
-    for (const [x, y, r] of [[330, 190, 26], [350, 320, 30], [470, 320, 26], [300, 260, 22], [480, 180, 20]]) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
-    g.strokeStyle = 'rgba(120,40,50,0.35)'; g.lineWidth = 2;
-    for (const [x, y, r] of [[330, 190, 26], [350, 320, 30], [470, 320, 26]]) { g.beginPath(); g.arc(x, y, r * 0.6, 0.4, 2.6); g.stroke(); }
+  // a cavidade aberta (fofa, sem nada gráfico): o fundo rosado, os órgãos arredondados com contorno, os afastadores
+  function desenharCavidade(px, t) {
+    const Q = CAVIDADE;
+    px.elipse(Q.x, Q.y, Q.rx + 14, Q.ry + 14, s.caso.pele);
+    px.elipse(Q.x, Q.y, Q.rx + 7, Q.ry + 7, '#f2d38a');
+    px.elipse(Q.x, Q.y, Q.rx + 2, Q.ry + 2, '#7a4a5a');
+    px.elipse(Q.x, Q.y, Q.rx, Q.ry, '#e9a2a6');
+    px.elipse(Q.x - 20, Q.y - 26, Q.rx * 0.7, Q.ry * 0.5, '#f2b8b8');
+    // as alças ao fundo (bolinhas rosa com brilho)
+    for (const [x, y, r] of [[330, 190, 26], [350, 320, 30], [470, 320, 26], [300, 260, 22], [480, 180, 20]]) { px.disco(x, y, r + 2, '#b86a72'); px.disco(x, y, r, '#f0a8a8'); px.disco(x - r * 0.35, y - r * 0.35, r * 0.3, '#ffd0d0'); }
     if (s.chaveCaso === 'cao') {
-      // baço e o ramo da artéria esplênica
-      g.fillStyle = '#5e1424';
-      g.beginPath(); g.ellipse(410, 290, 78, 24, 0.22, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#8f2236'; g.lineWidth = 9; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(372, 214); g.quadraticCurveTo(452, 228, 512, 252); g.stroke();
-      g.strokeStyle = '#c23b52'; g.lineWidth = 3;
-      g.beginPath(); g.moveTo(372, 214); g.quadraticCurveTo(452, 228, 512, 252); g.stroke();
-      texto(g, 'baço', 360, 300, '#f6d7dc', 12);
-      texto(g, 'ramo da a. esplênica', 470, 214, '#f6d7dc', 11);
+      // o baço (roxinho) e o ramo da artéria esplênica (um tubinho)
+      px.elipse(410, 290, 82, 28, '#4a2a4a'); px.elipse(410, 290, 78, 24, '#a86a9a'); px.elipse(395, 282, 50, 10, '#c890bc');
+      px.linha(372, 214, 452, 226, K_, 6); px.linha(452, 226, 512, 252, K_, 6);
+      px.linha(372, 214, 452, 226, '#d96a8a', 4); px.linha(452, 226, 512, 252, '#d96a8a', 4);
+      px.linha(372, 212, 452, 224, '#ffb3c8', 1); px.linha(452, 224, 512, 250, '#ffb3c8', 1);
+      px.texto('baço', 360, 300, '#ffffff'); px.texto('ramo da a. esplênica', 470, 204, '#ffffff');
     } else {
-      // alça intestinal com a perfuração
-      g.strokeStyle = '#e8a3a0'; g.lineWidth = 34; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(300, 250); g.lineTo(500, 250); g.stroke();
-      g.strokeStyle = 'rgba(160,70,80,0.35)'; g.lineWidth = 2;
-      for (let x = 312; x < 500; x += 16) { g.beginPath(); g.moveTo(x, 236); g.quadraticCurveTo(x + 4, 250, x, 264); g.stroke(); }
-      if (!s.seq || s.seq.feitas.indexOf('ponto1') < 0) { g.fillStyle = '#3d1b14'; g.beginPath(); g.ellipse(400, 250, 5, 11, 0, 0, Math.PI * 2); g.fill(); }
-      texto(g, 'alça intestinal (jejuno)', 400, 214, '#f6d7dc', 11);
+      // a alça intestinal (um tubo rosado com listrinhas) e o furinho a fechar
+      px.linha(300, 250, 500, 250, K_, 16); px.linha(300, 250, 500, 250, '#f2b0ac', 13); px.linha(300, 244, 500, 244, '#ffd6d2', 2);
+      for (let x = 312; x < 500; x += 16) px.linha(x, 238, x, 262, '#d98a86', 1);
+      if (!s.seq || s.seq.feitas.indexOf('ponto1') < 0) { px.elipse(400, 250, 5, 11, K_); px.elipse(400, 250, 3, 8, '#5a3a3a'); }
+      px.texto('alça intestinal (jejuno)', 400, 204, '#ffffff');
     }
-    desenharAcoesFeitas(g, t);
-    g.restore();
-    // afastadores
-    g.fillStyle = '#c9d2d6';
-    for (const sx of [-1, 1]) { rr(g, K.x + sx * (K.rx + 4) - 10, K.y - 26, 20, 52, 5); g.fill(); }
+    desenharAcoesFeitas(px, t);
+    // os afastadores de aço
+    for (const sx of [-1, 1]) { const x = Q.x + sx * (Q.rx + 4); px.R(x - 12.5, Q.y - 28.5, 25, 57, K_); px.R(x - 10, Q.y - 26, 20, 52, '#c9d2d6'); px.R(x - 10, Q.y - 26, 20, 5, '#eef1f4'); }
   }
-
-  function desenharAcoesFeitas(g, t) {
+  function desenharAcoesFeitas(px, t) {
     if (!s.seq) return;
-    const r = s.caso.reparo;
-    const feitas = new Set(s.seq.feitas);
-    const fimPincas = feitas.has('secao') || feitas.has('teste');
+    const r = s.caso.reparo, feitas = new Set(s.seq.feitas), fimPincas = feitas.has('secao') || feitas.has('teste');
     for (const a of r.acoes) {
       if (!feitas.has(a.id)) continue;
-      if (a.ferramenta === 'hemostatica' && !fimPincas) desenharPinca(g, a.x, a.y, '#d6dde0');
-      if (a.ferramenta === 'clamp' && !fimPincas) desenharClamp(g, a.x, a.y);
-      if (a.ferramenta === 'compressa' && a.id === 'isolar') {
-        g.fillStyle = 'rgba(250,250,245,0.9)';
-        for (const [x, y] of [[310, 205], [490, 205], [310, 295], [490, 295]]) { g.fillRect(x - 16, y - 12, 32, 24); }
-      }
+      if (a.ferramenta === 'hemostatica' && !fimPincas) desenharPinca(px, a.x, a.y);
+      if (a.ferramenta === 'clamp' && !fimPincas) desenharClamp(px, a.x, a.y);
+      if (a.ferramenta === 'compressa' && a.id === 'isolar') for (const [x, y] of [[310, 205], [490, 205], [310, 295], [490, 295]]) { px.R(x - 18, y - 14, 36, 28, K_); px.R(x - 16, y - 12, 32, 24, '#f6f2e6'); px.R(x - 16, y - 2, 32, 3, '#d8d2c6'); }
       if (a.ferramenta === 'portaAgulha') {
-        g.strokeStyle = '#2b2440'; g.lineWidth = 2.5;
-        if (a.id === 'ligadura') { for (const dx of [-10, 10]) { g.beginPath(); g.ellipse(a.x + dx, a.y + dx * 0.3, 3, 9, 0.3, 0, Math.PI * 2); g.stroke(); } }
-        else { g.beginPath(); g.moveTo(a.x - 9, a.y); g.lineTo(a.x + 9, a.y); g.stroke(); }
+        if (a.id === 'ligadura') for (const dx of [-10, 10]) { px.elipse(a.x + dx, a.y + dx * 0.3, 5, 11, '#2b2440'); px.elipse(a.x + dx, a.y + dx * 0.3, 2.5, 7, '#d96a8a'); }
+        else px.linha(a.x - 10, a.y, a.x + 10, a.y, '#2b2440', 2);
       }
     }
-    // próximo ponto (dica depois de um erro de posição)
+    // o próximo ponto (dica depois de um erro de posição)
     const prox = s.seq.proximas()[0];
-    if (prox && s.ajuda[prox.id]) {
-      g.strokeStyle = 'rgba(255,200,120,' + (0.5 + 0.4 * Math.sin(t * 6)) + ')'; g.lineWidth = 2.5;
-      g.beginPath(); g.arc(prox.x, prox.y, prox.r, 0, Math.PI * 2); g.stroke();
-    }
+    if (prox && s.ajuda[prox.id] && Math.floor(t * 4) % 2) px.anel(prox.x, prox.y, prox.r, '#ffd23a', 2);
   }
-  function desenharPinca(g, x, y, cor) {
-    g.strokeStyle = cor; g.lineWidth = 3; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(x - 3, y - 8); g.lineTo(x + 20, y + 60); g.moveTo(x + 3, y - 8); g.lineTo(x + 28, y + 56); g.stroke();
-    g.beginPath(); g.arc(x + 20, y + 68, 7, 0, Math.PI * 2); g.arc(x + 34, y + 62, 7, 0, Math.PI * 2); g.stroke();
+  function desenharPinca(px, x, y) {
+    px.linha(x - 3, y - 8, x + 20, y + 60, K_, 3); px.linha(x + 3, y - 8, x + 28, y + 56, K_, 3);
+    px.linha(x - 3, y - 8, x + 20, y + 60, '#e9ecef', 1); px.linha(x + 3, y - 8, x + 28, y + 56, '#e9ecef', 1);
+    px.anel(x + 20, y + 68, 7, '#e9ecef', 2); px.anel(x + 34, y + 62, 7, '#e9ecef', 2);
   }
-  function desenharClamp(g, x, y) {
-    g.strokeStyle = '#d6dde0'; g.lineWidth = 4; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(x, y - 26); g.lineTo(x, y + 26); g.lineTo(x + 26, y + 80); g.stroke();
-    g.beginPath(); g.moveTo(x + 6, y - 26); g.lineTo(x + 6, y + 26); g.lineTo(x + 40, y + 76); g.stroke();
+  function desenharClamp(px, x, y) {
+    for (const [a, b, c, d] of [[x, y - 26, x, y + 26], [x, y + 26, x + 26, y + 80], [x + 6, y - 26, x + 6, y + 26], [x + 6, y + 26, x + 40, y + 76]]) { px.linha(a, b, c, d, K_, 3); px.linha(a, b, c, d, '#d6dde0', 1); }
   }
 
-  function desenharFerida(g) {
-    const c = s.caso;
-    const feitas = s.camadasFeitas;
-    const fundo = !feitas.includes('musculo') ? '#8e2f3e' : !feitas.includes('subcutaneo') ? '#a8434f' : !feitas.includes('pele') ? '#f2d38a' : c.pele;
-    const aberta = !feitas.includes('pele');
-    if (aberta) {
-      g.fillStyle = '#f2d38a'; g.beginPath(); g.ellipse(CENTRO.x, CENTRO.y, 22, 92, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = fundo; g.beginPath(); g.ellipse(CENTRO.x, CENTRO.y, 14, 86, 0, 0, Math.PI * 2); g.fill();
-    } else {
-      g.strokeStyle = '#b5524f'; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(LINHA.x1, LINHA.y1); g.lineTo(LINHA.x2, LINHA.y2); g.stroke();
-    }
-    // pontos de cada camada (a última camada fechada fica por cima)
+  // o fechamento em camadas: a abertura vai estreitando e os pontos de cada camada aparecem como linhas coloridas
+  function desenharFerida(px) {
+    const c = s.caso, feitas = s.camadasFeitas;
+    const fundo = !feitas.includes('musculo') ? '#e9a2a6' : !feitas.includes('subcutaneo') ? '#f2c6a0' : !feitas.includes('pele') ? '#f2d38a' : c.pele;
+    if (!feitas.includes('pele')) { px.elipse(CENTRO.x, CENTRO.y, 22, 92, '#7a4a5a'); px.elipse(CENTRO.x, CENTRO.y, 20, 90, '#f2d38a'); px.elipse(CENTRO.x, CENTRO.y, 13, 85, fundo); }
+    else px.linha(LINHA.x1, LINHA.y1, LINHA.x2, LINHA.y2, '#b5524f', 1);
     for (const cam of P.camadas) {
       const reg = s.camadas[cam.id];
       if (!reg || !reg.distancias.length) continue;
       if (feitas.includes('pele') && cam.id !== 'pele') continue;
       const n = reg.distancias.length;
-      g.strokeStyle = cam.cor; g.lineWidth = cam.id === 'pele' ? 2.5 : 2;
-      if (s.tipoSutura === 'continua') {
-        g.beginPath();
-        for (let i = 0; i < n; i++) { const p = s.pontos[i]; g[i ? 'lineTo' : 'moveTo'](p.x - 16, p.y - 6); g.lineTo(p.x + 16, p.y + 6); }
-        g.stroke();
-      } else {
-        for (let i = 0; i < n; i++) {
-          const p = s.pontos[i];
-          g.beginPath(); g.moveTo(p.x - 16, p.y); g.lineTo(p.x + 16, p.y); g.stroke();
-          g.beginPath(); g.arc(p.x + 18, p.y, 2.5, 0, Math.PI * 2); g.stroke();
-        }
+      for (let i = 0; i < n; i++) {
+        const p = s.pontos[i];
+        if (s.tipoSutura === 'continua') { px.linha(p.x - 16, p.y - 6, p.x + 16, p.y + 6, K_, 3); px.linha(p.x - 16, p.y - 6, p.x + 16, p.y + 6, cam.cor, 1); if (i) { const q = s.pontos[i - 1]; px.linha(q.x + 16, q.y + 6, p.x - 16, p.y - 6, cam.cor, 1); } }
+        else { px.linha(p.x - 16, p.y, p.x + 16, p.y, K_, 3); px.linha(p.x - 16, p.y, p.x + 16, p.y, cam.cor, 1); px.disco(p.x + 19, p.y, 3, cam.cor); }
       }
     }
-    // marcações da camada ativa
     if (s.camadaAtiva) {
       const reg = s.camadas[s.camadaAtiva];
-      s.pontos.forEach((p, i) => {
-        if (i < reg.distancias.length) return;
-        g.strokeStyle = i === reg.distancias.length ? '#ED721B' : 'rgba(255,255,255,0.7)';
-        g.lineWidth = i === reg.distancias.length ? 3 : 1.5;
-        g.beginPath(); g.arc(p.x, p.y, 7, 0, Math.PI * 2); g.stroke();
-      });
+      s.pontos.forEach((p, i) => { if (i < reg.distancias.length) return; px.anel(p.x, p.y, 8, i === reg.distancias.length ? '#ffd23a' : 'rgba(255,255,255,0.8)', i === reg.distancias.length ? 2 : 1); });
     }
   }
 
-  function desenharFocos(g, t) {
+  // os "sangramentos" da regra, sem sangue: um alerta amarelo pulsando com "!" (o de vaso, maior e com anel)
+  function desenharFocos(px, t) {
     for (const f of s.paciente.focos) {
-      const pulso = 1 + 0.15 * Math.sin(t * (f.tipo === 'vaso' ? 9 : 4) + f.id);
-      const r = (6 + f.intensidade * 6) * pulso;
-      g.fillStyle = 'rgba(150,10,20,0.75)'; g.beginPath(); g.arc(f.x, f.y, r, 0, Math.PI * 2); g.fill();
-      g.fillStyle = 'rgba(220,30,40,0.9)'; g.beginPath(); g.arc(f.x, f.y, r * 0.55, 0, Math.PI * 2); g.fill();
-      if (f.tipo === 'vaso') { g.strokeStyle = 'rgba(255,220,220,0.8)'; g.lineWidth = 1.5; g.beginPath(); g.arc(f.x, f.y, r + 4, 0, Math.PI * 2); g.stroke(); }
+      const pulso = Math.floor(t * (f.tipo === 'vaso' ? 8 : 4) + f.id) % 2, r = 9 + f.intensidade * 6 + pulso * 2;
+      px.disco(f.x, f.y, r + 3, K_); px.disco(f.x, f.y, r, '#f0832a'); px.disco(f.x, f.y, r * 0.65, '#ffd23a');
+      px.R(f.x - 2.5, f.y - 9, 5, 11, K_); px.R(f.x - 2.5, f.y + 4, 5, 5, K_);
+      if (f.tipo === 'vaso') px.anel(f.x, f.y, r + 9, pulso ? '#ffd23a' : '#f0832a', 1);
     }
-    g.fillStyle = 'rgba(200,20,30,0.9)';
-    for (const d of s.gotas) { g.beginPath(); g.arc(d.x, d.y, 2.2, 0, Math.PI * 2); g.fill(); }
   }
 
-  function desenharLupa(g, t) {
-    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, 0, api.W, api.H);
-    const cx = 400, cy = 250, R = 200;
-    g.save();
-    g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
-    g.fillStyle = s.caso.pele; g.fillRect(cx - R, cy - R, 2 * R, 2 * R);
-    g.strokeStyle = '#b5524f'; g.lineWidth = 4; g.beginPath(); g.moveTo(cx - R, cy + 40); g.lineTo(cx + R, cy + 40); g.stroke();
-    // ponto de pele atravessando a incisão
-    g.strokeStyle = '#1f2a33'; g.lineWidth = 5;
-    g.beginPath(); g.moveTo(NO.x, NO.y); g.quadraticCurveTo(NO.x - 30, cy + 40, NO.x - 10, cy + 90); g.stroke();
-    // nó: cresce a cada laçada
+  // a lupa do acabamento: a pele, o ponto, o nó (cresce a cada laçada), o fio, a régua em mm
+  function desenharLupa(px, t) {
+    px.g.globalAlpha = 0.4; px.R(0, 0, api.W, api.H, '#000000'); px.g.globalAlpha = 1;
+    const cx = 400, cy = 250, R0 = 200;
+    px.disco(cx, cy, R0 + 10, '#e9f2ee'); px.disco(cx, cy, R0 + 5, K_); px.disco(cx, cy, R0, s.caso.pele);
+    px.disco(cx - 60, cy - 80, 40, sombra(s.caso.pele, 0.25));
+    px.linha(cx - R0 + 10, cy + 40, cx + R0 - 10, cy + 40, '#b5524f', 1);
+    px.linha(NO.x, NO.y, NO.x - 24, cy + 60, '#1f2a33', 2); px.linha(NO.x - 24, cy + 60, NO.x - 10, cy + 90, '#1f2a33', 2);
     const n = Math.min(s.nos, 8);
-    for (let i = 0; i < n; i++) { g.strokeStyle = '#1f2a33'; g.lineWidth = 4; g.beginPath(); g.ellipse(NO.x - 6 + i * 3, NO.y, 7, 10, 0.5, 0, Math.PI * 2); g.stroke(); }
-    if (s.tarefa === 'nos') {
-      g.strokeStyle = 'rgba(237,114,27,' + (0.5 + 0.4 * Math.sin(t * 5)) + ')'; g.lineWidth = 3;
-      g.beginPath(); g.arc(NO.x, NO.y, 30, 0, Math.PI * 2); g.stroke();
-    }
-    // fio solto e régua (mm)
+    for (let i = 0; i < n; i++) { px.elipse(NO.x - 6 + i * 3, NO.y, 9, 12, '#1f2a33'); px.elipse(NO.x - 6 + i * 3, NO.y, 4, 7, s.caso.pele); }
+    if (s.tarefa === 'nos' && Math.floor(t * 4) % 2) px.anel(NO.x, NO.y, 30, '#ED721B', 2);
     const fim = s.corteMm == null ? NO.x + 15 * MM : NO.x + s.corteMm * MM;
-    g.strokeStyle = '#1f2a33'; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(NO.x + 8, NO.y); g.lineTo(fim, NO.y + 2); g.stroke();
+    px.linha(NO.x + 8, NO.y, fim, NO.y + 2, '#1f2a33', 2);
     if (s.tarefa !== 'nos') {
-      for (let mm = 0; mm <= 15; mm++) {
-        const x = NO.x + mm * MM;
-        g.strokeStyle = '#4d6359'; g.lineWidth = 1;
-        g.beginPath(); g.moveTo(x, NO.y + 22); g.lineTo(x, NO.y + (mm % 5 ? 30 : 36)); g.stroke();
-        if (mm % 5 === 0) texto(g, mm + ' mm', x, NO.y + 48, '#4d6359', 11);
-      }
       const ok = P.corteFio;
-      g.fillStyle = 'rgba(46,160,98,0.25)'; g.fillRect(NO.x + ok.min * MM, NO.y + 18, (ok.max - ok.min) * MM, 6);
+      px.R(NO.x + ok.min * MM, NO.y + 17, (ok.max - ok.min) * MM, 6, '#5fbf86');
+      for (let mm = 0; mm <= 15; mm++) { const x = NO.x + mm * MM; px.R(x, NO.y + 22, 2.5, mm % 5 ? 8 : 15, '#4d6359'); if (mm % 5 === 0) px.texto(mm + ' mm', x, NO.y + 50, '#2b2231'); }
     }
-    if (s.corteMm != null) { g.fillStyle = '#ED721B'; g.beginPath(); g.arc(fim, NO.y + 2, 4, 0, Math.PI * 2); g.fill(); }
-    g.restore();
-    g.strokeStyle = '#e9f2ee'; g.lineWidth = 8; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
-    texto(g, 'Lupa · ponto de pele', cx, cy - R - 14, '#e9f2ee', 13);
-    if (s.tarefa === 'checagem' && s.checado) {
-      texto(g, s.focosNaChecagem ? '⚠ sangramento ativo' : '✓ sem sangramento', cx, cy + R - 30, s.focosNaChecagem ? '#c0392b' : '#044C34', 18, 'center', '800');
-    }
+    if (s.corteMm != null) px.disco(fim, NO.y + 2, 5, '#ED721B');
+    px.texto('Lupa · ponto de pele', cx, cy - R0 - 22, '#ffffff');
+    if (s.tarefa === 'checagem' && s.checado) px.texto(s.focosNaChecagem ? '! alerta ativo' : 'sem alerta: tudo certo', cx, cy + R0 - 40, s.focosNaChecagem ? '#ffb35a' : '#9ee6a6');
   }
 
-  function desenharMonitor(g, t) {
-    const x = 640, y = 14, w = 148, h = 96;
-    rr(g, x, y, w, h, 8); g.fillStyle = '#0b1714'; g.fill();
-    g.strokeStyle = '#2c4a42'; g.lineWidth = 2; g.stroke();
-    const est = s.paciente.estabilidade;
-    const fcBase = s.caso ? parseInt(s.caso.sinais[0].valor, 10) : 120;
-    const fc = Math.round(fcBase + (100 - est) * 0.6);
-    g.strokeStyle = est > 30 ? '#4be08a' : '#ff5a4f'; g.lineWidth = 1.6;
-    g.beginPath();
-    for (let i = 0; i <= 90; i++) {
-      const fase = ((i / 90) * 2 + t * fc / 60) % 1;
-      const pico = fase > 0.42 && fase < 0.5 ? (fase < 0.46 ? -22 : 14) : fase > 0.6 && fase < 0.7 ? -4 : 0;
-      g[i ? 'lineTo' : 'moveTo'](x + 8 + i, y + 40 + pico);
-    }
-    g.stroke();
-    texto(g, 'FC', x + 112, y + 16, '#4be08a', 10, 'left');
-    texto(g, String(fc), x + 112, y + 34, '#4be08a', 18, 'left', '800');
-    texto(g, 'Estab.', x + 8, y + 74, '#cfe9de', 10, 'left');
-    g.fillStyle = '#20302b'; g.fillRect(x + 46, y + 69, 92, 10);
-    g.fillStyle = est > 60 ? '#4be08a' : est > 30 ? '#f3c86a' : '#ff5a4f'; g.fillRect(x + 46, y + 69, 92 * est / 100, 10);
-  }
-
-  function desenharCursor(g) {
+  // o instrumento na mão (o mesmo ícone da bandeja)
+  function desenharCursor(px) {
     const p = s.ponteiro, f = api.ferramenta;
-    if (!p || !f) return;
-    g.font = '18px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.fillStyle = '#fff'; g.fillText(INST[f].icone, p.x + 10, p.y + 12);
+    if (!p || !f || !DL.VetArte) return;
+    DL.VetArte.instrumento(px.g, f, Math.round(p.x * px.K) + 4, Math.round(p.y * px.K) + 4);
   }
 })();

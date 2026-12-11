@@ -751,3 +751,9 @@ body.arq-obra-on #gameQr {
     bottom: calc(112px + env(safe-area-inset-bottom));
   }
 }
+
+/* a HUD em pixel (arquitetura-ui.js desenha num canvas por cima do mapa, no padrão dos minigames): o HTML continua
+   lá para os leitores de tela e os cliques, mas não aparece nem recebe o toque */
+.arq-hud.is-pixel > * { opacity: 0 !important; pointer-events: none !important; }
+.arq-pixel { position: fixed; inset: 0 auto auto 0; z-index: 48; pointer-events: none; image-rendering: pixelated; image-rendering: crisp-edges; }
+.arq-pixel[hidden] { display: none; }

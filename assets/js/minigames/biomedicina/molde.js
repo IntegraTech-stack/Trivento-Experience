@@ -27,20 +27,17 @@
   const Bio = (DL.Bio = DL.Bio || {});
 
   /* ================================================================ paleta e utilidades */
-  const COR = (Bio.COR = {
-    contorno: '#1b1422', tinta: '#2b2231', creme: '#f6ecd2', cremeE: '#e0cfa6', cremeC: '#fffaf0',
-    verde: '#3fae5a', verdeE: '#257a3b', verdeC: '#9ee6a6', vermelho: '#d8433b', vermelhoE: '#97231e', vermelhoC: '#ff9a8a',
-    amarelo: '#ffd23a', amareloE: '#c99a12', azul: '#3d7fd6', azulE: '#24508f', azulC: '#9cc6ff', roxo: '#7b4bc4', roxoC: '#c8a8f5',
-    cinza: '#8a8f99', cinzaE: '#4d5160', cinzaC: '#c9ccd3', branco: '#ffffff', fundo: '#120e18', rosa: '#e86a8a', laranja: '#f0832a',
-  });
-  const clamp = (Bio.clamp = (v, a, b) => (v < a ? a : v > b ? b : v));
-  const lerp = (Bio.lerp = (a, b, k) => a + (b - a) * k);
-  Bio.suave = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-  Bio.saidaVolta = (k) => { const c = 1.7; k = clamp(k, 0, 1) - 1; return 1 + k * k * ((c + 1) * k + c); }; // passa um pouco e volta
-  const R = (Bio.R = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); });
-  const dentro = (Bio.dentro = (x, y, r) => r && x >= r[0] && y >= r[1] && x < r[0] + r[2] && y < r[1] + r[3]);
+  // (vêm do módulo comum dos minigames, minigames/ui-minigame.js: os mesmos valores e o mesmo código de antes)
+  const MG = DL.MG;
+  const COR = (Bio.COR = MG.COR);
+  const clamp = (Bio.clamp = MG.clamp);
+  const lerp = (Bio.lerp = MG.lerp);
+  Bio.suave = MG.suave;
+  Bio.saidaVolta = MG.saidaVolta;
+  const R = (Bio.R = MG.R);
+  const dentro = (Bio.dentro = MG.dentro);
   Bio.embaralha = (a) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = b[i]; b[i] = b[j]; b[j] = t; } return b; };
-  const mk = (Bio.mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0); return c; });
+  const mk = (Bio.mk = MG.mk);
 
   // contorno escuro de 1 px em volta de tudo o que não é transparente (o mesmo jeito dos bonecos do jogo)
   Bio.contorno = function (c, cor) {
@@ -70,110 +67,25 @@
     SPR.set(chave, c);
     return c;
   };
-  // um desenho a partir de linhas de texto: cada letra é uma cor da paleta ('.' = vazio)
-  Bio.mapa = function (g, linhas, x, y, pal, esc) {
-    const k = esc || 1;
-    for (let j = 0; j < linhas.length; j++) {
-      const l = linhas[j];
-      for (let i = 0; i < l.length; i++) { const c = pal[l[i]]; if (c) R(g, x + i * k, y + j * k, k, k, c); }
-    }
-  };
+  // um desenho a partir de linhas de texto: cada letra é uma cor da paleta ('.' = vazio) (módulo comum)
+  Bio.mapa = MG.mapa;
 
   /* ================================================================ a fonte de pixels (5 × 7, com acentos) */
-  // a mesma fonte do painel do aeroporto (maps/aeroporto-mapa.js, DL.MapaBrasil.fonte)
-  const fonte = () => DL.MapaBrasil && DL.MapaBrasil.fonte;
-  Bio.LINHA = 11; // altura de uma linha de texto em esc 1 (7 + 3 do acento + 1)
-  Bio.larg = (s, esc) => { const f = fonte(); return (f ? f.largura(s, 1) : String(s).length * 6 - 1) * (esc || 1); };
-  // escreve com o TOPO das letras em y (os acentos sobem 3 px acima). o: { esc, alinha: 'c' | 'd', sombra, contorno }
-  Bio.escreve = function (g, s, x, y, cor, o) {
-    o = o || {};
-    const esc = o.esc || 1, f = fonte(), w = Bio.larg(s, esc);
-    let x0 = o.alinha === 'c' ? x - Math.floor(w / 2) : o.alinha === 'd' ? x - w : x;
-    x0 = Math.round(x0); y = Math.round(y);
-    const um = (xx, yy, c) => {
-      if (!f) { g.fillStyle = c; g.font = (8 * esc) + 'px monospace'; g.textBaseline = 'top'; g.fillText(s, xx, yy); return; }
-      g.save(); g.translate(xx, yy); if (esc !== 1) g.scale(esc, esc); textoFonte(f, g, s, c); g.restore();
-    };
-    if (o.contorno) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) um(x0 + dx * esc, y + dy * esc, o.contorno);
-    else if (o.sombra) um(x0 + esc, y + esc, o.sombra);
-    um(x0, y, cor);
-    return w;
-  };
-  // a fonte do aeroporto não tem '+', '=', '%' nem '…': esses são desenhados aqui (o resto vai direto para a fonte)
-  function textoFonte(f, g, s, c) {
-    s = String(s);
-    if (!/[+…=%×]/.test(s)) { f.texto(g, s, 0, 0, c, 1); return; }
-    let x = 0;
-    for (const ch of s) {
-      if (ch === '+') { g.fillStyle = c; g.fillRect(x, 3, 5, 1); g.fillRect(x + 2, 1, 1, 5); }
-      else if (ch === '…') { g.fillStyle = c; g.fillRect(x, 6, 1, 1); g.fillRect(x + 2, 6, 1, 1); g.fillRect(x + 4, 6, 1, 1); }
-      else if (ch === '×') { g.fillStyle = c; for (let i = 0; i < 5; i++) { g.fillRect(x + i, 1 + i, 1, 1); g.fillRect(x + 4 - i, 1 + i, 1, 1); } }
-      else if (ch === '=') { g.fillStyle = c; g.fillRect(x, 2, 5, 1); g.fillRect(x, 4, 5, 1); }
-      else if (ch === '%') { g.fillStyle = c; g.fillRect(x, 0, 2, 2); g.fillRect(x + 3, 5, 2, 2); for (let i = 0; i < 5; i++) g.fillRect(x + 4 - i, 1 + i, 1, 1); }
-      else f.texto(g, ch, x, 0, c, 1);
-      x += 6;
-    }
-  }
-  // quebra um texto em linhas que cabem em maxW
-  Bio.quebra = function (s, maxW, esc) {
-    const out = [];
-    for (const par of String(s).split('\n')) {
-      let linha = '';
-      for (const p0 of par.split(' ')) {
-        // palavra com hífen que não cabe sozinha: quebra depois do hífen (Anti-|crotálico)
-        const partes = Bio.larg(p0, esc) > maxW && p0.indexOf('-') > 0 ? p0.replace(/-/g, '-\u0000').split('\u0000') : [p0];
-        partes.forEach((p, k) => {
-          const junta = k > 0 ? '' : ' ';
-          const t = linha ? linha + junta + p : p;
-          if (Bio.larg(t, esc) <= maxW || !linha) linha = t;
-          else { out.push(linha); linha = p; }
-        });
-      }
-      out.push(linha);
-    }
-    return out;
-  };
-  Bio.paragrafo = function (g, s, x, y, maxW, cor, o) {
-    o = o || {};
-    const esc = o.esc || 1, lh = (o.lh || Bio.LINHA) * esc, linhas = Bio.quebra(s, maxW, esc);
-    linhas.forEach((l, i) => Bio.escreve(g, l, o.alinha === 'c' ? x + maxW / 2 : x, y + i * lh, cor, { esc, alinha: o.alinha, sombra: o.sombra, contorno: o.contorno }));
-    return linhas.length * lh;
-  };
+  // a mesma fonte do painel do aeroporto, agora no módulo comum (MG.escreve, MG.larg, MG.quebra, MG.paragrafo)
+  Bio.LINHA = MG.LINHA;
+  Bio.larg = MG.larg;
+  // (classico: só os símbolos de antes, para a Biomedicina ficar igual pixel a pixel)
+  Bio.escreve = (g, s, x, y, cor, o) => MG.escreve(g, s, x, y, cor, Object.assign({ classico: true }, o));
+  Bio.quebra = MG.quebra;
+  Bio.paragrafo = (g, s, x, y, maxW, cor, o) => MG.paragrafo(g, s, x, y, maxW, cor, Object.assign({ classico: true }, o));
 
   /* ================================================================ moldura de pixel art (caixas, botões, cartões) */
-  // caixa com borda escura grossa (2 px), cantos recortados, luz em cima e sombra embaixo
-  Bio.caixa = function (g, x, y, w, h, fundo, o) {
-    o = o || {};
-    x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
-    const b = o.borda || COR.contorno;
-    if (o.sombra !== false) { R(g, x + 2, y + h, w - 2, 2, 'rgba(0,0,0,0.35)'); R(g, x + w, y + 2, 2, h - 1, 'rgba(0,0,0,0.35)'); }
-    R(g, x + 2, y, w - 4, h, b); R(g, x, y + 2, w, h - 4, b); R(g, x + 1, y + 1, w - 2, h - 2, b);
-    R(g, x + 2, y + 2, w - 4, h - 4, fundo);
-    R(g, x + 2, y + 2, w - 4, 1, o.luz || 'rgba(255,255,255,0.35)');
-    R(g, x + 2, y + h - 3, w - 4, 1, o.escuro || 'rgba(0,0,0,0.18)');
-  };
-
-  /* ================================================================ BOTÃO */
-  // r() devolve [x, y, w, h] (calculado a cada quadro: muda com o tamanho da tela)
-  class Botao {
-    constructor(o) { Object.assign(this, { cor: COR.amarelo, corTexto: COR.tinta, ativo: true, visivel: true, apertado: false, esc: 1 }, o); }
-    rect() { return typeof this.r === 'function' ? this.r() : this.r; }
-    draw(g, t) {
-      if (!this.visivel) return;
-      const [x, y, w, h] = this.rect(), d = this.apertado ? 1 : 0, cor = this.ativo ? this.cor : COR.cinza;
-      Bio.caixa(g, x, y + d, w, h - d, cor, { sombra: !this.apertado });
-      if (this.pulsa && this.ativo) { const a = 0.25 + 0.25 * Math.sin(t * 5); g.globalAlpha = a; Bio.caixa(g, x - 2, y - 2 + d, w + 4, h + 4 - d, 'rgba(255,255,255,0)', { borda: COR.branco, sombra: false, luz: 'rgba(0,0,0,0)', escuro: 'rgba(0,0,0,0)' }); g.globalAlpha = 1; }
-      let tx = x + w / 2, iw = 0;
-      if (this.icone && Bio.Arte && Bio.Arte.icone) { iw = 13; tx += 7; }
-      const lw = Bio.larg(this.rotulo, this.esc);
-      if (iw) Bio.Arte.icone(g, this.icone, Math.round(tx - lw / 2 - 14), Math.round(y + d + h / 2 - 6));
-      Bio.escreve(g, this.rotulo, tx, y + d + Math.round(h / 2 - 3.5 * this.esc) + (this.esc > 1 ? 1 : 0), this.ativo ? this.corTexto : COR.cinzaE, { esc: this.esc, alinha: 'c' });
-    }
-    acerta(x, y) { return this.visivel && this.ativo && dentro(x, y, this.rect()); }
-  }
+  // a caixa e o BOTÃO vêm do módulo comum (o mesmo desenho de antes)
+  Bio.caixa = MG.caixa;
+  const Botao = MG.Botao;
   Bio.Botao = Botao;
   // o botão "Sair" do canto (sempre à vista) e o tamanho dele
-  Bio.ALT_BARRA = 18;
+  Bio.ALT_BARRA = MG.ALT_BARRA;
 
   /* ================================================================ CARTÃO DE AÇÃO */
   // { nome, icone, certo, feedback }; estado: 'normal' | 'certo' | 'errado'
@@ -383,10 +295,7 @@
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; g.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), esp || 1, esp || 1); }
   }
   Bio.anel = anel;
-  Bio.disco = function (g, cx, cy, r, cor) {
-    g.fillStyle = cor;
-    for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y)); g.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); }
-  };
+  Bio.disco = MG.disco;
 
   /* ================================================================ CARTÃO TÉCNICO */
   // Bio.cartao({ titulo, texto, botao: 'Entendi', cor, icone }, aoFechar). Até 2 frases. Fica por cima de tudo.
@@ -788,14 +697,8 @@
     }
     return tl;
   };
-  // fundo animado (confete de pixels caindo) para telas de festa
-  function fundoFesta(g, t) {
-    R(g, 0, 0, Bio.W, Bio.H, '#1d2a4a');
-    for (let i = 0; i < 60; i++) {
-      const x = (i * 53 + Math.sin(i) * 40 + t * (8 + (i % 5) * 3)) % (Bio.W + 10) - 5, y = (i * 37 + t * (16 + (i % 7) * 4)) % (Bio.H + 10) - 5;
-      R(g, x, y, i % 3 ? 1 : 2, i % 3 ? 2 : 2, [COR.amarelo, COR.rosa, COR.azulC, COR.verdeC][i % 4]);
-    }
-  }
+  // fundo animado (confete de pixels caindo) para telas de festa (módulo comum)
+  function fundoFesta(g, t) { MG.fundoFesta(g, t, Bio.W, Bio.H); }
   Bio.fundoFesta = fundoFesta;
 
   /* ================================================================ estrelas pela quantidade de erros */

@@ -93,34 +93,8 @@
 
   /* ---------------------------------------------------------------- FIGURINHAS (álbum) */
   // Cada item do álbum (dados) tem desenho: 'nome'. A arte está em A.figuras[nome](g, cx, cy, tam, t).
-  A.figuras = A.figuras || {};
+  // (os desenhos ficam no módulo comum dos minigames, MG.figuras: o mesmo objeto; e o quadradinho também)
+  A.figuras = DL.MG.figuras;
   // a figurinha: moldura creme com cantinho dobrado e o desenho no meio. tam = lado em px. silhueta: escura com "?"
-  A.figurinha = function (g, item, x, y, tam, t, silhueta) {
-    x = Math.round(x); y = Math.round(y);
-    Bio.caixa(g, x, y, tam, tam, silhueta ? '#2d2536' : C.cremeC, { sombra: true, borda: silhueta ? '#0d0a12' : C.contorno });
-    const f = A.figuras[item.desenho];
-    if (silhueta) {
-      const s = sombraDe(item, tam);
-      if (s) g.drawImage(s, x, y);
-      Bio.escreve(g, '?', x + tam / 2, y + tam / 2 - 3, '#8d7fa3', { alinha: 'c', esc: tam >= 40 ? 2 : 1 });
-      return;
-    }
-    if (f) { g.save(); g.beginPath(); g.rect(x + 2, y + 2, tam - 4, tam - 4); g.clip(); f(g, x + tam / 2, y + tam / 2, tam - 6, t || 0); g.restore(); }
-    // brilho no canto
-    R(g, x + tam - 6, y + 3, 2, 1, 'rgba(255,255,255,0.8)'); R(g, x + tam - 5, y + 4, 1, 2, 'rgba(255,255,255,0.6)');
-  };
-  // a silhueta: o desenho preenchido de escuro (guardado)
-  const SOMBRAS = new Map();
-  function sombraDe(item, tam) {
-    const ch = item.id + ':' + tam;
-    if (SOMBRAS.has(ch)) return SOMBRAS.get(ch);
-    const f = A.figuras[item.desenho];
-    if (!f) return null;
-    const c = Bio.mk(tam, tam), g = c.getContext('2d');
-    f(g, tam / 2, tam / 2, tam - 6, 0);
-    g.globalCompositeOperation = 'source-in';
-    R(g, 0, 0, tam, tam, '#1a1420');
-    SOMBRAS.set(ch, c);
-    return c;
-  }
+  A.figurinha = DL.MG.figurinha;
 })();

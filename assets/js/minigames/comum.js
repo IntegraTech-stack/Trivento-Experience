@@ -185,80 +185,13 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Som (Web Audio, curto); respeita o botão de som do jogo             */
+  /* Som: os do módulo comum dos minigames (ui-minigame.js, DL.MG.SOM).  */
+  /* Respeitam o botão de som do jogo. (Sem o módulo, ficam mudos.)      */
   /* ------------------------------------------------------------------ */
-  let ac = null;
-  function audio() {
-    try { if (localStorage.getItem('venti-som') === '0') return null; } catch (e) { /* tudo bem */ }
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    try { ac = ac || new AC(); } catch (e) { return null; }
-    if (ac.state === 'suspended') ac.resume().catch(() => {});
-    return ac;
-  }
-  function tom(f, d, tipo, vol, atraso) {
-    const c = audio(); if (!c) return;
-    const t0 = c.currentTime + (atraso || 0), o = c.createOscillator(), g = c.createGain();
-    o.type = tipo || 'square'; o.frequency.value = f;
-    g.gain.setValueAtTime(vol || 0.04, t0); g.gain.exponentialRampToValueAtTime(0.0005, t0 + d);
-    o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + d + 0.02);
-  }
-  function ruido(d, vol, corte) {
-    const c = audio(); if (!c) return;
-    const n = Math.floor(c.sampleRate * d), b = c.createBuffer(1, n, c.sampleRate), x = b.getChannelData(0);
-    for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n);
-    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-    s.buffer = b; f.type = 'lowpass'; f.frequency.value = corte || 1200; g.gain.value = vol || 0.08;
-    s.connect(f); f.connect(g); g.connect(c.destination); s.start();
-  }
-  const SOM = {
-    clique: () => tom(660, 0.06, 'square', 0.03),
-    tira: () => tom(330, 0.07, 'square', 0.03),
-    erro: () => tom(160, 0.18, 'square', 0.035),
-    vitoria: () => { tom(523, 0.12, 'square', 0.04); tom(659, 0.12, 'square', 0.04, 0.12); tom(784, 0.24, 'square', 0.04, 0.24); },
-    derrota: () => { tom(330, 0.16, 'square', 0.035); tom(247, 0.3, 'square', 0.035, 0.16); },
-    quebra: () => ruido(0.18, 0.08, 2200),
-    splash: () => ruido(0.6, 0.1, 900),
-    faisca: () => ruido(0.12, 0.06, 4000),
-    zap: () => tom(880, 0.05, 'sawtooth', 0.02),
-    estrela: () => { tom(880, 0.08, 'triangle', 0.035); tom(1320, 0.12, 'triangle', 0.035, 0.06); },
-    cartao: () => tom(620, 0.08, 'triangle', 0.03),
-    // (a janela: ui-minigame.js)
-    fanfarra: () => [523, 659, 784, 1046].forEach((f, i) => tom(f, 0.13, 'square', 0.03, i * 0.09)),      // a medalha
-    moeda: () => { tom(988, 0.05, 'square', 0.025); tom(1319, 0.09, 'square', 0.025, 0.05); },             // o XP subindo
-    virar: () => { ruido(0.07, 0.05, 3000); tom(740, 0.06, 'triangle', 0.025, 0.05); },                    // a carta virando
-    passa: () => ruido(0.12, 0.035, 1600),                                                                  // trocar de tela
-    seleciona: () => tom(523, 0.05, 'square', 0.025),                                                       // escolher fase/material
-    testa: () => { tom(392, 0.07, 'square', 0.03); tom(523, 0.07, 'square', 0.03, 0.07); tom(659, 0.1, 'square', 0.03, 0.14); },
-    para: () => { tom(523, 0.07, 'square', 0.03); tom(392, 0.1, 'square', 0.03, 0.07); },
-    // (a ponte) a buzina do carro (bi-bi!) e a do caminhão (mais grave), e a viga rangendo perto do limite
-    buzina: (grave) => { const f = grave ? 233 : 415; for (const d of [0, 0.16]) { tom(f, 0.11, 'square', 0.03, d); tom(f * 1.26, 0.11, 'square', 0.02, d); } },
-    rangido: () => { const c = audio(); if (!c) return; const t0 = c.currentTime, o = c.createOscillator(), g = c.createGain();
-      o.type = 'sawtooth'; o.frequency.setValueAtTime(150, t0); o.frequency.linearRampToValueAtTime(95, t0 + 0.22);
-      g.gain.setValueAtTime(0.025, t0); g.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.25); o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + 0.27); },
-    motor, // motor(true, força 0..1) liga/acelera; motor(false) desliga
-  };
-  /* O motor: um ronco contínuo (dente de serra grave com filtro e um tremor), enquanto o carro anda (ponte) ou
-     as engrenagens giram. Desliga sozinho se ninguém pedir de novo em 0,4 s (fechou a janela, trocou de aba). */
-  let MOT = null;
-  function motor(liga, forca) {
-    if (!liga) { if (MOT) { const m = MOT; MOT = null; try { m.g.gain.setTargetAtTime(0, m.c.currentTime, 0.06); setTimeout(() => { try { m.o.stop(); m.lfo.stop(); } catch (e) { /* já parou */ } }, 400); } catch (e) { /* tudo bem */ } } return; }
-    const c = audio(); if (!c) return;
-    const k = Math.max(0, Math.min(1, forca == null ? 0.5 : forca));
-    if (!MOT) {
-      const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
-      o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = 0;
-      lfo.frequency.value = 9; lg.gain.value = 6; lfo.connect(lg); lg.connect(o.frequency);
-      o.connect(f); f.connect(g); g.connect(c.destination); o.start(); lfo.start();
-      MOT = { o, f, g, lfo, c, ate: 0 };
-    }
-    MOT.o.frequency.setTargetAtTime(48 + 40 * k, c.currentTime, 0.12);
-    MOT.g.gain.setTargetAtTime(0.022, c.currentTime, 0.08);
-    MOT.ate = performance.now() + 400;
-    clearTimeout(MOT.vigia);
-    MOT.vigia = setTimeout(() => { if (MOT && performance.now() >= MOT.ate - 5) motor(false); }, 420);
-  }
-  if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (document.hidden) motor(false); });
+  const NOMES_SOM = ['clique', 'tira', 'erro', 'vitoria', 'derrota', 'quebra', 'splash', 'faisca', 'zap', 'estrela', 'cartao',
+    'fanfarra', 'moeda', 'virar', 'passa', 'seleciona', 'testa', 'para', 'buzina', 'rangido', 'motor'];
+  const SOM = {};
+  for (const n of NOMES_SOM) SOM[n] = (...a) => { const M = DL.MG && DL.MG.SOM; if (M && M[n]) return M[n](...a); };
 
   /* ------------------------------------------------------------------ */
   /* Ajudas de desenho para os minigames (pixel art no canvas pequeno)   */

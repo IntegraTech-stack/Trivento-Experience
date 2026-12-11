@@ -306,13 +306,7 @@
   // o selo do rank (para menus e resultado): (x, y) canto; devolve a largura
   J.seloRank = function (g, x, y, t, rk) {
     rk = rk || J.rank();
-    const cores = [Px.c(7), Px.c('u'), Px.c('c'), Px.c('d')], w = Bio.larg(rk.nome, 1) + 26;
-    R(g, x - 1, y - 1, w + 2, 15, Px.K); R(g, x, y, w, 13, '#2c3550');
-    Bio.disco(g, x + 7, y + 6, 5, Px.K); Bio.disco(g, x + 7, y + 6, 4, cores[rk.i]); R(g, x + 6, y + 3, 2, 2, Px.c(8));
-    Bio.escreve(g, rk.nome, x + 15, y + 3, Px.c(8));
-    // a barrinha até o próximo
-    if (rk.prox != null) { const k = (rk.n - rk.de) / (rk.prox - rk.de); R(g, x + 15, y + 11, w - 19, 1, '#47557a'); R(g, x + 15, y + 11, Math.round((w - 19) * k), 1, cores[rk.i]); }
-    return w;
+    return DL.MG.selo(g, x, y, rk); // (o mesmo desenho, no módulo comum dos minigames)
   };
 
   /* ================================================================ CONQUISTAS */
@@ -333,35 +327,10 @@
   };
 
   /* ================================================================ CARTAS (figurinhas com raridade) */
-  const RAR = { comum: { nome: 'COMUM', cor: '#9ca6b8', esc: '#596278' }, rara: { nome: 'RARA', cor: '#4ea2e3', esc: '#2c5aa8' }, lendaria: { nome: 'LENDÁRIA', cor: '#f6c443', esc: '#d6812a' } };
-  J.RAR = RAR;
+  // (a carta e as raridades ficam no módulo comum dos minigames: o mesmo desenho de antes)
+  J.RAR = DL.MG.RAR;
   // k: 0 = de costas, 1 = de frente (o meio da virada achata a carta). verso: mostra a frase técnica
-  J.carta = function (g, it, cx, cy, w, h, k, t, verso) {
-    const rr = RAR[it.raridade] || RAR.comum, esc = Math.abs(Math.cos(k * Math.PI)), ww = Math.max(2, Math.round(w * esc)), x = Math.round(cx - ww / 2), y = Math.round(cy - h / 2);
-    R(g, x - 1, y - 1, ww + 2, h + 2, Px.K);
-    if (k < 0.5) {
-      // de costas: padrão xadrez na cor da raridade e a cruz
-      Px.dither(g, x, y, ww, h, rr.esc, rr.cor);
-      R(g, x + 2, y + 2, Math.max(0, ww - 4), 1, 'rgba(255,255,255,0.5)');
-      if (ww > 20) Px.draw(g, 'cruz', cx, cy, { esc: 2 });
-      return;
-    }
-    R(g, x, y, ww, h, rr.cor); R(g, x + 2, y + 2, ww - 4, h - 4, Px.c(8));
-    if (ww < w * 0.6) return;
-    if (verso) {
-      Bio.escreve(g, it.nome, cx, y + 6, Px.K, { alinha: 'c' });
-      Bio.paragrafo(g, it.frase, x + 6, y + 20, ww - 12, '#3b3344');
-    } else {
-      const nls = Bio.quebra(it.nome, ww - 6, 1).slice(0, 2), f = A().figuras[it.desenho], ft = Math.min(ww - 10, h - 26 - nls.length * 10);
-      R(g, Math.round(cx - ft / 2) - 1, y + 6, ft + 2, ft + 2, Px.K);
-      if (f) { g.save(); g.beginPath(); g.rect(Math.round(cx - ft / 2), y + 7, ft, ft); g.clip(); R(g, Math.round(cx - ft / 2), y + 7, ft, ft, '#fbf5e6'); f(g, cx, y + 7 + ft / 2, ft - 4, t); g.restore(); }
-      nls.forEach((l, i) => Bio.escreve(g, l, cx, y + ft + 11 + i * 10, Px.K, { alinha: 'c' }));
-      R(g, x + 2, y + h - 12, ww - 4, 10, rr.cor);
-      Bio.escreve(g, rr.nome, cx, y + h - 10, Px.K, { alinha: 'c' });
-    }
-    // o brilho da lendária correndo
-    if (it.raridade === 'lendaria') { const bx = x + ((t * 50) % (ww + 20)) - 10; g.globalAlpha = 0.5; for (let i = 0; i < 6; i++) R(g, Math.round(bx + i), y + 2 + i * 3, 2, 3, Px.c(8)); g.globalAlpha = 1; }
-  };
+  J.carta = DL.MG.carta;
 
   /* ================================================================ O FIM: resultado → aprendeu → figurinhas */
   // o: { titulo, grupo: 'emerg' | 'laminas', id, aprendeu: [{ icone, titulo, texto }], itens: [ids],
