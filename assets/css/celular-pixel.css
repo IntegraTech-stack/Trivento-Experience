@@ -1,0 +1,74 @@
+/* Trivento Experience — o celular do jogo em PIXEL ART (2026-12-11).
+
+   O celular tinha o jeito de iPhone (cantos de 48 px, ícones "squircle", botões em pílula) e destoava do
+   resto do jogo. Este arquivo vem DEPOIS de celular.css, celular-temas.css, celular-whatsapp.css e
+   room.css e só mexe na forma: cantos retos ou em degrau de pixel, contornos duros (sem desfoque), sombra
+   chapada. As cores continuam dos temas (--cel-*), então todos os temas e papéis de parede seguem valendo. */
+
+/* ---- tudo dentro do celular: cantos quase retos (o degrau de 3 px lê como pixel) ---- */
+html .phone *, html .phone *::before, html .phone *::after,
+html .phone-widget *, html .phone-widget *::before, html .phone-widget *::after { border-radius: 3px !important; }
+
+/* ---- a carcaça: retangular, contorno escuro duplo, um brilho fino de bisel e sombra chapada ---- */
+html .phone {
+  border: 3px solid #0a0d12;
+  border-radius: 10px !important;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.08),
+    inset 0 -3px 0 2px rgba(0, 0, 0, 0.25),
+    0 0 0 2px color-mix(in srgb, var(--cel-acento, #56f2b1) 35%, #1c2a30),
+    0 0 0 4px #05070b,
+    0 10px 0 4px rgba(0, 0, 0, 0.45);
+}
+/* os botões da lateral (volume e liga): blocos retos */
+html .phone::before, html .phone::after { border-radius: 0 !important; }
+/* a tela: cantos em degrau de pixel (3 px + 3 px) */
+html .phone__screen {
+  border-radius: 0 !important;
+  border-color: #05070b;
+  clip-path: polygon(0 6px, 3px 6px, 3px 3px, 6px 3px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 3px, calc(100% - 3px) 3px, calc(100% - 3px) 6px, 100% 6px,
+    100% calc(100% - 6px), calc(100% - 3px) calc(100% - 6px), calc(100% - 3px) calc(100% - 3px), calc(100% - 6px) calc(100% - 3px), calc(100% - 6px) 100%,
+    6px 100%, 6px calc(100% - 3px), 3px calc(100% - 3px), 3px calc(100% - 6px), 0 calc(100% - 6px));
+}
+html .phone__screen::after { border-radius: 0 !important; }
+/* o entalhe da câmera: uma barrinha reta com a lente quadrada */
+html .phone__notch { border-radius: 0 0 3px 3px !important; top: 0; height: 16px; border-top: 0; }
+html .phone__notch i { border-radius: 1px !important; top: 4px; box-shadow: none; }
+
+/* ---- os ícones dos apps: quadrados com o canto em degrau, sem a sombra borrada ---- */
+html .phone__app-icon {
+  border-radius: 0 !important;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.28), inset 0 3px 0 rgba(255, 255, 255, 0.18), inset 0 -3px 0 rgba(0, 0, 0, 0.22);
+  clip-path: polygon(0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px,
+    100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%,
+    4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px));
+}
+html .phone__app-icon::after { border-radius: 0 !important; background: linear-gradient(rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.22)) top / 100% 3px no-repeat; }
+html .phone__app:focus-visible { outline-offset: 2px; }
+
+/* ---- cabeçalho, relógio, dock e cartões: caixas retas com contorno de 2 px e sombra chapada ---- */
+html .phone__header, html .phone__widget-clock, html .phone__dock {
+  border: 2px solid rgba(0, 0, 0, 0.45) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 3px 0 rgba(0, 0, 0, 0.3);
+}
+html .phone__dock { border-radius: 4px !important; }
+html .phone__close, html .phone__back { box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.3), 0 2px 0 rgba(0, 0, 0, 0.35); }
+html .phone__gesture span { border-radius: 0 !important; height: 3px; }
+
+/* ---- o celular pequeno no canto (o widget): carcaça reta, a tela em degrau só em cima ---- */
+html .phone-widget__shell {
+  border: 3px solid #0a0d12 !important;
+  border-bottom: 0 !important;
+  border-radius: 8px 8px 0 0 !important;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.08), 0 0 0 2px color-mix(in srgb, var(--cel-acento, #56f2b1) 35%, #1c2a30), 0 -4px 0 2px rgba(0, 0, 0, 0.35);
+}
+html .phone-widget__screen {
+  border-radius: 0 !important;
+  border-color: #05070b !important;
+  clip-path: polygon(0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% 100%, 0 100%);
+}
+html .phone-widget__notch { border-radius: 0 0 2px 2px !important; top: 0; border-top: 0; }
+html .phone-widget__dot { box-shadow: none; }
+
+/* ---- alto contraste: contornos brancos ---- */
+html.a11y-contraste .phone { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #000; }

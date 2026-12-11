@@ -306,7 +306,9 @@
   }
   // o XP total do jogador (os 3 minigames somados), num cantinho do HUD do jogo
   let HUD = null;
+  // (agora é o SELO DE XP da carteira, ui/carteira.js: mostra o saldo para gastar na Trivento Shop)
   function hudXp(pisca) {
+    if (DL.Carteira && DL.Carteira.selo) return DL.Carteira.selo(pisca);
     const total = xpTotal();
     if (!total) { if (HUD) HUD.hidden = true; return; }
     if (!HUD) {
