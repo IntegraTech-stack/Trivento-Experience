@@ -379,6 +379,11 @@
     // hair
     const H = (x, y, w, h, c) => R(g, hx + x, hy + y, w, h, c || hair);
     const style = L.hairStyle;
+    const hatTop = { cap: 4, beanie: 4, bucket: 3, boina: 2, bandana: 2, headscarf: dir === 'down' ? 1 : 2 }[L.hat];
+    const podeClipar = typeof g.save === 'function' && typeof g.beginPath === 'function' &&
+      typeof g.rect === 'function' && typeof g.clip === 'function' && typeof g.restore === 'function';
+    const clipHair = hatTop != null && podeClipar;
+    if (clipHair) { g.save(); g.beginPath(); g.rect(hx - 50, hy + hatTop, 100, 100); g.clip(); }
     if (style === 'careca' && dir !== 'up') { H(dir === 'down' ? -2 : -1, 1, 3, 1, shade(L.skin, 0.28)); H(dir === 'down' ? -3 : -2, 2, 1, 1, shade(L.skin, 0.16)); } // (o brilho)
     else if (style === 'careca') H(-2, 1, 3, 1, shade(L.skin, 0.28));
     if (style === 'short' || style === 'bun' || style === 'long') {
@@ -456,6 +461,7 @@
       if (L.hairAccent) { H(-3, 0, 2, 1, L.hairAccent); H(2, 1, 1, 2, L.hairAccent); }
     }
     if (L.hairAccent && style !== 'careca') H(1, 0, 1, 2, L.hairAccent);
+    if (clipHair) g.restore();
 
     // hats sit on top of any hairstyle
     if (L.hat === 'cap') {
