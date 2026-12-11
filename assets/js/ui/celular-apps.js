@@ -60,7 +60,9 @@
   // Tela cheia: a página ocupa a largura inteira da tela do celular (sem cortes nas laterais) e a altura
   // do iframe cresce até o fim da tela; o portal rola por dentro.
   function fitNavFrame(frame) {
-    const bounds = view.getBoundingClientRect();
+    // Tamanho de layout (clientWidth/Height): não é afetado pelas animações de transform
+    // da abertura do celular/app, que fariam getBoundingClientRect medir a tela encolhida.
+    const bounds = { width: view.clientWidth, height: view.clientHeight };
     if (!bounds.width || !bounds.height) return;
     const scale = Math.min(1, bounds.width / navViewport.width);
     frame.style.setProperty('--nav-scale', String(scale));
