@@ -4,14 +4,109 @@
   'use strict';
   const DL = window.DL || (window.DL = {});
   const TEMAS = [
-    { id: 'padrao', nome: 'Original', carcaca: 'linear-gradient(145deg, #1d292f, #090d13 28%, #101820 72%, #080b10)', acento: '#56f2b1', texto: '#e4f0ed' },
+    {
+      id: 'padrao', nome: 'Original', descricao: 'Clássico Venti',
+      carcaca: 'linear-gradient(145deg, #1d292f, #090d13 28%, #101820 72%, #080b10)',
+      acento: '#56f2b1', texto: '#e4f0ed', textoSuave: '#98b3b8',
+      superficie: 'rgba(16, 37, 47, 0.78)', superficieAlt: 'rgba(10, 23, 31, 0.86)',
+      borda: 'rgba(132, 168, 179, 0.24)', botaoFundo: 'rgba(18, 74, 56, 0.88)',
+      botaoTexto: '#b7ffe0', notificacao: 'rgba(16, 37, 47, 0.88)',
+      sombra: 'rgba(86, 242, 177, 0.24)', blur: '10px',
+    },
     // Trivento: maps/aeroporto.js. Serra Dourada: css/trivento.css.
-    { id: 'trivento', nome: 'Trivento', carcaca: '#b3004f', acento: '#fe0178', texto: '#fff4fa' },
-    { id: 'serra-dourada', nome: 'Serra Dourada', carcaca: '#0b5a3c', acento: '#ec7a1c', texto: '#f1fff8' },
-    { id: 'oceano', nome: 'Oceano', carcaca: '#154257', acento: '#7dd3fc', texto: '#edfaff' },
-    { id: 'lavanda', nome: 'Lavanda', carcaca: '#493369', acento: '#d8b4fe', texto: '#faf5ff' },
-    { id: 'ambar', nome: 'Âmbar', carcaca: '#754421', acento: '#fbbd4e', texto: '#fff8e6' },
-    { id: 'custom', nome: 'Minha cor', carcaca: '#101820', acento: '#56f2b1', texto: '#e4f0ed' },
+    {
+      id: 'trivento', nome: 'Trivento', descricao: 'Rosa & Magenta',
+      carcaca: '#b3004f', acento: '#fe0178', texto: '#fff4fa', textoSuave: '#f3bfd7',
+      superficie: 'rgba(66, 12, 41, 0.8)', superficieAlt: 'rgba(42, 8, 28, 0.88)',
+      borda: 'rgba(254, 1, 120, 0.34)', botaoFundo: 'rgba(179, 0, 79, 0.9)',
+      botaoTexto: '#fff4fa', notificacao: 'rgba(72, 14, 45, 0.9)',
+      sombra: 'rgba(254, 1, 120, 0.34)', blur: '12px',
+    },
+    {
+      id: 'serra-dourada', nome: 'Serra Dourada', descricao: 'Verde & Âmbar',
+      carcaca: '#0b5a3c', acento: '#ec7a1c', texto: '#f1fff8', textoSuave: '#b9decb',
+      superficie: 'rgba(9, 48, 34, 0.82)', superficieAlt: 'rgba(6, 31, 22, 0.88)',
+      borda: 'rgba(236, 122, 28, 0.32)', botaoFundo: 'rgba(143, 68, 12, 0.88)',
+      botaoTexto: '#fff5eb', notificacao: 'rgba(11, 58, 40, 0.9)',
+      sombra: 'rgba(236, 122, 28, 0.28)', blur: '10px',
+    },
+    {
+      id: 'oceano', nome: 'Oceano', descricao: 'Azul profundo',
+      carcaca: '#154257', acento: '#7dd3fc', texto: '#edfaff', textoSuave: '#aad4e6',
+      superficie: 'rgba(13, 42, 58, 0.8)', superficieAlt: 'rgba(8, 28, 40, 0.88)',
+      borda: 'rgba(125, 211, 252, 0.28)', botaoFundo: 'rgba(18, 76, 107, 0.88)',
+      botaoTexto: '#e6f7ff', notificacao: 'rgba(15, 48, 66, 0.9)',
+      sombra: 'rgba(125, 211, 252, 0.28)', blur: '10px',
+    },
+    {
+      id: 'lavanda', nome: 'Lavanda', descricao: 'Roxo suave',
+      carcaca: '#493369', acento: '#d8b4fe', texto: '#faf5ff', textoSuave: '#d4c0eb',
+      superficie: 'rgba(46, 31, 68, 0.8)', superficieAlt: 'rgba(30, 19, 46, 0.88)',
+      borda: 'rgba(216, 180, 254, 0.28)', botaoFundo: 'rgba(91, 56, 138, 0.88)',
+      botaoTexto: '#faf5ff', notificacao: 'rgba(54, 36, 80, 0.9)',
+      sombra: 'rgba(216, 180, 254, 0.28)', blur: '12px',
+    },
+    {
+      id: 'ambar', nome: 'Âmbar', descricao: 'Dourado quente',
+      carcaca: '#754421', acento: '#fbbd4e', texto: '#fff8e6', textoSuave: '#e6cda0',
+      superficie: 'rgba(64, 37, 17, 0.82)', superficieAlt: 'rgba(41, 23, 10, 0.88)',
+      borda: 'rgba(251, 189, 78, 0.3)', botaoFundo: 'rgba(135, 77, 26, 0.9)',
+      botaoTexto: '#fff8e6', notificacao: 'rgba(72, 42, 19, 0.9)',
+      sombra: 'rgba(251, 189, 78, 0.28)', blur: '10px',
+    },
+    {
+      id: 'dark', nome: 'Dark', descricao: 'Minimalista OLED',
+      carcaca: 'linear-gradient(155deg, #27272a, #09090b 45%, #18181b)',
+      acento: '#f4f4f5', texto: '#fafafa', textoSuave: '#a1a1aa',
+      superficie: 'rgba(24, 24, 27, 0.86)', superficieAlt: 'rgba(15, 15, 18, 0.94)',
+      borda: 'rgba(255, 255, 255, 0.14)', botaoFundo: 'rgba(63, 63, 70, 0.9)',
+      botaoTexto: '#ffffff', notificacao: 'rgba(28, 28, 32, 0.94)',
+      sombra: 'rgba(255, 255, 255, 0.14)', blur: '14px',
+    },
+    {
+      id: 'light', nome: 'Light', descricao: 'Claro estilo iOS',
+      carcaca: 'linear-gradient(155deg, #f2f2f7, #d1d1d6 55%, #e5e5ea)',
+      acento: '#007aff', texto: '#1c1c1e', textoSuave: '#52525b',
+      superficie: 'rgba(255, 255, 255, 0.82)', superficieAlt: 'rgba(242, 242, 247, 0.92)',
+      borda: 'rgba(60, 60, 67, 0.16)', botaoFundo: '#007aff',
+      botaoTexto: '#ffffff', notificacao: 'rgba(255, 255, 255, 0.92)',
+      sombra: 'rgba(0, 122, 255, 0.22)', blur: '16px',
+    },
+    {
+      id: 'neon', nome: 'Neon', descricao: 'Brilho vibrante',
+      carcaca: 'linear-gradient(145deg, #1b0b3b, #070312 55%, #24093d)',
+      acento: '#00f5d4', texto: '#f4ffff', textoSuave: '#b5b8ff',
+      superficie: 'rgba(18, 8, 44, 0.78)', superficieAlt: 'rgba(10, 4, 28, 0.9)',
+      borda: 'rgba(0, 245, 212, 0.5)', botaoFundo: 'rgba(255, 0, 128, 0.85)',
+      botaoTexto: '#ffffff', notificacao: 'rgba(22, 10, 52, 0.9)',
+      sombra: 'rgba(0, 245, 212, 0.45)', blur: '12px',
+    },
+    {
+      id: 'cyberpunk', nome: 'Cyberpunk', descricao: 'Futurista tech',
+      carcaca: 'linear-gradient(150deg, #2b2608, #0b0d14 48%, #380923)',
+      acento: '#fcee0a', texto: '#f8fafc', textoSuave: '#7dd3fc',
+      superficie: 'rgba(13, 17, 28, 0.86)', superficieAlt: 'rgba(8, 10, 18, 0.94)',
+      borda: 'rgba(252, 238, 10, 0.46)', botaoFundo: '#fcee0a',
+      botaoTexto: '#090b10', notificacao: 'rgba(16, 20, 34, 0.94)',
+      sombra: 'rgba(252, 238, 10, 0.36)', blur: '8px',
+    },
+    {
+      id: 'glass', nome: 'Glass', descricao: 'Glassmorphism blur',
+      carcaca: 'linear-gradient(145deg, rgba(165, 216, 255, 0.42), rgba(32, 48, 72, 0.75) 55%, rgba(196, 181, 253, 0.38))',
+      acento: '#93c5fd', texto: '#f8fafc', textoSuave: '#dbeafe',
+      superficie: 'rgba(255, 255, 255, 0.14)', superficieAlt: 'rgba(255, 255, 255, 0.2)',
+      borda: 'rgba(255, 255, 255, 0.32)', botaoFundo: 'rgba(255, 255, 255, 0.24)',
+      botaoTexto: '#ffffff', notificacao: 'rgba(255, 255, 255, 0.18)',
+      sombra: 'rgba(147, 197, 253, 0.3)', blur: '18px',
+    },
+    {
+      id: 'custom', nome: 'Minha cor', descricao: 'Cor pessoal',
+      carcaca: '#101820', acento: '#56f2b1', texto: '#e4f0ed', textoSuave: '#a8bec4',
+      superficie: 'rgba(16, 32, 42, 0.82)', superficieAlt: 'rgba(10, 20, 28, 0.9)',
+      borda: 'rgba(255, 255, 255, 0.22)', botaoFundo: 'rgba(24, 58, 72, 0.88)',
+      botaoTexto: '#ffffff', notificacao: 'rgba(16, 32, 42, 0.9)',
+      sombra: 'rgba(86, 242, 177, 0.28)', blur: '12px',
+    },
   ];
   const WALLPAPERS = [
     { id: 'padrao', nome: 'Original', background: 'linear-gradient(rgba(25,50,64,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(25,50,64,.18) 1px,transparent 1px),radial-gradient(ellipse at 48% 18%,#112735 0,#08111b 55%,#050a11 100%)' },
@@ -20,6 +115,9 @@
     { id: 'anoitecer', nome: 'Anoitecer', background: 'linear-gradient(160deg,#3a1e48,#682a52 40%,#a8323e 75%,#f07a2a)' },
     { id: 'ondas', nome: 'Ondas', background: 'repeating-radial-gradient(ellipse at 0 100%,#092735 0 20px,#154257 22px 24px,#092735 26px 44px)' },
     { id: 'estrelas', nome: 'Estrelas', background: 'radial-gradient(circle,#e4f0ed88 1px,transparent 2px) 0 0 / 26px 26px,linear-gradient(#16102c,#050a11)' },
+    { id: 'aurora', nome: 'Aurora', background: 'radial-gradient(circle at 20% 20%,rgba(0,245,212,.38),transparent 52%),radial-gradient(circle at 85% 75%,rgba(147,51,234,.42),transparent 55%),linear-gradient(160deg,#071324,#0d0821)' },
+    { id: 'minimal', nome: 'Claro iOS', background: 'radial-gradient(circle at 80% 15%,rgba(0,122,255,.22),transparent 50%),radial-gradient(circle at 15% 85%,rgba(175,82,222,.18),transparent 52%),linear-gradient(165deg,#f8fafc,#e2e8f0)' },
+    { id: 'cyber-grid', nome: 'Cyber Grid', background: 'linear-gradient(rgba(252,238,10,.14) 1px,transparent 1px),linear-gradient(90deg,rgba(0,240,255,.14) 1px,transparent 1px),radial-gradient(circle at 75% 15%,rgba(255,0,85,.35),transparent 50%),linear-gradient(165deg,#070912,#12081c)' },
     { id: 'custom', nome: 'Minha imagem', background: 'linear-gradient(#112735,#050a11)' },
   ];
   const COR = /^#[0-9a-f]{6}$/i, MAX_FOTO = 400000, MAX_ARQUIVO = 5 * 1024 * 1024;
@@ -50,9 +148,19 @@
   function desenha() {
     const t = TEMAS.find((v) => v.id === estado.tema), root = document.documentElement;
     const imagem = estado.wallpaper === 'custom' && foto(uid());
-    root.style.setProperty('--cel-carcaca', t.id === 'custom' ? estado.cor : t.carcaca);
-    root.style.setProperty('--cel-acento', t.id === 'custom' ? estado.cor : t.acento);
+    const custom = t.id === 'custom';
+    root.style.setProperty('--cel-carcaca', custom ? estado.cor : t.carcaca);
+    root.style.setProperty('--cel-acento', custom ? estado.cor : t.acento);
     root.style.setProperty('--cel-texto', t.texto);
+    root.style.setProperty('--cel-texto-suave', t.textoSuave);
+    root.style.setProperty('--cel-superficie', t.superficie);
+    root.style.setProperty('--cel-superficie-alt', t.superficieAlt);
+    root.style.setProperty('--cel-borda', t.borda);
+    root.style.setProperty('--cel-botao-fundo', custom ? estado.cor : t.botaoFundo);
+    root.style.setProperty('--cel-botao-texto', t.botaoTexto);
+    root.style.setProperty('--cel-notificacao', t.notificacao);
+    root.style.setProperty('--cel-sombra', t.sombra);
+    root.style.setProperty('--cel-blur', t.blur);
     root.style.setProperty('--cel-wallpaper', imagem ? 'url("' + imagem + '")' : WALLPAPERS.find((w) => w.id === estado.wallpaper).background);
     root.setAttribute('data-cel-tema', estado.tema);
     root.setAttribute('data-cel-wallpaper', estado.wallpaper);
@@ -87,6 +195,166 @@
     desenha();
     if (!preservar && cache && cache.pendente && user) sincroniza();
   }
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function montar(view) {
+    if (!view) return () => {};
+    const T = DL.CelularTema;
+    const box = el('section', 'cel-temas');
+    box.appendChild(el('p', 'cel-temas__intro', 'Personalize o sistema, ícones, menus e fundo. Sua escolha fica salva na sua conta; imagens pessoais ficam só neste navegador.'));
+
+    // Prévia ao vivo do celular com o tema e papel de parede atuais
+    const preview = el('div', 'cel-temas__preview');
+    preview.setAttribute('aria-label', 'Prévia do tema atual');
+    const previewShell = el('div', 'cel-temas__preview-shell');
+    const previewScreen = el('div', 'cel-temas__preview-screen');
+    const previewTop = el('div', 'cel-temas__preview-top');
+    const previewTitle = el('strong', 'cel-temas__preview-title', 'Venti OS');
+    const previewBadge = el('span', 'cel-temas__preview-badge', 'Original');
+    previewTop.append(previewTitle, previewBadge);
+    const previewNotif = el('div', 'cel-temas__preview-notif', 'Notificações e menus adaptados ao tema');
+    const previewIcons = el('div', 'cel-temas__preview-icons');
+    for (let i = 0; i < 4; i++) previewIcons.appendChild(el('span', 'cel-temas__preview-icon'));
+    const previewBtn = el('span', 'cel-temas__preview-btn', 'Botão do sistema');
+    previewScreen.append(previewTop, previewNotif, previewIcons, previewBtn);
+    previewShell.appendChild(previewScreen);
+    preview.appendChild(previewShell);
+
+    const status = el('p', 'cel-temas__status');
+    status.setAttribute('role', 'status');
+    const cores = el('div', 'cel-temas__grade');
+    const fundos = el('div', 'cel-temas__grade cel-temas__grade--fundos');
+    const botoesTema = [], botoesFundo = [];
+
+    for (const t of T.temas().filter((item) => item.id !== 'custom')) {
+      const button = el('button', 'cel-temas__opcao');
+      button.type = 'button';
+      button.dataset.temaId = t.id;
+      const amostra = el('span', 'cel-temas__cor');
+      amostra.style.background = t.carcaca;
+      const ponto = el('i', 'cel-temas__cor-acento');
+      ponto.style.background = t.acento;
+      amostra.appendChild(ponto);
+      const nome = el('span', 'cel-temas__nome', t.nome);
+      const desc = el('small', 'cel-temas__desc', t.descricao || '');
+      button.append(amostra, nome, desc);
+      button.addEventListener('click', () => {
+        T.aplicar({ tema: t.id });
+        status.textContent = 'Tema ' + t.nome + ' aplicado.';
+      });
+      botoesTema.push([button, t.id]);
+      cores.appendChild(button);
+    }
+
+    for (const w of T.wallpapers().filter((item) => item.id !== 'custom')) {
+      const button = el('button', 'cel-temas__opcao');
+      button.type = 'button';
+      button.dataset.wallpaperId = w.id;
+      const amostra = el('span', 'cel-temas__fundo');
+      amostra.style.background = w.background;
+      button.append(amostra, el('span', 'cel-temas__nome', w.nome));
+      button.addEventListener('click', () => {
+        T.aplicar({ wallpaper: w.id });
+        status.textContent = 'Papel de parede ' + w.nome + ' aplicado.';
+      });
+      botoesFundo.push([button, w.id]);
+      fundos.appendChild(button);
+    }
+
+    const corLabel = el('label', 'cel-temas__campo', 'Cor personalizada');
+    const cor = el('input');
+    cor.type = 'color';
+    cor.value = T.cor();
+    cor.setAttribute('aria-label', 'Cor personalizada do celular');
+    cor.addEventListener('change', () => {
+      T.aplicar({ tema: 'custom', cor: cor.value });
+      status.textContent = 'Cor personalizada aplicada.';
+    });
+    corLabel.appendChild(cor);
+
+    const fotoLabel = el('label', 'cel-temas__campo', 'Sua imagem (até 5 MB)');
+    const arquivo = el('input');
+    arquivo.type = 'file';
+    arquivo.accept = 'image/*';
+    arquivo.setAttribute('aria-label', 'Escolher imagem para o papel de parede');
+    fotoLabel.appendChild(arquivo);
+
+    const fotoPreview = el('div', 'cel-temas__foto');
+    fotoPreview.setAttribute('aria-label', 'Prévia da sua imagem');
+    const acoesFoto = el('div', 'cel-temas__acoes');
+    const usarFoto = el('button', 'phone__small-button', 'Usar minha imagem');
+    usarFoto.type = 'button';
+    usarFoto.addEventListener('click', () => {
+      T.aplicar({ wallpaper: 'custom' });
+      status.textContent = 'Sua imagem foi aplicada como papel de parede.';
+    });
+    const removerFoto = el('button', 'phone__small-button', 'Remover imagem');
+    removerFoto.type = 'button';
+    removerFoto.addEventListener('click', () => {
+      T.removerImagem();
+      status.textContent = 'Imagem removida deste navegador.';
+    });
+    acoesFoto.append(usarFoto, removerFoto);
+
+    let aberto = true;
+    arquivo.addEventListener('change', async () => {
+      const file = arquivo.files && arquivo.files[0];
+      if (!file) return;
+      arquivo.disabled = true;
+      status.textContent = 'Preparando imagem…';
+      try {
+        await T.imagem(file);
+        if (aberto) status.textContent = 'Imagem aplicada e guardada só neste navegador.';
+      } catch (e) {
+        if (aberto) status.textContent = e.message || 'Não foi possível usar essa imagem.';
+      } finally {
+        if (aberto) {
+          arquivo.disabled = false;
+          arquivo.value = '';
+        }
+      }
+    });
+
+    const atualizar = () => {
+      const escolha = T.atual();
+      const temaAtual = TEMAS.find((t) => t.id === escolha.tema) || TEMAS[0];
+      for (const [button, id] of botoesTema) button.setAttribute('aria-pressed', String(escolha.tema === id));
+      for (const [button, id] of botoesFundo) button.setAttribute('aria-pressed', String(escolha.wallpaper === id));
+      cor.value = T.cor();
+      previewBadge.textContent = temaAtual.nome;
+      const temFoto = T.temFoto();
+      fotoPreview.hidden = !temFoto;
+      usarFoto.hidden = !temFoto;
+      removerFoto.hidden = !temFoto;
+      acoesFoto.hidden = !temFoto;
+      fotoPreview.style.background = temFoto ? T.previaImagem() : '';
+      usarFoto.setAttribute('aria-pressed', String(escolha.wallpaper === 'custom'));
+    };
+
+    box.append(
+      preview,
+      el('h2', '', 'Temas do sistema'),
+      cores,
+      corLabel,
+      el('h2', '', 'Papéis de parede'),
+      fundos,
+      fotoLabel,
+      fotoPreview,
+      acoesFoto,
+      status
+    );
+    view.appendChild(box);
+    atualizar();
+    window.addEventListener('venti:cel-tema', atualizar);
+    return () => {
+      aberto = false;
+      window.removeEventListener('venti:cel-tema', atualizar);
+    };
+  }
   DL.CelularTema = {
     atual: () => ({ tema: estado.tema, wallpaper: estado.wallpaper }),
     cor: () => estado.cor,
@@ -94,6 +362,7 @@
     wallpapers: () => WALLPAPERS.map((w) => ({ ...w })),
     temFoto: () => !!foto(uid()),
     previaImagem: () => { const v = foto(uid()); return v ? 'url("' + v + '")' : ''; },
+    montar,
     aplicar(opcoes) {
       if (!opcoes || typeof opcoes !== 'object') return this.atual();
       const nova = valida({ ...estado, ...opcoes });
