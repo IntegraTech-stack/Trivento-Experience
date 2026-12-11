@@ -181,6 +181,7 @@
     R.estado = estado;
     overlay.classList.toggle('is-tocando', estado === 'tocando');
     if (DL.Fone) DL.Fone.estado(['sala', 'chamando', 'conectando', 'tocando'].includes(estado) ? 'chamada' : 'livre');
+    if (DL.MusicaShop) DL.MusicaShop.abafa('chamada', ['sala', 'chamando', 'conectando', 'tocando'].includes(estado)); // a música da loja abaixa na chamada
     if (estado !== 'tocando' && estado !== 'chamando') pararSom();
     desenhar();
   }

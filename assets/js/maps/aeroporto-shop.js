@@ -4,16 +4,18 @@
    · as PEÇAS da loja em pixel art (cada uma pintada uma vez, como as de aeroporto-lojas.js):
        paredeShop   o letreiro neon "TRIVENTO SHOP", os quadros dos papéis de parede e o pôster das músicas
        prateleira   fones de ouvido, discos e capinhas de celular, encostada na parede
-       cantoSom     as caixas de som e a vitrola (músicas: em breve)
+       cantoSom     as caixas de som e a vitrola
        vitrine      a mesa com os celulares mostrando os papéis de parede
        balcao       o balcão branco e rosa com o tablet do caixa (é aqui que se compra)
        chao(g)      o piso da loja (pinta no chão do mapa)
    · a JANELA da loja (DOM, pixel art): o saldo de XP, a aba "Papéis de parede" (comprar com XP e usar no
-     celular) e a aba "Músicas" (em breve). O dinheiro é a carteira de XP (ui/carteira.js); os fundos vêm de
-     ui/shop-fundos.js e são aplicados com DL.CelularTema.
+     celular) e a aba "Músicas" (3 músicas, cada uma com Versão Original e Versão Game lo-fi; tocam de fundo pelo
+     ui/musica-shop.js, onde ficam a lista e o preço). O dinheiro é a carteira de XP (ui/carteira.js); os fundos
+     vêm de ui/shop-fundos.js e são aplicados com DL.CelularTema.
 
    DL.AeroShop = { geo(LOJA), pecas(LOJA, HP), chao(g, LOJA), abre(game, { aoComprar(f), aoUsar(f) }), fecha(), aberto() }
-   Teclado: ← → ↑ ↓ andam pelos itens, Enter/Espaço escolhe, 1/2 trocam de aba, Esc fecha.
+   Teclado: ← → ↑ ↓ andam pelos itens, Enter/Espaço escolhe, 1/2 trocam de aba, Esc fecha (o menu de versões
+   da música primeiro, depois a loja).
    Mouse e toque: clicar. Comprar pede confirmação (2º clique em 4 s), para ninguém gastar XP sem querer. */
 (function () {
   'use strict';
@@ -71,13 +73,13 @@
         R(g, qx - 1, qy - 1, 13, 20, '#f4f1ea'); R(g, qx - 1, qy + 18, 13, 1, '#b8b0a3');
         g.drawImage(mini(f.id, 11, 18), qx, qy);
       });
-      // o pôster das músicas: um disco de vinil e "EM BREVE"
+      // o pôster das músicas: um disco de vinil e "NOVAS"
       // (no alto: as caixas de som ficam na frente da parte de baixo)
       const px = w - 44, py = 22;
       R(g, px, py, 40, 15, '#24123a'); R(g, px, py, 40, 1, '#4a2a6a');
       for (let r = 6; r >= 0; r--) A.disc(g, px + 8, py + 7, r, r === 6 ? '#0c0c10' : r === 2 ? ROSA : r < 2 ? '#f4f1ea' : r % 2 ? '#1c1c24' : '#14141a');
       txt(g, 'MÚSICAS', px + 16, py + 2, 1, '#ffffff');
-      R(g, px + 15, py + 8, 24, 6, ROSA); txt(g, 'EM', px + 16, py + 8, 1, '#ffffff'); txt(g, 'BREVE', px + 25, py + 8, 1, '#ffffff');
+      R(g, px + 15, py + 8, 24, 6, ROSA); txt(g, 'NOVAS', px + 16 + Math.max(0, Math.round((22 - txtW('NOVAS', 1)) / 2)), py + 8, 1, '#ffffff');
     });
     out.parede = iso(x0 + 2, yw, x1 - 2, yw + 1, HP + 2, 2, (o) => o.parede(img, [x0 + 2, yw + 0.2, HP], [1, 0, 0]));
 
@@ -184,7 +186,8 @@
   /* ------------------------------------------------------------------ */
   /* A janela da loja                                                    */
   /* ------------------------------------------------------------------ */
-  let painel = null, GAME = null, OPC = {}, aba = 'fundos', sel = 0, confirma = null, msgT = 0;
+  let painel = null, GAME = null, OPC = {}, aba = 'fundos', sel = 0, confirma = null, msgT = 0, versoesDe = null;
+  const MUS = () => DL.MusicaShop;
   const fmt = (n) => Math.round(n).toLocaleString('pt-BR');
   const carteira = () => DL.Carteira;
   function monta() {
@@ -223,11 +226,28 @@
     document.body.appendChild(painel);
     painel.addEventListener('click', (ev) => {
       if (ev.target === painel) return fecha();
-      const b = ev.target.closest('[data-aba], [data-f], [data-a="fechar"]');
-      if (!b) return;
+      if (ev.target.classList && ev.target.classList.contains('tshop__versoes')) return fechaVersoes();
+      const b = ev.target.closest('[data-aba], [data-f], [data-a="fechar"], [data-m], [data-mv], [data-ma]');
+      if (!b || b.disabled) return;
       if (b.dataset.a === 'fechar') return fecha();
       if (b.dataset.aba) return trocaAba(b.dataset.aba);
+      if (b.dataset.m) return acaoMusica(b.dataset.m);
+      if (b.dataset.mv) return escolheVersao(b.dataset.mv);
+      if (b.dataset.ma) return controleMusica(b.dataset.ma);
       acao(b.dataset.f);
+    });
+    // o volume: muda na hora, sem redesenhar a janela (para o controle não sumir no meio do arrasto)
+    painel.addEventListener('input', (ev) => {
+      if (!ev.target.matches('.tshop__vol input') || !MUS()) return;
+      MUS().volume(ev.target.value);
+      const o = painel.querySelector('.tshop__vol output');
+      if (o) o.textContent = MUS().volume() + '%';
+    });
+    window.addEventListener('venti:musica', () => {
+      if (!aberto() || aba !== 'musicas') return;
+      const a = document.activeElement;
+      if (a && a.matches && a.matches('.tshop__vol input')) return; // arrastando o volume
+      desenha();
     });
     window.addEventListener('venti:carteira', () => { if (aberto()) desenha(); });
     window.addEventListener('venti:cel-tema', () => { if (aberto()) desenha(); });
@@ -249,20 +269,15 @@
     painel.querySelector('[data-saldo]').textContent = fmt(C ? C.saldo() : 0);
     painel.querySelectorAll('.tshop__aba').forEach((b) => { const on = b.dataset.aba === aba; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     const box = painel.querySelector('.tshop__conteudo');
-    const foco = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.f : null;
+    const fe = document.activeElement;
+    const foco = fe && box.contains(fe) ? (fe.dataset.f || fe.dataset.m || (fe.dataset.ma ? 'ma:' + fe.dataset.ma : null)) : null;
     box.innerHTML = '';
+    desenhaVersoes();
     if (aba === 'musicas') {
-      const d = document.createElement('div');
-      d.className = 'tshop__breve';
-      const disco = plana(40, 40, (g) => {
-        for (let r = 18; r >= 0; r--) A.disc(g, 20, 20, r, r === 18 ? '#0c0c10' : r <= 4 ? (r <= 1 ? '#f4f1ea' : ROSA) : r % 3 ? '#16161c' : '#24242c');
-        R(g, 12, 9, 3, 1, '#ffffff55'); R(g, 10, 11, 2, 1, '#ffffff33');
-      });
-      disco.className = 'tshop__disco';
-      const t = document.createElement('div');
-      t.innerHTML = '<b>Em breve!</b><span>As músicas da Trivento Shop chegam na próxima atualização. Elas vão tocar no seu celular enquanto você anda pelo jogo.</span>';
-      d.append(disco, t);
-      box.appendChild(d);
+      desenhaMusicas(box);
+      const alvoM = foco && box.querySelector('[data-m="' + foco + '"]');
+      if (alvoM) alvoM.focus({ preventScroll: true });
+      else if (foco && foco.indexOf('ma:') === 0) { const c = box.querySelector('[data-ma="' + foco.slice(3) + '"]'); if (c) c.focus({ preventScroll: true }); }
       return;
     }
     const grade = document.createElement('ul');
@@ -328,9 +343,178 @@
     else msg('Não deu para salvar a compra neste navegador.', 'aviso');
     desenha();
   }
+  /* ---------------- a aba Músicas (o tocador fica em ui/musica-shop.js) ---------------- */
+  const capas = {};
+  function capa(m, tam) {
+    // um disco de vinil em pixel art com o selo na cor da música
+    const k = m.id + tam;
+    if (!capas[k]) capas[k] = plana(tam, tam, (g) => {
+      const c = tam / 2, rr = Math.floor(tam / 2) - 1;
+      for (let r = rr; r >= 0; r--) A.disc(g, c, c, r, r === rr ? '#0c0c10' : r <= rr * 0.36 ? (r <= 1 ? '#f4f1ea' : m.cor) : r % 3 ? '#16161c' : '#24242c');
+      R(g, Math.round(c - rr * 0.5), Math.round(c - rr * 0.6), 3, 1, '#ffffff55'); R(g, Math.round(c - rr * 0.65), Math.round(c - rr * 0.45), 2, 1, '#ffffff33');
+    });
+    const img = document.createElement('canvas');
+    img.width = tam; img.height = tam;
+    img.getContext('2d').drawImage(capas[k], 0, 0);
+    return img;
+  }
+  const precoDe = (m) => Math.max(0, Math.round(Number(m.precoXP) || 0));
+  function estadoMusica(m) {
+    const M = MUS(), C = carteira();
+    if (M.liberada(m.id)) return 'tem';
+    if (precoDe(m) === 0) return 'gratis';
+    return C && C.saldo() >= precoDe(m) ? 'pode' : 'falta';
+  }
+  function desenhaMusicas(box) {
+    const M = MUS();
+    if (!M) { box.textContent = 'As músicas não carregaram. Recarregue a página.'; return; }
+    const agora = M.tocando(), esc = M.atual(), lig = M.ligado();
+    const mostra = agora || (lig && esc ? esc : null);
+    // o tocador: o que está tocando + ligar/desligar + parar + volume
+    const pl = document.createElement('div');
+    pl.className = 'tshop__player' + (agora ? ' is-tocando' : '');
+    const mt = mostra && M.porId(mostra.id);
+    const disco = mt ? capa(mt, 40) : capa({ id: 'vazio', cor: '#5a4a60' }, 40);
+    disco.className = 'tshop__pdisco';
+    const ag = document.createElement('div');
+    ag.className = 'tshop__agora';
+    ag.setAttribute('aria-live', 'polite');
+    const t1 = document.createElement('small'), t2 = document.createElement('b'), t3 = document.createElement('span');
+    if (mt) { t1.textContent = agora ? 'Tocando agora' : 'Começando…'; t2.textContent = mt.nome; t3.textContent = M.VERSOES[mostra.versao] + ' · ' + mt.artista; }
+    else if (!lig && esc) { t1.textContent = 'Música desligada'; t2.textContent = M.porId(esc.id).nome; t3.textContent = 'Aperte "Ligar música" para ouvir de novo'; }
+    else { t1.textContent = 'Nada tocando'; t2.textContent = 'Escolha uma música abaixo'; t3.textContent = 'Ela toca baixinho enquanto você joga'; }
+    ag.append(t1, t2, t3);
+    const ct = document.createElement('div');
+    ct.className = 'tshop__ctrl';
+    const bl = document.createElement('button');
+    bl.type = 'button'; bl.className = 'tshop__mbtn' + (lig ? ' is-on' : ''); bl.dataset.ma = 'ligar';
+    bl.setAttribute('aria-pressed', lig ? 'true' : 'false');
+    bl.textContent = lig ? 'Música: ligada' : 'Música: desligada';
+    const bp = document.createElement('button');
+    bp.type = 'button'; bp.className = 'tshop__mbtn'; bp.dataset.ma = 'parar'; bp.textContent = '■ Parar música';
+    bp.disabled = !esc && !agora;
+    const vol = document.createElement('label');
+    vol.className = 'tshop__vol';
+    vol.innerHTML = '<span>Volume</span><input type="range" min="0" max="100" step="5" aria-label="Volume da música"><output></output>';
+    vol.querySelector('input').value = String(M.volume());
+    vol.querySelector('output').textContent = M.volume() + '%';
+    ct.append(bl, bp, vol);
+    pl.append(disco, ag, ct);
+    box.appendChild(pl);
+    // as músicas
+    const grade = document.createElement('ul');
+    grade.className = 'tshop__grade tshop__grade--mus';
+    M.MUSICAS.forEach((m, i) => {
+      const e = estadoMusica(m), toca = !!(mostra && mostra.id === m.id), li = document.createElement('li');
+      li.className = 'tshop__item tshop__mus is-' + e + (toca ? ' is-tocando' : '') + (i === sel ? ' is-sel' : '');
+      const cv = capa(m, 40); cv.className = 'tshop__capa';
+      const info = document.createElement('div'); info.className = 'tshop__info';
+      const nome = document.createElement('b'); nome.textContent = m.nome;
+      const art = document.createElement('span'); art.className = 'tshop__col tshop__col--trivento'; art.textContent = m.artista;
+      const desc = document.createElement('small');
+      desc.textContent = toca ? '▶ ' + M.VERSOES[mostra.versao] : 'Versão Original e Versão Game (lo-fi)';
+      if (toca) desc.className = 'tshop__tocando';
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'tshop__btn'; b.dataset.m = m.id;
+      const p = precoDe(m), C = carteira(), falta = C ? Math.max(0, p - C.saldo()) : p;
+      b.textContent = e === 'tem' ? (toca ? 'Trocar versão' : 'Ouvir') : e === 'gratis' ? 'Grátis · Ouvir'
+        : confirma && confirma.id === 'm:' + m.id ? 'Confirmar: ' + fmt(p) + ' XP' : e === 'pode' ? 'Comprar · ' + fmt(p) + ' XP' : fmt(p) + ' XP · faltam ' + fmt(falta);
+      if (confirma && confirma.id === 'm:' + m.id) b.classList.add('is-confirma');
+      b.setAttribute('aria-label', m.nome + ', ' + m.artista + ': ' + b.textContent);
+      info.append(nome, art, desc, b);
+      li.append(cv, info);
+      grade.appendChild(li);
+    });
+    box.appendChild(grade);
+  }
+  function acaoMusica(id) {
+    const M = MUS(), m = M && M.porId(id), C = carteira();
+    if (!m) return;
+    sel = M.MUSICAS.indexOf(m);
+    const e = estadoMusica(m);
+    if (e === 'tem') return abreVersoes(id);
+    if (e === 'gratis') { const r = M.comprar(id); if (r.ok) return abreVersoes(id); msg('Não deu para liberar a música neste navegador.', 'aviso'); return desenha(); }
+    const p = precoDe(m);
+    if (e === 'falta') {
+      msg('Ainda faltam ' + fmt(Math.max(0, p - (C ? C.saldo() : 0))) + ' XP para "' + m.nome + '". Jogue um minigame e volte aqui!', 'aviso');
+      return desenha();
+    }
+    if (!confirma || confirma.id !== 'm:' + id || performance.now() > confirma.ate) {
+      confirma = { id: 'm:' + id, ate: performance.now() + 4000 };
+      msg('Clique de novo para confirmar a compra de "' + m.nome + '" por ' + fmt(p) + ' XP.');
+      return desenha();
+    }
+    confirma = null;
+    const r = M.comprar(id);
+    if (r.ok) {
+      msg('Você comprou "' + m.nome + '"! Escolha a versão para ouvir.', 'ok');
+      if (DL.sfx) DL.sfx.chord(2);
+      return abreVersoes(id);
+    }
+    if (r.motivo === 'saldo') msg('Ainda faltam ' + fmt(r.falta) + ' XP. Jogue um minigame e volte aqui!', 'aviso');
+    else msg('Não deu para salvar a compra neste navegador.', 'aviso');
+    desenha();
+  }
+  function controleMusica(a) {
+    const M = MUS();
+    if (!M) return;
+    if (a === 'fecha-versoes') return fechaVersoes();
+    if (a === 'ligar') {
+      const on = !M.ligado();
+      M.ligar(on);
+      msg(on ? (M.atual() ? 'Música ligada.' : 'Música ligada. Escolha uma música abaixo.') : 'Música desligada.');
+    } else if (a === 'parar') { M.parar(); msg('Música parada.'); }
+    desenha();
+  }
+  function abreVersoes(id) {
+    versoesDe = id; confirma = null;
+    if (MUS() && MUS().prepara) MUS().prepara(id); // a versão game já vai carregando enquanto o jogador escolhe
+    if (DL.sfx) DL.sfx.blip();
+    desenha();
+    requestAnimationFrame(() => {
+      const v = painel && painel.querySelector('.tshop__versoes .is-on') || painel.querySelector('.tshop__versoes [data-mv]');
+      if (v) v.focus({ preventScroll: true });
+    });
+  }
+  function fechaVersoes() {
+    if (!versoesDe) return;
+    const id = versoesDe; versoesDe = null;
+    desenha();
+    requestAnimationFrame(() => { const b = painel && painel.querySelector('[data-m="' + id + '"]'); if (b) b.focus({ preventScroll: true }); });
+  }
+  function escolheVersao(v) {
+    const M = MUS(), m = M && versoesDe && M.porId(versoesDe);
+    if (!m) return;
+    if (M.tocar(m.id, v)) msg('Tocando "' + m.nome + '" · ' + M.VERSOES[v] + '.', 'ok');
+    versoesDe = null;
+    desenha();
+    requestAnimationFrame(() => { const b = painel && painel.querySelector('[data-m="' + m.id + '"]'); if (b) b.focus({ preventScroll: true }); });
+  }
+  function desenhaVersoes() {
+    let d = painel.querySelector('.tshop__versoes');
+    const M = MUS(), m = versoesDe && M && M.porId(versoesDe);
+    if (!m) { if (d) d.remove(); return; }
+    if (!d) { d = document.createElement('div'); d.className = 'tshop__versoes'; painel.appendChild(d); }
+    d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'tshopVerTitulo');
+    const ag = M.tocando() || (M.ligado() && M.atual());
+    const na = (v) => !!(ag && ag.id === m.id && ag.versao === v);
+    d.innerHTML =
+      '<div class="tshop__vbox">' +
+        '<span class="tshop__vcapa"></span>' +
+        '<h3 id="tshopVerTitulo"></h3><p></p>' +
+        '<button type="button" class="tshop__vbtn' + (na('original') ? ' is-on' : '') + '" data-mv="original"><b>1) Versão Original</b><small>A música completa, com a cantora</small></button>' +
+        '<button type="button" class="tshop__vbtn' + (na('game') ? ' is-on' : '') + '" data-mv="game"><b>2) Versão Game (lo-fi)</b><small>Batida do jogo, sem voz, no mesmo ritmo</small></button>' +
+        '<button type="button" class="tshop__fechar" data-ma="fecha-versoes">Fechar <kbd>Esc</kbd></button>' +
+      '</div>';
+    d.querySelector('h3').textContent = m.nome;
+    d.querySelector('p').textContent = m.artista + ' · escolha a versão';
+    const c = capa(m, 40); c.className = 'tshop__capa';
+    d.querySelector('.tshop__vcapa').appendChild(c);
+    d.querySelectorAll('.tshop__vbtn.is-on small').forEach((s) => { s.textContent = '▶ Tocando agora'; });
+  }
+
   function trocaAba(a) {
     if (a !== 'fundos' && a !== 'musicas') return;
-    aba = a; confirma = null; msg('');
+    aba = a; confirma = null; msg(''); versoesDe = null;
     desenha();
     requestAnimationFrame(() => foca());
   }
@@ -349,21 +533,37 @@
     let n = 1; while (n < lis.length && lis[n].offsetTop === lis[0].offsetTop) n++;
     return n;
   }
+  function teclaVersoes(ev) {
+    // o menu de versões da música está aberto: só ele responde
+    const bs = [...painel.querySelectorAll('.tshop__versoes button')];
+    const i = bs.indexOf(document.activeElement);
+    if (ev.key === 'Escape') fechaVersoes();
+    else if (ev.key === 'ArrowDown' || ev.key === 'ArrowRight' || ev.key === 'Tab' && !ev.shiftKey) bs[(i + 1) % bs.length].focus();
+    else if (ev.key === 'ArrowUp' || ev.key === 'ArrowLeft' || ev.key === 'Tab' && ev.shiftKey) bs[(i - 1 + bs.length) % bs.length].focus();
+    else if (ev.key === '1') escolheVersao('original');
+    else if (ev.key === '2') escolheVersao('game');
+    else if (ev.key === 'Enter' || ev.key === ' ') { if (!ev.repeat && i >= 0) bs[i].click(); }
+    else return false;
+    return true;
+  }
   function tecla(ev) {
     if (!aberto()) return;
     let usou = true;
     const n = itens().length, c = colunas();
-    if (ev.key === 'Escape') fecha();
+    const a0 = document.activeElement, noVolume = !!(a0 && a0.matches && a0.matches('.tshop__vol input'));
+    if (versoesDe) usou = teclaVersoes(ev);
+    else if (ev.key === 'Escape') fecha();
+    else if (noVolume && /^Arrow|^(Home|End|PageUp|PageDown)$/.test(ev.key)) usou = false; // o controle de volume usa as setas
     else if (ev.key === '1') trocaAba('fundos');
     else if (ev.key === '2') trocaAba('musicas');
-    else if (aba === 'fundos' && n && (ev.key === 'ArrowRight' || ev.code === 'KeyD')) { sel = (sel + 1) % n; foca(); }
-    else if (aba === 'fundos' && n && (ev.key === 'ArrowLeft' || ev.code === 'KeyA')) { sel = (sel - 1 + n) % n; foca(); }
-    else if (aba === 'fundos' && n && (ev.key === 'ArrowDown' || ev.code === 'KeyS')) { sel = Math.min(n - 1, sel + c); foca(); }
-    else if (aba === 'fundos' && n && (ev.key === 'ArrowUp' || ev.code === 'KeyW')) { sel = Math.max(0, sel - c); foca(); }
+    else if (n && (ev.key === 'ArrowRight' || ev.code === 'KeyD')) { sel = (sel + 1) % n; foca(); }
+    else if (n && (ev.key === 'ArrowLeft' || ev.code === 'KeyA')) { sel = (sel - 1 + n) % n; foca(); }
+    else if (n && (ev.key === 'ArrowDown' || ev.code === 'KeyS')) { sel = Math.min(n - 1, sel + c); foca(); }
+    else if (n && (ev.key === 'ArrowUp' || ev.code === 'KeyW')) { sel = Math.max(0, sel - c); foca(); }
     else if (ev.key === 'Enter' || ev.key === ' ') {
       const a = document.activeElement;
       if (ev.repeat) { /* nada */ } else if (a && painel.contains(a) && a.tagName === 'BUTTON') a.click();
-      else if (aba === 'fundos' && n) itens()[sel].click();
+      else if (n) itens()[sel].click();
     } else usou = false;
     if (usou) { ev.preventDefault(); ev.stopImmediatePropagation(); }
   }
@@ -381,6 +581,7 @@
   function fecha() {
     if (!aberto()) return;
     painel.classList.remove('is-open');
+    versoesDe = null; desenhaVersoes();
     window.removeEventListener('keydown', tecla, true);
     if (document.activeElement && painel.contains(document.activeElement)) document.activeElement.blur();
     if (GAME) GAME.locked = false;
