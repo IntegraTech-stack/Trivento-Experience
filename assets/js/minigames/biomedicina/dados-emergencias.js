@@ -7,7 +7,7 @@
      id, nome (botão do menu), icone (ícone 12×12 de arte.js), titulo, cor, ativo (false = "Em breve")
      abertura   { tipo: 'cobra' | 'abelha' | 'roxo' | 'simples', falas: [{ ate: segundos, texto }] }
                 ('simples' serve para qualquer cenário novo: o ícone grande + as falas, sem arte própria)
-     ambulancia true = depois da abertura, o filme da ambulância até o "Hospital 5 de Outubro"
+     ambulancia true = depois da abertura, o filme da ambulância até o "Hospital Municipal Daniel Gonçalves"
      sala       a SALA JOGÁVEL (sala.js): { tipo: 'hospital' | 'enfermaria', titulo, boasVindas, agradece,
                 estabiliza, rotuloSaude, machucado: 'tornozelo' | 'braco' | 'roxo', estacoes: [...] }
        cada estação: { onde: 'maca' | 'bancada' | 'armario' | 'monitor' | 'quadro', tipo, nome, icone,
@@ -125,7 +125,7 @@
       },
       ambulancia: true,
       sala: {
-        tipo: 'hospital', titulo: 'Hospital 5 de Outubro · Emergência', machucado: 'tornozelo',
+        tipo: 'hospital', titulo: 'Hospital Municipal Daniel Gonçalves · Emergência', machucado: 'tornozelo',
         boasVindas: 'Rápido! Vá até a maca.', agradece: 'Obrigado! Já me sinto melhor.', estabiliza: 'PACIENTE ESTÁVEL!',
         estacoes: [
           {
@@ -190,7 +190,7 @@
       },
       ambulancia: true,
       sala: {
-        tipo: 'hospital', titulo: 'Hospital 5 de Outubro · Emergência', machucado: 'braco',
+        tipo: 'hospital', titulo: 'Hospital Municipal Daniel Gonçalves · Emergência', machucado: 'braco',
         paciente: { hair: '#7a3a1e', hairStyle: 'ponytail', skin: '#c98e66', shirt: '#e86a8a', pants: '#3d7fd6' },
         boasVindas: 'Ela foi picada! Vá até a maca.', agradece: 'Obrigada! Respiro melhor.', estabiliza: 'PACIENTE ESTÁVEL!',
         estacoes: [

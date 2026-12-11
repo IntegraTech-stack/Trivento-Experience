@@ -7,7 +7,7 @@
                   estojo de veneno bombeando → 1 MIN
      • roxo       a viga desce (setas, SLOW) → impacto → corte: pressão, capilares estouram → a mancha muda de
                   cor (1 DIA, 3 DIAS, 7 DIAS)
-     • ambulância resgate com a maca → viagem pela cidade ao entardecer → HOSPITAL 5 DE OUTUBRO → a maca entra
+     (a ambulância até o Hospital Municipal Daniel Gonçalves é um filme à parte: ambulancia-cena.js)
    As PESSOAS são o rig (rig.js): perna, braço e cabeça presos por articulações (o bug da perna solta acabou).
    Tempos, falas, selos e rótulos: dados-cenas.js. Arte: cenas-arte.js. Depuração: tecla D ou ?biodebug=1. */
 (function () {
@@ -364,96 +364,10 @@
     return Cine.filme(def, fim);
   }
 
-  /* ================================================================ A AMBULÂNCIA */
-  // a maca com o paciente deitado e os 2 paramédicos segurando as alças (as mãos alcançam as alças: IK)
-  function grupoMaca(g, cx, gy, o) {
-    const tam = o.tam || 1, w = Math.round(46 * tam), s = tam, mh = Math.round(12 * s), dir = o.dir || 1, t = o.t || 0;
-    const x0 = Math.round(cx - w / 2), y = gy - mh;
-    const atras = dir > 0 ? x0 - Math.round(9 * tam) : x0 + w + Math.round(9 * tam), frente = dir > 0 ? x0 + w + Math.round(9 * tam) : x0 - Math.round(9 * tam);
-    const alcaA = [dir > 0 ? x0 - 2 * s : x0 + w + 2 * s, y + 2 * s], alcaF = [dir > 0 ? x0 + w + 2 * s : x0 - 2 * s, y + 2 * s];
-    const pose = o.anda ? Rig.pose('anda', t) : Rig.pose('carrega', t);
-    const pose2 = o.anda ? Rig.pose('anda', t + 0.33) : Rig.pose('carrega', t + 0.5);
-    Rig.desenha(g, LOOK.paramedica, atras, gy, pose, { dir, tam, t, maoF: alcaA, maoT: alcaA });
-    A.maca(g, x0, y, w, s);
-    if (o.paciente) Rig.desenha(g, o.paciente, 0, 0, Rig.pose('deitado', t), { dir: -dir, tam, t, quadril: [x0 + w / 2 + dir * 3 * tam, y - Math.round(3.4 * tam)] });
-    Rig.desenha(g, LOOK.paramedico, frente, gy, pose2, { dir, tam, t, maoF: alcaF, maoT: alcaF });
-  }
-  function ambulancia(cen, fim) {
-    const d = D().ambulancia, pac = cen.id === 'cobra' ? LOOK.pescador : lookPaciente(cen, { calca: cen.id === 'abelha' ? 'bermuda' : 'longa' });
-    const noRio = cen.id === 'cobra';
-    function fundoResgate(g, SW, SH, gy, t) {
-      if (noRio) { const hor = Math.round(SH * 0.4); A.ceu(g, SW, hor, A.CEUS.tarde); A.sol(g, Math.round(SW * 0.75), hor - 4, 6); A.faixa(g, A.silhueta('#2b2440', 1, 36), 20, hor - 34, SW); A.rio(g, SW, hor + 4, gy - hor - 10, t, 40); A.margem(g, SW, gy - 6, SH - gy + 6, t, 40); }
-      else { A.ceu(g, SW, gy, A.CEUS.campo); A.faixa(g, A.montanhas(Math.round(gy * 0.45)), 30, gy - Math.round(gy * 0.45), SW); A.faixa(g, A.colinas(Math.round(gy * 0.3)), 50, gy - Math.round(gy * 0.3), SW); A.faixa(g, A.prado(SH - gy), 60, gy, SW); }
-    }
-    function resgate(c) {
-      const { SW, SH, t, tl } = c, gy = Math.round(SH * 0.86), px = Math.round(SW * (c.emPe ? 0.78 : 0.74)), tam = Math.max(1, Math.round(SH / 80));
-      const cx = kf([[0, -SW * 0.3], [1.6, px - 48 * tam, 'sai']], tl);
-      c.em('fundo', (g) => fundoResgate(g, SW, SH, gy, t));
-      c.em('personagens', (g) => {
-        Rig.desenha(g, pac, px, gy, Rig.pose('caido', t), { dir: -1, tam, t });
-        grupoMaca(g, cx, gy, { dir: 1, anda: tl < 1.6, t, tam });
-      });
-    }
-    function maca(c) {
-      const tam = Math.max(1, Math.round(c.SH / 80)), { SW, SH, t, tl } = c, gy = Math.round(SH * 0.86), px = Math.round(SW * (c.emPe ? 0.78 : 0.74)) - 48 * tam;
-      const cx = kf([[0.5, px], [1.6, SW + 40 * tam, 'entra']], tl);
-      c.em('fundo', (g) => fundoResgate(g, SW, SH, gy, t));
-      c.em('personagens', (g) => grupoMaca(g, cx, gy, { dir: 1, anda: tl > 0.5, t, tam, paciente: pac }));
-    }
-    function estrada(c) {
-      const { SW, SH, t, tl } = c, emPe = c.emPe, hor = Math.round(SH * (emPe ? 0.5 : 0.5)), cam = tl * 90;
-      const s = Math.max(1, Math.round(SW / 260)), hc = Math.round(hor * 0.55), rua = hor + 6;
-      c.em('fundo', (g) => {
-        A.ceu(g, SW, hor, A.CEUS.tarde); A.sol(g, Math.round(SW * 0.2), hor - 12, 6);
-        A.faixa(g, A.morros(200, 30), cam * 0.05, hor - 30, SW);
-        A.faixa(g, A.silhueta('#2b2440', 3, 36), cam * 0.12, hor - 36, SW);
-        A.faixa(g, A.casas(hc), cam * 0.45, hor - hc + 4, SW);
-      });
-      c.em('meio', (g) => {
-        R(g, 0, hor + 2, SW, 4, '#9ca6b8'); R(g, 0, hor + 2, SW, 1, '#c3ccd6');
-        R(g, 0, rua, SW, SH - rua, '#3b4250');
-        for (let x = -((cam * 1.4) % 24); x < SW; x += 24) R(g, Math.round(x), rua + Math.round((SH - rua) / 2), 12, 2, '#f6c443');
-        for (let x = -((cam * 0.9) % 80); x < SW; x += 80) { const px = Math.round(x); R(g, px, hor - 30, 2, 34, K); R(g, px - 5, hor - 30, 8, 2, K); R(g, px - 5, hor - 28, 6, 1, '#ffe38a'); g.globalAlpha = 0.18; Bio.disco(g, px - 2, hor - 22, 10, '#ffe38a'); g.globalAlpha = 1; }
-      });
-      const chao = rua + Math.round((SH - rua) * 0.78), ax = Math.round(SW / 2 - 35 * s + Math.sin(t * 3) * 2);
-      c.em('personagens', (g) => {
-        A.ambulancia(g, ax, chao + (Math.floor(t * 10) % 2), { s, t, anda: true, farol: true });
-        g.globalAlpha = 0.5; for (let i = 0; i < 4; i++) { const y = chao - 22 * s + i * 5 * s, x = Math.round(ax - 14 - ((t * 120 + i * 17) % 30)); R(g, x, y, 9, 1, '#f2f4f7'); } g.globalAlpha = 1;
-      });
-    }
-    function chegada(c) {
-      const { SW, SH, t, tl } = c, hor = Math.round(SH * 0.66), s = Math.max(1, Math.round(SW / 300));
-      const chao = Math.round(hor + (SH - hor) * 0.62), info = { porta: [SW / 2, hor] };
-      const pX = SW / 2, stop = Math.round(pX + 22 * s);
-      const ax = kf([[0, -90 * s], [1.4, stop, 'sai']], tl), portas = c.k(1.6, 2.0), portaH = c.k(2.3, 2.7);
-      const mx = kf([[2.0, stop - 8], [3.4, pX - 4, 'suave']], tl), dentro = c.k(3.4, 3.9);
-      c.em('fundo', (g) => { A.ceu(g, SW, hor, A.CEUS.tarde); Object.assign(info, A.hospital(g, SW, hor, t, portaH)); R(g, 0, hor, SW, SH - hor, '#3b4250'); R(g, 0, hor, SW, 3, '#9ca6b8'); });
-      c.em('personagens', (g) => {
-        A.ambulancia(g, Math.round(ax), chao, { s, t, anda: tl < 1.4, portas });
-        if (tl > 2.0 && dentro < 1) { g.globalAlpha = 1 - dentro; grupoMaca(g, Math.round(mx), chao - 2, { dir: -1, anda: tl < 3.4, t, tam: 1, paciente: pac }); g.globalAlpha = 1; }
-      });
-    }
-    function titulo(c) { c.em('fundo', (g) => R(g, 0, 0, c.SW, c.SH, '#0c0a12')); }
-    const def = monta('ambulancia', cen.titulo, { resgate, maca, estrada, chegada, titulo }, {
-      eventos: [{ em: 0.4, faz: () => Bio.som('sirene') }, { em: 5.0, faz: () => Bio.som('sirene') }],
-      depois(g, ts) {
-        const p = d.planos.titulo; if (ts < p[0]) return;
-        const k = cl((ts - p[0]) / 0.4, 0, 1), esc = Bio.W >= 300 ? 2 : 1, y = Math.round(Bio.H / 2 - 16 * esc);
-        g.globalAlpha = k;
-        Bio.linhasCentro(g, d.titulo[0], Bio.W / 2, y, Bio.W - 16, '#ffffff', esc);
-        R(g, Math.round(Bio.W / 2 - 40), y + 14 * esc + (Bio.W < 220 ? 10 * esc : 0), 80, 1, '#e04a3f');
-        Bio.linhasCentro(g, d.titulo[1], Bio.W / 2, y + 20 * esc + (Bio.W < 220 ? 10 * esc : 0), Bio.W - 16, '#f6c443', esc);
-        g.globalAlpha = 1;
-      },
-    });
-    return Cine.filme(def, fim);
-  }
-
   /* ================================================================ LIGAÇÃO COM O EMERGÊNCIA! */
   E.aberturas.cobra = cobra;
   E.aberturas.abelha = abelha;
   E.aberturas.roxo = roxo;
-  E.ambulancia = ambulancia;
 
   // (fases antigas que ainda desenham "a pessoa pequena": agora é o boneco padrão do jogo)
   const EA = () => Bio.EArte;

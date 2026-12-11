@@ -66,17 +66,28 @@
       // CONFERIR COM O PROFESSOR (as cores na ordem: vermelho, roxo escuro, roxo, verde, amarelo)
       rotulos: { epiderme: 'EPIDERME', derme: 'DERME', capilar: 'CAPILAR' },
     },
+    // a ambulância (ambulancia-cena.js): os tempos de cada tomada ficam no código da cena (estão presos às animações);
+    // aqui ficam QUEM fala, O QUE fala e QUANDO (em segundos do filme). quem: davi | ana | radio | medica | enfermeiro | recepcao
     ambulancia: {
-      dur: 13.6,
-      planos: { resgate: [0, 2.2], maca: [2.2, 3.8], estrada: [3.8, 8.2], chegada: [8.2, 12.2], titulo: [12.2, 13.6] },
-      entra: { maca: 'fade', estrada: 'fade', chegada: 'fade', titulo: 'fade' },
+      hospital: 'Hospital Municipal Daniel Gonçalves',
+      nomes: { davi: 'Socorrista Davi', ana: 'Socorrista Ana', radio: 'Central SAMU', medica: 'Dra. Helena', enfermeiro: 'Enf. Paulo', recepcao: 'Recepção' },
       falas: [
-        { de: 0, ate: 2.2, texto: 'O socorro chegou!' },
-        { de: 2.2, ate: 3.8, texto: 'Para a maca, com cuidado.' },
-        { de: 3.8, ate: 8.2, texto: 'Rumo ao hospital...' },
-        { de: 8.2, ate: 12.2, texto: 'Chegamos!' },
+        { de: 3.4, ate: 5.0, quem: 'davi', texto: 'Central, chegamos ao local!', radio: true },
+        { de: 6.6, ate: 8.6, quem: 'ana', texto: 'A maca, rápido!' },
+        { de: 9.0, ate: 11.4, quem: 'davi', texto: 'Oi! Somos do SAMU. Fica calmo, a gente vai te ajudar.' },
+        { de: 11.6, ate: 12.9, quem: 'ana', texto: 'No três: um, dois... três!' },
+        { de: 16.0, ate: 19.0, quem: 'davi', texto: 'Paciente a bordo! Seguindo para o Hospital Municipal Daniel Gonçalves.', radio: true },
+        { de: 19.8, ate: 22.2, quem: 'davi', texto: 'Abram caminho, por favor! Emergência!' },
+        { de: 22.8, ate: 25.0, quem: 'davi', texto: 'Sinal vermelho... passando com cuidado!' },
+        { de: 26.3, ate: 28.3, quem: 'ana', texto: 'Pressão caindo! Vou aumentar o oxigênio.' },
+        { de: 28.5, ate: 30.8, quem: 'ana', texto: 'Fica comigo, tá? Já estamos chegando!' },
+        { de: 31.0, ate: 33.4, quem: 'davi', texto: 'Central, chegamos ao Hospital Municipal Daniel Gonçalves!', radio: true },
+        { de: 34.8, ate: 37.2, quem: 'medica', texto: 'Rápido, tragam pra cá!' },
+        { de: 37.6, ate: 40.0, quem: 'medica', texto: 'O que aconteceu?', por: { cobra: 'Picada de jararaca? Vamos começar agora!', abelha: 'Picada de abelha? Vamos cuidar disso já!' } },
+        { de: 40.2, ate: 42.2, quem: 'enfermeiro', texto: 'Sala de emergência liberada!' },
+        { de: 43.4, ate: 45.6, quem: 'recepcao', texto: 'Emergência chegando! Abram passagem!' },
+        { de: 48.0, ate: 50.8, quem: 'medica', texto: 'Agora é com você: vamos tratar esse paciente!' },
       ],
-      titulo: ['Hospital 5 de Outubro', 'Emergência'],
     },
   };
 })();

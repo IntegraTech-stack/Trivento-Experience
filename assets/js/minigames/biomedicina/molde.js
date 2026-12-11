@@ -510,8 +510,10 @@
     const f = aoSair; aoSair = null;
     if (f) try { f(); } catch (e) { /* ok */ }
   };
-  // troca de tela com fade (escurece, troca, clareia)
-  Bio.ir = function (prox) {
+  // troca de tela com fade (escurece, troca, clareia). { semFade: true } troca na hora (quem chama já cobriu a tela:
+  // as nuvens do fim do filme da ambulância)
+  Bio.ir = function (prox, op) {
+    if (op && op.semFade) { fade = null; trocar(prox); return; }
     if (fade && fade.fase === 'sai') { fade.prox = prox; return; }
     fade = { t: 0, prox, fase: 'sai' };
     Bio.semDica();

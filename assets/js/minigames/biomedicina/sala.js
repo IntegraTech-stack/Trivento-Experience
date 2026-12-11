@@ -1,7 +1,7 @@
 /* Trivento Experience — BIOMEDICINA · A SALA JOGÁVEL (rodada 2)
 
    Uma sala vista de cima (3/4) onde o jogador ANDA com o boneco do jogo:
-     • 'hospital'   → "Hospital 5 de Outubro — Emergência" (cobra, abelha): maca + monitor cardíaco,
+     • 'hospital'   → "Hospital Municipal Daniel Gonçalves — Emergência" (cobra, abelha): maca + monitor cardíaco,
                       bancada com o ANALISADOR, armário dos soros
      • 'enfermaria' → sala de primeiros socorros (roxo): maca, bancada com a lupa, quadro na parede
    A enfermeira guia (balão), a SETA aponta a próxima estação, a saúde do paciente piora devagar

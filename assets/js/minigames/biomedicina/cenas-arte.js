@@ -8,7 +8,7 @@
      cobra (corpo em segmentos ligados: rabo → enrolado → pescoço → cabeça; a cabeça segue a ponta do pescoço)
      cabeça da cobra vista de CIMA (triangular), presas, corte da PELE em camadas, vaso com hemácias
      campo de flores, morros, nuvens, abelha, ferrão com farpas, viga de madeira, setas, mancha roxa
-     ambulância, maca, cidade do interior ao entardecer, fachada do hospital */
+   (a ambulância, a cidade e o hospital ficam em ambulancia-arte.js) */
 (function () {
   'use strict';
   const DL = window.DL, Bio = DL.Bio, Rig = Bio.Rig;
@@ -448,90 +448,5 @@
     const t3 = Rig.tons(base || '#efbf94');
     R(g, x, y, w, h, t3[1]);
     for (let i = 0; i < w * h * 0.015; i++) R(g, x + hash(i * 1.7 + (seed || 0)) * w, y + hash(i * 2.9 + (seed || 0)) * h, 1, 1, hash(i) > 0.5 ? t3[0] : t3[2]);
-  };
-
-  /* ================================================================ A AMBULÂNCIA, A MACA, A CIDADE, O HOSPITAL */
-  // a maca com rodinhas: (x, y) = o canto de cima-esquerda do colchão; devolve as alças e o ponto do paciente
-  A.maca = function (g, x, y, w, s) {
-    s = s || 1;
-    const h = Math.max(2, Math.round(2 * s)), pe = Math.round(8 * s);
-    for (const px of [x + 3 * s, x + w - 4 * s]) { R(g, px - 1, y + h, Math.max(2, s) + 2, pe + 1, K); R(g, px, y + h, Math.max(1, s), pe, '#9ca6b8'); Bio.disco(g, Math.round(px + s / 2), Math.round(y + h + pe + 1), Math.max(1, Math.round(1.5 * s)), K); }
-    R(g, x - 1, y + h - 1, w + 2, Math.max(2, s) + 2, K); R(g, x, y + h, w, Math.max(1, s), '#c3ccd6');
-    R(g, x - 1, y - 1, w + 2, h + 2, K); R(g, x, y, w, h, '#4ea2e3'); R(g, x, y, w, 1, '#aee3f7');
-    return { alcas: [[x - 3 * s, y + h], [x + w + 3 * s, y + h]], deita: [x + w / 2, y], topo: y };
-  };
-  A.ambulancia = function (g, x, chao, o) {
-    o = o || {};
-    const s = o.s || 1, t = o.t || 0, L = Math.round(70 * s), H = Math.round(30 * s), y = chao - H - Math.round(5 * s);
-    const cab = Math.round(18 * s), roda = o.anda ? Math.floor(t * 14) % 3 : 0;
-    // a sombra no chão
-    g.fillStyle = 'rgba(20,16,24,0.35)'; g.fillRect(x + 2, chao - 1, L, 3);
-    // a carroceria (baú) e a cabine (à direita, olhando para a direita)
-    R(g, x - 1, y - 1, L - cab + 2, H + 2, K);
-    R(g, x, y, L - cab, H, '#f2f4f7'); R(g, x, y + H - 4 * s, L - cab, 4 * s, '#c9d0dc'); R(g, x, y, L - cab, 1, '#ffffff');
-    R(g, x + L - cab - 1, y + 8 * s - 1, cab + 2, H - 8 * s + 2, K);
-    R(g, x + L - cab, y + 8 * s, cab, H - 8 * s, '#f2f4f7'); R(g, x + L - cab, y + H - 4 * s, cab, 4 * s, '#c9d0dc');
-    // o vidro da cabine (com reflexo) e o farol
-    R(g, x + L - cab + 3 * s, y + 10 * s, cab - 6 * s, 7 * s, K); R(g, x + L - cab + 4 * s, y + 11 * s, cab - 8 * s, 5 * s, '#aee3f7'); R(g, x + L - cab + 5 * s, y + 11 * s, 2 * s, 5 * s, '#ffffff');
-    R(g, x + L - 2 * s, y + H - 8 * s, 2 * s, 2 * s, '#ffe38a');
-    if (o.farol) { g.globalAlpha = 0.22; for (let i = 0; i < 14 * s; i++) R(g, x + L + i, y + H - 9 * s - i * 0.25, 1, 4 * s + i * 0.5, '#ffe38a'); g.globalAlpha = 1; }
-    // a faixa vermelha e a cruz (sem marca nenhuma)
-    R(g, x, y + H - 11 * s, L, 3 * s, '#e04a3f');
-    const cx = x + Math.round((L - cab) * 0.55), cy = y + Math.round(8 * s);
-    R(g, cx - 4 * s, cy - 1 * s, 8 * s, 3 * s, '#e04a3f'); R(g, cx - 1 * s, cy - 4 * s, 3 * s, 9 * s, '#e04a3f');
-    // as portas de trás (na esquerda): abrem (as folhas encolhem)
-    const ab = o.portas || 0;
-    if (ab > 0) {
-      R(g, x, y + 2 * s, Math.round(10 * s), H - 5 * s, '#2b2f3e');
-      R(g, x + 2 * s, y + H - 9 * s, Math.round(8 * s), 2 * s, '#596278');
-      const fw = Math.max(1, Math.round(10 * s * (1 - ab)));
-      R(g, x - fw - 1, y + 1, fw + 1, H - 2, K); R(g, x - fw, y + 2, fw, H - 4, '#e3e8ee');
-    } else { R(g, x + Math.round(10 * s), y + 2 * s, 1, H - 5 * s, '#9ca6b8'); }
-    // as luzes do teto (piscam vermelho / azul) com o brilho
-    const on = Math.floor(t * 6) % 2;
-    R(g, x + 4 * s - 1, y - 4 * s - 1, 16 * s + 2, 4 * s + 1, K);
-    R(g, x + 4 * s, y - 4 * s, 8 * s, 3 * s, on ? '#ff5a4a' : '#7a1f2e'); R(g, x + 12 * s, y - 4 * s, 8 * s, 3 * s, on ? '#2c3a7a' : '#4ea2e3');
-    g.globalAlpha = 0.28; disco(g, on ? x + 8 * s : x + 16 * s, y - 3 * s, 10 * s, on ? '#ff5a4a' : '#4ea2e3'); g.globalAlpha = 1;
-    // as rodas (com os raios girando)
-    for (const rx of [x + Math.round(13 * s), x + L - Math.round(12 * s)]) {
-      disco(g, rx, chao - 4 * s, 5 * s, K); disco(g, rx, chao - 4 * s, 3 * s, '#596278'); disco(g, rx, chao - 4 * s, Math.max(1, s), '#c3ccd6');
-      const a = roda * 2.1; R(g, rx + Math.cos(a) * 2.5 * s, chao - 4 * s + Math.sin(a) * 2.5 * s, 1, 1, K);
-    }
-    return { traseira: [x, y + H - 6 * s], L, H, y };
-  };
-  A.casas = (h) => guarda('casas' + h, 220, h, (g, w) => {
-    const cores = ['#e8746a', '#f6c443', '#4ea2e3', '#3fae5a', '#e3bb88', '#a982e3', '#f0832a'];
-    let x = 0, i = 0;
-    while (x < w) {
-      const cw = 24 + Math.round(hash(i) * 16), ch = Math.round(h * 0.45 + hash(i * 3) * h * 0.25), cor = cores[i % cores.length], y = h - ch;
-      if (hash(i * 7) > 0.72) { // açaizeiro entre as casas
-        R(g, x + 5, h - Math.round(h * 0.85), 1, Math.round(h * 0.85), '#3a2a1e'); for (let j = -6; j <= 6; j++) R(g, x + 5 + j, h - Math.round(h * 0.85) + Math.abs(j) / 2, 1, 2, '#2f5a2a');
-        x += 14; i++; continue;
-      }
-      const t3 = Rig.tons(cor);
-      R(g, x, y, cw, ch, K); R(g, x + 1, y + 1, cw - 2, ch - 1, t3[1]); R(g, x + cw - 4, y + 1, 3, ch - 1, t3[0]); R(g, x + 1, y + 1, cw - 2, 1, t3[2]);
-      R(g, x - 2, y - 4, cw + 4, 5, '#6a3a2a'); for (let k = x - 1; k < x + cw + 2; k += 3) R(g, k, y - 4, 2, 1, '#a86c5a'); // telhado de telha
-      R(g, x + 4, y + ch - 11, 6, 11, '#5e3a24'); R(g, x + 8, y + ch - 6, 1, 1, '#f6c443'); // porta
-      R(g, x + cw - 12, y + 5, 7, 6, K); R(g, x + cw - 11, y + 6, 5, 4, hash(i * 5) > 0.3 ? '#ffe38a' : '#3b4250'); R(g, x + cw - 9, y + 6, 1, 4, K); // janela
-      x += cw + 3; i++;
-    }
-  });
-  A.hospital = function (g, SW, hor, t, portas) {
-    const pw = Math.min(SW - 12, 210), px = Math.round((SW - pw) / 2), ph = Math.round(hor * 0.78), py = hor - ph;
-    R(g, px - 1, py - 1, pw + 2, ph + 1, K); R(g, px, py, pw, ph, '#e3eef2'); R(g, px, py, pw, 2, '#f2f4f7'); R(g, px + pw - 4, py, 4, ph, '#c3d4dc');
-    for (let yy = py + 24; yy < hor - 26; yy += 13) for (let xx = px + 8; xx < px + pw - 12; xx += 15) { R(g, xx, yy, 9, 8, K); R(g, xx + 1, yy + 1, 7, 6, hash(xx * 3 + yy) > 0.35 ? '#ffe38a' : '#5b6a86'); R(g, xx + 1, yy + 4, 7, 1, K); }
-    // a placa: só o nome (sem logos)
-    const nome = pw > 160 ? ['HOSPITAL 5 DE OUTUBRO'] : ['HOSPITAL', '5 DE OUTUBRO'];
-    const plh = nome.length * 10 + 6, plw = Math.max(...nome.map((s) => Bio.larg(s, 1))) + 12, plx = Math.round(SW / 2 - plw / 2), ply = py + 4;
-    R(g, plx - 1, ply - 1, plw + 2, plh + 2, K); R(g, plx, ply, plw, plh, '#2c5aa8'); R(g, plx, ply, plw, 1, '#4ea2e3');
-    nome.forEach((s, i) => Bio.escreve(g, s, SW / 2, ply + 4 + i * 10, '#f2f4f7', { alinha: 'c' }));
-    // a marquise vermelha com a cruz e a porta automática (abre)
-    const ex = Math.round(SW / 2 - 18), ey = hor - 22;
-    R(g, ex - 6, ey - 10, 48, 8, K); R(g, ex - 5, ey - 9, 46, 6, '#e04a3f'); R(g, ex + 15, ey - 9, 6, 6, '#f2f4f7'); R(g, ex + 17, ey - 9, 2, 6, '#e04a3f'); R(g, ex + 15, ey - 7, 6, 2, '#e04a3f');
-    R(g, ex - 1, ey - 1, 38, 23, K); R(g, ex, ey, 36, 22, '#2b2f3e');
-    const ab = Math.round((portas || 0) * 16);
-    R(g, ex - ab, ey, 18, 22, '#aee3f7'); R(g, ex + 18 + ab, ey, 18, 22, '#aee3f7'); R(g, ex + 17 - ab, ey, 1, 22, K); R(g, ex + 18 + ab, ey, 1, 22, K);
-    R(g, ex - ab + 2, ey + 2, 2, 18, '#ffffff'); R(g, ex + 20 + ab, ey + 2, 2, 18, '#ffffff');
-    return { porta: [ex + 18, hor] };
   };
 })();
