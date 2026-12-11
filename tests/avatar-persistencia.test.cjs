@@ -6,7 +6,7 @@ const read = (name) => fs.readFileSync('assets/js/' + name, 'utf8');
 const flush = async () => { await new Promise(setImmediate); await new Promise((r) => setTimeout(r, 0)); };
 
 // um "boot" do jogo: módulos novos num vm novo, com o localStorage (e a conta) que vierem de fora
-function boot({ storage = new Map(), user = null, offline = false } = {}) {
+function boot({ storage = new Map(), user = null, offline = false, gate = null } = {}) {
   let currentUser = user;
   const authCallbacks = new Set();
   const client = {
@@ -14,6 +14,7 @@ function boot({ storage = new Map(), user = null, offline = false } = {}) {
       onAuthStateChange(fn) { authCallbacks.add(fn); return { data: { subscription: { unsubscribe() {} } } }; },
       async getSession() { return { data: { session: currentUser && { user: currentUser } } }; },
       async updateUser(payload) {
+        if (gate) await gate; // segura a sincronização (corrida com USER_UPDATED antigo)
         currentUser = Object.assign({}, currentUser, { user_metadata: Object.assign({}, currentUser.user_metadata, payload.data) });
         return { data: { user: currentUser } };
       },
@@ -76,6 +77,90 @@ function boot({ storage = new Map(), user = null, offline = false } = {}) {
     assert.equal(t.DL.meuLook(), t.DL.meuLook(), 'mesmo objeto a cada quadro (sem refazer sprites)');
     await t.E.salvar('player', { shirt: '#c4b5fd' });
     assert.equal(t.DL.meuLook().shirt, '#c4b5fd', 'salvar invalida o cache');
+  }
+  { // "Usar suas configurações salvas? -> Sim": 1º acesso feito, roupa do editor, reinício com e sem login
+    // PrimeiroAcesso simulado como o real: visualParaConta veste o personagem do 1º acesso via AvatarEditor.salvar
+    const PRIMEIRO = { shirt: '#2f8a78', hair: '#d6a15d' };
+    const comPrimeiroAcesso = (t) => { t.DL.PrimeiroAcesso = { visualParaConta() {
+      if (!t.E.temAlgumCustom()) t.E.salvar('player', PRIMEIRO).catch(() => {}); } }; return t; };
+    // visitante: 1º acesso + editor; reinicia já logado numa conta que nunca sincronizou visual
+    const storage = new Map();
+    const a = boot({ storage, offline: true }); await flush();
+    await a.E.salvar('player', PRIMEIRO);                               // terminar() do 1º acesso
+    await a.E.salvar('player', { shirt: '#e75480', outerwear: 'puffer' }); // o editor
+    const b = comPrimeiroAcesso(boot({ storage, user: { id: 'u4', user_metadata: {} } })); await flush(); await flush();
+    assert.equal(b.DL.meuLook().shirt, '#e75480', 'reinício logado (conta sem visual) mantém a roupa do editor');
+    assert.equal(b.DL.meuLook().outerwear, 'puffer');
+    assert(b.user().user_metadata.avatar_custom && b.user().user_metadata.avatar_custom.player, 'a roupa herdada sobe para a conta');
+    // reinício de novo, mesma conta: continua
+    const c = comPrimeiroAcesso(boot({ storage, user: b.user() })); await flush(); await flush();
+    assert.equal(c.DL.meuLook().shirt, '#e75480');
+    // visitante que faz login no meio do jogo (SIGNED_IN depois do boot)
+    const st2 = new Map();
+    const v = comPrimeiroAcesso(boot({ storage: st2, offline: false, user: null })); await flush();
+    await v.E.salvar('player', { shirt: '#c4b5fd' });
+    v.auth('SIGNED_IN', { id: 'u5', user_metadata: {} }); await flush(); await flush();
+    assert.equal(v.DL.meuLook().shirt, '#c4b5fd', 'login no meio do jogo não troca a roupa pelo personagem do 1º acesso');
+    // conta realmente sem visual nenhum (nem local nem conta): aí sim veste o personagem do 1º acesso
+    const n = comPrimeiroAcesso(boot({ storage: new Map(), user: { id: 'u6', user_metadata: {} } })); await flush(); await flush();
+    assert.equal(n.DL.meuLook().shirt, PRIMEIRO.shirt);
+    // contas diferentes não herdam a roupa uma da outra
+    const st3 = new Map();
+    const x = boot({ storage: st3, user: { id: 'u7', user_metadata: {} } }); await flush();
+    await x.E.salvar('player', { shirt: '#e75480' });
+    const y = boot({ storage: st3, user: { id: 'u8', user_metadata: {} } }); await flush();
+    assert(!y.E.temCustom('player'), 'roupa de outra conta não vaza');
+  }
+  { // herança em outra skin (marina): o personagem do 1º acesso não é vestido por cima
+    const PRIMEIRO = { shirt: '#2f8a78' };
+    const storage = new Map();
+    const a = boot({ storage, offline: true }); await flush();
+    a.DL.Avatar.aplicar('marina'); await a.E.salvar('marina', { shirt: '#e75480' });
+    const b = boot({ storage, user: { id: 'u9', user_metadata: {} } });
+    let vestiu = false;
+    b.DL.PrimeiroAcesso = { visualParaConta() { vestiu = true; if (!b.E.temAlgumCustom()) b.E.salvar('player', PRIMEIRO).catch(() => {}); } };
+    await flush(); await flush();
+    assert(b.E.temAlgumCustom() && b.E.temCustom('marina'), 'a roupa herdada na skin marina continua');
+    assert(!vestiu && !b.E.temCustom('player'), 'visualParaConta não roda (nem veste) com custom em outra skin');
+  }
+  { // corrida: USER_UPDATED antigo com avatar_custom {} chega antes do sync da herança terminar
+    const storage = new Map();
+    const a = boot({ storage, offline: true }); await flush();
+    await a.E.salvar('player', { shirt: '#e75480' });
+    let solta; const gate = new Promise((r) => { solta = r; });
+    const b = boot({ storage, user: { id: 'u10', user_metadata: {} }, gate }); await flush();
+    assert.equal(b.DL.meuLook().shirt, '#e75480', 'herdou');
+    b.auth('USER_UPDATED', { id: 'u10', user_metadata: { avatar_custom: {} } }); await flush();
+    assert.equal(b.DL.meuLook().shirt, '#e75480', 'USER_UPDATED antigo não apaga a herança com o sync pendente');
+    solta(); await flush(); await flush();
+    assert.equal(b.user().user_metadata.avatar_custom.player.shirt, '#e75480', 'a herança subiu para a conta');
+    b.auth('USER_UPDATED', { id: 'u10', user_metadata: { avatar_custom: {} } }); await flush();
+    assert(!b.E.temAlgumCustom(), 'sync concluído: o metadata volta a mandar (limpar em outro aparelho propaga)');
+  }
+  { // a skin escolhida como visitante vai junto para a conta sem skin própria
+    const storage = new Map();
+    const a = boot({ storage, offline: true }); await flush();
+    await a.DL.Avatar.salvar('marina'); await a.E.salvar('marina', { shirt: '#e75480', outerwear: 'college' });
+    const b = boot({ storage, user: { id: 'u11', user_metadata: {} } }); await flush(); await flush();
+    assert.equal(b.DL.Avatar.atual(), 'marina', 'reboot logado mantém a skin do visitante');
+    assert.equal(b.DL.meuLook().shirt, '#e75480'); assert.equal(b.DL.meuLook().outerwear, 'college');
+    assert.equal(b.user().user_metadata.skin, 'marina', 'a skin herdada sincroniza na conta (Avatar.salvar)');
+    const c = boot({ storage, user: b.user() }); await flush(); await flush();
+    assert.equal(c.DL.Avatar.atual(), 'marina', 'reboot de novo: continua');
+    assert.equal(c.DL.meuLook().shirt, '#e75480');
+    // conta com skin própria no metadata não é afetada
+    const st2 = new Map();
+    const v = boot({ storage: st2, offline: true }); await flush();
+    await v.DL.Avatar.salvar('marina');
+    const d = boot({ storage: st2, user: { id: 'u12', user_metadata: { skin: 'theo' } } }); await flush(); await flush();
+    assert.equal(d.DL.Avatar.atual(), 'theo', 'skin do metadata da conta prevalece');
+    assert.equal(d.user().user_metadata.skin, 'theo', 'e não é sobrescrita');
+    // conta com cache próprio não é afetada
+    const st3 = new Map();
+    const e1 = boot({ storage: st3, user: { id: 'u13', user_metadata: {} } }); await flush();
+    await e1.DL.Avatar.salvar('bia');
+    const e2 = boot({ storage: st3, user: { id: 'u13', user_metadata: {} } }); await flush(); await flush();
+    assert.equal(e2.DL.Avatar.atual(), 'bia', 'cache da própria conta prevalece');
   }
   console.log('avatar-persistencia: Auth sem user, logout, reinício (visitante e logado) e DL.meuLook OK');
 })().catch((e) => { console.error(e); process.exitCode = 1; });
