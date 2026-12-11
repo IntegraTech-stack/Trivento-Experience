@@ -1,5 +1,6 @@
 /* Existing maps keep private AudioContexts. Track construction centrally so all
-   of them follow app visibility, without changing their gains or mute choices. */
+   of them follow app visibility, without changing their gains or mute choices.
+   Also: each context gets the player's volume (DL.Volume, below). */
 (function () {
   'use strict';
   const Native = window.AudioContext || window.webkitAudioContext;
@@ -7,9 +8,47 @@
   const contexts = new Map();
   let unlocked = false, primer = null;
   function resume(record) { record.resume().catch(() => {}); }
+  /* Volume do jogador (primeiro acesso / app Configurações: DL.Prefs): cada contexto ganha um volume
+     geral entre o som e a saída real. Tudo é "efeitos"; os sons de ambiente (lago, DataLab) se marcam
+     como "musica" com DL.Volume.canal(ctx, 'musica'). O botão Som (mudo) de cada mapa continua igual. */
+  const ganhoDe = (canal) => {
+    const P = window.DL && window.DL.Prefs, v = P && P.volume ? P.volume(canal) : 1;
+    return v * v; // curva do ouvido: a metade do controle soa como "metade do volume"
+  };
+  function poeVolume(ctx, record) {
+    try {
+      const saida = ctx.destination, ganho = ctx.createGain();
+      ganho.connect(saida);
+      Object.defineProperty(ctx, 'destination', { configurable: true, get: () => ganho });
+      record.ganho = ganho; record.canal = 'efeitos';
+      ganho.gain.value = ganhoDe('efeitos');
+    } catch (_) { /* sem volume próprio: o som toca como antes */ }
+  }
+  const DLv = window.DL = window.DL || {};
+  DLv.Volume = {
+    canal(ctx, canal) {
+      const record = contexts.get(ctx);
+      if (!record || !record.ganho) return;
+      record.canal = canal === 'musica' ? 'musica' : 'efeitos';
+      record.ganho.gain.value = ganhoDe(record.canal);
+    },
+    atualizar() {
+      for (const [ctx, record] of contexts) {
+        if (!record.ganho) continue;
+        const v = ganhoDe(record.canal);
+        try {
+          const gg = record.ganho.gain, agora = ctx.currentTime;
+          gg.cancelScheduledValues(agora);
+          if (ctx.state === 'running') { gg.setValueAtTime(gg.value, agora); gg.linearRampToValueAtTime(v, agora + 0.08); } // sem estalo
+          else gg.value = v;
+        } catch (_) { record.ganho.gain.value = v; }
+      }
+    },
+  };
   function track(ctx) {
     const record = { resume: ctx.resume.bind(ctx), suspend: ctx.suspend.bind(ctx), restore: false };
     contexts.set(ctx, record);
+    poeVolume(ctx, record);
     ctx.resume = function () {
       if (document.hidden) { record.restore = true; return Promise.resolve(); }
       return record.resume();

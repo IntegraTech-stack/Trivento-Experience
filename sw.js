@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-10-confins-buzina-1';
+const RELEASE = '2026-12-10-primeiro-acesso-passos-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -167,6 +167,7 @@ const PRECACHE = [
     "/assets/css/game.css?v=baloes-2",
     "/assets/css/login.css",
     "/assets/css/menu.css",
+    "/assets/css/primeiro-acesso.css",
     "/assets/css/microscope.css",
     "/assets/css/minigames.css",
     "/assets/css/notebook.css",
@@ -334,6 +335,8 @@ const PRECACHE = [
     "/assets/js/minigames/arquitetura-ui.js",
     "/assets/js/ui/login.js",
     "/assets/js/ui/menu.js",
+    "/assets/js/ui/primeiro-acesso.js",
+    "/assets/js/ui/preferencias.js",
     "/assets/js/ui/monitor.js",
     "/assets/js/ui/notebook.js",
     "/assets/js/ui/preload.js",

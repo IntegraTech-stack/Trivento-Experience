@@ -412,6 +412,13 @@
     el.titulo.textContent = MODOS[modo].titulo;
     el.sub.textContent = MODOS[modo].sub;
 
+    // o nome escolhido no primeiro acesso (ui/primeiro-acesso.js) já vem como apelido, se o campo estiver vazio
+    const PF = window.DL && window.DL.Prefs, nomePA = PF && PF.nome ? PF.nome() : '';
+    if (nomePA) [el.formCriar, el.formVis, el.formComp].forEach((f) => {
+      const a = f && f.elements && f.elements.apelido;
+      if (a && !a.value) a.value = nomePA;
+    });
+
     limparAviso();
     const primeiro = { entrar: el.emailEntrar, criar: el.nomeCriar, visitante: el.formVis.elements.nome, completar: el.formComp.elements.apelido }[modo];
     if (focarPrimeiro !== false) focar(primeiro);

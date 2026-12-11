@@ -24,6 +24,7 @@
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     ac = new AC();
+    if (DL.Volume) DL.Volume.canal(ac, 'musica'); // ambiente: segue o volume "Música e ambiente"
     master = ac.createGain();
     master.gain.value = on ? 0.8 : 0;
     master.connect(ac.destination);
