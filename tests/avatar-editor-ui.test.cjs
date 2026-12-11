@@ -33,6 +33,7 @@ const OPCOES = {
   eyeColors: ['#121218', '#2e5d88'],
   bodies: [
     { id: '', nome: 'Padrão' },
+    { id: 'm', nome: 'Masculino' },
     { id: 'f', nome: 'Feminino' },
   ],
   hairStyles: [
@@ -413,8 +414,13 @@ async function testar(nome, fn) {
     d.get('avatarEditorHatColor').dispatch('input');
     assert.strictEqual(preview().look.capColor, '#ff7a17');
 
-    d.get('avatarEditorBody').value = 'f';
-    d.get('avatarEditorBody').dispatch('change');
+    const corpo = d.get('avatarEditorBody');
+    assert.deepStrictEqual(corpo.children.map((o) => o.value), ['', 'm', 'f']);
+    corpo.value = 'm';
+    corpo.dispatch('change');
+    assert.strictEqual(preview().look.body, 'm');
+    corpo.value = 'f';
+    corpo.dispatch('change');
     assert.strictEqual(preview().look.body, 'f');
 
     d.get('avatarEditorGlasses').checked = true;
@@ -702,6 +708,11 @@ async function testar(nome, fn) {
       const grid = dom.byId.get(id);
       assert.ok(grid && grid.children.length > 0, `grade ${chave} populada`);
     }
+    assert.deepStrictEqual(
+      dom.byId.get('avatarEditorBodyGrid').children.map((b) => b.dataset.value),
+      ['', 'm', 'f'],
+      'grade de corpo/gênero tem padrão, masculino e feminino'
+    );
   });
 
   console.log(ok + ' testes ok');

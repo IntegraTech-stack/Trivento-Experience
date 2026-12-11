@@ -8,7 +8,7 @@
 
   const ABAS = [
     { id: 'looks', nome: 'Looks prontos', panelId: 'avatarEditorPanelLooks' },
-    { id: 'rostos', nome: 'Rostos', panelId: 'avatarEditorPanelRostos' },
+    { id: 'rostos', nome: 'Rosto e corpo', panelId: 'avatarEditorPanelRostos' },
     { id: 'cabelos', nome: 'Cabelos', panelId: 'avatarEditorPanelCabelos' },
     { id: 'barbas', nome: 'Barbas', panelId: 'avatarEditorPanelBarbas' },
     { id: 'superiores', nome: 'Superiores', panelId: 'avatarEditorPanelSuperiores' },
@@ -824,6 +824,15 @@
             '</div>' +
             '<div id="avatarEditorPanelRostos" class="avatar-editor__panel" role="tabpanel">' +
               '<section class="avatar-editor__group">' +
+                '<label class="avatar-editor__label" for="avatarEditorBody">Corpo / Gênero</label>' +
+                '<p class="avatar-editor__hint">Masculino e feminino mudam a silhueta do personagem. Rosto, cabelo e acessórios continuam os mesmos.</p>' +
+                '<select id="avatarEditorBody" class="avatar-editor__select"></select>' +
+                '<div id="avatarEditorBodyGrid" class="avatar-editor__style-grid" role="group" aria-label="Corpo e gênero"></div>' +
+                '<div class="avatar-editor__toggles">' +
+                  '<label class="avatar-editor__toggle"><input id="avatarEditorGordinho" type="checkbox"> Corpo largo</label>' +
+                '</div>' +
+              '</section>' +
+              '<section class="avatar-editor__group">' +
                 '<span class="avatar-editor__label">Pele</span>' +
                 '<div id="avatarEditorSkinSwatches" class="avatar-editor__swatches"></div>' +
               '</section>' +
@@ -837,14 +846,6 @@
                 '<div class="avatar-editor__color-row">' +
                   '<div id="avatarEditorEyeSwatches" class="avatar-editor__swatches"></div>' +
                   '<input id="avatarEditorEyeColor" class="avatar-editor__color" type="color" aria-label="Cor dos olhos">' +
-                '</div>' +
-              '</section>' +
-              '<section class="avatar-editor__group">' +
-                '<label class="avatar-editor__label" for="avatarEditorBody">Traço facial</label>' +
-                '<select id="avatarEditorBody" class="avatar-editor__select"></select>' +
-                '<div id="avatarEditorBodyGrid" class="avatar-editor__style-grid" role="group" aria-label="Traço facial"></div>' +
-                '<div class="avatar-editor__toggles">' +
-                  '<label class="avatar-editor__toggle"><input id="avatarEditorGordinho" type="checkbox"> Corpo largo</label>' +
                 '</div>' +
               '</section>' +
             '</div>' +

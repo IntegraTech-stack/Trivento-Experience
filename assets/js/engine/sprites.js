@@ -95,6 +95,8 @@
     const blush = 'rgba(224,110,100,0.45)';
     // (Venti) L.gordinho: tronco mais largo e barriga; L.listras: cor das listras verticais da camisa
     const gd = L.gordinho ? 1 : 0;
+    const bodyF = L.body === 'f', bodyM = L.body === 'm';
+    const uniforme = !(L.outerwear || L.topStyle || L.bottomStyle === 'vestido');
     const warmupA = pose === 'warmupA', warmupB = pose === 'warmupB';
     const shorts = [];
 
@@ -155,6 +157,12 @@
       R(g, ax - 4 - gd, ty, 1, 8, shirtL);
       R(g, ax + 3 + gd, ty, 1, 8, shirtD);
       R(g, ax - 4 - gd, ty + 7, 8 + 2 * gd, 1, shirtD);
+      if (bodyM) {
+        // (gênero) ombros mais largos: 1 px de cada lado nas duas primeiras linhas do tronco
+        R(g, ax - 5 - gd, ty, 1, 2, sleeveBase);
+        R(g, ax - 5 - gd, ty, 1, 1, shade(sleeveBase, 0.14));
+        R(g, ax + 4 + gd, ty, 1, 2, shade(sleeveBase, -0.18));
+      }
       if (L.listras) for (let x = ax - 3 - gd; x < ax + 3 + gd; x += 2) R(g, x, ty, 1, 7, L.listras);
       const arm = (x, dy) => {
         R(g, x, ty + 1 + dy, 2, 5, sleeveBase);
@@ -191,9 +199,9 @@
       } else if (!sit && (pose === 'danceA' || pose === 'danceB')) {
         // dancing: one arm up and out (clear of the head), the other swinging low, switching on every beat
         const a = pose === 'danceA', sx = a ? ax - 6 : ax + 4, ux = sx + (a ? -1 : 1), low = a ? ax + 4 : ax - 6;
-        R(g, sx, ty, 2, 3, shirt);
-        R(g, ux, ty - 4, 2, 4, shirt);
-        R(g, ux, ty - 4, 2, 1, shirtL);
+        R(g, sx, ty, 2, 3, sleeveBase);
+        R(g, ux, ty - 4, 2, 4, sleeveBase);
+        R(g, ux, ty - 4, 2, 1, shade(sleeveBase, 0.14));
         hand(ux, ty - 7, 2, 3);
         arm(low, 1);
       } else if (!sit) {
@@ -228,16 +236,16 @@
         R(g, ax - 2, ty, 4, 1, L.camisa.gola); R(g, ax - 1, ty + 1, 2, 1, L.camisa.gola);
       } else if (dir === 'down') {
         R(g, ax - 2, ty, 4, 1, shirtD);
-        if (L.vest) {
+        if (uniforme && L.vest) {
           R(g, ax - 4, ty + 1, 2, 6, L.vest);
           R(g, ax + 2, ty + 1, 2, 6, L.vest);
           R(g, ax - 4, ty + 4, 8, 1, shade(L.vest, 0.35));
         }
-        if (L.lanyard) {
+        if (uniforme && L.lanyard) {
           R(g, ax - 2, ty + 1, 1, 2, L.lanyard);
           R(g, ax + 1, ty + 1, 1, 2, L.lanyard);
         }
-        if (L.badge) {
+        if (uniforme && L.badge) {
           R(g, ax - 2, ty + 3, 4, 3, '#f1f1ee');
           R(g, ax - 2, ty + 3, 4, 1, L.badge);
         }
@@ -248,11 +256,12 @@
         numeroCamisa(g, L.camisa.n, ax, ty + 2, L.camisa.numero);
       } else {
         R(g, ax - 3, ty, 6, 2, shirtD);
-        if (L.vest) R(g, ax - 4, ty + 3, 8, 1, shade(L.vest, 0.35));
+        if (uniforme && L.vest) R(g, ax - 4, ty + 3, 8, 1, shade(L.vest, 0.35));
       }
-      if (L.body === 'f') {
-        g.clearRect(ax - 4, ty + 4, 1, 2);
-        g.clearRect(ax + 3, ty + 4, 1, 2);
+      if (bodyF && dir === 'down') {
+        // (gênero) busto sugerido: uma linha de realce na camisa, sem exagerar
+        R(g, ax - 3, ty + 3, 2, 1, shirtL);
+        R(g, ax + 1, ty + 3, 2, 1, shirtL);
       }
     } else {
       const sw = pose === 'A' || warmupA ? 1 : pose === 'B' || warmupB ? -1 : 0;
@@ -260,11 +269,17 @@
       R(g, ax - 3, ty, 1, 8, shirtD);
       R(g, ax + 2, ty, 1, 8, shirtL);
       R(g, ax - 3, ty + 7, 6, 1, shirtD);
+      if (bodyM) {
+        // (gênero) de perfil: costas e peito 1 px mais largos no ombro
+        R(g, ax - 4, ty, 1, 2, sleeveBase);
+        R(g, ax - 4, ty, 1, 1, shade(sleeveBase, 0.12));
+        R(g, ax + 3, ty, 1, 2, shade(sleeveBase, -0.14));
+      }
       if (gd) { R(g, ax - 4, ty + 2, 1, 6, shirtD); R(g, ax + 3, ty + 2, 1, 6, shirt); R(g, ax + 4, ty + 3, 1, 4, shirtL); R(g, ax + 3, ty + 7, 1, 1, shirtD); } // a barriga
       if (L.listras) for (let x = ax - 2; x < ax + 3 + gd; x += 2) R(g, x, ty + (x > ax + 2 ? 2 : 0), 1, x > ax + 2 ? 5 : 7, L.listras);
       if (L.camisa) { R(g, ax - 3, ty + 4, 6 + gd, 2, L.camisa.faixa); R(g, ax - 1, ty, 3, 1, L.camisa.gola); } // (atlética) de lado
-      if (L.vest) R(g, ax - 3, ty + 4, 6, 1, shade(L.vest, 0.35));
-      if (L.badge) R(g, ax + 2, ty + 3, 1, 2, L.badge);
+      if (uniforme && L.vest) R(g, ax - 3, ty + 4, 6, 1, shade(L.vest, 0.35));
+      if (uniforme && L.badge) R(g, ax + 2, ty + 3, 1, 2, L.badge);
       if (sit) {
         // seated in profile: elbow bent, forearm reaching for the keyboard (alternating while typing)
         const dy = pose === 'sitA' ? -1 : 0, rest = pose === 'sitR' || pose === 'sitL';
@@ -487,6 +502,34 @@
         else { R(g, ax - 4 - gd, ty + 1, 1, 6, acc); R(g, ax + 3 + gd, ty + 1, 1, 6, acc); }
       }
       else { R(g, ax - 4, ty + 1, 1, 6, oc); R(g, ax + 3, ty + 1, 1, 6, oc); R(g, ax - 4, ty, 8, 1, oc); }
+    }
+    // (gênero) silhueta aplicada por cima das roupas: as peças acompanham o corpo sem furar o contorno
+    if (bodyF) {
+      if (!side) {
+        g.clearRect(ax - 4 - gd, ty, 1, 1);       // rounded shoulder
+        g.clearRect(ax + 3 + gd, ty, 1, 1);
+        g.clearRect(ax - 4 - gd, ty + 4, 1, 2);   // marked waist
+        g.clearRect(ax + 3 + gd, ty + 4, 1, 2);
+      } else {
+        g.clearRect(ax - 3, ty, 1, 1);            // profile shoulder
+        g.clearRect(ax + 2, ty, 1, 1);
+        g.clearRect(ax - 3 - gd, ty + 4, 1, 2);   // waist with wide-body support
+        g.clearRect(ax + 2 + 2 * gd, ty + 4, 1, 2);
+        // one-pixel profile bust, including wide-body and seated poses
+        const cc = L.outerwear ? (L.outerwearColor || shirtD) : shirt;
+        const bx = ax + 3 + gd;
+        R(g, bx, ty + 2, 1, 2, cc);
+        R(g, bx - 1, ty + 2, 1, 1, L.outerwear ? shade(cc, 0.18) : shirtL);
+      }
+      if (!sit) {
+        // one-pixel hip at the transition to the legs
+        const oc = L.outerwearColor || shirtD;
+        const hipC = L.outerwear === 'trench' ? oc
+          : L.bottomStyle === 'vestido' ? L.shirt
+          : (L.shorts || L.pants);
+        R(g, side ? ax - 3 : ax - 4 - gd, ay - 5, 1, 2, hipC);
+        R(g, side ? ax + 2 : ax + 3 + gd, ay - 5, 1, 2, hipC);
+      }
     }
     if (L.backpack) {
       const bag = L.backpackColor || '#5a6170';
