@@ -443,6 +443,10 @@
       else { H(-4, -1, 8, 1); H(-5, 0, 10, 3); H(-6, 2, 6, 7); H(1, 3, 3, 1); H(-6, 8, 6, 1, hairD); H(-2, 0, 4, 1, hairL); }
     } else if (style === 'baguncado' || style === 'topete' || style === 'moicano' || style === 'franja' || style === 'dividido' || style === 'trancas') {
       H(-4, -1, 8, 1); H(-5, 0, 10, 3);
+      if (style !== 'moicano') {
+        if (dir === 'up') { H(-5, 3, 10, 5); H(-4, 8, 8, 1, hairD); }
+        else if (side) { H(-5, 3, 5, 4); H(-4, 7, 3, 1, hairD); }
+      } else if (dir === 'up') { H(-1, 3, 2, 6); }
       if (style === 'baguncado') { H(-6, -2, 3, 2); H(-1, -3, 3, 3); H(3, -2, 3, 2); H(-5, 3, 2, 4); H(4, 3, 2, 4); }
       if (style === 'topete') { H(-3, -3, 6, 3); H(-4, -2, 7, 2, hairL); }
       if (style === 'moicano') { H(-1, -4, 2, 8); H(-2, -3, 4, 2, hairL); }
