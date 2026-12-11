@@ -9,7 +9,7 @@
   const hash = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   EA.hash = hash;
   // as cores do boneco do jogador (DL.LOOKS.player) e das roupas
-  const LOOK = () => (DL.LOOKS && DL.LOOKS.player) || { skin: '#f2c8a0', hair: '#2a1c16', shirt: '#7c3aed', pants: '#232a36', shoes: '#eceff3' };
+  const LOOK = () => (DL.meuLook && DL.meuLook()) || (DL.LOOKS && DL.LOOKS.player) || { skin: '#f2c8a0', hair: '#2a1c16', shirt: '#7c3aed', pants: '#232a36', shoes: '#eceff3' };
   const escurece = (c, k) => { const [r, g, b] = Bio.hex(c); const f = (v) => Math.max(0, Math.min(255, Math.round(v * (1 - k)))); return 'rgb(' + f(r) + ',' + f(g) + ',' + f(b) + ')'; };
   EA.escurece = escurece;
 

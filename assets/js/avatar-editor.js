@@ -73,6 +73,7 @@
     const id = userId(user);
     if (id !== account) { account = id; customs = storageRead(); }
     const data = user && user.user_metadata && user.user_metadata.avatar_custom;
+    // com login, o metadata é a fonte da verdade quando existe (inclusive {}: limpar propaga para os outros aparelhos)
     if (data && typeof data === 'object' && !Array.isArray(data)) { customs = Object.assign(Object.create(null), data); storageWrite(); }
     return customs;
   }

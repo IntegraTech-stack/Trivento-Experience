@@ -445,6 +445,13 @@
   ];
   let PREF = null;
   const S = { t: 0, cam: null, buf: null, statics: [], people: [], done: false, skipAt: null, caption: '' };
+  // a folha do próprio jogador: refeita se o visual salvo mudar (ex.: o Auth carregou depois do início da intro).
+  // DL.meuLook é cacheado, então a comparação por objeto é barata e só refaz a folha quando o look muda de fato.
+  function heroSheet() {
+    const look = DL.meuLook ? DL.meuLook() : DL.LOOKS.player;
+    if (!S.hero || S.heroLook !== look) { S.heroLook = look; S.hero = DL.makeSheet(look); }
+    return S.hero;
+  }
   // a fila de prédios da PA-160 (modelos de abertura-pecas.js) e o vão depois de cada um (vão ≥ 30 ganha uma árvore)
   const ORDEM = [0, 7, 2, 1, 4, 3, 6, 5, 10, 9, 13, 8, 15, 11, 16, 21, 18, 12, 14, 17, 19, 20, 22], VAO = [8, 34, 6, 10, 40, 12, 6, 34, 10, 8, 36, 6, 12, 30, 8, 40, 6, 10, 34, 8, 6, 12, 36];
   // as camadas do meio e do fundo usam mais os prédios altos (aparecem por cima dos telhados da frente)
@@ -581,7 +588,7 @@
     S.folhas = folhas;
     S.people = gente.map((p) => Object.assign(p, { sheet: folhas[p.look] }));
     S.dogWalker = folhas[4];
-    S.hero = DL.makeSheet(DL.LOOKS.player);
+    heroSheet(); // o visual salvo do jogador
     yield;
     const azul = (DL.Lago && DL.Lago.PAL && DL.Lago.PAL.wa3) || '#3a6ea5'; // a mesma cor do carro do lago
     S.cars = { hero: P.carro(azul), silver: P.carro('#c8ccd2'), gray: P.carro('#7d8590'), red: P.carro('#b8333a'), white: P.carro('#e9ecef') };
@@ -1005,7 +1012,7 @@
           put(S.cars.hero.r, o.x - 26, o.y - 21);
           if (t > TL.inCar) { // o boneco sentado aparece pela janela da frente
             const x0c = Math.round(o.x) - 25, by = Math.round(o.y);
-            w.save(); w.beginPath(); w.rect(x0c + 25, by - 18, 11, 5); w.clip(); w.drawImage(S.hero.right.idle, x0c + 30 - CH.AX, by - 15 - 11); w.restore();
+            w.save(); w.beginPath(); w.rect(x0c + 25, by - 18, 11, 5); w.clip(); w.drawImage(heroSheet().right.idle, x0c + 30 - CH.AX, by - 15 - 11); w.restore();
           }
           if (t > TL.walk1 && t < TL.inCar + 0.2) R(w, Math.round(o.x) - 1, Math.round(o.y) - 17, 1, 12, '#f4f6fa'); // porta aberta
           const hl = Math.max(on, t > TL.go - 0.5 ? 0.3 : 0);
@@ -1022,7 +1029,7 @@
           break;
         }
         case 'walker': person(o.parado ? o.sheet[o.dir].idle : walkFrame(o.sheet, o.dir, o.dist), o.x, o.y); break;
-        case 'boneco': w.globalAlpha = o.a == null ? 1 : o.a; person(o.walk ? walkFrame(S.hero, o.dir, o.dist) : S.hero[o.dir].idle, o.x, o.y); w.globalAlpha = 1; break;
+        case 'boneco': w.globalAlpha = o.a == null ? 1 : o.a; person(o.walk ? walkFrame(heroSheet(), o.dir, o.dist) : heroSheet()[o.dir].idle, o.x, o.y); w.globalAlpha = 1; break;
       }
     }
     // a camada da frente: arbustos, capim e palmeiras que passam mais depressa que a rua

@@ -28,10 +28,13 @@
     const A = DL.Atleticas;
     return atletica && A && typeof A.vestir === 'function' ? A.vestir(look, atletica, num) : look;
   }
+  // cacheado: as cenas pedem o look a cada quadro; só muda em aplicar/reaplicar/carregar
+  let lookCache = null;
   function meuLook() {
+    if (lookCache) return lookCache;
     const A = DL.Atleticas, eu = A && A.atual ? A.atual() : null;
     const E = DL.AvatarEditor, base = looks.get(atual);
-    return comCamisa(E && E.temCustom(atual) ? E.obterLook(atual, base) : base, A && A.camisaVestida ? A.camisaVestida() : null, eu && eu.numero);
+    return lookCache = comCamisa(E && E.temCustom(atual) ? E.obterLook(atual, base) : base, A && A.camisaVestida ? A.camisaVestida() : null, eu && eu.numero);
   }
   function vestirAtor() {
     const actor = DL.game && DL.game.player, look = meuLook();
@@ -40,7 +43,7 @@
     }
   }
   function aplicar(id) {
-    atual = normalizar(id); revisao++;
+    atual = normalizar(id); revisao++; lookCache = null;
     vestirAtor();
     const R = DL.Online && DL.Online.Realtime;
     if (R && R.atualizarAvatar) R.atualizarAvatar();
@@ -52,6 +55,7 @@
     if ((usuario && usuario.id) !== (next && next.id)) contaVersao++;
     usuario = next;
     if (DL.AvatarEditor && DL.AvatarEditor.carregar) DL.AvatarEditor.carregar(usuario);
+    lookCache = null;
     const cache = ler(), uid = usuario && usuario.id;
     const metadata = usuario && usuario.user_metadata && usuario.user_metadata.skin;
     const id = valido(metadata) ? metadata : cache && (cache.userId || null) === (uid || null) && valido(cache.skin) ? cache.skin : PADRAO;
@@ -71,7 +75,7 @@
     // o visual do próprio jogador agora (skin + camisa, se estiver vestindo)
     meuLook,
     // troca só a roupa do boneco (a camisa mudou); não mexe na skin escolhida
-    reaplicar() { vestirAtor(); if (DL.PerfilPainel && typeof DL.PerfilPainel.atualizar === 'function') DL.PerfilPainel.atualizar(); },
+    reaplicar() { lookCache = null; vestirAtor(); if (DL.PerfilPainel && typeof DL.PerfilPainel.atualizar === 'function') DL.PerfilPainel.atualizar(); },
     desenharRetrato(canvas, id) {
       if (!canvas || typeof canvas.getContext !== 'function') return;
       const g = canvas.getContext('2d');
@@ -135,6 +139,8 @@
       return aplicar(PADRAO);
     },
   };
+  // o visual salvo do jogador (skin + personalização + camisa) para as cenas que desenham o próprio boneco
+  DL.meuLook = () => meuLook();
   const cacheInicial = ler();
   if (cacheInicial && !cacheInicial.userId) aplicar(cacheInicial.skin);
   // Fora do callback Auth: não chamar o cliente Supabase dentro de onAuthStateChange.
@@ -145,7 +151,8 @@
     if (s.client.auth.onAuthStateChange) s.client.auth.onAuthStateChange((evento, session) => {
       setTimeout(() => {
         const user = session && session.user;
-        if (!user) { DL.Avatar.resetar(); return; }
+        // só o logout real apaga o visual salvo; INITIAL_SESSION de visitante e eventos transitórios sem user não
+        if (!user) { if (evento === 'SIGNED_OUT') DL.Avatar.resetar(); return; }
         if (!usuario || usuario.id !== user.id || (evento === 'USER_UPDATED' && !salvando)) carregar(user);
       }, 0);
     });

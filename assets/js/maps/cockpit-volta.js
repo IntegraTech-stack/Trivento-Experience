@@ -454,7 +454,7 @@
     disc(g, gx + 1, gy - 22, 6, '#0b0b0f'); disc(g, gx, gy - 23, 5, '#e8ecf2'); disc(g, gx, gy - 23, 2, '#9aa3b0'); R(g, gx - 2, gy - 25, 1, 1, '#ffffff');
     txt(g, 'TREM', gx - 7, gy + 28, '#7c8496');
     // as nossas pernas (calça do jogador, tênis claro no pedal) e o braço da nossa cadeira
-    const L = DL.LOOKS && DL.LOOKS.player ? DL.LOOKS.player : { pants: '#232a36', shoes: '#eceff3' };
+    const L = DL.meuLook ? DL.meuLook() : DL.LOOKS && DL.LOOKS.player ? DL.LOOKS.player : { pants: '#232a36', shoes: '#eceff3' };
     const calca = L.pants, calcaLuz = DL.shade(calca, 0.16), calcaEsc = DL.shade(calca, -0.35);
     for (const [px, lado] of [[cx - 40, -1], [cx + 22, 1]]) {
       // o tênis no pedal

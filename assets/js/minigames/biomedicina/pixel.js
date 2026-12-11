@@ -189,7 +189,7 @@
   /* ================================================================ BONECOS PADRÃO DO JOGO */
   // os visuais (mesmo modelo de DL.LOOKS.player)
   Px.LOOKS = {
-    get jogador() { return DL.LOOKS.player; },
+    get jogador() { return (DL.meuLook ? DL.meuLook() : DL.LOOKS.player); },
     enfermeira: { skin: '#c98e66', hair: '#2a1c16', hairStyle: 'bun', shirt: '#eef4f6', pants: '#3fa9a0', shoes: '#ffffff', badge: '#e04a3f', lanyard: '#3fa9a0' },
     medico: { skin: '#efbf94', hair: '#5a3a24', hairStyle: 'short', shirt: '#ffffff', pants: '#2c5aa8', shoes: '#2b2f3e', badge: '#4ea2e3', glasses: true, glassesColor: '#2b2f3e' },
     paramedico: { skin: '#a8704a', hair: '#1b1210', hairStyle: 'buzz', shirt: '#e8572e', pants: '#2b2f3e', shoes: '#2b2f3e', vest: '#ffd23a' },

@@ -242,7 +242,7 @@
     const pisca = (k) => ((t + k * 1.7) % 4.3) < 0.13;
     const levantou = t >= TL.levanta[0], corredor = p >= 3;
     const cx = xComissaria(t);
-    if (!levantou) poeBoneco(g, boneco(DL.LOOKS.player, 'right', 'sitR', pisca(0)), xFil(FIL_JOGADOR) + 4, SENTA + balanca);
+    if (!levantou) poeBoneco(g, boneco((DL.meuLook ? DL.meuLook() : DL.LOOKS.player), 'right', 'sitR', pisca(0)), xFil(FIL_JOGADOR) + 4, SENTA + balanca);
     PASSAGEIROS.forEach((q, i) => { if (xFil(q.fil) < WI + 10) sentado(g, q.look, q.fil, corredor ? FAZ[q.fil] : null, t, i + 1, cx, balanca); });
     MAIS.forEach((q, i) => sentado(g, q.look, q.fil, q.faz, t, i + 7, cx, balanca));
     g.drawImage(V.bracos, 0, balanca);
@@ -261,7 +261,7 @@
     if (levantou) {
       const k = smooth(TL.levanta[0], TL.levanta[1], t);
       const jx = xJogador(t), jy = Math.round(SENTA + (Y.corredor - SENTA) * k);
-      poeBoneco(g, boneco(DL.LOOKS.player, 'right', andando ? passo : 'idle', false), jx, jy + (k < 1 ? balanca : 0));
+      poeBoneco(g, boneco((DL.meuLook ? DL.meuLook() : DL.LOOKS.player), 'right', andando ? passo : 'idle', false), jx, jy + (k < 1 ? balanca : 0));
     }
     if (f && f.mostra) {
       // as mãos levantadas segurando a peça, na frente do peito
@@ -414,7 +414,7 @@
     }
     // os bonecos: a comissária de lado, esticando o braço até o painel (as três teclas), e o jogador atrás dela
     const aperta = u > PORTA_T.aperta[0] && u < PORTA_T.aperta[1], pisca = ((t + 0.8) % 3.9) < 0.12;
-    poeBoneco(g, boneco(DL.LOOKS.player, 'right', 'idle', ((t + 1.9) % 4.1) < 0.12), kx - (W < 100 ? 21 : 26), chao); // (numa tela estreita ele fica mais perto, para caber)
+    poeBoneco(g, boneco((DL.meuLook ? DL.meuLook() : DL.LOOKS.player), 'right', 'idle', ((t + 1.9) % 4.1) < 0.12), kx - (W < 100 ? 21 : 26), chao); // (numa tela estreita ele fica mais perto, para caber)
     poeBoneco(g, boneco(LOOK_COMISSARIA, abre > 0.5 ? 'down' : 'right', aperta ? 'reach' : abre > 0.5 ? 'wave' : 'idle', pisca), kx - 6 + (aperta && (u * 4) % 1 < 0.45 ? 1 : 0), chao);
   }
 
@@ -575,7 +575,7 @@
   function pintaSentados(g, W, jog, t, outros) {
     g.drawImage(PERTO.poltronas, 0, 0);
     const pisca = (k) => ((t + k * 1.7) % 4.3) < 0.13, SENTA = 66;
-    poeBoneco(g, boneco(DL.LOOKS.player, 'right', 'sitR', pisca(0)), xFil(jog) + 4, SENTA);
+    poeBoneco(g, boneco((DL.meuLook ? DL.meuLook() : DL.LOOKS.player), 'right', 'sitR', pisca(0)), xFil(jog) + 4, SENTA);
     (outros || []).forEach((p, i) => {
       const x = xFil(jog + p.rel) + 4;
       if (x < -20 || x > W + 20) return;

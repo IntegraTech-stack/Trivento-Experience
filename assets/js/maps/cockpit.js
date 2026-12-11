@@ -907,7 +907,7 @@
     g.drawImage(CANECA, x, y, w, h);
     g.imageSmoothingEnabled = liso;
     // a mão do jogador segurando pela asa (a manga roxa descendo até o canto de baixo)
-    const L = DL.LOOKS.player, pele = L.skin || '#f2c09a', manga = L.shirt || '#7c3aed', hx = x + 15 * esc, hy = y + 9 * esc;
+    const L = (DL.meuLook ? DL.meuLook() : DL.LOOKS.player), pele = L.skin || '#f2c09a', manga = L.shirt || '#7c3aed', hx = x + 15 * esc, hy = y + 9 * esc;
     for (let i = 0; i < 30; i++) { const u = i / 29, bx = Math.round(hx + 30 + u * 120), by = Math.round(hy + 40 + u * 140); R(g, bx - 20, by - 18, 40, 36, '#06070a'); }
     for (let i = 0; i < 30; i++) { const u = i / 29, bx = Math.round(hx + 30 + u * 120), by = Math.round(hy + 40 + u * 140); R(g, bx - 17, by - 15, 34, 30, manga); R(g, bx - 17, by - 15, 34, 6, DL.shade(manga, 0.25)); }
     R(g, hx - 4, hy - 4, 50, 58, '#06070a'); R(g, hx, hy, 42, 50, pele); R(g, hx, hy + 42, 42, 8, DL.shade(pele, -0.18));
