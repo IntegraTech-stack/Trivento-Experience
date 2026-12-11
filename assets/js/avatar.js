@@ -52,17 +52,24 @@
   }
   function carregar(user) {
     const next = user && typeof user.id === 'string' ? user : null;
+    const eraVisitante = !usuario;
     if ((usuario && usuario.id) !== (next && next.id)) contaVersao++;
     usuario = next;
     if (DL.AvatarEditor && DL.AvatarEditor.carregar) DL.AvatarEditor.carregar(usuario);
     lookCache = null;
     const cache = ler(), uid = usuario && usuario.id;
     const metadata = usuario && usuario.user_metadata && usuario.user_metadata.skin;
-    const id = valido(metadata) ? metadata : cache && (cache.userId || null) === (uid || null) && valido(cache.skin) ? cache.skin : PADRAO;
+    // a skin escolhida como visitante vai junto para a conta que entra sem skin própria (nem no metadata nem no
+    // cache desta conta); só visitante -> conta, igual à roupa no AvatarEditor
+    const herdaSkin = eraVisitante && !!uid && !valido(metadata) && !!cache && !cache.userId &&
+      valido(cache.skin) && cache.skin !== PADRAO;
+    const id = valido(metadata) ? metadata : herdaSkin || (cache && (cache.userId || null) === (uid || null) && valido(cache.skin)) ? cache.skin : PADRAO;
     aplicar(id); gravar(atual, uid);
+    if (herdaSkin) DL.Avatar.salvar(atual).catch(() => {}); // sincroniza user_metadata.skin como na escolha normal
     // conta sem visual nenhum (nem skin nem personalização): fica com o personagem do primeiro acesso
     const custom = usuario && usuario.user_metadata && usuario.user_metadata.avatar_custom;
-    if (usuario && !metadata && !custom && atual === PADRAO && DL.AvatarEditor && !DL.AvatarEditor.temCustom(PADRAO) &&
+    if (usuario && !metadata && !custom && atual === PADRAO && DL.AvatarEditor &&
+        !(DL.AvatarEditor.temAlgumCustom ? DL.AvatarEditor.temAlgumCustom() : DL.AvatarEditor.temCustom(PADRAO)) &&
         DL.PrimeiroAcesso && DL.PrimeiroAcesso.visualParaConta) DL.PrimeiroAcesso.visualParaConta();
     return atual;
   }

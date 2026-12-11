@@ -29,6 +29,7 @@
   // chaves que o editor controla (o look personalizado que viaja na presence online usa só estas)
   const CHAVES = Object.freeze([...CORES, ...BOOLS, ...Object.keys(WHITELISTS)]);
   let account = null;
+  let herancaPendente = null; // { uid } enquanto a roupa herdada do visitante sobe para a conta
   let customs = Object.create(null);
   function storageRead() { try { const x = JSON.parse(localStorage.getItem(KEY) || 'null'); return x && x.userId === (account || null) && x.items && typeof x.items === 'object' ? x.items : Object.create(null); } catch (_) { return Object.create(null); } }
   function storageWrite() { try { localStorage.setItem(KEY, JSON.stringify({ userId: account || null, items: customs })); } catch (_) {} }
@@ -57,6 +58,8 @@
     return freezeLook(out);
   }
   function temCustom(id) { return !!(id && customs[id]); }
+  // alguma skin personalizada (a herança pode estar em outra skin que não a 'player')
+  function temAlgumCustom() { return Object.keys(customs).length > 0; }
   function obterLook(id, baseLook) { return temCustom(id) ? sanitizar(customs[id], baseLook) : baseLook; }
   function desenharPreview(canvas, look, dir) {
     if (!canvas || typeof canvas.getContext !== 'function' || !DL.makeSheet) return;
@@ -71,13 +74,29 @@
   function userId(user) { return user && typeof user.id === 'string' ? user.id : null; }
   function carregar(user) {
     const id = userId(user);
-    if (id !== account) { account = id; customs = storageRead(); }
+    let herdou = false;
+    // a herança ainda subindo para a conta: um USER_UPDATED antigo (avatar_custom {}) não pode apagá-la
+    if (id !== account) {
+      // a roupa feita como visitante (1º acesso + editor) vai junto para a conta que entra sem roupa própria
+      // neste aparelho; só visitante -> conta, nunca de uma conta para outra
+      const visitante = account === null ? customs : null;
+      account = id; customs = storageRead();
+      if (id && visitante && Object.keys(visitante).length && !Object.keys(customs).length) {
+        customs = Object.assign(Object.create(null), visitante); herdou = true;
+      }
+    }
     const data = user && user.user_metadata && user.user_metadata.avatar_custom;
     // com login, o metadata é a fonte da verdade quando existe (inclusive {}: limpar propaga para os outros aparelhos)
-    if (data && typeof data === 'object' && !Array.isArray(data)) { customs = Object.assign(Object.create(null), data); storageWrite(); }
+    if (herdou) {
+      storageWrite(); // conta sem visual: guarda e sobe a roupa herdada
+      const pendente = herancaPendente = { uid: id };
+      Promise.resolve(syncSupa(id)).finally(() => { if (herancaPendente === pendente) herancaPendente = null; });
+    } else if (data && typeof data === 'object' && !Array.isArray(data) && !(herancaPendente && herancaPendente.uid === id)) {
+      customs = Object.assign(Object.create(null), data); storageWrite();
+    }
     return customs;
   }
-  function resetar() { account = null; customs = Object.create(null); storageWrite(); return true; }
+  function resetar() { herancaPendente = null; account = null; customs = Object.create(null); storageWrite(); return true; }
   async function syncSupa(uid) {
     try {
       const s = DL.Supa && await DL.Supa.pronto;
@@ -109,6 +128,6 @@
     if (DL.Avatar && typeof DL.Avatar.reaplicar === 'function') DL.Avatar.reaplicar();
     publicarOnline();
   }
-  DL.AvatarEditor = Object.freeze({ OPCOES, CHAVES, sanitizar, desenharPreview, obterLook, temCustom, salvar, limpar, carregar, resetar });
+  DL.AvatarEditor = Object.freeze({ OPCOES, CHAVES, sanitizar, desenharPreview, obterLook, temCustom, temAlgumCustom, salvar, limpar, carregar, resetar });
   try { customs = storageRead(); } catch (_) {}
 })();

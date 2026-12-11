@@ -850,7 +850,8 @@
     const bon = boneco(); bonecoAtual = bon;
     bon.box.classList.add('pa-boneco--mini');
     corpo.append(bon.box, el('p', 'pa-painel__sub', per.nome ? 'Olá de novo, ' + per.nome + '!' : 'Olá de novo!'));
-    bon.veste(lookDe(per));
+    // o visual salvo de verdade (editor/conta), não o personagem antigo do 1º acesso
+    bon.veste((DL.meuLook && DL.meuLook()) || lookDe(per));
     const sim = botao('Sim, jogar', 'pa-btn--forte', () => {
       if (ocupado) return;
       ocupado = true;
@@ -879,6 +880,11 @@
     },
     montarConfig(destino, o) { const m = montarConfig(destino, o); return m.desmontar; },
     // (avatar.js) a conta que entra sem visual próprio fica com o personagem do primeiro acesso
-    visualParaConta() { if (P.feito()) vestir(P.ler().personagem); },
+    // nunca por cima de um visual que já existe neste aparelho (só a escolha explícita em "Mudar" troca)
+    visualParaConta() {
+      const E = DL.AvatarEditor;
+      const temVisual = E && (E.temAlgumCustom ? E.temAlgumCustom() : E.temCustom && E.temCustom('player'));
+      if (P.feito() && !temVisual) vestir(P.ler().personagem);
+    },
   };
 })();
