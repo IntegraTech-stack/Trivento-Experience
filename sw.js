@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-11-vet-bisturi-linha-animais-1';
+const RELEASE = '2026-12-11-ambulancia-vet-bisturi-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -322,6 +322,9 @@ const PRECACHE = [
     "/assets/js/minigames/biomedicina/cine.js",
     "/assets/js/minigames/biomedicina/cenas-arte.js",
     "/assets/js/minigames/biomedicina/cenas.js",
+    "/assets/js/minigames/biomedicina/ambulancia-arte.js",
+    "/assets/js/minigames/biomedicina/ambulancia-som.js",
+    "/assets/js/minigames/biomedicina/ambulancia-cena.js",
     "/assets/js/minigames/biomedicina/dados-antidoto.js",
     "/assets/js/minigames/biomedicina/antidoto.js",
     "/assets/js/minigames/biomedicina/microscopio-arte.js",

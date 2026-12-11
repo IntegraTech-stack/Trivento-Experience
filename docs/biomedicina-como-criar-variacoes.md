@@ -31,7 +31,7 @@ JOGÁVEL** (o jogador anda com o boneco e cuida do paciente em ESTAÇÕES) → r
      { ate: 3.0, texto: 'AI! Queimou a mão!' },
      { ate: 4.5, texto: 'Vamos ajudar!' },
    ] },
-   ambulancia: false, // true = o filme da ambulância até o Hospital 5 de Outubro
+   ambulancia: false, // true = o filme da ambulância até o Hospital Municipal Daniel Gonçalves
    ```
 5. A **sala**:
    ```js
