@@ -12,7 +12,13 @@ function setup({ user = null, cache = {}, erroStorage = false, imagemErro = fals
   const f = { erroUpdate: false, esperaUpdate: null };
   class Node {
     constructor(tag = 'div') { this.tagName = tag.toUpperCase(); this.children = []; this.attrs = {}; this.dataset = {}; this.events = {};
-      this.style = { setProperty(k, v) { this[k] = v; } }; this.className = ''; this.classList = { add() {}, remove() {}, toggle() {} }; }
+      this.style = { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } }; this.className = '';
+      const cls = new Set();
+      this.classList = { add: (...a) => a.forEach((c) => cls.add(c)), remove: (...a) => a.forEach((c) => cls.delete(c)),
+        toggle: (c, f) => (f === undefined ? (cls.has(c) ? cls.delete(c) : cls.add(c)) : (f ? cls.add(c) : cls.delete(c))),
+        contains: (c) => cls.has(c) }; }
+    getBoundingClientRect() { return { left: 0, top: 0, width: 320, height: 640, right: 320, bottom: 640 }; }
+    insertBefore(n, ref) { n.parentNode = this; const i = ref ? this.children.indexOf(ref) : -1; if (i < 0) this.children.push(n); else this.children.splice(i, 0, n); return n; }
     append(...nodes) { nodes.forEach((n) => { n.parentNode = this; this.children.push(n); }); }
     appendChild(n) { this.append(n); return n; }
     replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
@@ -192,4 +198,30 @@ test('app Temas registra botão, escolhas, cor, preview e remove listener ao vol
   arquivo.files = [{ type: 'image/png', size: 100 }]; await arquivo.fire('change');
   assert.equal(f.T.temFoto(), true); assert.equal(f.ids.phoneAppView.querySelector('.cel-temas__foto').hidden, false);
   await f.ids.phoneBack.fire('click'); assert.equal(f.winEvents.get('venti:cel-tema').size, 0);
+});
+
+test('novos temas (dark, light, neon, cyberpunk, glass) aplicam tokens, prévia ao vivo e persistem', async () => {
+  const f = setup({ user: { id: 'u9', user_metadata: {} } }); await flush(); f.app();
+  const ids = f.T.temas().map((t) => t.id);
+  for (const id of ['padrao', 'trivento', 'serra-dourada', 'oceano', 'lavanda', 'ambar', 'dark', 'light', 'neon', 'cyberpunk', 'glass', 'custom']) {
+    assert(ids.includes(id), 'tema ausente: ' + id);
+  }
+  await f.apps.querySelector('[data-phone-app="temas"]').fire('click');
+  const preview = f.ids.phoneAppView.querySelector('.cel-temas__preview');
+  const badge = f.ids.phoneAppView.querySelector('.cel-temas__preview-badge');
+  assert(preview && badge, 'prévia ao vivo deve existir');
+
+  for (const [id, nome] of [['dark', 'Dark'], ['light', 'Light'], ['neon', 'Neon'], ['cyberpunk', 'Cyberpunk'], ['glass', 'Glass']]) {
+    f.T.aplicar({ tema: id });
+    assert.equal(f.root.attrs['data-cel-tema'], id);
+    assert.equal(badge.textContent, nome);
+    assert(f.root.style['--cel-superficie'], 'falta --cel-superficie em ' + id);
+    assert(f.root.style['--cel-borda'], 'falta --cel-borda em ' + id);
+    assert(f.root.style['--cel-blur'], 'falta --cel-blur em ' + id);
+  }
+  await flush();
+  assert.equal(f.chamadas.at(-1).data.celular_tema.tema, 'glass');
+  assert.equal(JSON.parse(f.store.get('venti-cel-tema:u9')).tema, 'glass');
+  await f.ids.phoneBack.fire('click');
+  assert.equal(f.winEvents.get('venti:cel-tema').size, 0);
 });

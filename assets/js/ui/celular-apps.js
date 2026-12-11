@@ -85,9 +85,42 @@
     }
     node.textContent = text;
   }
+  // Transições estilo iOS: o app cresce a partir do ícone tocado e encolhe de volta ao voltar.
+  const semMovimento = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let ultimoIcone = null;
+  function origemDoIcone(id) {
+    const icon = home.querySelector('[data-phone-app="' + id + '"] .phone__app-icon');
+    if (!icon || typeof icon.getBoundingClientRect !== 'function' || typeof screen.getBoundingClientRect !== 'function') return '50% 40%';
+    const tela = screen.getBoundingClientRect();
+    if (!tela || !tela.width) return '50% 40%';
+    const r = icon.getBoundingClientRect();
+    if (!r.width) return '50% 40%';
+    return (r.left + r.width / 2 - tela.left) + 'px ' + (r.top + r.height / 2 - tela.top) + 'px';
+  }
+  function anima(node, frames, opcoes) {
+    if (!node || semMovimento() || typeof node.animate !== 'function') return null;
+    try { return node.animate(frames, opcoes); } catch (_) { return null; }
+  }
+  function splash(id) {
+    const icon = home.querySelector('[data-phone-app="' + id + '"] .phone__app-icon');
+    if (!icon || semMovimento()) return;
+    const node = el('div', 'phone__splash');
+    node.setAttribute('aria-hidden', 'true');
+    const copia = icon.cloneNode(true);
+    copia.className = icon.className + ' phone__splash-icon';
+    node.append(copia, el('span', 'phone__loader'));
+    screen.appendChild(node);
+    window.setTimeout(() => { node.classList.add('is-out'); window.setTimeout(() => node.remove(), 260); }, 260);
+  }
+  function emitir(nome, detail) {
+    try { window.dispatchEvent(new CustomEvent(nome, { detail })); } catch (_) { /* ok */ }
+  }
+  function som(tipo) { if (DL.Celular && DL.Celular.som) DL.Celular.som(tipo); }
   function renderApp(id) {
     const app = apps[id];
     if (!app) return;
+    const vindoDaHome = !home.hidden;
+    ultimoIcone = id;
     stopCurrentApp();
     stopNavFrameResize();
     screen.querySelectorAll('.phone__nav-exit').forEach((control) => control.remove());
@@ -115,6 +148,25 @@
     }
     const focusTarget = id === 'nav' ? screen.querySelector('.phone__nav-exit') : back;
     if (focusTarget) focusTarget.focus();
+    screen.classList.add('is-app-open');
+    screen.dataset.app = id;
+    if (vindoDaHome) {
+      const alvo = view.hidden ? null : view;
+      const origem = origemDoIcone(id);
+      if (alvo) {
+        alvo.style.transformOrigin = origem;
+        anima(alvo, [
+          { transform: 'scale(.18)', opacity: 0, borderRadius: '40px' },
+          { transform: 'scale(1)', opacity: 1, borderRadius: '0px' },
+        ], { duration: 380, easing: 'cubic-bezier(.2,.9,.25,1.05)' });
+      }
+      anima(header, [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 80, easing: 'ease-out', fill: 'backwards' });
+      if (id !== 'nav') splash(id);
+    } else {
+      anima(view, [{ opacity: 0, transform: 'translateX(14px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+    }
+    som('app');
+    emitir('venti:cel-app', { id });
   }
   function renderHome() {
     stopCurrentApp();
@@ -128,7 +180,34 @@
     back.hidden = true;
     title.textContent = 'Menu';
     subtitle.textContent = 'Venti Experience';
+    const estavaEmApp = screen.classList.contains('is-app-open');
+    screen.classList.remove('is-app-open');
+    delete screen.dataset.app;
+    atualizaWidget();
+    if (estavaEmApp) {
+      // O app "volta" para o ícone: o menu reaparece com leve zoom de profundidade.
+      home.style.transformOrigin = ultimoIcone ? origemDoIcone(ultimoIcone) : '50% 50%';
+      anima(home, [
+        { transform: 'scale(1.12)', opacity: 0, filter: 'blur(4px)' },
+        { transform: 'scale(1)', opacity: 1, filter: 'blur(0)' },
+      ], { duration: 340, easing: 'cubic-bezier(.2,.9,.25,1)' });
+      som('voltar');
+    }
+    emitir('venti:cel-home');
   }
+  // Widget da tela inicial: hora e data grandes, atualizados ao abrir o menu.
+  const homeWidget = el('div', 'phone__widget-clock');
+  homeWidget.setAttribute('aria-hidden', 'true');
+  const widgetHora = el('strong', 'phone__widget-time'), widgetData = el('span', 'phone__widget-date');
+  homeWidget.append(widgetHora, widgetData);
+  home.prepend(homeWidget);
+  function atualizaWidget() {
+    const agora = new Date();
+    widgetHora.textContent = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const data = agora.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+    widgetData.textContent = data.charAt(0).toUpperCase() + data.slice(1);
+  }
+  atualizaWidget();
   function readList(key, label, valid) {
     try {
       const raw = localStorage.getItem(key), data = raw ? JSON.parse(raw) : [];
@@ -414,6 +493,14 @@
     screen.append(exit);
   }
   function temas() {
+    if (DL.CelularTema && typeof DL.CelularTema.montar === 'function') {
+      const parar = DL.CelularTema.montar(view);
+      if (typeof parar === 'function') stopApp = parar;
+      return;
+    }
+    temasLegado();
+  }
+  function temasLegado() {
     const T = DL.CelularTema;
     if (!T) { view.appendChild(notice('Os temas não estão disponíveis agora.', true)); return; }
     const box = el('section', 'cel-temas');
@@ -509,11 +596,44 @@
     const grade = home.querySelector('.phone__apps') || home;
     grade.insertBefore(button, grade.children[1] || null); // logo depois de Tarefas
   }
-  home.querySelectorAll('[data-phone-app]').forEach((button) => {
+  // Dock fixo no rodapé da tela inicial (como no iOS) com os apps mais usados; o resto fica na grade.
+  const grade = home.querySelector('.phone__apps');
+  const dock = el('div', 'phone__dock');
+  dock.setAttribute('role', 'list');
+  dock.setAttribute('aria-label', 'Apps favoritos');
+  ['tarefas', 'whatsapp', 'chat', 'config'].forEach((id) => {
+    const button = grade && grade.querySelector('[data-phone-app="' + id + '"]');
+    if (button) dock.appendChild(button);
+  });
+  const nota = home.querySelector('.phone__local-note');
+  if (dock.children.length) home.insertBefore(dock, nota ? nota.nextSibling : null);
+  // Entrada escalonada dos ícones e feedback de toque (afunda e solta com mola).
+  home.querySelectorAll('[data-phone-app]').forEach((button, i) => {
+    button.style.setProperty('--i', String(i));
+    button.addEventListener('pointerdown', () => { button.classList.add('is-pressed'); som('toque'); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => button.addEventListener(ev, () => button.classList.remove('is-pressed')));
     button.addEventListener('click', () => renderApp(button.dataset.phoneApp));
   });
+  // Indicadores (badge numérico) sobre o ícone de um app: DL.Celular.badge('chat', 3); 0 remove.
+  function badge(id, n) {
+    const button = home.querySelector('[data-phone-app="' + id + '"]');
+    if (!button) return;
+    let node = button.querySelector('.phone__badge');
+    const total = Math.max(0, Math.floor(Number(n) || 0));
+    if (!total) { if (node) { node.classList.add('is-out'); window.setTimeout(() => node.remove(), 200); } return; }
+    if (!node) { node = el('span', 'phone__badge'); node.setAttribute('aria-label', total + ' novas'); button.appendChild(node); }
+    node.textContent = total > 99 ? '99+' : String(total);
+    node.classList.remove('is-bump'); void node.offsetWidth; node.classList.add('is-bump');
+  }
   back.addEventListener('click', renderHome);
+  window.addEventListener('venti:cel-abriu', () => {
+    atualizaWidget();
+    if (!home.hidden) home.classList.remove('is-entering'), void home.offsetWidth, home.classList.add('is-entering');
+  });
   DL.Celular = Object.assign(DL.Celular || {}, {
     abrirApp(id) { if (apps[id]) renderApp(id); },
+    home() { if (!home.hidden) return; renderHome(); },
+    appAtual: () => (home.hidden ? (screen.dataset.app || null) : null),
+    badge,
   });
 })();

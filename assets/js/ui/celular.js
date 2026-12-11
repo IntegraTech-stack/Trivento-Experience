@@ -41,6 +41,8 @@
     overlay.getBoundingClientRect();
     window.requestAnimationFrame(() => { if (opened) overlay.classList.add('is-visible'); });
     close.focus();
+    som('abrir');
+    emit('venti:cel-abriu');
     return true;
   }
   function shut() {
@@ -50,8 +52,118 @@
     toggle.setAttribute('aria-expanded', 'false');
     if (returnFocus && typeof returnFocus.focus === 'function') returnFocus.focus();
     returnFocus = null;
-    closeTimer = window.setTimeout(finishClose, 380);
+    closeTimer = window.setTimeout(finishClose, 420);
+    som('fechar');
+    emit('venti:cel-fechou');
   }
+  function emit(name, detail) {
+    try { window.dispatchEvent(new CustomEvent(name, { detail })); } catch (_) { /* navegador antigo */ }
+  }
+
+  // Som curto sintetizado (sem arquivos), no volume de efeitos das preferências (DL.Prefs).
+  let audio = null;
+  const TONS = {
+    toque: [[880, 0.035, 'triangle', 0.05]],
+    abrir: [[520, 0.06, 'sine', 0.06], [780, 0.08, 'sine', 0.05]],
+    fechar: [[700, 0.05, 'sine', 0.05], [440, 0.08, 'sine', 0.045]],
+    app: [[660, 0.05, 'sine', 0.045]],
+    voltar: [[540, 0.05, 'sine', 0.04]],
+    notificacao: [[988, 0.07, 'sine', 0.06], [1319, 0.12, 'sine', 0.05]],
+  };
+  function som(tipo) {
+    const tons = TONS[tipo];
+    if (!tons) return;
+    const prefs = window.DL && window.DL.Prefs;
+    const volume = prefs && typeof prefs.volume === 'function' ? Number(prefs.volume('efeitos')) : 0.7;
+    if (!(volume > 0)) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audio = audio || new Ctx();
+      if (audio.state === 'suspended') audio.resume().catch(() => {});
+      let t = audio.currentTime;
+      tons.forEach(([freq, dur, type, gain]) => {
+        const osc = audio.createOscillator(), amp = audio.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, t);
+        amp.gain.setValueAtTime(0.0001, t);
+        amp.gain.exponentialRampToValueAtTime(gain * volume, t + 0.008);
+        amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(amp).connect(audio.destination);
+        osc.start(t); osc.stop(t + dur + 0.02);
+        t += dur * 0.8;
+      });
+    } catch (_) { /* áudio indisponível: segue sem som */ }
+  }
+
+  // Notificação estilo iOS: banner que desce do topo da tela do celular (aberto) ou sobe acima do widget (fechado).
+  const fila = [];
+  let banner = null, bannerTimer = 0;
+  function notificar(texto, opcoes) {
+    if (!texto) return;
+    const o = opcoes || {};
+    fila.push({ texto: String(texto), titulo: o.titulo ? String(o.titulo) : 'Venti', icone: o.icone ? String(o.icone) : '•', app: o.app || '' });
+    if (!banner) proximaNotificacao();
+  }
+  function proximaNotificacao() {
+    const item = fila.shift();
+    if (!item) { banner = null; return; }
+    const node = document.createElement('div');
+    node.className = 'phone-banner' + (opened ? ' is-inside' : '');
+    node.setAttribute('role', 'status');
+    const icon = document.createElement('span'); icon.className = 'phone-banner__icon'; icon.textContent = item.icone;
+    const copy = document.createElement('span'); copy.className = 'phone-banner__copy';
+    const strong = document.createElement('strong'); strong.textContent = item.titulo;
+    const p = document.createElement('span'); p.textContent = item.texto;
+    copy.append(strong, p); node.append(icon, copy);
+    const host = opened ? overlay.querySelector('.phone__screen') : document.body;
+    host.appendChild(node);
+    banner = node;
+    if (!opened) toggle.classList.add('has-notification');
+    if (item.app) node.addEventListener('click', () => {
+      if (opened || open()) { if (window.DL.Celular.abrirApp) window.DL.Celular.abrirApp(item.app); }
+    });
+    som('notificacao');
+    window.requestAnimationFrame(() => node.classList.add('is-in'));
+    bannerTimer = window.setTimeout(() => {
+      node.classList.remove('is-in');
+      node.classList.add('is-out');
+      window.setTimeout(() => { node.remove(); proximaNotificacao(); }, 320);
+    }, 3600);
+  }
+
+  // Gesto da barra home (estilo iOS): arrastar para cima ou tocar → volta ao menu; já no menu → fecha.
+  const gesture = overlay.querySelector('.phone__gesture');
+  if (gesture) {
+    gesture.removeAttribute('aria-hidden');
+    gesture.setAttribute('role', 'button');
+    gesture.setAttribute('tabindex', '0');
+    gesture.setAttribute('aria-label', 'Barra de início: volta ao menu ou fecha o celular');
+    let startY = null, pid = null;
+    const acao = () => {
+      const home = document.getElementById('phoneHome');
+      if (home && home.hidden && window.DL.Celular.home) window.DL.Celular.home();
+      else shut();
+    };
+    gesture.addEventListener('pointerdown', (e) => { startY = e.clientY; pid = e.pointerId; try { gesture.setPointerCapture(pid); } catch (_) {} gesture.classList.add('is-drag'); });
+    gesture.addEventListener('pointermove', (e) => {
+      if (startY == null || e.pointerId !== pid) return;
+      const dy = Math.min(0, e.clientY - startY);
+      gesture.style.setProperty('--drag', dy + 'px');
+    });
+    const fim = (e) => {
+      if (startY == null || e.pointerId !== pid) return;
+      const dy = e.clientY - startY;
+      startY = null; pid = null;
+      gesture.classList.remove('is-drag');
+      gesture.style.removeProperty('--drag');
+      if (e.type === 'pointerup' && dy < 6) acao(); // toque ou arrasto para cima
+    };
+    gesture.addEventListener('pointerup', fim);
+    gesture.addEventListener('pointercancel', fim);
+    gesture.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); acao(); } });
+  }
+  // Remove o ponto de notificação do widget ao abrir.
+  window.addEventListener('venti:cel-abriu', () => toggle.classList.remove('has-notification'));
   document.addEventListener('pointerdown', (event) => {
     if (event.target === toggle || toggle.contains(event.target)) {
       lastPointerType = event.pointerType || '';
@@ -61,7 +173,9 @@
   }, true);
   document.addEventListener('keydown', (event) => {
     if (opened) {
-      if (event.code === 'Escape' || event.code === 'Tab') {
+      // Tab dentro do card do tutorial navega entre os botões dele; Esc continua fechando.
+      const noTutorial = event.target && event.target.closest && event.target.closest('.phone-tutorial');
+      if (event.code === 'Escape' || (event.code === 'Tab' && !noTutorial)) {
         event.preventDefault();
         shut();
       }
@@ -91,6 +205,7 @@
   // Outros módulos (ex.: Trivento Room tocando) abrem e fecham o celular por aqui.
   window.DL.Celular = Object.assign(window.DL.Celular || {}, {
     abrir: open, fechar: shut, aberto: () => opened, podeAbrir: canOpen,
+    notificar, som,
   });
 
   // Mobile: botão próprio na HUD (o widget cortado do canto fica oculto via celular.css).

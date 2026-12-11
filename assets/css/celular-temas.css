@@ -1,20 +1,499 @@
-/* App Temas. Widget e carcaça consomem as variáveis --cel-* no CSS do celular. */
+/* App Temas e estilização global dos temas do celular.
+   Consome e estende as variáveis --cel-* definidas em assets/js/celular-temas.js. */
+
 [data-cel-wallpaper]:not([data-cel-wallpaper="padrao"]) .phone__screen,
-[data-cel-wallpaper]:not([data-cel-wallpaper="padrao"]) .phone-widget__screen { background-size: cover; background-position: center; }
-.phone__app-icon--temas { background: linear-gradient(145deg, #536779, #253349); }
-.cel-temas { display: flex; flex-direction: column; gap: 12px; color: #e4f0ed; font-size: 12px; }
-.cel-temas h2 { margin: 6px 0 0; font-size: 14px; }
-.cel-temas__intro { margin: 0; line-height: 1.5; color: #b5c9d0; }
-.cel-temas__grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
-.cel-temas__opcao { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 6px 3px; border: 1px solid #40505d; border-radius: 9px; background: #101820; color: #e4f0ed; font: inherit; cursor: pointer; }
-.cel-temas__opcao[aria-pressed="true"], .cel-temas button[aria-pressed="true"] { border-color: var(--cel-acento, #56f2b1); box-shadow: 0 0 0 1px var(--cel-acento, #56f2b1); }
-.cel-temas__opcao:focus-visible, .cel-temas input:focus-visible { outline: 2px solid #e4f0ed; outline-offset: 2px; }
-.cel-temas__cor { width: 28px; height: 28px; border: 1px solid #8ba0ae; border-radius: 50%; }
-.cel-temas__fundo { width: 100%; height: 58px; border-radius: 5px; }
-.cel-temas__campo { display: flex; flex-direction: column; gap: 7px; padding: 9px; border-radius: 8px; background: #101820; }
-.cel-temas__campo input[type="color"] { width: 100%; height: 36px; border: 0; background: transparent; cursor: pointer; }
-.cel-temas__campo input[type="file"] { width: 100%; min-width: 0; color: #c5d5dc; font: inherit; }
-.cel-temas__foto { min-height: 90px; border: 1px solid #40505d; border-radius: 8px; background-size: cover !important; background-position: center !important; }
-.cel-temas__status { min-height: 2em; margin: 0; color: #c5d5dc; line-height: 1.4; }
-.cel-temas [hidden] { display: none !important; }
-@container (max-width: 210px) { .cel-temas__grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+[data-cel-wallpaper]:not([data-cel-wallpaper="padrao"]) .phone-widget__screen {
+  background-size: cover;
+  background-position: center;
+}
+
+/* Aplicação global das variáveis de tema no sistema do celular */
+[data-cel-tema] .phone__shell,
+[data-cel-tema] .phone-widget__shell {
+  box-shadow: 0 0 0 1px rgba(5, 7, 11, 0.7), 0 14px 32px rgba(0, 0, 0, 0.52), 0 0 18px var(--cel-sombra, rgba(86, 242, 177, 0.22));
+  transition: background 240ms ease, box-shadow 240ms ease, border-color 240ms ease;
+}
+
+[data-cel-tema] .phone__screen {
+  color: var(--cel-texto, #e4f0ed);
+}
+
+[data-cel-tema] .phone__header p,
+[data-cel-tema] .phone__local-note,
+[data-cel-tema] .phone__field-label,
+[data-cel-tema] .phone__empty-list {
+  color: var(--cel-texto-suave, #98b3b8);
+}
+
+[data-cel-tema] .phone__back,
+[data-cel-tema] .phone__close {
+  border-color: var(--cel-borda, rgba(132, 168, 179, 0.28));
+  background: var(--cel-superficie, rgba(16, 37, 47, 0.78));
+  color: var(--cel-texto, #e4f0ed);
+  backdrop-filter: blur(var(--cel-blur, 10px));
+  -webkit-backdrop-filter: blur(var(--cel-blur, 10px));
+}
+
+[data-cel-tema] .phone__dock {
+  background: var(--cel-superficie, rgba(16, 37, 47, 0.72));
+  border-color: var(--cel-borda, rgba(132, 168, 179, 0.24));
+  backdrop-filter: blur(var(--cel-blur, 12px));
+  -webkit-backdrop-filter: blur(var(--cel-blur, 12px));
+}
+
+[data-cel-tema] .phone__app {
+  color: var(--cel-texto, #e4f0ed);
+}
+
+[data-cel-tema] .phone__app-icon {
+  border-color: var(--cel-borda, rgba(222, 243, 240, 0.4));
+}
+
+[data-cel-tema] .phone__badge {
+  background: var(--cel-acento, #56f2b1);
+  color: var(--cel-botao-texto, #08111b);
+  box-shadow: 0 2px 8px var(--cel-sombra, rgba(0, 0, 0, 0.4));
+}
+
+[data-cel-tema] .phone__notice,
+[data-cel-tema] .phone__toast {
+  background: var(--cel-notificacao, rgba(16, 37, 47, 0.88));
+  border-color: var(--cel-borda, rgba(132, 168, 179, 0.24));
+  color: var(--cel-texto, #e4f0ed);
+  backdrop-filter: blur(var(--cel-blur, 10px));
+  -webkit-backdrop-filter: blur(var(--cel-blur, 10px));
+}
+
+[data-cel-tema] .phone__status-message {
+  color: var(--cel-acento, #56f2b1);
+}
+
+[data-cel-tema] .phone__small-button,
+[data-cel-tema] .phone__nav-link {
+  border-color: var(--cel-borda, rgba(86, 242, 177, 0.45));
+  background: var(--cel-botao-fundo, rgba(18, 74, 56, 0.88));
+  color: var(--cel-botao-texto, #b7ffe0);
+}
+
+[data-cel-tema] .phone__input,
+[data-cel-tema] .phone__contact,
+[data-cel-tema] .phone__task,
+[data-cel-tema] .phone__report,
+[data-cel-tema] .phone__message {
+  background: var(--cel-superficie, rgba(10, 23, 31, 0.8));
+  border-color: var(--cel-borda, rgba(132, 168, 179, 0.24));
+  color: var(--cel-texto, #e4f0ed);
+}
+
+[data-cel-tema] .phone__input::placeholder {
+  color: var(--cel-texto-suave, #98b3b8);
+}
+
+[data-cel-tema] .phone__input:focus {
+  border-color: var(--cel-acento, #56f2b1);
+}
+
+[data-cel-tema] .phone__task-copy strong,
+[data-cel-tema] .phone__report p,
+[data-cel-tema] .phone__message p,
+[data-cel-tema] .phone__contact span {
+  color: var(--cel-texto, #e4f0ed);
+}
+
+[data-cel-tema] .phone__task-copy small,
+[data-cel-tema] .phone__report strong {
+  color: var(--cel-acento, #56f2b1);
+}
+
+[data-cel-tema] .phone__gesture span {
+  background: var(--cel-texto-suave, rgba(220, 232, 236, 0.7));
+}
+
+/* Tema Dark: OLED minimalista */
+[data-cel-tema="dark"][data-cel-wallpaper="padrao"] .phone__screen,
+[data-cel-tema="dark"][data-cel-wallpaper="padrao"] .phone-widget__screen {
+  background: radial-gradient(ellipse at 50% 0%, #1c1c20 0%, #09090b 65%, #000000 100%);
+}
+[data-cel-tema="dark"] .phone__shell {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+[data-cel-tema="dark"] .phone__header h1 {
+  text-shadow: none;
+}
+
+/* Tema Light: claro inspirado no iOS */
+[data-cel-tema="light"][data-cel-wallpaper="padrao"] .phone__screen,
+[data-cel-tema="light"][data-cel-wallpaper="padrao"] .phone-widget__screen {
+  background:
+    radial-gradient(circle at 80% 15%, rgba(0, 122, 255, 0.14), transparent 50%),
+    radial-gradient(circle at 18% 85%, rgba(175, 82, 222, 0.12), transparent 52%),
+    linear-gradient(170deg, #f8fafc, #e5e7eb);
+}
+[data-cel-tema="light"] .phone__shell,
+[data-cel-tema="light"] .phone-widget__shell {
+  border-color: rgba(255, 255, 255, 0.85);
+}
+[data-cel-tema="light"] .phone__screen {
+  border-color: rgba(60, 60, 67, 0.18);
+}
+[data-cel-tema="light"] .phone__header h1 {
+  text-shadow: none;
+}
+[data-cel-tema="light"] .phone__app-icon {
+  box-shadow: inset 0 -4px rgba(0, 0, 0, 0.12), 0 6px 12px rgba(15, 23, 42, 0.16);
+}
+[data-cel-tema="light"] .phone__gesture span {
+  background: rgba(28, 28, 30, 0.35);
+}
+
+/* Tema Neon: brilho vibrante */
+[data-cel-tema="neon"][data-cel-wallpaper="padrao"] .phone__screen,
+[data-cel-tema="neon"][data-cel-wallpaper="padrao"] .phone-widget__screen {
+  background:
+    radial-gradient(circle at 20% 20%, rgba(0, 245, 212, 0.24), transparent 52%),
+    radial-gradient(circle at 82% 78%, rgba(255, 0, 128, 0.26), transparent 52%),
+    linear-gradient(160deg, #090318, #13062b);
+}
+[data-cel-tema="neon"] .phone__shell,
+[data-cel-tema="neon"] .phone-widget__shell {
+  border-color: rgba(0, 245, 212, 0.65);
+  box-shadow: 0 0 0 1px rgba(255, 0, 128, 0.45), 0 0 24px rgba(0, 245, 212, 0.32), 0 14px 30px rgba(0, 0, 0, 0.65);
+}
+[data-cel-tema="neon"] .phone__app-icon {
+  box-shadow: 0 0 12px rgba(0, 245, 212, 0.28), inset 0 -6px rgba(0, 0, 0, 0.35);
+}
+[data-cel-tema="neon"] .phone__header h1 {
+  text-shadow: 0 0 14px rgba(0, 245, 212, 0.65);
+}
+
+/* Tema Cyberpunk: visual futurista e tecnológico */
+[data-cel-tema="cyberpunk"][data-cel-wallpaper="padrao"] .phone__screen,
+[data-cel-tema="cyberpunk"][data-cel-wallpaper="padrao"] .phone-widget__screen {
+  background:
+    linear-gradient(rgba(252, 238, 10, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.08) 1px, transparent 1px),
+    radial-gradient(circle at 85% 15%, rgba(255, 0, 85, 0.28), transparent 48%),
+    linear-gradient(165deg, #070912, #12081c);
+  background-size: 16px 16px, 16px 16px, auto, auto;
+}
+[data-cel-tema="cyberpunk"] .phone__shell,
+[data-cel-tema="cyberpunk"] .phone-widget__shell {
+  border-color: rgba(252, 238, 10, 0.72);
+  box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.45), 0 0 22px rgba(252, 238, 10, 0.24), 0 14px 32px rgba(0, 0, 0, 0.7);
+}
+[data-cel-tema="cyberpunk"] .phone__app-icon,
+[data-cel-tema="cyberpunk"] .phone__small-button,
+[data-cel-tema="cyberpunk"] .phone__notice {
+  border-radius: 9px;
+}
+[data-cel-tema="cyberpunk"] .phone__header h1 {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  text-shadow: 0 0 10px rgba(252, 238, 10, 0.45);
+}
+
+/* Tema Glass: transparências e efeito Glassmorphism */
+[data-cel-tema="glass"][data-cel-wallpaper="padrao"] .phone__screen,
+[data-cel-tema="glass"][data-cel-wallpaper="padrao"] .phone-widget__screen {
+  background:
+    radial-gradient(circle at 18% 18%, rgba(147, 197, 253, 0.36), transparent 52%),
+    radial-gradient(circle at 85% 75%, rgba(196, 181, 253, 0.34), transparent 55%),
+    linear-gradient(160deg, #1b2845, #274060 55%, #162238);
+}
+[data-cel-tema="glass"] .phone__shell,
+[data-cel-tema="glass"] .phone-widget__shell {
+  border-color: rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
+[data-cel-tema="glass"] .phone__app-icon {
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 8px 18px rgba(15, 23, 42, 0.25);
+}
+[data-cel-tema="glass"] .phone__dock,
+[data-cel-tema="glass"] .phone__notice,
+[data-cel-tema="glass"] .phone__contact,
+[data-cel-tema="glass"] .phone__task,
+[data-cel-tema="glass"] .phone__message,
+[data-cel-tema="glass"] .phone__report {
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+/* App Temas — tela de personalização */
+.phone__app-icon--temas {
+  background: linear-gradient(145deg, #536779, #253349);
+}
+
+.cel-temas {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  color: var(--cel-texto, #e4f0ed);
+  font-size: 11px;
+}
+
+.cel-temas h2 {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--cel-acento, #56f2b1);
+  letter-spacing: 0.02em;
+}
+
+.cel-temas__intro {
+  margin: 0;
+  line-height: 1.45;
+  color: var(--cel-texto-suave, #b5c9d0);
+  font-size: 10px;
+}
+
+/* Prévia ao vivo */
+.cel-temas__preview {
+  padding: 6px;
+  border: 1px solid var(--cel-borda, rgba(132, 168, 179, 0.26));
+  border-radius: 14px;
+  background: var(--cel-superficie-alt, rgba(10, 23, 31, 0.72));
+}
+
+.cel-temas__preview-shell {
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--cel-carcaca, #101820);
+  box-shadow: 0 4px 14px var(--cel-sombra, rgba(0, 0, 0, 0.35));
+}
+
+.cel-temas__preview-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 9px;
+  background: var(--cel-wallpaper, linear-gradient(#112735, #050a11));
+  background-size: cover;
+  background-position: center;
+  color: var(--cel-texto, #e4f0ed);
+}
+
+.cel-temas__preview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cel-temas__preview-title {
+  font-size: 10px;
+  color: var(--cel-acento, #56f2b1);
+}
+
+.cel-temas__preview-badge {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--cel-superficie, rgba(16, 37, 47, 0.8));
+  border: 1px solid var(--cel-borda, rgba(255, 255, 255, 0.2));
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.cel-temas__preview-notif {
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: var(--cel-notificacao, rgba(16, 37, 47, 0.88));
+  border: 1px solid var(--cel-borda, rgba(255, 255, 255, 0.18));
+  font-size: 8.5px;
+  line-height: 1.3;
+}
+
+.cel-temas__preview-icons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.cel-temas__preview-icon {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 7px;
+  background: var(--cel-superficie, rgba(255, 255, 255, 0.16));
+  border: 1px solid var(--cel-borda, rgba(255, 255, 255, 0.22));
+  box-shadow: inset 0 -2px 0 var(--cel-acento, #56f2b1);
+}
+
+.cel-temas__preview-btn {
+  align-self: flex-end;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--cel-botao-fundo, rgba(18, 74, 56, 0.88));
+  color: var(--cel-botao-texto, #ffffff);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.cel-temas__grade {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cel-temas__opcao {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 7px 4px;
+  border: 1px solid var(--cel-borda, #40505d);
+  border-radius: 10px;
+  background: var(--cel-superficie, #101820);
+  color: var(--cel-texto, #e4f0ed);
+  font: inherit;
+  cursor: pointer;
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.cel-temas__opcao:hover {
+  transform: translateY(-1px);
+  border-color: var(--cel-acento, #56f2b1);
+}
+
+.cel-temas__opcao:active {
+  transform: scale(0.96);
+}
+
+.cel-temas__opcao[aria-pressed="true"],
+.cel-temas button[aria-pressed="true"] {
+  border-color: var(--cel-acento, #56f2b1);
+  box-shadow: 0 0 0 1px var(--cel-acento, #56f2b1), 0 4px 12px var(--cel-sombra, rgba(86, 242, 177, 0.2));
+}
+
+.cel-temas__opcao:focus-visible,
+.cel-temas input:focus-visible {
+  outline: 2px solid var(--cel-acento, #e4f0ed);
+  outline-offset: 2px;
+}
+
+.cel-temas__cor {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+}
+
+.cel-temas__cor-acento {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid #090d13;
+  border-radius: 50%;
+}
+
+.cel-temas__nome {
+  font-weight: 700;
+  font-size: 9.5px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.cel-temas__desc {
+  font-size: 7.5px;
+  line-height: 1.15;
+  color: var(--cel-texto-suave, #98b3b8);
+  text-align: center;
+}
+
+.cel-temas__fundo {
+  width: 100%;
+  height: 52px;
+  border-radius: 6px;
+  border: 1px solid var(--cel-borda, rgba(255, 255, 255, 0.16));
+}
+
+.cel-temas__campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px;
+  border: 1px solid var(--cel-borda, rgba(132, 168, 179, 0.22));
+  border-radius: 10px;
+  background: var(--cel-superficie, #101820);
+  color: var(--cel-texto, #e4f0ed);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.cel-temas__campo input[type="color"] {
+  width: 100%;
+  height: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cel-temas__campo input[type="file"] {
+  width: 100%;
+  min-width: 0;
+  color: var(--cel-texto-suave, #c5d5dc);
+  font: inherit;
+  font-size: 9.5px;
+}
+
+.cel-temas__foto {
+  min-height: 86px;
+  border: 1px solid var(--cel-borda, #40505d);
+  border-radius: 10px;
+  background-size: cover !important;
+  background-position: center !important;
+}
+
+.cel-temas__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cel-temas__status {
+  min-height: 1.8em;
+  margin: 0;
+  color: var(--cel-acento, #c5d5dc);
+  font-size: 9.5px;
+  line-height: 1.4;
+}
+
+.cel-temas [hidden] {
+  display: none !important;
+}
+
+@container (max-width: 210px) {
+  .cel-temas__grade {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-cel-tema] .phone__shell,
+  [data-cel-tema] .phone-widget__shell,
+  .cel-temas__opcao {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-cel-tema] .phone__back,
+  [data-cel-tema] .phone__close,
+  [data-cel-tema] .phone__dock,
+  [data-cel-tema] .phone__notice,
+  [data-cel-tema] .phone__toast,
+  [data-cel-tema="glass"] .phone__shell,
+  [data-cel-tema="glass"] .phone-widget__shell,
+  [data-cel-tema="glass"] .phone__app-icon {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

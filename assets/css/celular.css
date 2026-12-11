@@ -456,3 +456,368 @@ textarea.phone__input { resize: vertical; }
     transition-duration: 0.01ms;
   }
 }
+
+/* ==========================================================================
+   Redesign iOS — camada visual. Tokens --cel-* (padrões aqui; cada tema os
+   sobrescreve por [data-cel-tema] em celular-temas.css).
+   ========================================================================== */
+:root {
+  /* Aliases para os tokens que celular-temas.js aplica (texto-suave, superficie-alt, botao-*, sombra). */
+  --cel-acento-2: color-mix(in srgb, var(--cel-acento, #56f2b1) 55%, #ffffff);
+  --cel-texto-2: var(--cel-texto-suave, color-mix(in srgb, var(--cel-texto, #e4f0ed) 62%, transparent));
+  --cel-superficie-2: var(--cel-superficie-alt, rgba(26, 46, 56, 0.55));
+  --cel-icone-bg: none;
+  --cel-icone-fg: #ffffff;
+  --cel-dock: var(--cel-superficie, rgba(18, 32, 40, 0.42));
+  --cel-brilho: 0 0 24px var(--cel-sombra, color-mix(in srgb, var(--cel-acento, #56f2b1) 22%, transparent));
+  --cel-fonte: -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --cel-mola: cubic-bezier(0.32, 1.28, 0.5, 1);
+  --cel-suave: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* --- abertura/fechamento: sobe com mola, com leve desfoque de profundidade --- */
+.phone-overlay {
+  transform: translate3d(0, 46px, 0) scale(0.6) rotate(4deg);
+  filter: blur(6px);
+  transition: transform 460ms var(--cel-mola), opacity 260ms ease, filter 300ms ease, visibility 0s linear 460ms;
+}
+.phone-overlay.is-visible { transform: translate3d(0, 0, 0) scale(1) rotate(0); filter: blur(0); }
+.phone {
+  position: relative;
+  border-color: color-mix(in srgb, var(--cel-acento, #56f2b1) 30%, #1b2a30);
+  box-shadow:
+    0 0 0 2px #05070b,
+    inset 0 1px 1px rgba(255, 255, 255, 0.22),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.5),
+    var(--cel-brilho),
+    0 30px 80px rgba(0, 0, 0, 0.75);
+}
+/* botões laterais da carcaça */
+.phone::before, .phone::after {
+  position: absolute;
+  width: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--cel-acento, #56f2b1) 20%, #2a3a40);
+  content: "";
+}
+.phone::before { top: 22%; left: -5px; height: 9%; box-shadow: 0 calc(1em + 26px) 0 0 color-mix(in srgb, var(--cel-acento, #56f2b1) 20%, #2a3a40); }
+.phone::after { top: 28%; right: -5px; height: 13%; }
+.phone__screen {
+  color: var(--cel-texto, #e4f0ed);
+  font-family: var(--cel-fonte);
+  isolation: isolate;
+}
+/* reflexo de vidro na tela */
+.phone__screen::after {
+  position: absolute;
+  z-index: 50;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(125deg, rgba(255, 255, 255, 0.08), transparent 32%);
+  pointer-events: none;
+  content: "";
+}
+/* Dynamic Island */
+.phone__notch {
+  z-index: 40;
+  width: 74px;
+  border: 0;
+  background: #000;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04);
+  transition: width 360ms var(--cel-mola), height 360ms var(--cel-mola);
+}
+.phone__screen:has(.phone-banner.is-in) .phone__notch { width: 92px; }
+.phone__status { position: relative; z-index: 41; font-family: var(--cel-fonte); letter-spacing: 0; }
+.phone__signal, .phone__battery b, .phone__battery::after { background: var(--cel-texto, #e4f0ed); }
+.phone__battery { border-color: color-mix(in srgb, var(--cel-texto, #e4f0ed) 60%, transparent); }
+
+/* --- cabeçalho de vidro --- */
+.phone__header {
+  position: relative;
+  z-index: 3;
+  margin: 2px 10px 0;
+  min-height: 58px;
+  padding: 10px 12px;
+  border: 1px solid var(--cel-borda, rgba(170, 214, 222, 0.16));
+  border-radius: 20px;
+  background: var(--cel-superficie, rgba(14, 28, 36, 0.62));
+  -webkit-backdrop-filter: blur(var(--cel-blur, 18px)) saturate(1.4);
+  backdrop-filter: blur(var(--cel-blur, 18px)) saturate(1.4);
+}
+.phone__header h1 {
+  color: var(--cel-texto, #e4f0ed);
+  font: 700 20px/1.15 var(--cel-fonte);
+  letter-spacing: -0.01em;
+  text-shadow: none;
+}
+.phone__header p { color: var(--cel-texto-2); font-family: var(--cel-fonte); letter-spacing: 0.06em; }
+.phone__close, .phone__back {
+  border: 0;
+  border-radius: 50%;
+  background: var(--cel-superficie-2);
+  color: var(--cel-texto, #e4f0ed);
+  font-family: var(--cel-fonte);
+  transition: transform 160ms var(--cel-mola), background 160ms ease;
+}
+.phone__back { color: var(--cel-acento, #56f2b1); }
+.phone__close:active, .phone__back:active { transform: scale(0.86); }
+.phone__close:hover, .phone__close:focus-visible, .phone__back:hover, .phone__back:focus-visible {
+  background: color-mix(in srgb, var(--cel-acento, #56f2b1) 22%, transparent);
+  outline: 2px solid var(--cel-acento, #56f2b1);
+  outline-offset: 1px;
+}
+.phone__header.is-app { margin-top: 2px; }
+
+/* --- tela inicial: widget, grade, dock --- */
+.phone__home-screen { gap: 10px; padding: 10px 12px 4px; }
+.phone__widget-clock {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 1px solid var(--cel-borda, rgba(170, 214, 222, 0.16));
+  border-radius: 20px;
+  background: var(--cel-superficie, rgba(14, 28, 36, 0.62));
+  -webkit-backdrop-filter: blur(var(--cel-blur, 18px));
+  backdrop-filter: blur(var(--cel-blur, 18px));
+}
+.phone__widget-time { font: 200 clamp(26px, 15cqw, 38px)/1 var(--cel-fonte); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.phone__widget-date { color: var(--cel-texto-2); font: 600 clamp(8px, 4cqw, 11px)/1.3 var(--cel-fonte); }
+.phone__apps { gap: 12px 6px; }
+.phone__app {
+  position: relative;
+  color: var(--cel-texto, #e4f0ed);
+  font: 500 clamp(8px, 4cqw, 10px)/1.2 var(--cel-fonte);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  -webkit-tap-highlight-color: transparent;
+}
+.phone__app > span:last-child:not(.phone__app-icon):not(.phone__badge) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone__app-icon {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  border-radius: 24%;
+  color: var(--cel-icone-fg);
+  font-family: var(--cel-fonte);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35), inset 0 0 0 0.5px rgba(255, 255, 255, 0.25);
+  transition: transform 220ms var(--cel-mola), filter 160ms ease, box-shadow 220ms ease;
+}
+/* brilho de vidro nos ícones + camada de tema (--cel-icone-bg) */
+.phone__app-icon::before {
+  position: absolute;
+  inset: 0;
+  background: var(--cel-icone-bg);
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+  content: "";
+}
+.phone__app-icon::after {
+  position: absolute;
+  inset: 0 0 50%;
+  background: linear-gradient(rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0));
+  pointer-events: none;
+  content: "";
+}
+.phone__app:hover .phone__app-icon, .phone__app:focus-visible .phone__app-icon { transform: translateY(-2px) scale(1.04); filter: brightness(1.1); }
+.phone__app.is-pressed .phone__app-icon, .phone__app:active .phone__app-icon { transform: scale(0.86); filter: brightness(0.82); transition-duration: 90ms; }
+.phone__app:focus-visible { outline: 2px solid var(--cel-acento, #56f2b1); outline-offset: 3px; border-radius: 12px; }
+.phone__home-screen.is-entering .phone__app { animation: cel-icone-entra 420ms var(--cel-mola) both; animation-delay: calc(var(--i, 0) * 28ms + 120ms); }
+@keyframes cel-icone-entra { from { opacity: 0; transform: translateY(10px) scale(0.7); } }
+.phone__local-note { color: var(--cel-texto-2); font-family: var(--cel-fonte); opacity: 0.7; }
+.phone__dock {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 -4px 2px;
+  padding: 8px 6px;
+  border: 1px solid var(--cel-borda, rgba(170, 214, 222, 0.16));
+  border-radius: 26px;
+  background: var(--cel-dock);
+  -webkit-backdrop-filter: blur(var(--cel-blur, 18px)) saturate(1.5);
+  backdrop-filter: blur(var(--cel-blur, 18px)) saturate(1.5);
+}
+.phone__dock .phone__app > span:last-child:not(.phone__app-icon):not(.phone__badge) { display: none; }
+.phone__dock .phone__app-icon { width: clamp(36px, 15cqw, 50px); }
+
+/* --- indicador numérico (badge) --- */
+.phone__badge {
+  position: absolute;
+  z-index: 2;
+  top: -4px;
+  right: calc(50% - clamp(42px, 17cqw, 54px) / 2 - 6px);
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--cel-notificacao, #ff3b30);
+  color: #fff;
+  font: 700 10px/17px var(--cel-fonte);
+  text-align: center;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.25);
+}
+.phone__badge.is-bump { animation: cel-badge 420ms var(--cel-mola); }
+.phone__badge.is-out { transform: scale(0); transition: transform 180ms ease; }
+@keyframes cel-badge { 0% { transform: scale(0.3); } 60% { transform: scale(1.18); } }
+
+/* --- apps: conteúdo sobre superfícies translúcidas --- */
+.phone__app-view { gap: 8px; padding: 10px 12px; font-family: var(--cel-fonte); scrollbar-color: var(--cel-borda, rgba(170, 214, 222, 0.16)) transparent; }
+.phone__notice, .phone__contact, .phone__task, .phone__report, .phone__message {
+  border-color: var(--cel-borda, rgba(170, 214, 222, 0.16));
+  background: var(--cel-superficie, rgba(14, 28, 36, 0.62));
+  color: var(--cel-texto, #e4f0ed);
+  font-family: var(--cel-fonte);
+  -webkit-backdrop-filter: blur(calc(var(--cel-blur, 18px) / 2));
+  backdrop-filter: blur(calc(var(--cel-blur, 18px) / 2));
+}
+.phone__notice, .phone__contact, .phone__task, .phone__report { border-radius: 14px; }
+.phone__notice { color: var(--cel-texto-2); }
+.phone__message { border-radius: 16px 16px 16px 5px; }
+.phone__message.is-mine {
+  border-color: transparent;
+  border-radius: 16px 16px 5px 16px;
+  background: color-mix(in srgb, var(--cel-acento, #56f2b1) 34%, transparent);
+}
+.phone__message p, .phone__task-copy strong, .phone__report p, .phone__contact { color: var(--cel-texto, #e4f0ed); }
+.phone__message time, .phone__empty-list, .phone__field-label { color: var(--cel-texto-2); }
+.phone__message-head strong, .phone__task-copy small, .phone__report strong, .phone__status-message { color: var(--cel-acento, #56f2b1); }
+.phone__input {
+  border-color: var(--cel-borda, rgba(170, 214, 222, 0.16));
+  border-radius: 12px;
+  background: var(--cel-superficie-2);
+  color: var(--cel-texto, #e4f0ed);
+  font-family: var(--cel-fonte);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.phone__input:focus { border-color: var(--cel-acento, #56f2b1); box-shadow: 0 0 0 3px color-mix(in srgb, var(--cel-acento, #56f2b1) 25%, transparent); }
+.phone__input::placeholder { color: var(--cel-texto-2); }
+.phone__small-button, .phone__nav-link {
+  border: 0;
+  border-radius: 999px;
+  background: var(--cel-botao-fundo, var(--cel-acento, #56f2b1));
+  color: var(--cel-botao-texto, #06120e);
+  font-family: var(--cel-fonte);
+  transition: transform 160ms var(--cel-mola), filter 160ms ease;
+}
+.phone__small-button:hover:not(:disabled), .phone__nav-link:hover { filter: brightness(1.08); }
+.phone__small-button:active:not(:disabled), .phone__nav-link:active { transform: scale(0.94); }
+.phone__small-button:focus-visible, .phone__nav-link:focus-visible { outline: 2px solid var(--cel-texto, #e4f0ed); outline-offset: 2px; }
+.phone__remove-button { border-radius: 50%; }
+
+/* --- splash ao abrir app (efeito de carregamento) --- */
+.phone__splash {
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  border-radius: inherit;
+  background: var(--cel-wallpaper, #08111b);
+  background-size: cover;
+  pointer-events: none;
+  transition: opacity 240ms ease, filter 240ms ease;
+}
+.phone__splash.is-out { opacity: 0; filter: blur(6px); }
+.phone__splash-icon { width: 64px !important; animation: cel-splash 420ms var(--cel-mola); }
+@keyframes cel-splash { from { transform: scale(0.6); } }
+.phone__loader {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--cel-borda, rgba(170, 214, 222, 0.16));
+  border-top-color: var(--cel-acento, #56f2b1);
+  border-radius: 50%;
+  animation: cel-gira 700ms linear infinite;
+}
+@keyframes cel-gira { to { transform: rotate(360deg); } }
+
+/* --- barra de início (gesto) --- */
+.phone__gesture { position: relative; z-index: 4; cursor: grab; touch-action: none; }
+.phone__gesture span {
+  width: 34%;
+  height: 5px;
+  background: var(--cel-texto, #e4f0ed);
+  opacity: 0.75;
+  transform: translateY(var(--drag, 0px));
+  transition: transform 260ms var(--cel-mola), width 200ms ease, opacity 160ms ease;
+}
+.phone__gesture:hover span, .phone__gesture:focus-visible span { width: 40%; opacity: 1; }
+.phone__gesture:focus-visible { outline: none; }
+.phone__gesture.is-drag { cursor: grabbing; }
+.phone__gesture.is-drag span { transition: none; }
+
+/* --- notificações (banner) --- */
+.phone-banner {
+  position: fixed;
+  z-index: 70;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: 70px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(300px, calc(100vw - 36px));
+  padding: 10px 12px;
+  border: 1px solid var(--cel-borda, rgba(170, 214, 222, 0.16));
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--cel-superficie, rgba(14, 28, 36, 0.62)) 70%, rgba(10, 14, 20, 0.5));
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  color: var(--cel-texto, #e4f0ed);
+  font: 12px/1.35 var(--cel-fonte);
+  opacity: 0;
+  transform: translateY(20px) scale(0.94);
+  transition: transform 420ms var(--cel-mola), opacity 220ms ease;
+  cursor: default;
+}
+.phone-banner.is-inside { position: absolute; top: 40px; right: 8px; bottom: auto; left: 8px; width: auto; transform: translateY(-24px) scale(0.94); }
+.phone-banner.is-in { opacity: 1; transform: none; }
+.phone-banner.is-out { opacity: 0; transform: translateY(-10px) scale(0.96); }
+.phone-banner__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--cel-acento, #56f2b1);
+  color: #0b1512;
+  font-weight: 700;
+}
+.phone-banner__copy { display: grid; min-width: 0; }
+.phone-banner__copy strong { font-size: 11px; }
+.phone-banner__copy span { overflow: hidden; color: var(--cel-texto-2); text-overflow: ellipsis; white-space: nowrap; }
+/* ponto pulsante no widget quando há notificação nova */
+.phone-widget.has-notification .phone-widget__dot { background: #ff3b30; animation: cel-pulso 1.4s ease-in-out infinite; }
+@keyframes cel-pulso { 50% { box-shadow: 0 0 0 5px rgba(255, 59, 48, 0); transform: scale(1.3); } }
+.phone-widget__shell { border-color: color-mix(in srgb, var(--cel-acento, #56f2b1) 30%, #1b2a30); }
+.phone-widget__brand { font-family: var(--cel-fonte); }
+.phone-widget:active .phone-widget__shell { filter: brightness(0.9); }
+
+@media (max-width: 640px), (pointer: coarse), (any-pointer: coarse) {
+  .phone__header { margin: 0 6px; min-height: 48px; padding: 7px 9px; border-radius: 16px; }
+  .phone__header h1 { font-size: 16px; }
+  .phone__home-screen { gap: 7px; padding: 7px 8px 2px; }
+  .phone__widget-clock { padding: 7px 10px; border-radius: 16px; }
+  .phone__dock { padding: 6px 4px; border-radius: 20px; }
+  .phone__app-view { padding: 7px 8px; }
+  .phone-banner { bottom: 120px; }
+  .phone__badge { min-width: 14px; height: 14px; font-size: 8px; line-height: 14px; }
+}
+@media (max-height: 560px) {
+  .phone__widget-clock { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone-overlay { filter: none; transform: none; }
+  .phone-overlay.is-visible { transform: none; }
+  .phone__home-screen.is-entering .phone__app,
+  .phone__badge.is-bump,
+  .phone__splash-icon,
+  .phone-widget.has-notification .phone-widget__dot { animation: none; }
+  .phone-banner, .phone__app-icon, .phone__gesture span, .phone__notch { transition: none; }
+}
+/* landscape mobile mantém o centro: reaplica a translação junto da mola */
+@media (orientation: landscape) and (pointer: coarse), (orientation: landscape) and (any-pointer: coarse) {
+  .phone-overlay { transform: translate3d(-50%, calc(-50% + 30px), 0) scale(0.7); }
+  .phone-overlay.is-visible { transform: translate3d(-50%, -50%, 0) scale(1); }
+}
+.phone__back[hidden], .phone__header .phone__back[hidden] { display: none !important; }

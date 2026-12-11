@@ -1,0 +1,19 @@
+.phone-tutorial-hint { position: fixed; z-index: 210; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--cel-acento, #fe0178); background: #281329; color: #fff; font: 700 19px system-ui; cursor: pointer; animation: phone-tutorial-pulse 2.4s ease-in-out infinite; }
+.phone-tutorial-hint[hidden] { display: none; }
+.phone-tutorial { position: fixed; z-index: 10000; left: max(12px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); width: min(340px, calc(100vw - 48px)); max-height: 46dvh; overflow: auto; padding: 18px; border: 1px solid var(--cel-acento, #fe0178); border-radius: 22px; background: #20152af2; color: #fff; box-shadow: 0 12px 40px #0006; font: 14px/1.5 system-ui, sans-serif; }
+.phone-tutorial h2 { font: 700 19px/1.3 system-ui; margin: 8px 0; }
+.phone-tutorial p { margin: 8px 0 16px; }
+.phone-tutorial small { color: #efc8ef; }
+.phone-tutorial > div { display: flex; gap: 8px; flex-wrap: wrap; }
+.phone-tutorial button { min-height: 44px; padding: 8px 14px; border-radius: 12px; border: 1px solid #ffffff55; color: #fff; background: #ffffff18; cursor: pointer; font: inherit; }
+.phone-tutorial button:last-child { background: var(--cel-acento, #b3004f); }
+.phone-tutorial button:focus-visible, .phone-tutorial-hint:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.phone-tutorial-focus { outline: 3px solid var(--cel-acento, #fe0178); outline-offset: -3px; box-shadow: inset 0 0 24px #fe017833; }
+.phone-tutorial, .phone-tutorial-hint { background: var(--cel-superficie-alt, #20152af2); color: var(--cel-texto, #fff); }
+.phone-tutorial small { color: var(--cel-texto-suave, #efc8ef); }
+.phone-tutorial button { border-color: var(--cel-borda, #ffffff55); color: var(--cel-texto, #fff); background: var(--cel-superficie, #ffffff18); }
+.phone-tutorial button:last-child { background: var(--cel-botao-fundo, #b3004f); color: var(--cel-botao-texto, #fff); }
+.phone-tutorial button:focus-visible, .phone-tutorial-hint:focus-visible { outline-color: var(--cel-texto, #fff); }
+@keyframes phone-tutorial-pulse { 50% { transform: translateY(-4px); } }
+@media (max-width: 600px) { .phone-tutorial { bottom: max(10px, env(safe-area-inset-bottom)); padding: 12px; max-height: 35dvh; } }
+@media (prefers-reduced-motion: reduce) { .phone-tutorial-hint { animation: none; } }

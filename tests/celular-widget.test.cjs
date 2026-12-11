@@ -46,6 +46,7 @@ function criarFakeEl(id = '') {
     click() { this.dispatch('click'); },
     focus() {},
     contains: (t) => t === this,
+    querySelector: () => null,
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 78, height: 58 }),
   };
 }
@@ -70,6 +71,7 @@ function montar({ coarse = false, map = { id: 'aeroporto' }, menuOn = false, cut
     requestAnimationFrame: (fn) => fn(),
     setTimeout,
     clearTimeout,
+    addEventListener() {},
   };
   const docObj = {
     activeElement: null,
@@ -114,7 +116,7 @@ function testar(nome, fn) {
 testar('index.html coloca #phoneToggle fora de #touchControls como .phone-widget', () => {
   assert.ok(/<button id="phoneToggle" class="phone-widget"/.test(html));
   assert.ok(html.includes('assets/css/celular-temas.css'));
-  assert.ok(/celular-temas\.js"><\/script>\s*<script src="assets\/js\/ui\/celular-apps\.js/.test(html));
+  assert.ok(/celular-temas\.js(?:\?[^"<>]*)?"><\/script>\s*<script src="assets\/js\/ui\/celular-apps\.js/.test(html));
   const navPart = html.slice(html.indexOf('id="touchControls"'), html.indexOf('</nav>'));
   assert.strictEqual(navPart.includes('phoneToggle'), false, 'widget nao fica preso dentro de touchControls');
 });
