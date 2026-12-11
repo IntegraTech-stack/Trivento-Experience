@@ -56,6 +56,10 @@
     const metadata = usuario && usuario.user_metadata && usuario.user_metadata.skin;
     const id = valido(metadata) ? metadata : cache && (cache.userId || null) === (uid || null) && valido(cache.skin) ? cache.skin : PADRAO;
     aplicar(id); gravar(atual, uid);
+    // conta sem visual nenhum (nem skin nem personalização): fica com o personagem do primeiro acesso
+    const custom = usuario && usuario.user_metadata && usuario.user_metadata.avatar_custom;
+    if (usuario && !metadata && !custom && atual === PADRAO && DL.AvatarEditor && !DL.AvatarEditor.temCustom(PADRAO) &&
+        DL.PrimeiroAcesso && DL.PrimeiroAcesso.visualParaConta) DL.PrimeiroAcesso.visualParaConta();
     return atual;
   }
   DL.Avatar = {

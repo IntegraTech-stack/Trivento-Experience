@@ -309,6 +309,9 @@
   /* ------------------------------------------------------------------ */
   let root = null, cv = null, g = null, tcv = null, tg = null, btn = null, lab = null, ceu = null, clarao = null;
   let W = 0, H = 0, S = 1, estado = 'fechado', t = 0, tt = 0, ant = 0, raf = 0;
+  // 'cena' = as telas do primeiro acesso (primeiro-acesso.js): as nuvens param de andar e abrem/fecham
+  // sob comando (anim), com o céu do menu sempre atrás
+  let anim = null;
 
   // o tamanho da tela pequena (S = quantos pixels da página vale cada pixel do menu) e do título
   function medidas() {
@@ -354,7 +357,8 @@
     tg = tcv.getContext('2d');
     tg.imageSmoothingEnabled = false;
     espalha(W, H);
-    if (estado === 'abre') destinos();
+    if (estado === 'abre' || estado === 'cena') destinos();
+    if (estado === 'cena' && !anim) for (let l = 0; l < 4; l++) E[l] = ultimoE;
     botao();
   }
   // para onde cada nuvem vai quando o menu abre: do meio para os lados, e as de cima também sobem
@@ -383,8 +387,16 @@
     ant = now;
     t += dt;
     if (estado === 'carrega' && atrasPronto()) { estado = 'pronto'; botao(); }
-    const abre = estado === 'abre';
+    const abre = estado === 'abre', cena = estado === 'cena';
     let ceuA = 1;
+    if (cena && anim) {
+      anim.t += dt;
+      for (let l = 0; l < 4; l++) {
+        const atraso = (anim.para > anim.de[l] ? ATRASO[l] : ATRASO[3 - l]) * anim.dur / ABRE;
+        E[l] = anim.de[l] + (anim.para - anim.de[l]) * ease((anim.t - atraso) / (anim.dur - atraso));
+      }
+      if (anim.t >= anim.dur) { const fim = anim.fim; ultimoE = anim.para; anim = null; if (fim) fim(); if (estado !== 'cena') { raf = requestAnimationFrame(quadro); return; } }
+    }
     if (abre) {
       tt += dt;
       if (tt >= ABRE) { fecha(); return; }
@@ -396,14 +408,14 @@
     for (let i = 0; i < NUV.length; i++) {
       if (i === CORTE && ceuA > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = ceuA; g.drawImage(clarao, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
       const c = NUV[i];
-      c.x += c.v * dt;
-      if (!abre && c.x > c.lim) c.x -= c.vao;
-      const e = abre ? E[c.l] : 0;
+      if (!cena) c.x += c.v * dt; // nas telas do primeiro acesso as nuvens só balançam (senão iriam embora)
+      if (!abre && !cena && c.x > c.lim) c.x -= c.vao;
+      const e = abre || cena ? E[c.l] : 0;
       const x = Math.round(c.x + c.sx * c.dist * e), y = Math.round(c.y + Math.sin(t * 0.5 + c.ph) * 1.5 + c.dy * e);
       if (x >= W || x + c.w <= 0 || y >= H || y + c.h <= 0) continue;
       g.drawImage(c.img, x, y);
     }
-    if (!abre || tt < SOME) desenhaTitulo(tg, t);
+    if (!cena && (!abre || tt < SOME)) desenhaTitulo(tg, t);
     raf = requestAnimationFrame(quadro);
   }
 
@@ -415,12 +427,40 @@
     const Lg = DL.Lago;
     if (Lg && Lg.som && Lg.som.clique) Lg.som.clique(); // o clique também liga o som (regra do navegador)
     // o login (conta / cadastro aluno ou visitante) não abre aqui: abre na chegada à faculdade (perfil.js)
+    destinos();
+    // o primeiro acesso (configuração e personagem) vem antes do jogo, entre as nuvens
+    const PA = DL.PrimeiroAcesso;
+    if (PA && PA.iniciar) {
+      estado = 'cena'; anim = null; ultimoE = 0;
+      for (let l = 0; l < 4; l++) E[l] = 0;
+      try { PA.iniciar(CENA); return; } catch (e) { console.error('[menu] primeiro acesso', e); }
+    }
+    entrar();
+  }
+  // as nuvens se abrem de vez e o jogo começa (o filme por trás)
+  function entrar() {
+    if (estado !== 'cena' && estado !== 'pronto') return;
+    anim = null;
     estado = 'abre';
     tt = 0;
     destinos();
     DL.menuEspera = false;
+    const Lg = DL.Lago;
     if (Lg && Lg.state) Lg.state.espera = false; // (se o lago estiver por trás) o filme começa agora
   }
+  // (primeiro acesso) abrir ou fechar as nuvens até 'para' (0 = cobrem tudo, 1 = abertas) e chamar fim()
+  let ultimoE = 0;
+  const reduz = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function animar(para, dur, fim) {
+    if (estado !== 'cena') return;
+    anim = { de: E.slice(), para, dur: reduz() ? 0.35 : dur, t: 0, fim };
+  }
+  const CENA = {
+    get root() { return root; },
+    abrir(fim) { animar(0.8, 1.5, fim); }, // não abrem de todo: as bordas ficam emoldurando a tela
+    fechar(fim) { animar(0, 1.1, fim); },
+    entrar,
+  };
   function fecha() {
     estado = 'fechado';
     cancelAnimationFrame(raf);
@@ -433,7 +473,7 @@
   }
   // enquanto o menu está na tela o teclado é dele (senão Enter/Espaço pulariam o filme por trás)
   function tecla(ev) {
-    if (estado === 'login') return;
+    if (estado === 'login' || estado === 'cena') return; // nas telas do primeiro acesso o teclado é delas
     ev.stopImmediatePropagation();
     if (ev.code === 'Enter' || ev.code === 'NumpadEnter' || ev.code === 'Space') {
       ev.preventDefault();

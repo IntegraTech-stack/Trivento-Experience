@@ -29,6 +29,11 @@
     suporte: ['Suporte', 'Protótipo local', support],
     nav: ['NAV', 'Portal do aluno', nav],
     temas: ['Temas', 'Personalize seu celular', temas],
+    // as mesmas opções da tela de configuração do primeiro acesso (ui/primeiro-acesso.js); grava na hora
+    config: ['Configurações', 'Letras, botões e som', () => {
+      if (!DL.PrimeiroAcesso) { view.appendChild(notice('As configurações não estão disponíveis agora.', true)); return; }
+      stopApp = DL.PrimeiroAcesso.montarConfig(view, { naHora: true });
+    }],
     // o WhatsApp real das faculdades (ui/celular-whatsapp.js; os números ficam em data/contatos.js)
     whatsapp: ['WhatsApp', 'Fale com a faculdade', () => {
       if (!DL.CelWhats || !DL.Contatos) { view.appendChild(notice('O WhatsApp não está disponível agora.', true)); return; }
@@ -473,6 +478,12 @@
     button.setAttribute('role', 'listitem');
     const icon = el('span', 'phone__app-icon phone__app-icon--temas', '⚙'); icon.setAttribute('aria-hidden', 'true');
     button.append(icon, el('span', '', 'Temas')); (home.querySelector('.phone__apps') || home).appendChild(button);
+  }
+  if (!home.querySelector('[data-phone-app="config"]') && DL.PrimeiroAcesso) {
+    const button = el('button', 'phone__app'); button.type = 'button'; button.dataset.phoneApp = 'config';
+    button.setAttribute('role', 'listitem');
+    const icon = el('span', 'phone__app-icon phone__app-icon--config', 'Aa'); icon.setAttribute('aria-hidden', 'true');
+    button.append(icon, el('span', '', 'Configurações')); (home.querySelector('.phone__apps') || home).appendChild(button);
   }
   if (!home.querySelector('[data-phone-app="lembretes"]')) {
     const button = el('button', 'phone__app'); button.type = 'button'; button.dataset.phoneApp = 'lembretes';
