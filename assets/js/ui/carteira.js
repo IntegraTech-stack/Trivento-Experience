@@ -107,7 +107,8 @@
       SELO.setAttribute('role', 'status'); SELO.setAttribute('aria-live', 'polite');
       SELO.innerHTML = '<span class="xp-selo__num"><b></b><small>XP</small></span><em class="xp-selo__mais" aria-hidden="true"></em>';
       SELO.prepend(moeda());
-      document.body.appendChild(SELO);
+      const dock = document.getElementById('controlsDock');
+      (dock || document.body).appendChild(SELO);
     }
     const s = saldo();
     SELO.hidden = false;

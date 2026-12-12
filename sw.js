@@ -1,10 +1,19 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-11-academia-animacoes-1';
+const RELEASE = '2026-12-11-academia-animacoes-hud-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
+    "/assets/css/game.css?v=hud-1",
+    "/assets/css/minigames.css?v=hud-1",
+    "/assets/css/chat-sala.css?v=hud-1",
+    "/assets/js/ui/carteira.js?v=hud-1",
+    "/assets/js/ui/chat-sala-ui.js?v=hud-1",
+    "/assets/css/minimapa.css?v=hud-1",
+    "/assets/js/ui/tutorial-controles.js?v=hud-1",
+    "/assets/js/ui/minimapa.js?v=hud-1",
+
     "/assets/js/maps/datalab-sala.js?v=collision-1",
     "/assets/js/maps/confins-entrada.js?v=collision-1",
     "/assets/js/maps/aeroporto.js?v=collision-1",

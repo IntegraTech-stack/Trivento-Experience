@@ -363,15 +363,27 @@
     const mobile = ehMobile();
     const alt = document.documentElement.clientHeight || window.innerHeight;
     let x = null, y = null;
+    // o chat fica no canto inferior DIREITO: o botão vai à ESQUERDA dele (largura do botão descontada)
+    const larg = Math.ceil(hud.getBoundingClientRect().width) || 44;
+    const deitado = mobile && window.innerWidth > window.innerHeight;
     if (chat && !chat.hidden) {
       const r = chat.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) {
-        const deitado = mobile && window.innerWidth > window.innerHeight;
-        if (deitado) { x = r.right + 8; y = alt - r.bottom; }      // celular deitado: ao lado do chat (acima dele invadia a missão)
-        else if (mobile) { x = r.left; y = alt - r.top + 10; }     // celular em pé: logo acima do chat
-        else { x = r.right + 12; y = alt - r.bottom; }             // PC: à direita do chat
+        if (deitado) { x = r.left - 8 - larg; y = alt - r.bottom; }   // celular deitado: ao lado do chat (acima dele invadia a missão)
+        else if (mobile) { x = r.left; y = alt - r.top + 10; }      // celular em pé: logo acima do chat
+        else { x = r.left - 12 - larg; y = alt - r.bottom; }        // PC: à esquerda do chat
       }
     }
+    // sem chat (fora das salas online): encosta no minimapa, que ocupa o canto inferior esquerdo
+    if (x === null) {
+      const mini = document.getElementById('minimapa');
+      const m = mini && !mini.hidden ? mini.getBoundingClientRect() : null;
+      if (m && m.width > 0 && m.height > 0) {
+        if (mobile && !deitado) { x = m.left; y = alt - m.top + 10; } // celular em pé: acima do minimapa
+        else { x = m.right + 12; y = alt - m.bottom; }               // PC / deitado: à direita do minimapa
+      }
+    }
+    if (x !== null) x = Math.max(8, x);
     if (x === null) {
       hud.style.removeProperty('--em-x');
       hud.style.removeProperty('--em-y');
@@ -388,7 +400,14 @@
     }
   }
 
+  let miniObservado = null;
   function observarChat() {
+    const mini = document.getElementById('minimapa');
+    if (mini && mini !== miniObservado) {
+      miniObservado = mini;
+      if (window.ResizeObserver) new ResizeObserver(posicionar).observe(mini);
+      if (window.MutationObserver) new MutationObserver(posicionar).observe(mini, { attributes: true, attributeFilter: ['hidden', 'class'] });
+    }
     const chat = document.getElementById('chatSala');
     if (chat === chatObservado) return;
     if (ro) ro.disconnect();

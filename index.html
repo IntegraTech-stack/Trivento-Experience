@@ -7,7 +7,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:54321 ws://127.0.0.1:54321 https://*.trycloudflare.com wss://*.trycloudflare.com https://*.ngrok-free.app wss://*.ngrok-free.app; frame-src 'self' https://aluno.triventoeducacao.com.br https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Venti Experience</title>
-  <link rel="stylesheet" href="assets/css/game.css?v=baloes-2">
+  <link rel="stylesheet" href="assets/css/game.css?v=hud-1">
   <link rel="stylesheet" href="assets/css/collision-debug.css?v=collision-1">
   <link rel="stylesheet" href="assets/css/menu.css">
   <link rel="stylesheet" href="assets/css/login.css">
@@ -37,7 +37,7 @@
   <link rel="stylesheet" href="assets/css/celular-pixel.css">
   <link rel="stylesheet" href="assets/css/vet.css">
   <link rel="stylesheet" href="assets/css/arquitetura-obra.css">
-  <link rel="stylesheet" href="assets/css/minigames.css">
+  <link rel="stylesheet" href="assets/css/minigames.css?v=hud-1">
   <link rel="stylesheet" href="assets/css/biomedicina.css">
   <link rel="stylesheet" href="assets/css/ui-minigame.css">
   <link rel="stylesheet" href="assets/css/volei.css">
@@ -62,7 +62,8 @@
   <link rel="stylesheet" href="assets/css/pwa-notifications.css">
   <link rel="stylesheet" href="assets/css/perfil-painel.css">
   <link rel="stylesheet" href="assets/css/atleticas.css?v=atl-2">
-  <link rel="stylesheet" href="assets/css/chat-sala.css">
+  <link rel="stylesheet" href="assets/css/chat-sala.css?v=hud-1">
+  <link rel="stylesheet" href="assets/css/minimapa.css?v=hud-1">
   <link rel="stylesheet" href="assets/css/emotes.css">
   <link rel="stylesheet" href="assets/css/mg-padrao.css">
   <link rel="stylesheet" href="assets/css/credencial.css">
@@ -73,7 +74,7 @@
   <script src="assets/js/engine/audio-unlock.js"></script>
 </head>
 <body>
-  <canvas id="game" aria-label="Sala do DataLab em pixel art isométrica"></canvas>
+  <canvas id="game" tabindex="-1" aria-label="Sala do DataLab em pixel art isométrica"></canvas>
 
   <!-- missão (canto de cima) -->
   <section id="mission" class="mission">
@@ -86,7 +87,12 @@
     <div id="carry" class="carry"></div>
   </section>
 
-  <div class="keys"><kbd>WASD</kbd> / setas andar · <kbd>E</kbd> interagir · <kbd>F</kbd> comer · <kbd>M</kbd> monitor · Roda / <kbd>+</kbd> / <kbd>−</kbd> zoom</div>
+  <aside id="controlsDock" class="controls-dock" aria-label="Saldo e controles do jogo">
+    <div id="controlTutorial" class="keys" hidden>
+      <button id="controlTutorialClose" class="keys__close" type="button" aria-label="Ocultar tutorial de controles" title="Ocultar tutorial">×</button>
+      <kbd>WASD</kbd> / setas andar · <kbd>E</kbd> interagir · <kbd>F</kbd> comer · <kbd>M</kbd> monitor · Roda / <kbd>+</kbd> / <kbd>−</kbd> zoom
+    </div>
+  </aside>
   <!-- QR Code para abrir o jogo no celular (asset local; some nas cenas, no menu, nas trocas de mapa e com painel aberto) -->
   <aside id="gameQr" class="game-qr" aria-label="Acesse o jogo em venti-experience.vercel.app">
     <img src="assets/img/qr-venti-experience.svg" width="132" height="132" alt="QR Code para https://venti-experience.vercel.app/" decoding="async">
@@ -492,7 +498,7 @@
   <script src="assets/js/avatar-editor.js"></script>
   <script src="assets/js/avatar-looks.js"></script>
   <script src="assets/js/chat-sala.js"></script>
-  <script src="assets/js/ui/chat-sala-ui.js"></script>
+  <script src="assets/js/ui/chat-sala-ui.js?v=hud-1"></script>
   <script src="assets/js/ui/ranking.js"></script>
   <script src="assets/js/ui/minigame.js"></script>
   <script src="assets/js/ui/mg-padrao.js"></script>
@@ -559,7 +565,9 @@
   <script src="assets/js/data/contatos.js"></script>
   <script src="assets/js/ui/celular-whatsapp.js"></script>
   <script src="assets/js/ui/primeiro-acesso.js"></script>
-  <script src="assets/js/ui/carteira.js"></script>
+  <script src="assets/js/ui/carteira.js?v=hud-1"></script>
+  <script src="assets/js/ui/tutorial-controles.js?v=hud-1"></script>
+  <script src="assets/js/ui/minimapa.js?v=hud-1"></script>
   <!-- as músicas da Trivento Shop (tocador de fundo; a lista e o preço ficam no começo do arquivo) -->
   <script src="assets/js/ui/musica-shop.js"></script>
   <script src="assets/js/ui/shop-fundos.js"></script>
