@@ -3,10 +3,22 @@
   'use strict';
   const DL = window.DL, Online = DL.Online, R = Online.Realtime;
   let scene = null;
+  let nomesRoot = null;
   const remotos = new Map();
+  function garantirNomesRoot() {
+    if (typeof document === 'undefined' || !document.body) return null;
+    if (nomesRoot && nomesRoot.isConnected) return nomesRoot;
+    nomesRoot = document.createElement('div');
+    nomesRoot.className = 'remoto-nomes';
+    nomesRoot.setAttribute('aria-hidden', 'true');
+    nomesRoot.style.cssText = 'position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden;';
+    document.body.appendChild(nomesRoot);
+    return nomesRoot;
+  }
   function remove(id) {
     const r = remotos.get(id);
     if (!r) return;
+    if (r.tag && r.tag.parentNode) r.tag.parentNode.removeChild(r.tag);
     if (scene) {
       scene.remoteActors = scene.remoteActors.filter((a) => a !== r.actor);
       scene.drawables = scene.drawables.filter((a) => a !== r.actor);
@@ -121,14 +133,44 @@
     },
     draw(g, sc) {
       if (sc !== scene || !sc.worldToScreen) return;
+      const root = garantirNomesRoot();
+      if (root && sc.canvas && typeof sc.canvas.getBoundingClientRect === 'function') {
+        const esconder = sc.peopleAlpha === 0 || (document.body && (document.body.classList.contains('menu-on') || document.body.classList.contains('in-cutscene')));
+        root.hidden = !!esconder;
+        if (!esconder) {
+          const box = sc.canvas.getBoundingClientRect();
+          for (const r of remotos.values()) {
+            const oculto = r.actor.hidden || r.actor.alpha === 0;
+            if (!r.tag) {
+              const el = document.createElement('span');
+              el.className = 'remoto-nome';
+              el.style.cssText = 'position:fixed;left:0;top:0;padding:2px 7px;border-radius:6px;background:rgba(13,15,22,0.78);border:1px solid rgba(255,255,255,0.2);color:#fff;font:700 12px/1.25 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-shadow:0 1px 2px #000;white-space:nowrap;will-change:transform;';
+              root.appendChild(el);
+              r.tag = el;
+            }
+            r.tag.hidden = !!oculto;
+            if (oculto) continue;
+            if (r.tagText !== r.apelido) {
+              r.tag.textContent = r.apelido;
+              r.tagText = r.apelido;
+            }
+            const p = sc.worldToScreen(r.actor.x, r.actor.y, 38 + (r.actor.z || 0));
+            const sx = Math.round(box.left + p.x);
+            const sy = Math.round(box.top + p.y);
+            r.tag.style.transform = 'translate3d(' + sx + 'px,' + sy + 'px,0) translate(-50%,-100%)';
+          }
+        }
+        return;
+      }
       g.save();
       g.setTransform(sc.dpr, 0, 0, sc.dpr, 0, 0);
       g.font = 'bold 12px sans-serif'; g.textAlign = 'center';
       g.lineWidth = 3; g.strokeStyle = '#17202b'; g.fillStyle = '#ffffff';
       for (const r of remotos.values()) {
         if (r.actor.hidden || r.actor.alpha === 0) continue;
-        const p = sc.worldToScreen(r.actor.x, r.actor.y, 38);
-        g.strokeText(r.apelido, p.x, p.y); g.fillText(r.apelido, p.x, p.y);
+        const p = sc.worldToScreen(r.actor.x, r.actor.y, 38 + (r.actor.z || 0));
+        const px = Math.round(p.x), py = Math.round(p.y);
+        g.strokeText(r.apelido, px, py); g.fillText(r.apelido, px, py);
       }
       g.restore();
     },
