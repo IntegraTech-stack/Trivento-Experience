@@ -2201,9 +2201,9 @@
     ],
     // (tela interna de 480 px de altura: numa tela Full HD cabe ~50% mais sala, com os pixels nítidos;
     //  minS 2: em telas menores nunca fica menor que antes)
-    // lead: a câmera fica 3 tiles para a esquerda da tela em relação ao jogador (−x, +y no mapa), para o lado
-    // esquerdo do prédio (a sala de vidro do fundo) não ficar cortado
-    camera: { tilesWide: 20, minTilesHigh: 9, pixelH: 480, minS: 2, noBase: true, lead: [-48, 48], mobileLead: [0, 0] }, // No celular, acompanha o personagem no centro desde a entrada.
+    // sem lead: a câmera fica centralizada no personagem (o deslocamento antigo de 3 tiles deixava a câmera
+    // para trás e o personagem fora do centro), no desktop e no celular
+    camera: { tilesWide: 20, minTilesHigh: 9, pixelH: 480, minS: 2, noBase: true, lead: [0, 0], mobileLead: [0, 0] },
 
     enter(game) {
       prepararSalas(game);
