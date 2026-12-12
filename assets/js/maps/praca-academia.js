@@ -19,12 +19,19 @@
     'PRACA-ACAD-BARRA': {
       tipo: 'barra', nomeEx: 'Barra fixa', reps: 10,
       rotulo: 'Treinar na barra fixa', msg: 'Puxando forte na barra fixa!',
-      poseA: 'reach', poseB: 'wave', ampZ: 5.0, vel: 5,
+      // pendurado de frente sob a barra (pegada pronada): braços estendidos -> puxando -> queixo na barra -> desce.
+      // As mãos ficam paradas na barra: zPose sobe o corpo na medida em que os cotovelos dobram (DL.poseAcadPontos)
+      poseA: 'barraf0', poseB: 'barraf2', poses: ['barraf0', 'barraf1', 'barraf2', 'barraf1'], ampZ: 0, vel: 3.5,
+      zPose: { barraf0: 2, barraf1: 6, barraf2: 14 },
+      emPe: { dx: 0.5, dy: 0.5, dir: 'down' },
     },
     'PRACA-ACAD-PARALELAS': {
       tipo: 'paralelas', nomeEx: 'Paralelas', reps: 12,
       rotulo: 'Treinar nas paralelas', msg: 'Mergulho firme nas paralelas!',
-      poseA: 'reach', poseB: null, ampZ: 3.5, vel: 5.5,
+      // de frente entre as barras, mãos fixas nelas: em cima (braços estendidos) -> desce flexionando -> embaixo -> sobe
+      poseA: 'paral0', poseB: 'paral2', poses: ['paral0', 'paral1', 'paral2', 'paral1'], ampZ: 0, vel: 3.5,
+      zPose: { paral0: 12, paral1: 9, paral2: 7 },
+      emPe: { dx: 0.5, dy: 0.5, dir: 'down' },
     },
     'PRACA-ACAD-REMADA': {
       tipo: 'remada', nomeEx: 'Remada', reps: 15,
@@ -34,9 +41,11 @@
       assento: { dx: 0.35, dy: 0.5, z: 3, dir: 'right', inclina: -0.9 },
     },
     'PRACA-ACAD-ROTACAO': {
-      tipo: 'rotacao', nomeEx: 'Volante de rotação', reps: 20,
-      rotulo: 'Usar volante de rotação', msg: 'Aquecendo os ombros no volante!',
-      poseA: 'wave', poseB: 'waveB', ampZ: 1.0, vel: 7,
+      tipo: 'rotacao', nomeEx: 'Torso rotativo', reps: 20,
+      rotulo: 'Usar torso rotativo', msg: 'Girando o tronco no torso rotativo!',
+      // sentado ereto de frente, mãos nas alças: centro -> um lado -> centro -> outro lado (volta ao centro)
+      poseA: 'torso0', poseB: 'torso1', poses: ['torso0', 'torso1', 'torso0', 'torso2'], ampZ: 0, vel: 3,
+      assento: { dx: 0.5, dy: 0.5, z: 2, dir: 'down' },
     },
     'PRACA-ACAD-SUPINO': {
       tipo: 'supino', nomeEx: 'Supino', reps: 12,
@@ -62,17 +71,24 @@
     'PRACA-ACAD-LEGPRESS': {
       tipo: 'legpress', nomeEx: 'Leg press', reps: 15,
       rotulo: 'Fazer leg press', msg: 'Empurrando carga no leg press!',
-      poseA: 'sitR', poseB: 'sitB', ampZ: 1.8, vel: 5.5,
+      // sentado reclinado de perfil, pés na plataforma: flexionado -> empurra -> quase estendido (pausa) -> volta
+      poseA: 'legp0', poseB: 'legp2', poses: ['legp0', 'legp1', 'legp2', 'legp2', 'legp1'], ampZ: 0, vel: 3.5,
+      assento: { dx: 0.3, dy: 0.5, z: 3, dir: 'right' },
     },
     'PRACA-ACAD-BICICLETA': {
       tipo: 'bicicleta', nomeEx: 'Bicicleta ergométrica', reps: 25,
       rotulo: 'Pedalar na bicicleta', msg: 'Cardio acelerado na bike!',
-      poseA: 'walkA', poseB: 'walkB', ampZ: 1.4, vel: 9,
+      // no selim, de perfil, mãos no guidão: pedalada contínua (4 quadros, pernas alternadas), tronco parado
+      poseA: 'bike0', poseB: 'bike2', poses: ['bike0', 'bike1', 'bike2', 'bike3'], ampZ: 0, vel: 6,
+      assento: { dx: 0.3, dy: 0.5, z: 4, dir: 'right' },
     },
     'PRACA-ACAD-ABDOMINAL': {
       tipo: 'abdominal', nomeEx: 'Abdominal', reps: 20,
       rotulo: 'Fazer abdominal', msg: 'Foco total no abdominal!',
-      poseA: 'sitR', poseB: 'reach', ampZ: 2.0, vel: 6.5,
+      // deitado de costas no colchonete (ao longo de x, cabeça a oeste), joelhos flexionados: só ombros e cabeça
+      // sobem (contração) e voltam; não é um sit-up completo
+      poseA: 'abdo0', poseB: 'abdo2', poses: ['abdo0', 'abdo1', 'abdo2', 'abdo1'], ampZ: 0, vel: 3.5,
+      assento: { dx: 1.5, dy: 0.5, z: 1 }, deitado: true,
     },
     'PRACA-ACAD-CAMINHADA': {
       tipo: 'caminhada', nomeEx: 'Simulador de caminhada', reps: 24,
@@ -252,16 +268,22 @@
     const x0 = a.tx * T, y0 = a.ty * T, x1 = (a.tx + (a.tw || 1)) * T, y1 = (a.ty + 1) * T;
     const cx = (x0 + x1) * 0.5, cy = (y0 + y1) * 0.5;
 
-    return KIT().isoSpr(x0 - 2, y0 - (tipo === 'supino' ? 8 : 2), x1 + 2, y1 + 2, 34, 4, (obj, g) => {
+    // o colchonete do abdominal passa do tile para leste (o corpo deitado mede ~2 tiles)
+    return KIT().isoSpr(x0 - 2, y0 - (tipo === 'supino' ? 8 : 2), x1 + 2 + (tipo === 'abdominal' ? T : 0), y1 + 2, 36, 4, (obj, g) => {
       if (tipo === 'barra') {
-        k.box(g, x0 + 2, cy - 1, x0 + 4, cy + 1, 0, 26, AZUL);
-        k.box(g, x1 - 4, cy - 1, x1 - 2, cy + 1, 0, 26, AZUL);
-        k.box(g, x0 + 2, cy - 0.7, x1 - 2, cy + 0.7, 24.5, 26.2, AMARELO);
-        k.line(g, [x0 + 2, cy, 26.4], [x1 - 2, cy, 26.4], '#0f172a', 1);
+        // pacote 2: no referencial de onde o boneco fica pendurado (de frente): montantes dos dois lados na tela e
+        // a barra na horizontal da tela, na altura das mãos (zPose + DL.poseAcadPontos: 29 px)
+        const m = metaDe(a.id).emPe, ox = (a.tx + m.dx) * T, oy = (a.ty + m.dy) * T;
+        caixaTela(k, g, ox, oy, -12, -10.5, -1, 0.5, 0, 31, AZUL);
+        caixaTela(k, g, ox, oy, 10.5, 12, -1, 0.5, 0, 31, AZUL);
+        caixaTela(k, g, ox, oy, -11, 11, -0.6, 0.6, 28.4, 29.8, AMARELO);
+        linhaTela(k, g, ox, oy, [-11, 0.6, 28.4], [11, 0.6, 28.4], '#0f172a', 0.6);
       } else if (tipo === 'paralelas') {
-        for (const px of [x0 + 3, x1 - 4.5]) {
-          for (const py of [y0 + 3, y1 - 4.5]) k.box(g, px, py, px + 1.5, py + 1.5, 0, 12, AZUL);
-          k.box(g, px - 0.2, y0 + 2.5, px + 1.7, y1 - 2.5, 11.5, 13.2, AMARELO);
+        // duas barras paralelas (ao longo da profundidade da tela) dos dois lados do corpo, na altura das mãos (18 px)
+        const m = metaDe(a.id).emPe, ox = (a.tx + m.dx) * T, oy = (a.ty + m.dy) * T;
+        for (const u of [-5, 5]) {
+          for (const v of [-6, 6]) caixaTela(k, g, ox, oy, u - 0.7, u + 0.7, v - 0.7, v + 0.7, 0, 17.4, AZUL);
+          caixaTela(k, g, ox, oy, u - 0.8, u + 0.8, -7, 7, 17.2, 18.6, AMARELO);
         }
       } else if (tipo === 'remada') {
         // referencial do assento (o quadril); a coluna com o pegador fica à frente do boneco, à direita na tela
@@ -311,9 +333,15 @@
           k.box(g, x0 + 27, cy - 3, x0 + 29.5, cy + 3, 9, 11.5, ESCURO);
         }
       } else if (tipo === 'rotacao') {
-        k.box(g, cx - 1.5, cy - 1.5, cx + 1.5, cy + 1.5, 0, 18, AZUL);
-        k.box(g, x0 + 3, cy - 1, x0 + 7, cy + 0.5, 11, 16, AMARELO);
-        k.box(g, x1 - 7, cy - 0.5, x1 - 3, cy + 1, 11, 16, AMARELO);
+        // torso rotativo no referencial do assento (de frente): base giratória, banco sob o quadril, coluna e
+        // encosto atrás das costas; as alças vão nas mãos durante a série (desenhaEquipNoCorpo)
+        const m = metaDe(a.id).assento, ox = (a.tx + m.dx) * T, oy = (a.ty + m.dy) * T;
+        caixaTela(k, g, ox, oy, -6, 6, -4, 3, 0, 0.6, ESCURO);
+        caixaTela(k, g, ox, oy, -1, 1, -1, 1, 0.6, 1, ACO);
+        caixaTela(k, g, ox, oy, -4.5, 4.5, -3, 2, 1, 2.2, AMARELO);
+        caixaTela(k, g, ox, oy, -1, 1, -5.5, -3.5, 0, 17, AZUL);
+        caixaTela(k, g, ox, oy, -3.5, 3.5, -4, -3, 4, 12, AMARELO);
+        if (!emUso) caixaTela(k, g, ox, oy, -3, 3, 1.5, 2.5, 5.5, 6.5, ACO);
       } else if (tipo === 'supino') {
         // banco ao longo de y (avança um pouco para dentro: o corpo deitado mede ~1,6 tile), suporte ao sul
         k.box(g, cx - 1, y0 - 3, cx + 1, y0 - 1, 0, 3, ESCURO);
@@ -344,21 +372,32 @@
           k.box(g, hx, cy - 1.4, hx + 1.6, cy + 1.4, 10, 12, AMARELO);
         }
       } else if (tipo === 'legpress') {
-        k.box(g, x0 + 2, cy - 2.5, x1 - 2, cy + 2.5, 0, 2.5, ESCURO);
-        k.poly(g, [[x0 + 2.5, cy - 2.2, 3], [cx, cy - 2.2, 6], [cx, cy + 2.2, 6], [x0 + 2.5, cy + 2.2, 3]], AMARELO.t);
-        k.box(g, x1 - 5.5, cy - 3, x1 - 2.5, cy + 3, 4, 14, AZUL);
-        k.box(g, x1 - 3, cy - 2.5, x1 - 1.5, cy + 2.5, 9, 13, ESCURO);
+        // leg press no referencial do assento (o quadril, de perfil virado à direita): encosto reclinado atrás
+        // (esquerda), trilhos subindo à frente até a pilha de anilhas; a plataforma vai nos pés durante a série
+        const m = metaDe(a.id).assento, ox = (a.tx + m.dx) * T, oy = (a.ty + m.dy) * T;
+        caixaTela(k, g, ox, oy, -9, 14, -1.5, 1.5, 0, 1.5, ESCURO);
+        caixaTela(k, g, ox, oy, -2, 0, -1, 1, 1.5, 2, ESCURO);
+        caixaTela(k, g, ox, oy, -4, 3, -2.5, 2.5, 2, 3.2, AMARELO);
+        for (let i = 0; i < 4; i++) caixaTela(k, g, ox, oy, -5 - i * 1.4, -3 - i * 1.4, -2.5, 2.5, 3 + i * 3, 6.5 + i * 3, AMARELO);
+        for (const v of [-2.2, 2.2]) linhaTela(k, g, ox, oy, [4, v, 3], [12, v, 14], ACO.s, 1);
+        caixaTela(k, g, ox, oy, 12, 14.5, -2.5, 2.5, 0, 15, AZUL);
+        if (!emUso) caixaTela(k, g, ox, oy, 6.5, 8, -3, 3, 4, 12, ESCURO);
       } else if (tipo === 'bicicleta') {
-        k.box(g, x0 + 3, cy - 1, x1 - 3, cy + 1, 0, 2, ESCURO);
-        k.box(g, x0 + 3.5, cy - 1.5, x0 + 6.5, cy + 1.5, 2, 9, AZUL);
-        k.box(g, x1 - 5.5, cy - 1, x1 - 3.5, cy + 1, 2, 11, VERDE);
-        k.box(g, x1 - 6, cy - 1.6, x1 - 3, cy + 1.6, 11, 12.5, AMARELO);
-        k.box(g, x0 + 4, cy - 2.8, x0 + 5.5, cy + 2.8, 9, 14, ACO);
+        // bicicleta ergométrica no referencial do selim (de perfil virado à direita): selim sob o quadril, eixo do
+        // pedal à frente/embaixo, volante e guidão na altura das mãos; os pedais giram com os pés (desenhaEquipNoCorpo)
+        const m = metaDe(a.id).assento, ox = (a.tx + m.dx) * T, oy = (a.ty + m.dy) * T;
+        caixaTela(k, g, ox, oy, -6, 11, -1.5, 1.5, 0, 1.2, ESCURO);
+        caixaTela(k, g, ox, oy, -1, 0.5, -0.6, 0.6, 1.2, 7, AZUL);
+        caixaTela(k, g, ox, oy, -2.5, 1.5, -1.3, 1.3, 7, 8.3, ESCURO);
+        caixaTela(k, g, ox, oy, 0, 6, -0.6, 0.6, 3, 4.5, AZUL);
+        caixaTela(k, g, ox, oy, 6, 10, -0.8, 0.8, 1.2, 9, VERDE);
+        caixaTela(k, g, ox, oy, 7.5, 9, -0.6, 0.6, 9, 13, AZUL);
+        caixaTela(k, g, ox, oy, 4, 8.5, -2.5, 2.5, 12.6, 13.6, ACO);
+        caixaTela(k, g, ox, oy, 2, 4, -1, 1, 4.5, 6.5, ESCURO);
       } else if (tipo === 'abdominal') {
-        k.box(g, x0 + 3, cy - 1, x0 + 5, cy + 1, 0, 3, ESCURO);
-        k.box(g, x1 - 5, cy - 1, x1 - 3, cy + 1, 0, 7, ESCURO);
-        k.poly(g, [[x0 + 2, cy - 2.5, 3], [x1 - 2, cy - 2.5, 7], [x1 - 2, cy + 2.5, 7], [x0 + 2, cy + 2.5, 3]], AMARELO.t);
-        k.poly(g, [[x0 + 2, cy + 2.5, 3], [x1 - 2, cy + 2.5, 7], [x1 - 2, cy + 2.5, 5], [x0 + 2, cy + 2.5, 1]], AMARELO.s);
+        // colchonete ao longo de x (cabeça a oeste, pés a leste), passando do tile do aparelho
+        k.box(g, x0 + 0.5, cy - 3.8, x0 + 31, cy + 3.8, 0, 0.9, AZUL);
+        k.box(g, x0 + 0.5, cy - 3.8, x0 + 5, cy + 3.8, 0.9, 1.6, AMARELO);
       } else if (tipo === 'caminhada') {
         k.box(g, x0 + 3, y0 + 3, x1 - 3, y1 - 3, 0, 1.5, ESCURO);
         k.box(g, cx - 1, cy - 1, cx + 1, cy + 1, 1.5, 16, AZUL);
@@ -404,8 +443,9 @@
     };
   }
 
-  // (academia) o que vai com o corpo durante a série: a barra (supino, agachamento), os halteres (rosca) e o rolo
-  // (extensora, flexora), nas mãos/pés da pose (DL.poseAcadPontos, em engine/sprites.js)
+  // (academia) o que vai com o corpo durante a série: a barra (supino, agachamento), os halteres (rosca), o rolo
+  // (extensora, flexora), a plataforma (leg press), o pedal (bicicleta) e as alças (torso rotativo), nas mãos/pés
+  // da pose (DL.poseAcadPontos, em engine/sprites.js)
   function desenhaEquipNoCorpo(g, pl, tipo) {
     const k = K(), pts = DL.poseAcadPontos && DL.poseAcadPontos(pl.pose, pl.dir, pl.look);
     if (!k || !pts) return;
@@ -441,6 +481,21 @@
       const n = 4;
       for (let i = 0; i <= n; i++) R2(jx + (rx - jx) * i / n, jy + (ry - jy) * i / n + 2, 1, 1, ESCURO.s);
       R2(rx - 1, ry - 1.5, 3, 3, ESCURO.t); R2(rx - 1, ry + 1.5, 3, 1, ESCURO.e);
+    } else if (tipo === 'legpress' && pts.pe) {
+      // pacote 2: a plataforma do leg press corre nos trilhos junto com as solas dos tênis
+      const px = X + pts.pe[0] + 1, py = Y + pts.pe[1];
+      R2(px, py - 4, 2, 8, ESCURO.t); R2(px + 2, py - 4, 1, 8, ESCURO.e); R2(px, py + 4, 3, 1, ESCURO.s);
+    } else if (tipo === 'bicicleta' && pts.pe && pts.eixo) {
+      // o pedal da frente: o pé de vela do eixo até o pé (gira junto com a pedalada)
+      const cx = X + pts.eixo[0], cy = Y + pts.eixo[1], px = X + pts.pe[0], py = Y + pts.pe[1];
+      for (let i = 1; i < 4; i++) R2(Math.round(cx + (px - cx) * i / 4) - 0.5, Math.round(cy + (py - cy) * i / 4) - 0.5, 1, 1, ACO.s);
+      R2(cx - 1, cy - 1, 2, 2, ESCURO.s);
+      R2(px - 1.5, py + 0.5, 3, 1, ESCURO.t);
+    } else if (tipo === 'rotacao' && pts.maos && pts.maos.length === 2) {
+      // as alças do torso rotativo nas duas mãos: a barra gira com o tronco
+      const [p, q] = pts.maos, y = Y + Math.min(p[1], q[1]);
+      R2(X + Math.min(p[0], q[0]) - 2, y - 0.5, Math.abs(q[0] - p[0]) + 4, 1, ACO.t);
+      R2(X + p[0] - 2, y - 1.5, 1, 3, ESCURO.t); R2(X + q[0] + 1, y - 1.5, 1, 3, ESCURO.t);
     }
   }
 
@@ -585,7 +640,7 @@
         tw: a.tw || 1,
         th: 1,
         solid: true,
-        isoH: (tipo === 'barra' || tipo === 'saco' || tipo === 'agachamento' || tipo === 'remada_cabo') ? 28 : 22,
+        isoH: tipo === 'barra' ? 32 : (tipo === 'saco' || tipo === 'agachamento' || tipo === 'remada_cabo') ? 28 : 22,
         isoRect: [a.tx * T + 1, a.ty * T + 1, (a.tx + (a.tw || 1)) * T - 1, (a.ty + 1) * T - 1],
         pontoE: [ix, iy],
         useDist: 28,
@@ -657,7 +712,9 @@
         pl.z = as.z;
         pl.dir = as.dir;
       } else {
-        pl.z = Math.abs(Math.sin(S.ex.fase)) * (S.ex.ampZ != null ? S.ex.ampZ : 2.5); // ampZ 0: a pose já faz o movimento
+        // zPose: a altura de cada quadro (barra fixa/paralelas: as mãos ficam paradas na barra enquanto o corpo sobe)
+        pl.z = ap && ap.zPose ? ap.zPose[pl.pose] || 0
+          : Math.abs(Math.sin(S.ex.fase)) * (S.ex.ampZ != null ? S.ex.ampZ : 2.5); // ampZ 0: a pose já faz o movimento
       }
       if (ap && ap.impacto && alt && !S.ex.bateu && DL.fx) {
         S.ex.bateu = true;

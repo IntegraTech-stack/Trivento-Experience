@@ -79,16 +79,40 @@
     }
   }
 
+  // (academia) famílias de poses de exercício ('agacha0'..'agacha2') e quantos quadros cada uma tem.
+  // Pacote 1: agacha (de frente, barra nos ombros), rosca (de frente, halteres), supino/flexora (de perfil; DL.charFrame
+  // deita o quadro) e sitExt (sentado de perfil, extensora). Pacote 2: legp (leg press, sentado reclinado de perfil),
+  // barraf (barra fixa, de frente, pendurado), paral (paralelas, de frente, nas barras), bike (bicicleta, de perfil,
+  // 4 quadros de pedalada), abdo (abdominal, deitado de costas no colchonete) e torso (torso rotativo, sentado de frente).
+  // Os aparelhos e o que vai nas mãos/pés ficam em maps/praca-academia.js (DL.poseAcadPontos).
+  const GYM_QUADROS = { agacha: 3, rosca: 3, supino: 3, flexora: 3, sitExt: 3, legp: 3, barraf: 3, paral: 3, bike: 4, abdo: 3, torso: 3 };
+  function gymPose(pose) {
+    const m = /^([a-zA-Z]+)(\d)$/.exec(typeof pose === 'string' ? pose : '');
+    return m && Object.prototype.hasOwnProperty.call(GYM_QUADROS, m[1]) && +m[2] < GYM_QUADROS[m[1]] ? [m[1], +m[2]] : null;
+  }
+  DL.gymPose = gymPose;
+  // (pacote 2) pernas desenhadas por segmentos: pontos [dx, dy] a partir do âncora (pés no chão), canto de cima/esquerda
+  const PERNAS_GYM = {
+    // leg press: do quadril (no banco) ao joelho e ao pé na plataforma; 0 flexionado, 1 empurrando, 2 quase estendido
+    legp: { quadril: [-1, -4], joelho: [[1, -10], [2, -10], [3, -8]], pe: [[3, -6], [5, -8], [6, -10]] },
+    // bicicleta: o pedal da perna da frente gira em 4 quadros (alto, frente, baixo, trás); a de trás vai meia volta depois
+    bike: { quadril: [-1, -6], pedal: [[2, -5], [4, -2], [2, 0], [0, -2]], joelho: [[3, -8], [3, -6], [1, -3], [2, -5]] },
+    // abdominal (no quadro de pé, que DL.charFrame deita de costas): joelhos para cima, pés apoiados no colchonete
+    abdo: { quadril: [-1, -6], joelho: [[4, -3]], pe: [[-2, -1]] },
+  };
+
   function drawChar(g, dir, pose, L, closed) {
     const ax = AX, ay = AY;
     const side = dir === 'right';
-    const sit = pose.indexOf('sit') === 0;
-    // (academia) poses de exercício, 3 fases cada (0, 1, 2): agacha (de frente, barra nos ombros), rosca (de frente,
-    // halteres, cotovelos parados), supino/flexora (de perfil; DL.charFrame deita o quadro) e sitExt (sentado de perfil,
-    // cadeira extensora). Os aparelhos e o que vai nas mãos ficam em maps/praca-academia.js (DL.poseAcadPontos).
-    const gymN = /^(agacha|rosca|supino|flexora|sitExt)([0-2])$/.exec(pose);
-    const gym = gymN ? gymN[1] : null, gymF = gymN ? +gymN[2] : 0;
+    const gymN = gymPose(pose);
+    const gym = gymN ? gymN[0] : null, gymF = gymN ? gymN[1] : 0;
+    const sit = pose.indexOf('sit') === 0 || gym === 'legp' || gym === 'torso';
     const bob = gym === 'agacha' ? gymF * 2 : pose === 'pass' || pose === 'danceB' ? -1 : sit ? 4 : 0;
+    // um membro grosso de a até b (pontos [dx, dy] a partir do âncora), em quadrados de w px
+    const membro = (a, b, w, col) => {
+      const n = Math.max(1, Math.round(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]))));
+      for (let i = 0; i <= n; i++) R(g, ax + Math.round(a[0] + (b[0] - a[0]) * i / n), ay + Math.round(a[1] + (b[1] - a[1]) * i / n), w, w, col);
+    };
     const skinD = shade(L.skin, -0.16);
     const handD = skinD;
     const hand = (x, y, w, h) => R(g, x, y, w, h, L.skin);
@@ -119,8 +143,51 @@
       if (L.shoeAccent) R(g, x + 1, ay - 2 + dy, 1, 1, L.shoeAccent);
     };
 
+    // (pacote 2) pernas por segmentos: bicicleta e abdominal antes do tronco; leg press depois dele (os joelhos
+    // flexionados vêm à frente do peito)
+    const pernasGym = () => {
+      const P = PERNAS_GYM[gym], q = P.quadril;
+      if (gym === 'bike') {
+        // pedalada: a perna de trás (mais escura) meia volta à frente da da frente; tronco parado no selim
+        for (const [k, cor] of [[(gymF + 2) % 4, pantsD], [gymF, L.pants]]) {
+          membro(q, P.joelho[k], 2, cor);
+          membro(P.joelho[k], P.pedal[k], 2, cor === pantsD ? pantsD : shade(L.pants, -0.12));
+          R(g, ax + P.pedal[k][0], ay + P.pedal[k][1], 2, 2, cor === pantsD ? shoeD : L.shoes);
+        }
+      } else {
+        const f = gym === 'abdo' ? 0 : gymF, kn = P.joelho[f], pe = P.pe[f];
+        membro(q, kn, 3, L.pants);
+        membro(kn, pe, 3, pantsD);
+        if (gym === 'legp') {
+          // sola do tênis encostada na plataforma (à frente e acima)
+          R(g, ax + pe[0] + 2, ay + pe[1] - 1, 2, 4, L.shoes);
+          R(g, ax + pe[0] + 3, ay + pe[1] - 1, 1, 4, shoeD);
+        } else {
+          // abdominal: sola apoiada no colchonete (atrás, no quadro de pé)
+          R(g, ax + pe[0] - 1, ay + pe[1], 3, 2, L.shoes);
+          R(g, ax + pe[0] - 1, ay + pe[1], 1, 2, shoeD);
+        }
+      }
+    };
+
     // legs (hidden by the desk or chair while seated)
-    if (sit && side) {
+    if (side && (gym === 'legp' || gym === 'bike' || gym === 'abdo')) {
+      if (gym !== 'legp') pernasGym();
+    } else if (gym === 'torso') {
+      // sentado de frente no torso rotativo: coxas e canelas curtas abaixo do tronco, pés no apoio
+      for (const x of [ax - 4, ax + 1]) {
+        R(g, x, ay - 1, 3, 1, L.pants);
+        R(g, x, ay, 3, 1, pantsD);
+        R(g, x, ay + 1, 3, 1, L.shoes);
+      }
+    } else if (gym === 'paral') {
+      // paralelas: joelhos dobrados para trás (os pés não tocam o chão); de frente só aparecem coxas e solas
+      for (const x of [ax - 3 - gd, ax + gd]) {
+        R(g, x, ay - 6, 3, 3, L.pants);
+        R(g, x, ay - 6, 3, 1, shade(L.pants, 0.12));
+        R(g, x, ay - 3, 3, 1, shoeD);
+      }
+    } else if (sit && side) {
       // in profile: thigh forward on the seat, shin down to the floor
       R(g, ax - 2, ay - 4, 7, 3, L.pants);
       R(g, ax - 2, ay - 4, 7, 1, shade(L.pants, 0.12));
@@ -235,6 +302,46 @@
           hand(x, my, 2, 2);
           R(g, x, my + 1, 2, 1, handD);
         }
+      } else if (gym === 'barraf') {
+        // barra fixa, pegada pronada: as mãos ficam na barra acima da cabeça (o corpo sobe por z, em
+        // praca-academia.js) e os cotovelos abrem: 0 braços estendidos, 1 puxando, 2 queixo na altura da barra
+        const cotovelo = [[-7, -20], [-9, -17], [-9, -11]][gymF], mao = [-7, [-28, -24, -16][gymF]];
+        const pele = mangaLonga ? sleeveBase : L.skin;
+        for (const s of [1, -1]) {
+          // s = 1: braço esquerdo da tela; -1: o direito (espelhado em torno do meio do tronco)
+          const X = (p) => [s === 1 ? p[0] : -p[0] - 2, p[1]];
+          membro(X([-6, -13]), X(cotovelo), 2, pele);
+          membro(X(cotovelo), X(mao), 2, pele);
+          const [ox] = X([-6, 0]);
+          R(g, ax + ox, ty, 2, 2, sleeveBase);
+          const [hx, hy] = X(mao);
+          hand(ax + hx, ay + hy, 2, 2);
+          R(g, ax + hx, ay + hy, 2, 1, handD);
+        }
+      } else if (gym === 'paral') {
+        // paralelas: mãos paradas nas barras ao lado do quadril; ao descer o ombro chega perto das mãos e o
+        // cotovelo vai para trás (aparece por fora): 0 em cima (braços estendidos), 1 descendo, 2 embaixo
+        for (const [x, fora] of [[ax - 6 - gd, -1], [ax + 4 + gd, 2]]) {
+          if (gymF === 0) { arm(x, 0); continue; }
+          const my = gymF === 1 ? ty + 3 : ty + 1;
+          R(g, x, ty, 2, my - ty, sleeveBase);
+          R(g, x, ty, 2, 1, shade(sleeveBase, 0.14));
+          R(g, x + fora, gymF === 1 ? ty + 1 : ty - 2, 1, 3, skinD);
+          hand(x, my, 2, 2);
+          R(g, x, my + 1, 2, 1, handD);
+        }
+      } else if (gym === 'torso') {
+        // torso rotativo: as duas mãos nas alças, à frente do peito (o giro desloca o tronco em DL.charFrame)
+        for (const [ux, fx, hx] of [[ax - 6, ax - 5, ax - 3], [ax + 4, ax + 2, ax + 1]]) {
+          R(g, ux, ty + 1, 2, 3, sleeveBase);
+          R(g, ux, ty + 1, 2, 1, shade(sleeveBase, 0.14));
+          R(g, fx, ty + 4, 3, 2, mangaLonga ? sleeveBase : L.skin);
+          hand(hx, ty + 4, 2, 2);
+          R(g, hx, ty + 5, 2, 1, handD);
+        }
+        // o ombro que vai para trás no giro fica na sombra
+        if (gymF === 1) R(g, ax + 2, ty, 2, 4, shirtD);
+        if (gymF === 2) R(g, ax - 4, ty, 2, 4, shirtD);
       } else if (!sit && pose === 'reach') {
         // both hands up and forward: working on something at chest height
         arm(ax - 6, -3);
@@ -352,9 +459,21 @@
           R(g, ax - 1, ty + 3, 3, 2, sleeveBase);
           hand(ax + 2, ty + 3, 2, 2);
         }
+      } else if (gym === 'bike') {
+        // bicicleta: mãos no guidão, à frente; o braço não mexe (tronco estável)
+        R(g, ax - 1, ty + 1, 2, 4, sleeveBase);
+        R(g, ax - 2, ty + 1, 1, 4, shade(sleeveBase, -0.3));
+        R(g, ax - 1, ty + 3, 5, 2, sleeveBase);
+        hand(ax + 4, ty + 3, 2, 2);
+      } else if (gym === 'abdo') {
+        // abdominal: braços cruzados no peito (sobem junto com os ombros)
+        R(g, ax - 1, ty + 1, 2, 3, sleeveBase);
+        R(g, ax - 2, ty + 1, 1, 3, shade(sleeveBase, -0.3));
+        R(g, ax, ty + 3, 2, 2, sleeveBase);
+        hand(ax + 2, ty + 2, 2, 2);
       } else if (sit) {
         // seated in profile: elbow bent, forearm reaching for the keyboard (alternating while typing)
-        const dy = pose === 'sitA' ? -1 : 0, rest = pose === 'sitR' || pose === 'sitL' || gym === 'sitExt';
+        const dy = pose === 'sitA' ? -1 : 0, rest = pose === 'sitR' || pose === 'sitL' || gym === 'sitExt' || gym === 'legp';
         R(g, ax - 1, ty + 1, 2, 4, sleeveBase);
         R(g, ax - 2, ty + 1, 1, 4, shade(sleeveBase, -0.3));
         R(g, ax - 1, ty + 1, 2, 1, shade(sleeveBase, 0.14));
@@ -381,6 +500,8 @@
         }
       }
     }
+
+    if (side && gym === 'legp') pernasGym();
 
     // Variações de roupa desenhadas como sobreposições pequenas para manter a silhueta original.
     if (!sit && !side && (L.bottomStyle === 'saia' || L.bottomStyle === 'saia_jeans')) {
@@ -904,9 +1025,10 @@
   // ('sitA'/'sitB' sentado escrevendo, 'sitR' sentado parado, 'sitT' sentado falando, 'talk' em pé falando).
   // 'left' é o 'right' espelhado.
   DL.charFrame = function (L, dir, pose, closed) {
-    const c = mk(FW, FH);
-    const dm = /^(supino|flexora)[0-2]$/.exec(pose), deit = dm && DEITADO[dm[1]];
+    let c = mk(FW, FH);
+    const gp = gymPose(pose), deit = gp && DEITADO[gp[0]];
     drawChar(c.getContext('2d'), deit || dir === 'left' ? 'right' : dir, pose, L, closed);
+    if (gp && DESLOCA_GYM[gp[0]]) c = deslocaLinhas(c, gp[0], gp[1]);
     const o = outline(c);
     if (deit) return deitaQuadro(o, deit);
     return dir === 'left' ? mirror(o) : o;
@@ -915,7 +1037,20 @@
   // (academia) poses deitadas: o quadro de perfil é girado (supino: de costas, rosto para cima; flexora: de bruços,
   // cabeça para a esquerda nos dois) e inclinado como o banco no iso: plano 'x' (banco ao longo de x, desce para a
   // direita) ou 'y' (ao longo de y, sobe). O canvas leva ax/ay = o quadril apoiado, que iso.js usa como âncora.
-  const DEITADO = { supino: { gira: 'costas', plano: 'y' }, flexora: { gira: 'brucos', plano: 'x' } };
+  const DEITADO = { supino: { gira: 'costas', plano: 'y' }, flexora: { gira: 'brucos', plano: 'x' }, abdo: { gira: 'costas', plano: 'x' } };
+  // (academia, pacote 2) deslocamento horizontal de cada linha do quadro (y a partir do âncora, negativo = acima dos
+  // pés), aplicado antes do contorno: legp reclina o tronco para trás no banco; abdo (no quadro de pé, antes de deitar)
+  // leva só ombros e cabeça "para a frente" = para cima, a partir da lombar; torso gira o tronco para um lado e o outro
+  const DESLOCA_GYM = {
+    legp: (f, y) => (y < -4 ? -Math.round((-4 - y) / 5) : 0),
+    abdo: (f, y) => (y < -7 ? Math.round((-7 - y) * [0, 0.12, 0.25][f]) : 0),
+    torso: (f, y) => (y >= -9 && y <= -2 ? [0, -2, 2][f] : 0),
+  };
+  function deslocaLinhas(src, base, f) {
+    const d = DESLOCA_GYM[base], out = mk(FW, FH), og = out.getContext('2d');
+    for (let y = 0; y < FH; y++) og.drawImage(src, 0, y, FW, 1, d(f, y - AY), y, FW, 1);
+    return out;
+  }
   const ANC_DEIT = [AY - 6, FW - (AX - 3) + 1];
   const incl = (plano, c) => (plano === 'x' ? Math.floor(c / 2) : Math.floor((FH - 1 - c) / 2));
   function deitaQuadro(src, d) {
@@ -938,18 +1073,27 @@
     sitExt: (f) => ({ joelho: [4.5, -2.5], pe: [[6.5, 0], [9, -2.5], [8, -5.5]][f] }),
     supino: (f) => ({ maos: [[[3, -9], [5, -10], [7, -11]][f]] }),
     flexora: (f) => ({ joelho: [-0.5, -3.5], pe: [[-3, -2.5], [-6, -4.5], [-6.5, -6]][f] }),
+    // pacote 2 (centros dos pés/mãos desenhados em drawChar; PERNAS_GYM para as pernas)
+    legp: (f) => { const p = PERNAS_GYM.legp.pe[f]; return { joelho: PERNAS_GYM.legp.joelho[f], pe: [p[0] + 3, p[1] + 1] }; },
+    bike: (f) => { const p = PERNAS_GYM.bike.pedal[f]; return { pe: [p[0] + 1, p[1] + 1], eixo: [3, -1.5] }; },
+    barraf: (f) => { const y = [-28, -24, -16][f] + 1; return { maos: [[-6, y], [6, y]] }; },
+    paral: (f, gd) => { const y = [-7, -10, -12][f] + 1; return { maos: [[-5 - gd, y], [5 + gd, y]] }; },
+    torso: () => ({ maos: [[-2, -4], [2, -4]] }),
+    abdo: () => ({ maos: [[3, -10]], joelho: [5, -2] }),
   };
   DL.poseAcadPontos = function (pose, dir, L) {
-    const m = /^(agacha|rosca|supino|flexora|sitExt)([0-2])$/.exec(pose || '');
+    const m = gymPose(pose);
     if (!m) return null;
-    const p = PONTOS_ACAD[m[1]](+m[2], L && L.gordinho ? 1 : 0), d = DEITADO[m[1]];
-    const conv = (pt) => {
-      if (!pt) return pt;
+    const p = PONTOS_ACAD[m[0]](m[1], L && L.gordinho ? 1 : 0), d = DEITADO[m[0]], des = DESLOCA_GYM[m[0]];
+    const conv = (pt0) => {
+      if (!pt0) return pt0;
+      // o mesmo deslocamento de linha que DL.charFrame aplica ao quadro (reclinar, abdominal, giro)
+      const pt = des ? [pt0[0] + des(m[1], Math.floor(pt0[1])), pt0[1]] : pt0;
       // de pé: espelha na esquerda; deitado: (dx, dy) do quadro de pé → (ao longo do corpo, altura)
       if (!d) return dir === 'left' ? [-pt[0], pt[1]] : pt;
       return [AY + pt[1] - ANC_DEIT[0], d.gira === 'costas' ? AX + pt[0] - (FW - ANC_DEIT[1]) : ANC_DEIT[1] - AX - pt[0]];
     };
-    return { tela: !d, plano: d ? d.plano : null, maos: p.maos && p.maos.map(conv), pe: conv(p.pe), joelho: conv(p.joelho) };
+    return { tela: !d, plano: d ? d.plano : null, maos: p.maos && p.maos.map(conv), pe: conv(p.pe), joelho: conv(p.joelho), eixo: conv(p.eixo) };
   };
   DL.charOutline = () => C.outline;
 

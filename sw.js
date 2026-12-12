@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-11-academia-alinhamento-1';
+const RELEASE = '2026-12-11-academia-parte2-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -53,7 +53,7 @@ const PRECACHE = [
     "/assets/js/engine/iso.js?v=zoom-1",
     "/assets/js/game.js?v=zoom-1",
     "/assets/js/maps/praca.js?v=acad-3",
-    "/assets/js/maps/praca-academia.js?v=acad-3",
+    "/assets/js/maps/praca-academia.js?v=acad-4",
     "/assets/css/skate-praca.css?v=acad-2",
     "/assets/js/online/realtimeManager.js?v=acad-2",
     "/assets/js/online/jogadores-remotos.js?v=acad-2",
@@ -67,7 +67,7 @@ const PRECACHE = [
     "/assets/js/avatar.js?v=atl-2",
     "/assets/js/avatar-editor.js",
     "/assets/js/avatar-looks.js",
-    "/assets/js/engine/sprites.js?v=atl-2",
+    "/assets/js/engine/sprites.js?v=atl-3",
     "/assets/js/game.js?v=atl-2",
     "/assets/js/maps/arte.js?v=atl-2",
     "/assets/js/maps/quadra-futsal.js?v=atl-2",

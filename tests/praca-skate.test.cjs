@@ -176,7 +176,7 @@ test('assets e cache não carregam o antigo runtime 3D', () => {
   const html=read('index.html'),sw=read('sw.js'),scenery=read('assets/js/minigames/streetball-cenario3d.js');
   assert.ok(!/skate-bowl|sk3d/.test(html+sw));assert.ok(!/modoSkate/.test(scenery));
   for(const file of ['assets/js/minigames/skate-bowl.js','assets/js/minigames/skate-bowl-cenario3d.js','assets/css/skate-bowl.css','tests/skate-bowl.test.cjs'])assert.equal(fs.existsSync(path.join(root,file)),false);
-  for(const file of ['assets/js/maps/praca-academia.js','assets/js/minigames/streetball-cenario3d.js']) {assert.ok(html.includes(file+'?v=acad-3'));assert.ok(sw.includes('/'+file+'?v=acad-3'));}
+  for(const [file,ver] of [['assets/js/maps/praca-academia.js','acad-4'],['assets/js/minigames/streetball-cenario3d.js','acad-3']]) {assert.ok(html.includes(file+'?v='+ver));assert.ok(sw.includes('/'+file+'?v='+ver));}
   const plazaAsset = html.match(/src="(assets\/js\/maps\/praca\.js\?v=[^"]+)"/);
   assert.ok(plazaAsset, 'plaza script is versioned');
   assert.ok(sw.includes('/' + plazaAsset[1]), 'cache contains the current plaza script version');
