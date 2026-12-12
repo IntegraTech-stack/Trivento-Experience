@@ -51,6 +51,20 @@ function setup() {
   return {DL,map,world,scene,player,game,drawing,document,messages,tick,key,move,get state(){return DL.Praca.estado;}};
 }
 
+test('skate detects a thin obstacle between the four foot corners outside the ramps', () => {
+  const h = setup();
+  h.move(20, 18); h.tick(); h.key('Space'); h.tick();
+  assert.ok(h.state.sk, 'skate is active');
+  const { x, y } = h.world.spawn;
+  assert.equal(h.scene.hits(x, y), false, 'entry floor starts clear');
+  h.world.add({ id: 'TEST-THIN', kind: 'poste', tx: Math.floor(x / 16), ty: Math.floor(y / 16),
+    solid: true, hit: [x - 1, y - 3, x + 1, y - 1] });
+  assert.equal(h.scene.actorHits(h.player, x, y), true, 'AABB detects the pole between corner samples');
+  h.world.remove(h.world.byId['TEST-THIN']);
+  assert.equal(h.scene.actorHits(h.player, x, y), false, 'removal restores the open entry');
+  h.map.leave(h.game);
+});
+
 test('bowl removido, pista ampliada e área dos aparelhos conectada à entrada', () => {
   const h=setup(),{world}=h;
   assert.equal(h.DL.SkateBowl,undefined);
@@ -163,8 +177,9 @@ test('assets e cache não carregam o antigo runtime 3D', () => {
   assert.ok(!/skate-bowl|sk3d/.test(html+sw));assert.ok(!/modoSkate/.test(scenery));
   for(const file of ['assets/js/minigames/skate-bowl.js','assets/js/minigames/skate-bowl-cenario3d.js','assets/css/skate-bowl.css','tests/skate-bowl.test.cjs'])assert.equal(fs.existsSync(path.join(root,file)),false);
   for(const file of ['assets/js/maps/praca-academia.js','assets/js/minigames/streetball-cenario3d.js']) {assert.ok(html.includes(file+'?v=acad-3'));assert.ok(sw.includes('/'+file+'?v=acad-3'));}
-  // (praca.js subiu para pick-1: emPe devolve a caixa do desenho, correção do pickAt)
-  assert.ok(html.includes('assets/js/maps/praca.js?v=pick-1'));assert.ok(sw.includes('/assets/js/maps/praca.js?v=pick-1'));
+  const plazaAsset = html.match(/src="(assets\/js\/maps\/praca\.js\?v=[^"]+)"/);
+  assert.ok(plazaAsset, 'plaza script is versioned');
+  assert.ok(sw.includes('/' + plazaAsset[1]), 'cache contains the current plaza script version');
   for(const file of ['assets/css/skate-praca.css','assets/js/online/realtimeManager.js','assets/js/online/jogadores-remotos.js']) {assert.ok(html.includes(file+'?v=acad-2'));assert.ok(sw.includes('/'+file+'?v=acad-2'));}
   assert.ok(html.indexOf('maps/praca-academia.js')<html.indexOf('maps/praca.js'));
 });

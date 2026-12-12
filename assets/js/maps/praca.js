@@ -691,13 +691,14 @@
         add({ id: 'PRACA-MESA-' + n + '-S' + i, kind: 'praca-assento', rotulo: 'Sentar à mesa', face: 'N', tx: tx + 0.5 + i, ty: ty + 1.5, th: 0.5, semOcupar: true, useDist: 22, drawIso: nada });
       }
     }
-    for (const [tx, ty] of VARAL_POSTES) add({ kind: 'praca-mastro', tx, ty, solid: true, isoH: 52, drawIso: desenhaMastro });
-    add({ kind: 'praca-lixeira', tx: 19 + CVX, ty: 33 + CVY, solid: true, isoH: 18, cor: '#2f9a5c' });
-    add({ kind: 'praca-lixeira', tx: 12 + PX, ty: 17 + PY, solid: true, isoH: 18, cor: '#e0a020' });
-    add({ kind: 'praca-lixeira', tx: 20 + FX, ty: 18 + FY, solid: true, isoH: 18, cor: '#2f6fd0' });
+    const caixa = (tx, ty, w, h) => (DL.Colisao && DL.Colisao.caixaBase ? DL.Colisao.caixaBase(tx, ty, w, h) : undefined);
+    for (const [tx, ty] of VARAL_POSTES) add({ kind: 'praca-mastro', tx, ty, solid: true, isoH: 52, hit: caixa(tx, ty, 4, 4), drawIso: desenhaMastro });
+    add({ kind: 'praca-lixeira', tx: 19 + CVX, ty: 33 + CVY, solid: true, isoH: 18, hit: caixa(19 + CVX, 33 + CVY, 10, 8), cor: '#2f9a5c' });
+    add({ kind: 'praca-lixeira', tx: 12 + PX, ty: 17 + PY, solid: true, isoH: 18, hit: caixa(12 + PX, 17 + PY, 10, 8), cor: '#e0a020' });
+    add({ kind: 'praca-lixeira', tx: 20 + FX, ty: 18 + FY, solid: true, isoH: 18, hit: caixa(20 + FX, 18 + FY, 10, 8), cor: '#2f6fd0' });
     // frente: canteiros, postes, letreiro, bancos, bicicletário, bebedouro, caixa de som e árvores
     CANTEIROS.forEach((c, i) => add({ id: 'PRACA-CANTEIRO-' + i, kind: 'praca-canteiro', tx: 21 + FX, ty: c.y0, th: c.y1 - c.y0, solid: true, isoH: 20, drawIso: desenha }));
-    for (const ty of [5, 11, 18, 30, 35, 40]) add({ kind: 'praca-lampiao', tx: 20 + FX, ty, lado: 0, solid: true, isoH: 44, luz: true, drawIso: desenhaLampiao });
+    for (const ty of [5, 11, 18, 30, 35, 40]) add({ kind: 'praca-lampiao', tx: 20 + FX, ty, lado: 0, solid: true, isoH: 44, luz: true, hit: caixa(20 + FX, ty, 4, 4), drawIso: desenhaLampiao });
     // (o retângulo de ordem fica só na face da frente: quem passa embaixo ou atrás fica coberto pelo painel)
     add({ id: 'PRACA-LETREIRO', kind: 'praca-letreiro', tx: 21 + FX, ty: 19 + FY, th: 7, isoH: 80, isoRect: [(21.35 + FX) * T, (19 + FY) * T, (21.45 + FX) * T, (26 + FY) * T], drawIso: desenhaLetreiro });
     add({ kind: 'praca-poste-letreiro', tx: 21 + FX, ty: 19 + FY, solid: true, semOcupar: true, drawIso: nada });
@@ -707,9 +708,9 @@
     add({ id: 'PRACA-BICICLETAS', kind: 'praca-bicicletas', tx: 20 + FX, ty: 12 + FY, th: 2, solid: true, isoH: 18, drawIso: desenha });
     add({ id: 'PRACA-BEBEDOURO', kind: 'praca-bebedouro', tx: 20 + FX, ty: 7 + FY, solid: true, isoH: 16, useDist: 24, drawIso: desenha });
     add({ id: 'PRACA-SOM', kind: 'praca-som', tx: 15 + PX, ty: 3 + PY, solid: true, isoH: 14, drawIso: desenha });
-    for (const [i, tx, ty] of [[1, 19 + FX, 27 + FY]]) add({ id: 'PRACA-BANCO-' + i, kind: 'praca-banco', rotulo: 'Sentar no banco', face: 'O', tx, ty, solid: true, isoH: 16, useDist: 22, drawIso: emPe });
+    for (const [i, tx, ty] of [[1, 19 + FX, 27 + FY]]) add({ id: 'PRACA-BANCO-' + i, kind: 'praca-banco', rotulo: 'Sentar no banco', face: 'O', tx, ty, solid: true, isoH: 16, useDist: 22, hit: caixa(tx, ty, 12, 8), drawIso: emPe });
     // árvores na entrada e no canteiro do sul
-    for (const [tx, ty, r] of [[20 + FX, 15 + FY, 14], [20 + FX, 26 + FY, 14], [24, 44, 14], [14, 44, 15], [6, 44, 14]]) add({ kind: 'praca-arvore', tx, ty, solid: true, raio: r, isoH: 90, drawIso: emPe });
+    for (const [tx, ty, r] of [[20 + FX, 15 + FY, 14], [20 + FX, 26 + FY, 14], [24, 44, 14], [14, 44, 15], [6, 44, 14]]) add({ kind: 'praca-arvore', tx, ty, solid: true, raio: r, isoH: 90, hit: caixa(tx, ty, 8, 6), drawIso: emPe });
     // a Arena das Atléticas (paredão de bandeirões, muro com o letreiro, barraca)
     if (DL.PracaAtleticas) DL.PracaAtleticas.itens(add);
   }
@@ -1385,6 +1386,19 @@
       if (pisoGrind(cx, cy) > z + SK.PASSO) return true;
       const tx = Math.floor(cx / T), ty = Math.floor(cy / T);
       if (!tileDaPista(tx, ty) && sc.solidAt(cx, cy)) return true;
+    }
+    // A caixa inteira dos pés também alcança postes mais estreitos que os quatro cantos.
+    // Na pista, a altura de rampas e corrimãos continua sendo resolvida acima.
+    if (sc.world.collisionAt) {
+      const x0 = x - 5, y0 = y - 4, x1 = x + 5, y1 = y - 0.5;
+      for (let ty = Math.floor(y0 / T); ty <= Math.floor(y1 / T); ty++) {
+        for (let tx = Math.floor(x0 / T); tx <= Math.floor(x1 / T); tx++) {
+          if (tileDaPista(tx, ty)) continue;
+          const a = Math.max(x0, tx * T), b = Math.max(y0, ty * T);
+          const c = Math.min(x1, (tx + 1) * T), d = Math.min(y1, (ty + 1) * T);
+          if (c > a && d > b && sc.world.collisionAt(a, b, c - a, d - b)) return true;
+        }
+      }
     }
     return false;
   }

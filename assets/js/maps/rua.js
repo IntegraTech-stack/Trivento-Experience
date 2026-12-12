@@ -245,18 +245,19 @@
   predio('SERRA', SERRA);
   JARDINS.forEach((j, i) => items.push({ id: 'MURO-' + i, kind: 'rua-muro', jardim: j, tx: FRENTE - 1, ty: j.y0, tw: 1, th: j.y1 - j.y0, isoH: 20, solid: false, drawIso: desenha }));
   // postes de luz quente na beira da calçada (dos dois lados), árvores de copa cheia nos canteiros do meio-fio
+  const caixa = (tx, ty, w, h, dx, dy) => (DL.Colisao && DL.Colisao.caixaBase ? DL.Colisao.caixaBase(tx, ty, w, h, 1, 1, dx || 0, dy || 0) : undefined);
   const obj = (kind, tx, ty, extra) => items.push(Object.assign({ kind, tx, ty, tw: 1, th: 1, isoH: 70, solid: true, drawIso: emPe }, extra));
-  for (const ty of [9, 26, 40, 60]) obj('rua-poste', 26, ty, { lado: 1, drawIso: desenhaPoste, luz: true });
-  for (const ty of [18, 34, 52]) obj('rua-poste', 37, ty, { lado: -1, drawIso: desenhaPoste, luz: true });
-  obj('rua-poste', 12, 60, { lado: 1, drawIso: desenhaPoste, luz: true });
-  obj('rua-poste', 27, 69, { lado: 1, drawIso: desenhaPoste, luz: true }); // a esquina de baixo, do outro lado da transversal (o canto escuro)
-  for (const [tx, ty, r] of [[26, 14, 15], [26, 22, 13], [26, 33, 15], [26, 45, 13], [38, 10, 14], [38, 26, 16], [38, 44, 14], [38, 58, 15], [8, 61, 14], [3, 61, 15]]) obj('rua-arvore', tx, ty, { raio: r, isoH: 90 });
+  for (const ty of [9, 26, 40, 60]) obj('rua-poste', 26, ty, { lado: 1, drawIso: desenhaPoste, luz: true, hit: caixa(26, ty, 4, 4, -3.5, 3.5) });
+  for (const ty of [18, 34, 52]) obj('rua-poste', 37, ty, { lado: -1, drawIso: desenhaPoste, luz: true, hit: caixa(37, ty, 4, 4, 3, -3) });
+  obj('rua-poste', 12, 60, { lado: 1, drawIso: desenhaPoste, luz: true, hit: caixa(12, 60, 4, 4, -3.5, 3.5) });
+  obj('rua-poste', 27, 69, { lado: 1, drawIso: desenhaPoste, luz: true, hit: caixa(27, 69, 4, 4, -3.5, 3.5) }); // a esquina de baixo, do outro lado da transversal (o canto escuro)
+  for (const [tx, ty, r] of [[26, 14, 15], [26, 22, 13], [26, 33, 15], [26, 45, 13], [38, 10, 14], [38, 26, 16], [38, 44, 14], [38, 58, 15], [8, 61, 14], [3, 61, 15]]) obj('rua-arvore', tx, ty, { raio: r, isoH: 90, hit: caixa(tx, ty, 8, 6) });
   // em volta da faculdade: vasos, banco, o poste das câmeras e as motos paradas (foto 07)
-  for (const [tx, ty] of [[14, 59], [22, 51], [22, 46], [22, 44], [10, 59], [6, 59]]) obj('rua-vaso', tx, ty, { isoH: 30 });
-  obj('rua-camera', 26, 57, { isoH: 60 });
-  obj('rua-banco', 22, 49, { isoH: 16 });
+  for (const [tx, ty] of [[14, 59], [22, 51], [22, 46], [22, 44], [10, 59], [6, 59]]) obj('rua-vaso', tx, ty, { solid: false, isoH: 30 });
+  obj('rua-camera', 26, 57, { isoH: 60, hit: caixa(26, 57, 4, 4) });
+  obj('rua-banco', 22, 49, { isoH: 16, hit: caixa(22, 49, 12, 8) });
   // (o banco que ficava na calçada, na frente da entrada da praça, saiu)
-  obj('rua-banco', 22, 11, { isoH: 16 }); obj('rua-vaso', 22, 31, { isoH: 30 });
+  obj('rua-banco', 22, 11, { isoH: 16, hit: caixa(22, 11, 12, 8) }); obj('rua-vaso', 22, 31, { solid: false, isoH: 30 });
   for (const [ty, cor] of [[54, '#b8333a'], [55, '#2a2f38'], [56, '#c8262e']]) obj('rua-moto', 27, ty, { cor, isoH: 18, solid: false, drawIso: desenha });
   // carros parados na vaga (o do jogador é o CARRO)
   items.push({ id: 'CARRO', kind: 'rua-carro', tx: 27, ty: 47, tw: 2, th: 5, isoH: 34, solid: false, drawIso: (g, sc, e) => { K.isoT(g, sc); const s = e.sprs[e.porta >= 1 ? 2 : e.porta > 0 ? 1 : 0]; g.drawImage(s.c, s.X0, s.Y0); if (e.luz > 0) { g.globalCompositeOperation = 'lighter'; const X = CAR.x - CAR.y, Y = (CAR.x + CAR.y) / 2; for (const dx of [-9, 9]) { g.globalAlpha = e.luz; g.drawImage(halo(), X + dx - 2 - 9, Y + 22 - 9, 18, 18); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } } });

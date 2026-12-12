@@ -68,7 +68,8 @@
     previa(add);
     // a mureta verde e os postes da frente
     CANTEIROS.forEach((c, i) => add({ id: 'PRACA-FACHADA-CANTEIRO-' + i, kind: 'praca-fachada', canteiro: c, tx: c.x, ty: c.y0, th: c.y1 - c.y0, solid: true, isoH: 20, drawIso: desenha }));
-    for (const ty of [4, 10, 17, 29, 34]) add({ kind: 'praca-fachada-poste', tx: 20, ty, lado: 0, solid: true, isoH: 44, luz: true, drawIso: desenhaLampiao });
+    const caixa = (tx, ty, w, h) => (DL.Colisao && DL.Colisao.caixaBase ? DL.Colisao.caixaBase(tx, ty, w, h) : undefined);
+    for (const ty of [4, 10, 17, 29, 34]) add({ kind: 'praca-fachada-poste', tx: 20, ty, lado: 0, solid: true, isoH: 44, luz: true, hit: caixa(20, ty, 4, 4), drawIso: desenhaLampiao });
     // o pórtico: o letreiro em dois postes; embaixo dele é a passagem para dentro da praça
     // (o retângulo de ordem fica só na face da frente: quem passa embaixo ou atrás fica coberto pelo painel)
     add({ id: 'PRACA-FACHADA-LETREIRO', kind: 'praca-fachada', L0: LETREIRO, tx: 21, ty: 19, th: 7, isoH: 80, isoRect: [21.35 * T, 19 * T, 21.45 * T, 26 * T], drawIso: desenhaLetreiro });
@@ -76,7 +77,7 @@
     add({ kind: 'praca-fachada-poste-letreiro', tx: 21, ty: 25, solid: true, semOcupar: true, drawIso: nada });
     // as árvores da frente e as do canteiro junto da faculdade
     for (const [tx, ty, r] of [[20, 15, 14], [20, 26, 14], [18, 38, 15], [12, 38, 16], [7, 38, 15], [3, 37, 14]]) {
-      add({ kind: 'rua-arvore', tx, ty, solid: true, raio: r, isoH: 90, drawIso: emPe }); // (a rua põe a imagem)
+      add({ kind: 'rua-arvore', tx, ty, solid: true, raio: r, isoH: 90, hit: caixa(tx, ty, 8, 6), drawIso: emPe }); // (a rua põe a imagem)
     }
   }
 
