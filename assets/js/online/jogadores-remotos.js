@@ -119,6 +119,9 @@
         const infoAc = ac && DL.PracaAcademia && DL.PracaAcademia.remoto ? DL.PracaAcademia.remoto(ac) : null;
         a.treino = infoAc ? ac : null;
         a.noShadow = !!(infoAc && infoAc.assento);
+        // a direção no aparelho vem do catálogo local, alinhada ao desenho dele (não confia na do pacote)
+        const dirAc = infoAc && DL.PracaAcademia.direcao ? DL.PracaAcademia.direcao(ac) : null;
+        if (dirAc) a.dir = dirAc;
         if (a.skate && first.sk && next.sk && first.sk.m === next.sk.m) {
           a.skate.z = first.sk.z + (next.sk.z - first.sk.z) * f;
         }

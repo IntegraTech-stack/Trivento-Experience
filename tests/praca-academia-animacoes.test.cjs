@@ -148,7 +148,9 @@ test('agachamento e rosca (halteres) no ponto de uso, no chão, com ciclo de 4 q
     const h = setup(), e = h.world.byId['PRACA-ACAD-' + id];
     assert.ok(e, id + ' existe');
     const r = serie(h, e);
-    for (const a of r.amostras) { assert.equal(a.z, 0, id + ' z 0'); near(a.x, e.ix, id + ' x'); near(a.y, e.iy, id + ' y'); }
+    // agachamento: de pé dentro do rack (de frente); rosca: no ponto de uso
+    const [px, py] = id === 'AGACHAMENTO' ? [(e.tx + 0.5) * 16, (e.ty + 0.4) * 16] : [e.ix, e.iy];
+    for (const a of r.amostras) { assert.equal(a.z, 0, id + ' z 0'); near(a.x, px, id + ' x'); near(a.y, py, id + ' y'); }
     cicloOk(r.seq, base, id);
     fimOk(h, e, r, id);
     h.map.leave(h.game);
@@ -223,4 +225,58 @@ test('jogador com look personalizado completa as cinco séries', () => {
     fimOk(h, e, r, id + ' (look f)');
   }
   h.map.leave(h.game);
+});
+
+// bug: o boneco ficava numa direção e o aparelho (eixos do mundo, na diagonal da tela) em outra
+test('alinhamento: direção do boneco casa com o aparelho em extensora, agachamento, remada e supino', () => {
+  const casos = { EXTENSORA: ['right', 3], AGACHAMENTO: ['down', 0], REMADA: ['right', 3] };
+  for (const [id, [dir, z]] of Object.entries(casos)) {
+    const h = setup(), e = h.world.byId['PRACA-ACAD-' + id];
+    const r = serie(h, e);
+    assert.ok(r.amostras.length > 0, id + ' tem amostras');
+    for (const a of r.amostras) { assert.equal(a.dir, dir, id + ' direção'); assert.equal(a.z, z, id + ' altura'); }
+    fimOk(h, e, r, id);
+    assert.equal(h.DL.PracaAcademia.direcao(e.id), dir, id + ': remotos usam a mesma direção');
+    h.map.leave(h.game);
+  }
+  // remada: sentada no carrinho, alternando braços estendidos e puxada
+  const h = setup(), e = h.world.byId['PRACA-ACAD-REMADA'];
+  const r = serie(h, e);
+  assert.deepEqual([...new Set(r.seq)].sort(), ['sitB', 'sitR']);
+  for (const a of r.amostras) near(a.y / 16, e.ty + 0.5, 'remada y no assento');
+  // supino segue com o quadro deitado ao longo do banco (y) e a direção da face do aparelho
+  assert.equal(h.DL.PracaAcademia.direcao('PRACA-ACAD-SUPINO'), 'down');
+  h.map.leave(h.game);
+});
+
+test('alinhamento: rack de agachamento desenhado na horizontal da tela, com montantes dos dois lados do boneco', () => {
+  const h = setup(), { DL } = h, e = h.world.byId['PRACA-ACAD-AGACHAMENTO'];
+  const k = DL.isoKit, polys = [], pOrig = k.poly;
+  k.poly = (g, pts, ...rest) => { polys.push(pts); return pOrig(g, pts, ...rest); };
+  for (const it of h.world.items) if (it.id === e.id && it.drawIso) it.drawIso(h.drawing, h.scene, it, 0);
+  k.poly = pOrig;
+  assert.ok(polys.length >= 4, 'rack desenhado (' + polys.length + ' polígonos)');
+  const px = (e.tx + 0.5) * 16, py = (e.ty + 0.4) * 16, X0 = px - py, Y0 = (px + py) / 2;
+  const X = polys.flat().map(p => p[0] - p[1] - X0), Y = polys.flat().map(p => (p[0] + p[1]) / 2 - Y0);
+  assert.ok(Math.min(...X) <= -8 && Math.max(...X) >= 8, 'montantes à esquerda e à direita na tela');
+  assert.ok(Math.max(...Y.map(Math.abs)) <= 2, 'rack não sai na diagonal (base em ±2px de profundidade)');
+  h.map.leave(h.game);
+});
+
+test('direção original do jogador é restaurada ao concluir a série e ao sair no meio dela', () => {
+  for (const id of ['EXTENSORA', 'AGACHAMENTO', 'REMADA']) {
+    const h = setup(), e = h.world.byId['PRACA-ACAD-' + id];
+    h.move(e.ix / 16, e.iy / 16); h.tick(); h.player.dir = 'left';
+    const r = serie(h, e);
+    assert.ok(r.amostras.every(a => a.dir !== 'left'), id + ' muda a direção durante a série');
+    assert.equal(h.player.dir, 'left', id + ' restaura a direção ao concluir');
+    h.map.leave(h.game);
+
+    const h2 = setup(), e2 = h2.world.byId['PRACA-ACAD-' + id];
+    h2.move(e2.ix / 16, e2.iy / 16); h2.tick(); h2.player.dir = 'up';
+    h2.map.use(h2.game, e2); h2.tick(0.2);
+    assert.notEqual(h2.player.dir, 'up', id + ' virou no aparelho');
+    h2.map.leave(h2.game);
+    assert.equal(h2.player.dir, 'up', id + ' restaura a direção ao sair no meio');
+  }
 });

@@ -29,7 +29,9 @@
     'PRACA-ACAD-REMADA': {
       tipo: 'remada', nomeEx: 'Remada', reps: 15,
       rotulo: 'Fazer remada', msg: 'Ritmo constante na remada!',
-      poseA: 'reach', poseB: 'sitR', ampZ: 1.5, vel: 6,
+      // sentado no carrinho, virado para a coluna (à direita na tela): braços estendidos -> puxa até o peito
+      poseA: 'sitB', poseB: 'sitR', ampZ: 0, vel: 4,
+      assento: { dx: 0.35, dy: 0.5, z: 3, dir: 'right', inclina: -0.9 },
     },
     'PRACA-ACAD-ROTACAO': {
       tipo: 'rotacao', nomeEx: 'Volante de rotação', reps: 20,
@@ -48,6 +50,8 @@
       rotulo: 'Fazer agachamento', msg: 'Agachamento pesado no rack!',
       // barra nos ombros: ereto -> descendo -> agachado -> subindo
       poseA: 'agacha0', poseB: 'agacha2', poses: ['agacha0', 'agacha1', 'agacha2', 'agacha1'], ampZ: 0, vel: 4,
+      // de pé dentro do rack, de frente (a barra cruza a tela entre os dois montantes)
+      emPe: { dx: 0.5, dy: 0.4, dir: 'down' },
     },
     'PRACA-ACAD-HALTERES': {
       tipo: 'halteres', nomeEx: 'Rosca com halteres', reps: 14,
@@ -113,7 +117,9 @@
 
   const DIR_POR_FACE = { N: 'up', S: 'down', O: 'left', L: 'right' };
   // estações repetidas da ala nova ('PRACA-ACAD-BARRA-2') usam o aparelho e o exercício da original
-  const metaDe = (id) => typeof id === 'string' ? META_POR_ID[id] || META_POR_ID[id.replace(/-\d+$/, '')] : undefined;
+  // só propriedades próprias: ids herdados ('constructor', 'toString') não são aparelhos
+  const metaProprio = (k) => (Object.prototype.hasOwnProperty.call(META_POR_ID, k) ? META_POR_ID[k] : undefined);
+  const metaDe = (id) => typeof id === 'string' ? metaProprio(id) || metaProprio(id.replace(/-\d+$/, '')) : undefined;
 
   const SPR = {};
   const sprite = (id, fazer) => SPR[id] || (SPR[id] = fazer());
@@ -227,6 +233,20 @@
 
   // emUso: a variante desenhada enquanto o jogador treina nela (a barra, os halteres e o rolo vão com o corpo,
   // em overlay(), e saem do aparelho)
+  /* Aparelhos alinhados à tela: no iso os eixos do mundo saem na diagonal, mas o boneco só tem 4 direções de tela.
+     Extensora, remada e rack de agachamento são desenhados num referencial de tela a partir de onde o corpo fica
+     (u: px para a direita na tela, v: px para baixo/frente na tela, z: altura), então o aparelho fica na mesma
+     direção do perfil/frente do boneco. mundo(u, v) = (ox + u/2 + v, oy - u/2 + v). */
+  function caixaTela(k, g, ox, oy, u0, u1, v0, v1, z0, z1, c) {
+    const P = (u, v, z) => [ox + u / 2 + v, oy - u / 2 + v, z];
+    if (c.s) k.poly(g, [P(u0, v1, z0), P(u1, v1, z0), P(u1, v1, z1), P(u0, v1, z1)], c.s);
+    if (c.t) k.poly(g, [P(u0, v0, z1), P(u1, v0, z1), P(u1, v1, z1), P(u0, v1, z1)], c.t);
+  }
+  function linhaTela(k, g, ox, oy, a, b, col, w) {
+    const P = (p) => [ox + p[0] / 2 + p[1], oy - p[0] / 2 + p[1], p[2]];
+    k.line(g, P(a), P(b), col, w);
+  }
+
   function fazAparelho(a, tipo, emUso) {
     const k = K();
     const x0 = a.tx * T, y0 = a.ty * T, x1 = (a.tx + (a.tw || 1)) * T, y1 = (a.ty + 1) * T;
@@ -244,10 +264,13 @@
           k.box(g, px - 0.2, y0 + 2.5, px + 1.7, y1 - 2.5, 11.5, 13.2, AMARELO);
         }
       } else if (tipo === 'remada') {
-        k.box(g, x0 + 2, cy - 1.5, x1 - 2, cy + 1.5, 0, 2.5, ESCURO);
-        k.box(g, x0 + 3, cy - 2.2, x0 + 7, cy + 2.2, 2.5, 5, AMARELO);
-        k.box(g, x1 - 5.5, cy - 2.5, x1 - 2.5, cy + 2.5, 2.5, 14, AZUL);
-        k.line(g, [x1 - 5.5, cy - 3, 12], [x1 - 5.5, cy + 3, 12], ACO.t, 1.5);
+        // referencial do assento (o quadril); a coluna com o pegador fica à frente do boneco, à direita na tela
+        const m = metaDe(a.id).assento, ox = (a.tx + m.dx) * T, oy = (a.ty + m.dy) * T;
+        caixaTela(k, g, ox, oy, -6, 11, -1.5, 1.5, 0, 2, ESCURO);
+        caixaTela(k, g, ox, oy, -4, 2, -2.5, 2.5, 2, 4.5, AMARELO);
+        caixaTela(k, g, ox, oy, 6, 7.5, -2.5, 2.5, 2, 6, ESCURO);
+        caixaTela(k, g, ox, oy, 9, 11.5, -2, 2, 0, 14, AZUL);
+        linhaTela(k, g, ox, oy, [8.5, -3.5, 12], [8.5, 3.5, 12], ACO.t, 1.5);
       } else if (tipo === 'remada_cabo') {
         // remada sentada no cabo (coluna com polia a oeste, apoio dos pés, banco e encosto a leste)
         k.box(g, x0 + 1.5, cy - 1.5, x1 - 1.5, cy + 1.5, 0, 2, ESCURO);
@@ -260,17 +283,19 @@
         k.box(g, x1 - 8, cy - 2.5, x1 - 3.5, cy + 2.5, 2, 4.5, AMARELO);
         k.box(g, x1 - 3.5, cy - 2.5, x1 - 2, cy + 2.5, 3, 13, AZUL);
       } else if (tipo === 'extensora') {
-        // cadeira extensora: banco e encosto a oeste, pilha de anilhas ao norte, rolo à frente das canelas (leste)
-        k.box(g, x0 + 2, cy - 1.5, x1 - 3, cy + 1.5, 0, 2, ESCURO);
-        k.box(g, x0 + 3, y0 + 1.5, x0 + 9, y0 + 4, 0, 17, AZUL);
-        k.box(g, x0 + 3.5, y0 + 2, x0 + 8.5, y0 + 4.2, 3, 11, ACO);
-        k.box(g, x0 + 3, y0 + 1.2, x0 + 9, y0 + 4.2, 16.5, 18, AMARELO);
-        k.box(g, x0 + 4, cy - 2.5, x0 + 10, cy + 2.5, 2, 4.5, AMARELO);
-        k.box(g, x0 + 2, cy - 2.5, x0 + 4, cy + 2.5, 3, 15, AZUL);
-        k.box(g, x0 + 9.5, cy + 2.5, x0 + 11, cy + 3.3, 1, 5, ESCURO);
+        // cadeira extensora no referencial do assento (o quadril): encosto atrás das costas (esquerda na tela),
+        // pilha de anilhas atrás do banco, eixo no joelho e rolo à frente das canelas (direita na tela)
+        const m = metaDe(a.id).assento, ox = (a.tx + m.dx) * T, oy = (a.ty + m.dy) * T;
+        caixaTela(k, g, ox, oy, -4, 2, -5, -3, 0, 17, AZUL);
+        caixaTela(k, g, ox, oy, -3.5, 1.5, -5, -2.8, 3, 11, ACO);
+        caixaTela(k, g, ox, oy, -4, 2, -5.2, -2.8, 16.5, 18, AMARELO);
+        caixaTela(k, g, ox, oy, -5, 6, -1.5, 1.5, 0, 2, ESCURO);
+        caixaTela(k, g, ox, oy, -5, -3, -2.5, 2.5, 3, 15, AZUL);
+        caixaTela(k, g, ox, oy, -3, 5, -2.5, 2.5, 2, 4.5, AMARELO);
+        caixaTela(k, g, ox, oy, 4, 5.5, 2.5, 3.3, 1, 5, ESCURO);
         if (!emUso) {
-          k.line(g, [x0 + 10.5, cy + 3.5, 4], [x0 + 12.5, cy + 3.5, 1.5], ESCURO.t, 1);
-          k.box(g, x0 + 11.5, cy - 3, x0 + 13.5, cy + 3, 0.5, 2.8, ESCURO);
+          linhaTela(k, g, ox, oy, [5, 3.5, 4], [7.5, 3.5, 1.5], ESCURO.t, 1);
+          caixaTela(k, g, ox, oy, 6.5, 8.5, -3, 3, 0.5, 2.8, ESCURO);
         }
       } else if (tipo === 'flexora') {
         // mesa flexora (2 tiles): mesa estofada a oeste, manoplas na cabeceira, rolo atrás dos tornozelos (leste)
@@ -302,12 +327,15 @@
           k.box(g, x1 - 1.5, y1 - 4.2, x1 - 0.5, y1 - 0.2, 11, 15, ESCURO);
         }
       } else if (tipo === 'agachamento') {
-        k.box(g, x0 + 2.5, y0 + 2.5, x0 + 4, y0 + 4, 0, 22, AZUL);
-        k.box(g, x1 - 4, y0 + 2.5, x1 - 2.5, y0 + 4, 0, 22, AZUL);
+        // rack no referencial de onde o boneco fica (de frente): montantes à esquerda e à direita na tela, e a
+        // barra na horizontal da tela, como a que vai nos ombros (desenhaEquipNoCorpo)
+        const m = metaDe(a.id).emPe, ox = (a.tx + m.dx) * T, oy = (a.ty + m.dy) * T;
+        caixaTela(k, g, ox, oy, -10, -8.5, -1, 0.5, 0, 22, AZUL);
+        caixaTela(k, g, ox, oy, 8.5, 10, -1, 0.5, 0, 22, AZUL);
         if (!emUso) {
-          k.line(g, [x0 + 1.5, y0 + 3.2, 18], [x1 - 1.5, y0 + 3.2, 18], ACO.t, 1.6);
-          k.box(g, x0 + 1.2, y0 + 1.5, x0 + 2.4, y0 + 5, 15.5, 20.5, ESCURO);
-          k.box(g, x1 - 2.4, y0 + 1.5, x1 - 1.2, y0 + 5, 15.5, 20.5, ESCURO);
+          linhaTela(k, g, ox, oy, [-11, -0.25, 18], [11, -0.25, 18], ACO.t, 1.6);
+          caixaTela(k, g, ox, oy, -13, -11, -1.75, 1.25, 15.5, 20.5, ESCURO);
+          caixaTela(k, g, ox, oy, 11, 13, -1.75, 1.25, 15.5, 20.5, ESCURO);
         }
       } else if (tipo === 'halteres') {
         k.box(g, x0 + 2, cy - 2, x1 - 2, cy + 2, 0, 9, ESCURO);
@@ -641,6 +669,8 @@
         pl.pose = null;
         pl.z = 0;
         if (S.ex.assento) { pl.x = S.ex.assento.sai[0]; pl.y = S.ex.assento.sai[1]; pl.noShadow = false; }
+        if (S.ex.volta) { pl.x = S.ex.volta[0]; pl.y = S.ex.volta[1]; }
+        if (S.ex.dir0) pl.dir = S.ex.dir0;
         game.locked = false;
         camTreino(false);
         const doneId = S.ex.id;
@@ -683,6 +713,15 @@
     const ap = metaDe(id);
     return ap && !ap.placa ? { tipo: ap.tipo, assento: !!ap.assento } : null;
   }
+  // (online) a direção do boneco naquele aparelho, pelo catálogo local (a mesma do jogador local em usa())
+  function direcao(id) {
+    const ap = remoto(id) && metaDe(id);
+    if (!ap) return null;
+    if (ap.assento && ap.assento.dir) return ap.assento.dir;
+    if (ap.emPe && ap.emPe.dir) return ap.emPe.dir;
+    const geo = S.aparelhos.find((item) => item.id === id);
+    return (geo && DIR_POR_FACE[geo.face]) || null;
+  }
   // a pose recebida pertence ao exercício daquele aparelho?
   function poseValida(id, pose) {
     const ap = remoto(id) && metaDe(id);
@@ -700,6 +739,8 @@
           S.gameRef.player.x = S.ex.assento.sai[0]; S.gameRef.player.y = S.ex.assento.sai[1];
           S.gameRef.player.noShadow = false;
         }
+        if (S.ex.volta) { S.gameRef.player.x = S.ex.volta[0]; S.gameRef.player.y = S.ex.volta[1]; }
+        if (S.ex.dir0) S.gameRef.player.dir = S.ex.dir0;
       }
     }
     camTreino(false);
@@ -755,24 +796,29 @@
     S.gameRef = game;
     const pl = game.player;
     const apGeo = S.aparelhos.find((item) => item.id === e.id);
+    const dir0 = pl.dir;
     pl.x = e.ix != null ? e.ix : pl.x;
     pl.y = e.iy != null ? e.iy : pl.y;
     pl.dir = (apGeo && DIR_POR_FACE[apGeo.face]) || 'up';
     game.locked = true;
-    S.ex = { id: e.id, t: ap.duracao || 3.0, fase: 0, ampZ: ap.ampZ, vel: ap.vel, bateu: false };
+    S.ex = { id: e.id, dir0, t: ap.duracao || 3.0, fase: 0, ampZ: ap.ampZ, vel: ap.vel, bateu: false };
     if (ap.assento && apGeo) {
       // aparelho com banco: senta/deita nele (sai de volta no ponto de uso ao terminar)
       S.ex.assento = { x: (apGeo.tx + ap.assento.dx) * T, y: (apGeo.ty + ap.assento.dy) * T, z: ap.assento.z,
         inclina: ap.assento.inclina, dir: ap.assento.dir || pl.dir, sai: [pl.x, pl.y] };
       pl.dir = S.ex.assento.dir;
       pl.x = S.ex.assento.x; pl.y = S.ex.assento.y; pl.z = ap.assento.z; pl.noShadow = true;
+    } else if (ap.emPe && apGeo) {
+      // de pé dentro do aparelho (rack): volta ao ponto de uso ao terminar
+      S.ex.volta = [pl.x, pl.y];
+      pl.x = (apGeo.tx + ap.emPe.dx) * T; pl.y = (apGeo.ty + ap.emPe.dy) * T; pl.dir = ap.emPe.dir;
     }
     camTreino(true);
     if (game.toast) game.toast(ap.msg, 'ok');
     return true;
   }
 
-  const api = { itens, pintaChao, entra, atualiza, overlay, sai, rotulo, usa, publico, remoto, poseValida };
+  const api = { itens, pintaChao, entra, atualiza, overlay, sai, rotulo, usa, publico, remoto, poseValida, direcao };
   DL.PracaAcademia = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

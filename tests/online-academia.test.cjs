@@ -100,6 +100,28 @@ test('quem entra no mapa no meio da série já vê o outro treinando (primeiro p
   assert.equal(a.noShadow, false, 'agachamento é de pé');
 });
 
+test('ids herdados do protótipo não são aparelhos', async () => {
+  const { DL } = await setupRede(), A = DL.PracaAcademia;
+  for (const id of ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf-2']) {
+    assert.equal(A.remoto(id), null, id + ' não é aparelho');
+    assert.equal(A.poseValida(id, 'sitR'), false, id + ' sem pose válida');
+    assert.equal(A.direcao(id), null, id + ' sem direção');
+  }
+});
+
+test('remoto treinando usa a direção do catálogo (alinhada ao aparelho), não a do pacote', async () => {
+  const h = await setupRede();
+  h.receive({ ac: 'PRACA-ACAD-EXTENSORA', pose: 'sitExt1', z: 3, dir: 'up' }); h.update();
+  const a = h.scene.remoteActors[0];
+  assert.equal(a.dir, 'right', 'extensora: de perfil para a direita');
+  h.receive({ ac: 'PRACA-ACAD-AGACHAMENTO', pose: 'agacha1', z: 0, dir: 'left' }); h.advance(200); h.update();
+  assert.equal(a.dir, 'down', 'agachamento: de frente no rack');
+  h.receive({ ac: 'PRACA-ACAD-REMADA', pose: 'sitB', z: 3, dir: 'up' }); h.advance(200); h.update();
+  assert.equal(a.dir, 'right', 'remada: virado para a coluna'); assert.equal(a.noShadow, true, 'remada sentada');
+  h.receive({ ac: null, pose: null, z: 0, dir: 'up' }); h.advance(200); h.update();
+  assert.equal(a.dir, 'up', 'sem treino volta a seguir o pacote');
+});
+
 /* ---------- cena: o aparelho aparece em uso e o equipamento vai no corpo do remoto ---------- */
 function setupPraca() {
   const calls = [];
