@@ -445,6 +445,87 @@
     1: { titulo: 'Barraca da Tia · Pastéis', sub: '“Pastel feito na hora, coxinha e caldo de cana geladinho!”', nome: 'Tia do Pastel', x: 24 * T + 8, y: 54 * T + 8, cardapio: CARDAPIO_LANCHE },
     2: { titulo: 'Barraca da Tia Rosa · Açaí & Tapioca', sub: '“Açaí cremoso, tapioca na chapa e suco natural!”', nome: 'Tia Rosa', x: 24 * T + 8, y: 41 * T + 8, cardapio: CARDAPIO_LANCHE_2 },
   };
+  function desenharComidaCardapio(id) {
+    const c = document.createElement('canvas');
+    c.width = 24;
+    c.height = 22;
+    c.className = 'lanche__pic';
+    c.setAttribute('aria-hidden', 'true');
+    const g = c.getContext && c.getContext('2d');
+    if (!g) return c;
+    const p = (x, y, w, h, cor) => { g.fillStyle = cor; g.fillRect(x, y, w, h); };
+    // Pratinho / sombra
+    p(4, 18, 16, 2, 'rgba(20,10,20,0.45)');
+    if (id === 'coxinha') {
+      p(11, 2, 2, 2, '#b46b22');
+      p(10, 4, 4, 2, '#d98a36');
+      p(9, 6, 6, 3, '#e8a848');
+      p(8, 9, 8, 4, '#f0b654');
+      p(7, 13, 10, 4, '#d98a36');
+      p(8, 17, 8, 2, '#9e5818');
+      p(10, 7, 2, 4, '#ffe08a');
+      p(12, 13, 3, 2, '#fff3c0');
+    } else if (id === 'pastel') {
+      p(4, 6, 16, 11, '#b46b22');
+      p(5, 7, 14, 9, '#f0b654');
+      p(6, 8, 12, 7, '#ffd26a');
+      for (let x = 5; x <= 17; x += 2) { p(x, 6, 1, 1, '#ffe8a3'); p(x, 16, 1, 1, '#9e5818'); }
+      p(8, 10, 7, 2, '#e69d38');
+    } else if (id === 'caldo') {
+      p(14, 1, 2, 5, '#7ee0a1');
+      p(12, 3, 2, 3, '#5bc482');
+      p(7, 5, 10, 2, '#e6eef5');
+      p(8, 7, 8, 11, '#b6d85a');
+      p(9, 8, 6, 9, '#d6eb7a');
+      p(14, 7, 2, 11, '#8fb83d');
+      p(6, 4, 4, 3, '#7ee0a1');
+      p(7, 5, 2, 1, '#fff3c0');
+    } else if (id === 'combo') {
+      // Pastel + Copo
+      p(2, 9, 11, 8, '#b46b22');
+      p(3, 10, 9, 6, '#f0b654');
+      p(4, 11, 7, 4, '#ffd26a');
+      p(17, 2, 2, 4, '#7ee0a1');
+      p(14, 6, 7, 2, '#e6eef5');
+      p(15, 8, 5, 9, '#b6d85a');
+      p(16, 9, 3, 7, '#d6eb7a');
+    } else if (id === 'tapioca') {
+      p(4, 10, 16, 7, '#d9d2c2');
+      p(5, 8, 14, 7, '#f4efe2');
+      p(6, 7, 12, 6, '#ffffff');
+      p(7, 12, 10, 2, '#ffd23a');
+      p(9, 13, 6, 2, '#f4a261');
+      p(8, 9, 3, 1, '#e8dfd0');
+    } else if (id === 'acai') {
+      p(13, 1, 2, 5, '#ffd166');
+      p(7, 6, 10, 3, '#4c1d95');
+      p(8, 4, 8, 3, '#6d28d9');
+      p(9, 3, 6, 2, '#f4a261');
+      p(10, 5, 4, 1, '#ffe8a3');
+      p(8, 9, 8, 9, '#5b21b6');
+      p(9, 10, 6, 7, '#7c3aed');
+      p(9, 12, 6, 2, '#ede9fe');
+    } else if (id === 'cachorro') {
+      p(4, 8, 16, 9, '#b46b22');
+      p(5, 9, 14, 7, '#e8a848');
+      p(6, 10, 12, 5, '#f0b654');
+      p(5, 11, 14, 3, '#c8322c');
+      p(6, 11, 12, 1, '#e85d4a');
+      p(7, 12, 2, 1, '#ffd23a'); p(10, 12, 3, 1, '#ffd23a'); p(14, 12, 3, 1, '#ffd23a');
+      p(8, 9, 8, 1, '#ffe8a3');
+    } else if (id === 'suco') {
+      p(14, 1, 2, 5, '#ffe8a3');
+      p(14, 4, 4, 4, '#ff9f1c');
+      p(15, 5, 2, 2, '#ffd166');
+      p(7, 6, 10, 2, '#eef3f8');
+      p(8, 8, 8, 10, '#f48c06');
+      p(9, 9, 6, 8, '#ff9f1c');
+      p(14, 8, 2, 10, '#d96b00');
+      p(9, 10, 2, 4, '#ffd166');
+    }
+    return c;
+  }
+
   let lancheCloseWired = false;
   function abrirLanche(game, lojaId) {
     const panel = $('lanchePanel'), grid = $('lancheGrid');
@@ -457,11 +538,25 @@
     for (const item of loja.cardapio) {
       const card = document.createElement('div');
       card.className = 'lanche__item';
-      card.innerHTML =
-        '<div class="lanche__top"><b>' + item.nome + '</b><span class="lanche__price">' + item.preco + '</span></div>' +
-        '<small>' + item.desc + '</small>' +
-        '<button type="button" class="btn">Pedir</button>';
-      card.querySelector('button').onclick = () => {
+      const foto = document.createElement('div');
+      foto.className = 'lanche__foto';
+      foto.appendChild(desenharComidaCardapio(item.id));
+      const top = document.createElement('div');
+      top.className = 'lanche__top';
+      const nome = document.createElement('b');
+      nome.textContent = item.nome;
+      const preco = document.createElement('span');
+      preco.className = 'lanche__price';
+      preco.textContent = item.preco;
+      top.appendChild(nome);
+      top.appendChild(preco);
+      const desc = document.createElement('small');
+      desc.textContent = item.desc;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn';
+      btn.textContent = 'Pedir';
+      btn.onclick = () => {
         panel.classList.remove('is-open');
         game.locked = false;
         if (game.giveSnack) game.giveSnack(item.id, item.nome);
@@ -471,6 +566,10 @@
         else { st.falaT = 2.6; st.falaIdx = 2; }
         game.toast(loja.nome + ': “Saindo ' + item.nome + '!” · Aperte F para comer', 'ok');
       };
+      card.appendChild(foto);
+      card.appendChild(top);
+      card.appendChild(desc);
+      card.appendChild(btn);
       grid.appendChild(card);
     }
     if (!lancheCloseWired) {
