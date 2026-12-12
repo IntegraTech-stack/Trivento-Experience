@@ -1,0 +1,6 @@
+.collision-debug { position: fixed; z-index: 200; left: 10px; bottom: 10px; max-width: min(440px, calc(100vw - 20px)); padding: 8px; color: #f8fafc; background: #0f172aee; border: 1px solid #64748b; border-radius: 8px; font: 12px/1.5 monospace; }
+.collision-debug button { color: inherit; background: #1e293b; border: 1px solid #94a3b8; border-radius: 4px; padding: 5px 9px; cursor: pointer; }
+.collision-debug button:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+.collision-debug__options, .collision-debug__status { display: block; margin-top: 6px; }
+.collision-debug__legend { margin: 6px 0; }
+.collision-debug:not(.is-active) .collision-debug__options, .collision-debug:not(.is-active) .collision-debug__legend, .collision-debug:not(.is-active) .collision-debug__status { display: none; }

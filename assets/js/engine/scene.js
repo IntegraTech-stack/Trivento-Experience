@@ -88,52 +88,128 @@
       if (this.remoteActors) this.drawables.push(...this.remoteActors);
     }
 
-    /* ---------- colisão ---------- */
+    /* ---------- colisão ----------
+       Grade física (world.solidFisico: tiles sólidos + itens 'grade') e caixas finas em px (world.collisionAt).
+       Mapas antigos/testes sem solidFisico usam world.solid. Mapas podem sobrescrever solidAt/actorHits
+       (faculdade-salas, arquitetura, praça): hits() passa sempre por this.solidAt. */
+    gradeFisica() {
+      const w = this.world;
+      return w.solidFisico || w.solid;
+    }
     solidAt(x, y) {
-      const tx = Math.floor(x / T), ty = Math.floor(y / T);
-      if (tx < 0 || ty < 0 || tx >= this.world.W || ty >= this.world.H) return true;
-      return this.world.solid[ty * this.world.W + tx] === 1;
+      const w = this.world, tx = Math.floor(x / T), ty = Math.floor(y / T);
+      if (tx < 0 || ty < 0 || tx >= w.W || ty >= w.H) return true;
+      if (this.gradeFisica()[ty * w.W + tx] === 1) return true;
+      return !!(w.collisionAt && w.collisionAt(x, y, 0, 0));
     }
-    // os "pés" do personagem são uma caixinha de 10 × 4 px
+    // os "pés" do personagem são uma caixinha de 10 × 4 px: cantos contra a grade (tiles de 16 px > 10 px)
+    // e a caixa inteira contra as caixas finas (um poste de 4 px cabe entre dois cantos)
     hits(x, y) {
-      return this.solidAt(x - 5, y - 4) || this.solidAt(x + 5, y - 4) || this.solidAt(x - 5, y - 0.5) || this.solidAt(x + 5, y - 0.5);
+      if (this.solidAt(x - 5, y - 4) || this.solidAt(x + 5, y - 4) || this.solidAt(x - 5, y - 0.5) || this.solidAt(x + 5, y - 0.5)) return true;
+      const w = this.world;
+      return !!(w.collisionAt && w.collisionAt(x - 5, y - 4, 10, 3.5));
     }
-    // Movimento separado por eixo, com um empurrãozinho nos cantos: o jogador desliza em vez de travar.
     actorHits(a, x, y) {
       return this.hits(x, y);
     }
+    // Movimento separado por eixo (deslizamento): o eixo bloqueado para, o outro continua com a velocidade dele.
+    // Andando reto contra uma quina, um empurrãozinho lateral contorna (até 6 px). Na diagonal não há empurrão:
+    // o próprio eixo livre já desliza, sem trancos.
+    // Passos de no máximo 2 px: um deslocamento grande (dt alto, skate) não atravessa um poste fino.
     moveActor(a, dx, dy) {
+      const passos = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 2));
+      const sx = dx / passos, sy = dy / passos;
+      let bx = false, by = false;
+      for (let i = 0; i < passos && !(bx && by); i++) {
+        // já sobreposto a um sólido (nasceu/foi posto em cima de algo): anda livre só rumo à saída mais curta
+        if (this.actorHits(a, a.x, a.y)) {
+          const ex = bx ? 0 : sx, ey = by ? 0 : sy;
+          if (!this.saida(a, ex, ey)) break;
+          a.x += ex; a.y += ey; continue;
+        }
+        const r = this.movePasso(a, bx ? 0 : sx, by ? 0 : sy);
+        bx = bx || r.bx; by = by || r.by; // eixo que bateu não insiste nos passos seguintes
+      }
+    }
+    movePasso(a, dx, dy) {
+      const diagonal = !!(dx && dy);
+      let bx = false, by = false;
       if (dx) {
         if (!this.actorHits(a, a.x + dx, a.y)) a.x += dx;
-        else if (!this.nudge(a, dx, 'y')) {
-          const s = Math.sign(dx) * 0.25;
-          for (let n = 0; n < 8 && !this.actorHits(a, a.x + s, a.y); n++) a.x += s;
-          a.vx = 0;
+        else if (diagonal || !this.nudge(a, dx, 'y')) {
+          this.encosta(a, dx, 'x');
+          a.vx = 0; bx = true; // só o eixo que bateu; vy (tangencial) fica
         }
       }
       if (dy) {
         if (!this.actorHits(a, a.x, a.y + dy)) a.y += dy;
-        else if (!this.nudge(a, dy, 'x')) {
-          const s = Math.sign(dy) * 0.25;
-          for (let n = 0; n < 8 && !this.actorHits(a, a.x, a.y + s); n++) a.y += s;
-          a.vy = 0;
+        else if (diagonal || !this.nudge(a, dy, 'x')) {
+          this.encosta(a, dy, 'y');
+          a.vy = 0; by = true;
         }
       }
+      // diagonal travada nos dois eixos (bico de quina): tenta contornar pelo eixo de maior movimento
+      if (diagonal && bx && by) {
+        if (Math.abs(dx) >= Math.abs(dy)) this.nudge(a, dx, 'y'); else this.nudge(a, dy, 'x');
+      }
+      return { bx, by };
     }
+    // Sobreposto: só anda na direção em que a saída é a mais curta (até 24 px) comparada com a oposta. Sai pela
+    // beirada por onde entrou e, do miolo de um objeto, por qualquer lado; nunca afunda para atravessar parede.
+    saida(a, ex, ey) {
+      const len = Math.hypot(ex, ey);
+      if (!len) return false;
+      const ux = ex / len, uy = ey / len;
+      const dist = (sx) => {
+        for (let t = 0.5; t <= 24; t += 0.5) if (!this.actorHits(a, a.x + ux * t * sx, a.y + uy * t * sx)) return t;
+        return Infinity;
+      };
+      const frente = dist(1);
+      return frente !== Infinity && frente <= dist(-1) + 1; // 1 px de folga: no miolo os dois lados empatam
+    }
+    // chega rente ao obstáculo (sem atravessar), em passos de até 0,25 px e nunca além do deslocamento pedido
+    encosta(a, d, eixo) {
+      let resta = Math.abs(d);
+      for (let n = 0; n < 8 && resta > 1e-6; n++) {
+        const s = Math.sign(d) * Math.min(0.25, resta);
+        resta -= Math.abs(s);
+        const x = eixo === 'x' ? a.x + s : a.x, y = eixo === 'y' ? a.y + s : a.y;
+        if (this.actorHits(a, x, y)) break;
+        a.x = x; a.y = y;
+      }
+    }
+    // Empurrão lateral de quina: procura um vão a até 6 px para o lado; anda só um pouco por quadro em direção
+    // a ele, e só se o passo REAL e todo o caminho lateral até lá estiverem livres (nunca cria sobreposição).
     nudge(a, d, axis) {
+      const livre = (ox, oy) => !this.actorHits(a, a.x + ox, a.y + oy);
       for (let k = 1; k <= 6; k++) {
         for (const s of [1, -1]) {
           const ox = axis === 'x' ? s * k : 0, oy = axis === 'y' ? s * k : 0;
-          const free = axis === 'y' ? !this.actorHits(a, a.x + d, a.y + oy) && !this.actorHits(a, a.x, a.y + oy) : !this.actorHits(a, a.x + ox, a.y + d) && !this.actorHits(a, a.x + ox, a.y);
-          if (free) {
-            const step = Math.min(k, Math.abs(d) * 0.9 + 0.2) * s;
-            if (axis === 'y') a.y += step;
-            else a.x += step;
-            return true;
-          }
+          const fx = axis === 'y' ? d : 0, fy = axis === 'x' ? d : 0;
+          if (!livre(ox, oy) || !livre(ox + fx, oy + fy)) continue;
+          const step = Math.min(k, Math.abs(d) * 0.9 + 0.2) * s;
+          const px = axis === 'x' ? step : 0, py = axis === 'y' ? step : 0;
+          let ok = livre(px, py);
+          for (let t = 0.25; ok && t < Math.abs(step); t += 0.25) ok = livre(axis === 'x' ? t * s : 0, axis === 'y' ? t * s : 0);
+          if (!ok) continue;
+          a.x += px; a.y += py;
+          return true;
         }
       }
       return false;
+    }
+    // Consulta para o modo debug (ver DL.Colisao): todas as caixas (px do mundo) e quem colide num ponto.
+    colisoes() {
+      const w = this.world;
+      // tipos do debug: 'tile' (parede/tile sólido), 'solida' (item na grade), 'fina' (caixa própria), 'decorativa'
+      const TIPO = { grade: 'solida', nenhuma: 'decorativa' };
+      return w && w.collisionBoxes ? w.collisionBoxes().map((b) => ({ id: b.id, kind: b.kind, tipo: TIPO[b.tipo] || b.tipo, item: b.item,
+        rect: [b.x, b.y, b.x + b.w, b.y + b.h] })) : [];
+    }
+    colisaoEm(x, y) {
+      const w = this.world;
+      const b = w && w.collisionAt ? w.collisionAt(x, y, 0, 0) : null;
+      return b ? { tipo: b.tipo === 'grade' ? 'solida' : b.tipo, id: b.id || null, kind: b.kind || null, item: b.item || null, rect: [b.x, b.y, b.x + b.w, b.y + b.h] } : null;
     }
 
     update(dt) {

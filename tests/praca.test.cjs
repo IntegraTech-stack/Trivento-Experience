@@ -30,6 +30,27 @@ const plaza = DL.MAPS.praca, street = DL.MAPS.rua;
 assert.equal(plaza.name, 'Praça Jovem');
 const world = DL.buildMap(plaza), outside = DL.buildMap(street);
 const scene = Object.assign(Object.create(DL.Scene.prototype), { world, o: {}, drawables: world.items.slice() });
+// Exercise the actual map definitions: narrow bases block, the rest of their tiles stays usable.
+for (const [w, kinds] of [[outside, ['rua-poste', 'rua-arvore', 'rua-banco']],
+  [world, ['praca-mastro', 'praca-lampiao', 'praca-lixeira', 'praca-arvore', 'praca-banco']]]) {
+  const sc = Object.assign(Object.create(DL.Scene.prototype), { world: w });
+  for (const kind of kinds) {
+    const objects = w.items.filter((e) => e.kind === kind);
+    assert.ok(objects.length, kind + ' exists in the map');
+    for (const e of objects) {
+      assert.equal(e._colisao, 'fina', kind + ' uses the physical fine-box path');
+      const r = e.hit, x = (r[0] + r[2]) / 2, y = (r[1] + r[3]) / 2;
+      assert.ok(sc.hits(x, y + 2), kind + ' still blocks at its visible base');
+    }
+    const open = objects.find((e) => !sc.hits((e.hit[0] + e.hit[2]) / 2, e.hit[1] - 0.1));
+    assert.ok(open, kind + ' has a usable strip above the base');
+    const a = { x: (open.hit[0] + open.hit[2]) / 2, y: open.hit[1] - 0.1, vx: 1, vy: 0 };
+    const before = a.x;
+    sc.moveActor(a, 0.5, 0);
+    assert.equal(a.x, before + 0.5, kind + ' allows walking in the visible free strip');
+    assert.ok(!sc.hits(a.x, a.y));
+  }
+}
 assert.ok(world.W * world.H > 21 * 41 * 1.5, 'dedicated map expands the former plaza footprint');
 assert.ok(!scene.hits(world.spawn.x, world.spawn.y), 'spawn has room for the player feet');
 assert.ok(!world.portals.some((p) => p.tx === Math.floor(world.spawn.x / 16) && p.ty === Math.floor(world.spawn.y / 16)),

@@ -8,6 +8,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Venti Experience</title>
   <link rel="stylesheet" href="assets/css/game.css?v=baloes-2">
+  <link rel="stylesheet" href="assets/css/collision-debug.css?v=collision-1">
   <link rel="stylesheet" href="assets/css/menu.css">
   <link rel="stylesheet" href="assets/css/login.css">
   <link rel="stylesheet" href="assets/css/violao.css">
@@ -455,7 +456,7 @@
   <script src="assets/js/ui/mobile-orientation.js"></script>
   <script src="assets/js/engine/sprites.js?v=atl-2"></script>
   <script src="assets/js/engine/moveis.js"></script>
-  <script src="assets/js/engine/scene.js?v=online-1"></script>
+  <script src="assets/js/engine/scene.js?v=collision-1"></script>
   <script src="assets/js/engine/npc-navigation.js?v=npc-contact-stable-3"></script>
   <script src="assets/js/engine/iso.js?v=pick-1"></script>
   <script src="assets/js/engine/zoom.js?v=zoom-1"></script>
@@ -463,8 +464,9 @@
   <script src="assets/js/engine/camera-mobile.js?v=camera-mobile-3"></script>
   <!-- as nuvens que fecham na chegada e abrem no lago (as mesmas nos dois) -->
   <script src="assets/js/engine/nuvens.js"></script>
-  <script src="assets/js/engine/world.js"></script>
+  <script src="assets/js/engine/world.js?v=collision-1"></script>
   <script src="assets/js/game.js?v=zoom-1"></script>
+  <script src="assets/js/engine/collision-debug.js?v=collision-1"></script>
   <!-- Supabase: biblioteca (versão fixa, assets/vendor/VERSOES.md), config pública e cliente (sessão anônima) -->
   <script src="assets/vendor/supabase.js"></script>
   <script src="/api/supabase-config"></script>
@@ -514,7 +516,7 @@
   <script src="assets/js/ui/violao.js"></script>
   <script src="assets/js/ui/notebook.js"></script>
   <script src="assets/js/maps/datalab-arte.js"></script>
-  <script src="assets/js/maps/datalab-sala.js"></script>
+  <script src="assets/js/maps/datalab-sala.js?v=collision-1"></script>
   <script src="assets/js/maps/datalab.js"></script>
   <script src="assets/js/maps/arte.js?v=atl-2"></script>
   <script src="assets/js/maps/abertura-pecas.js"></script>
@@ -534,8 +536,8 @@
   <script src="assets/js/maps/faculdade-alunos.js?v=baloes-1"></script>
   <script src="assets/js/maps/datalab-gente.js?v=baloes-1"></script>
   <script src="assets/js/maps/datalab-som.js"></script>
-  <script src="assets/js/maps/faculdade.js?v=camera-mobile-1"></script>
-  <script src="assets/js/maps/faculdade-salas.js"></script>
+  <script src="assets/js/maps/faculdade.js?v=collision-1"></script>
+  <script src="assets/js/maps/faculdade-salas.js?v=collision-1"></script>
   <!-- Arquitetura (Sala 8): Casa em Reforma — lógica, mapa/cena e HUD -->
   <script src="assets/js/minigames/arquitetura-logica.js"></script>
   <script src="assets/js/maps/arquitetura-reforma.js"></script>
@@ -585,12 +587,12 @@
   <script src="assets/js/minigames/futebol-partida.js?v=fo-1"></script>
   <script src="assets/js/minigames/futebol-praca-ui.js?v=fo-1"></script>
   <script src="assets/js/minigames/futebol-praca.js?v=fo-1"></script>
-  <script src="assets/js/maps/rua-praca.js?v=praca-6"></script>
+  <script src="assets/js/maps/rua-praca.js?v=collision-1"></script>
   <!-- o Espaço das Atléticas: carrega antes da praça, que chama os ganchos dele -->
   <script src="assets/js/maps/praca-atleticas.js?v=atl-2"></script>
   <script src="assets/js/maps/praca-academia.js?v=acad-3"></script>
-  <script src="assets/js/maps/praca.js?v=pick-1"></script>
-  <script src="assets/js/maps/rua.js?v=pick-1"></script>
+  <script src="assets/js/maps/praca.js?v=collision-1"></script>
+  <script src="assets/js/maps/rua.js?v=collision-1"></script>
   <script src="assets/js/maps/datalab-saida.js?v=dominio-2"></script>
   <script src="assets/js/maps/datalab-ads.js"></script>
   <script src="assets/js/minigames/datalab-console-data.js"></script>
@@ -609,7 +611,7 @@
   <!-- o começo do jogo: aeroporto (jogável) → pista (decolagem) → cabine (dentro do avião) → cockpit (pilotar; o Tony assume) → chegada (janela → nuvens) → lago
        (o voo.js, do Thiago, saiu do caminho mas continua aqui: ?mapa=voo) -->
   <script src="assets/js/maps/aeroporto-shop.js"></script>
-  <script src="assets/js/maps/aeroporto.js"></script>
+  <script src="assets/js/maps/aeroporto.js?v=collision-1"></script>
   <script src="assets/js/maps/aeroporto-lojas.js"></script>
   <script src="assets/js/maps/aeroporto-lazer.js"></script>
   <script src="assets/js/maps/aeroporto-aviao.js"></script>
@@ -632,7 +634,7 @@
   <script src="assets/js/maps/confins-entrada-arte.js"></script>
   <script src="assets/js/maps/confins-entrada-vida.js"></script>
   <script src="assets/js/maps/confins-entrada-buzina.js"></script>
-  <script src="assets/js/maps/confins-entrada.js"></script>
+  <script src="assets/js/maps/confins-entrada.js?v=collision-1"></script>
   <script src="assets/js/maps/voo.js"></script>
   <!-- os minigames de Biomedicina: EMERGÊNCIA! (tenda na rua) e CAÇA NO MICROSCÓPIO (Sala 3); docs/biomedicina-progresso.md -->
   <script src="assets/js/minigames/biomedicina/molde.js"></script>

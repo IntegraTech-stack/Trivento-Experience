@@ -1,10 +1,23 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-11-jogadores-online-1';
+const RELEASE = '2026-12-11-collision-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
+    "/assets/js/maps/datalab-sala.js?v=collision-1",
+    "/assets/js/maps/confins-entrada.js?v=collision-1",
+    "/assets/js/maps/aeroporto.js?v=collision-1",
+    "/assets/js/maps/faculdade-salas.js?v=collision-1",
+    "/assets/js/maps/faculdade.js?v=collision-1",
+    "/assets/js/maps/praca.js?v=collision-1",
+    "/assets/js/maps/rua-praca.js?v=collision-1",
+    "/assets/js/maps/rua.js?v=collision-1",
+
+    "/assets/css/collision-debug.css?v=collision-1",
+    "/assets/js/engine/collision-debug.js?v=collision-1",
+    "/assets/js/engine/scene.js?v=collision-1",
+    "/assets/js/engine/world.js?v=collision-1",
     "/assets/js/online/fone.js?v=online-1",
     "/assets/css/jogadores-online.css?v=online-1",
     "/assets/js/online/lobbyPresence.js?v=online-1",
