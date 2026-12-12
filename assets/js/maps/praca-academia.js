@@ -469,7 +469,9 @@
   }
 
   // durante a série o aparelho perde o que foi para o corpo do jogador (variante 'emUso' do sprite)
-  const emUsoOuNao = (id, livre, uso) => (g, sc, e, t) => (S.ex && S.ex.id === id ? uso : livre)(g, sc, e, t);
+  // (online) também quando um jogador remoto está treinando nele (actor.treino, vindo de jogadores-remotos.js)
+  const remotoNo = (sc, id) => !!(sc && Array.isArray(sc.remoteActors) && sc.remoteActors.some((a) => a && !a.hidden && a.treino === id));
+  const emUsoOuNao = (id, livre, uso) => (g, sc, e, t) => ((S.ex && S.ex.id === id) || remotoNo(sc, id) ? uso : livre)(g, sc, e, t);
 
   function itens(add, geo) {
     if (geo && geo.ACAD) S.acad = geo.ACAD;
@@ -653,11 +655,39 @@
     }
   }
 
-  function overlay(g) {
+  function overlay(g, sc) {
     // a barra/halteres/rolo do aparelho em uso, presos às mãos/pés da pose atual
-    if (!S.ex || !S.gameRef || !S.gameRef.player || !g) return;
-    const ap = metaDe(S.ex.id);
-    if (ap) desenhaEquipNoCorpo(g, S.gameRef.player, ap.tipo);
+    if (!g) return;
+    if (S.ex && S.gameRef && S.gameRef.player) {
+      const ap = metaDe(S.ex.id);
+      if (ap) desenhaEquipNoCorpo(g, S.gameRef.player, ap.tipo);
+    }
+    // (online) os jogadores remotos que estão treinando
+    if (sc && Array.isArray(sc.remoteActors)) {
+      for (const a of sc.remoteActors) {
+        const ap = a && !a.hidden && a.treino ? metaDe(a.treino) : null;
+        if (ap && !ap.placa) desenhaEquipNoCorpo(g, a, ap.tipo);
+      }
+    }
+  }
+
+  /* (online) o treino vai no pacote de posição (realtimeManager.js) só como o id do aparelho; a pose,
+     a altura e a posição no banco já vão nos campos de sempre. Quem recebe valida tudo pelo catálogo local. */
+  // o aparelho em que o jogador local está treinando agora (ou null)
+  function publico() {
+    return S.on && S.ex ? S.ex.id : null;
+  }
+  // um id da rede só vale se for um aparelho deste catálogo (não a placa): { tipo, assento } ou null
+  function remoto(id) {
+    if (typeof id !== 'string' || id.length > 40) return null;
+    const ap = metaDe(id);
+    return ap && !ap.placa ? { tipo: ap.tipo, assento: !!ap.assento } : null;
+  }
+  // a pose recebida pertence ao exercício daquele aparelho?
+  function poseValida(id, pose) {
+    const ap = remoto(id) && metaDe(id);
+    if (!ap || typeof pose !== 'string') return false;
+    return pose === ap.poseA || pose === ap.poseB || (Array.isArray(ap.poses) && ap.poses.includes(pose));
   }
 
   function sai() {
@@ -717,6 +747,11 @@
       return true;
     }
     if (S.ex || !game || !game.player) return true;
+    // (online) outro jogador já está treinando neste aparelho: não sobrepõe os dois
+    if (remotoNo(game.scene, e.id)) {
+      if (game.toast) game.toast('Aparelho em uso. Aguarde a série terminar ou escolha outro.', 'warn');
+      return true;
+    }
     S.gameRef = game;
     const pl = game.player;
     const apGeo = S.aparelhos.find((item) => item.id === e.id);
@@ -737,7 +772,7 @@
     return true;
   }
 
-  const api = { itens, pintaChao, entra, atualiza, overlay, sai, rotulo, usa };
+  const api = { itens, pintaChao, entra, atualiza, overlay, sai, rotulo, usa, publico, remoto, poseValida };
   DL.PracaAcademia = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
