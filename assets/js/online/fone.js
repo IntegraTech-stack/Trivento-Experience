@@ -11,6 +11,12 @@
                              'resposta' {id, de, r: 'atender'|'recusar'|'ocupado'} | 'cancelada' {id, de, perdida}
                              'atendidaAqui' {id} (outra aba sua atendeu/recusou)
      DL.Fone.online()        → [{ id, apelido, skin, estado }] sem você
+     DL.Fone.membros()       → todos (inclusive você) com { mapa, polo, st, hb, curso, periodo, atletica } quando
+                               o cliente os envia (campos opcionais: clientes antigos continuam válidos). Base do
+                               DL.Online.Lobby (Jogadores Online).
+   Anti-fantasma: além do timeout do próprio Presence, cada cliente re-publica um contador (hb) a cada
+   25s; quem manda hb e passa 75s sem um novo (medido pela hora local de RECEBIMENTO, não pelo relógio
+   do outro) sai da lista.
      DL.Fone.pessoa(id)      → presença de alguém ou null
      DL.Fone.eu()            → seu id (ou null)
      DL.Fone.conectado()     → bool
@@ -38,36 +44,95 @@
 
   let canal = null, cliente = null, meuId = null, pronto = false, conectando = false;
   let membros = new Map(), meuEstado = 'livre', desde = Date.now();
+  // presença enriquecida (Jogadores Online): heartbeat e onde cada um está
+  const HB_MS = 25000, EXPIRA_MS = 75000;
+  let meuHb = 0, ultimoHb = 0, ultimoLocal = '';
+  const vistos = new Map(); // 'id|aba' -> { hb, t } (t = hora local em que o hb daquela aba mudou)
+  const mapaOK = (v) => typeof v === 'string' && /^[a-z0-9-]{1,48}$/.test(v) ? v : null;
+  const poloOK = (v) => typeof v === 'string' && v.length <= 40 && v.trim() && !/[:\u0000-\u001f\u007f]/.test(v) ? v.trim() : null;
+  const stOK = (v) => ['jogando', 'ausente', 'menu'].includes(v) ? v : null;
+  const hbOK = (v) => Number.isSafeInteger(v) && v >= 0 ? v : null;
 
   function perfil() { return DL.Perfil && DL.Perfil.atual ? DL.Perfil.atual() : null; }
 
   function presenca(id, p) {
     if (!idOK(id) || !p || typeof p.apelido !== 'string' || !['livre', 'chamada'].includes(p.estado)) return null;
-    return { id, apelido: limpaNome(p.apelido), skin: skinOK(p.skin), estado: p.estado, desde: Number(p.desde) || 0 };
+    const tag = DL.Academico && DL.Academico.normalizar ? DL.Academico.normalizar(p) : { curso: null, periodo: null };
+    const clube = DL.Atleticas && DL.Atleticas.normalizar ? DL.Atleticas.normalizar(p) : { atletica: null };
+    return { id, apelido: limpaNome(p.apelido), skin: skinOK(p.skin), estado: p.estado, desde: Number(p.desde) || 0,
+      mapa: mapaOK(p.mapa), polo: poloOK(p.polo), st: stOK(p.st), hb: hbOK(p.hb),
+      ref: typeof p.presence_ref === 'string' && p.presence_ref.length <= 64 ? p.presence_ref : null,
+      curso: tag.curso || null, periodo: tag.periodo || null, atletica: clube.atletica || null };
+  }
+  // Heartbeat por ABA (presence_ref): uma aba congelada com hb alto não esconde a aba nova que pulsa,
+  // e as abas mortas saem antes de escolher onde a pessoa está.
+  const chaveAba = (id, v, i) => id + '|' + (v.ref || 'd' + v.desde + ':' + i);
+  function abaViva(id, v, i, agora, usadas) {
+    const k = chaveAba(id, v, i);
+    usadas.add(k);
+    if (id === meuId || v.hb === null) return true; // você mesmo; clientes antigos dependem do timeout do Presence
+    const visto = vistos.get(k);
+    if (!visto || visto.hb !== v.hb) { vistos.set(k, { hb: v.hb, t: agora }); return true; }
+    if (agora - visto.t <= EXPIRA_MS) return true;
+    visto.morta = true; // já excluída: o podar não precisa re-sincronizar por ela de novo
+    return false;
   }
   function sync() {
     if (!canal) return;
-    const novo = new Map();
+    const novo = new Map(), agora = Date.now(), usadas = new Set();
     for (const [id, lista] of Object.entries(canal.presenceState())) {
       if (!Array.isArray(lista)) continue;
+      const validas = lista.map((p) => presenca(id, p))
+        .map((v, i) => v && abaViva(id, v, i, agora, usadas) ? v : null).filter(Boolean);
+      if (!validas.length) continue; // todas as abas fantasmas (ou inválidas)
+      const p = Object.assign({}, validas.slice().sort((a, b) => a.desde - b.desde)[0]);
       // várias abas da mesma conta: se alguma está em chamada, a pessoa está ocupada
-      const validas = lista.map((p) => presenca(id, p)).filter(Boolean);
-      if (!validas.length) continue;
-      const p = validas.sort((a, b) => a.desde - b.desde)[0];
       if (validas.some((v) => v.estado === 'chamada')) p.estado = 'chamada';
+      // a aba ativa (visível/jogando) decide onde a pessoa está; senão a mais recente
+      const ativa = validas.find((v) => v.st === 'jogando') || validas.slice().sort((a, b) => b.desde - a.desde)[0];
+      p.mapa = ativa.mapa; p.polo = ativa.polo; p.st = ativa.st;
+      const hbs = validas.map((v) => v.hb).filter((v) => v !== null);
+      p.hb = hbs.length ? Math.max(...hbs) : null;
+      delete p.ref;
       novo.set(id, p);
     }
+    for (const k of vistos.keys()) if (!usadas.has(k)) vistos.delete(k);
     membros = novo;
-    for (const p of novo.values()) contatos.atualizar(p);
+    for (const p of membros.values()) contatos.atualizar(p);
     emit('online', online());
+  }
+  // re-sincroniza só quando alguma aba ainda contada como viva venceu o prazo
+  function podar() {
+    if (!canal) return;
+    const agora = Date.now();
+    for (const v of vistos.values()) if (!v.morta && agora - v.t > EXPIRA_MS) { sync(); return; }
+  }
+  function local() {
+    const g = DL.game, R = DL.Online && DL.Online.Realtime;
+    const sala = R && R.sala ? R.sala() : null;
+    const menu = !!(DL.Menu && DL.Menu.aberto);
+    const oculto = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    return { mapa: mapaOK(g && g.map && g.map.id) || undefined,
+      polo: (typeof sala === 'string' && poloOK(sala.split(':')[0])) || undefined,
+      st: oculto ? 'ausente' : menu ? 'menu' : 'jogando' };
   }
   function rastrear() {
     if (!canal || !pronto) return;
-    const pf = perfil();
+    const pf = perfil(), onde = local();
+    const tag = DL.Academico && DL.Academico.atual ? DL.Academico.atual() : {};
+    const clube = DL.Atleticas && DL.Atleticas.atual ? DL.Atleticas.atual() : {};
+    ultimoLocal = JSON.stringify(onde); ultimoHb = Date.now();
     try {
       Promise.resolve(canal.track({ apelido: limpaNome(pf && pf.apelido), skin: DL.Avatar ? DL.Avatar.atual() : 'player',
-        estado: meuEstado, desde })).catch(() => {});
+        estado: meuEstado, desde, ...onde, hb: ++meuHb,
+        curso: tag.curso || undefined, periodo: tag.periodo || undefined, atletica: clube.atletica || undefined })).catch(() => {});
     } catch (e) { /* offline */ }
+  }
+  // heartbeat + mudança de mapa/status: re-publica só quando precisa
+  function pulso() {
+    if (!canal || !pronto) return;
+    if (Date.now() - ultimoHb >= HB_MS || JSON.stringify(local()) !== ultimoLocal) rastrear();
+    podar();
   }
   function enviar(payload) {
     if (!canal || !pronto) return false;
@@ -96,7 +161,7 @@
   function desconectar() {
     const c = canal, cl = cliente;
     canal = null; cliente = null; pronto = false; meuId = null;
-    membros = new Map();
+    membros = new Map(); vistos.clear(); ultimoLocal = ''; ultimoHb = 0;
     if (c && cl) { try { Promise.resolve(cl.removeChannel(c)).catch(() => {}); } catch (e) { /* ok */ } }
     emit('conexao', false); emit('online', []);
   }
@@ -118,7 +183,10 @@
         if (status === 'SUBSCRIBED') { pronto = true; rastrear(); emit('conexao', true); }
         else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           const era = pronto; pronto = false;
+          // sem canal confiável: nada de snapshot antigo parecendo conectado (o rejoin re-sincroniza)
+          membros = new Map(); vistos.clear(); ultimoLocal = '';
           if (era) emit('conexao', false);
+          emit('online', []);
           if (status === 'CLOSED') desconectar();
         }
       });
@@ -139,7 +207,16 @@
   }
   setInterval(vigiar, 5000);
   setTimeout(vigiar, 800);
+  setInterval(pulso, 2500);
   window.addEventListener('pagehide', desconectar);
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('visibilitychange', () => { if (canal && pronto) rastrear(); });
+  }
+  // troca de sala/instância: atualiza na hora (o pulso cobre as trocas de mapa fora do online)
+  setTimeout(() => {
+    const R = DL.Online && DL.Online.Realtime;
+    if (R && R.on) R.on('sala', () => { if (canal && pronto && JSON.stringify(local()) !== ultimoLocal) rastrear(); });
+  }, 0);
 
   // ---- contatos (como na agenda do telefone: só você precisa adicionar) ----
   function lerObj(k) { try { const v = JSON.parse(localStorage.getItem(k)); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
@@ -202,6 +279,7 @@
       return () => ouvintes.get(ev).delete(fn);
     },
     online, eu: () => meuId, conectado: () => !!canal && pronto,
+    membros: () => Array.from(membros.values(), (p) => Object.assign({}, p)),
     pessoa: (id) => membros.get(id) || null,
     conectar: vigiar,
     chamar(para, codigo) {
