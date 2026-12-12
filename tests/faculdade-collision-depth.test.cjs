@@ -101,5 +101,14 @@ assert.ok(order(back, chair) > 0);
   assert.equal(cima[0].sitZ, 12);
   assert.equal(DL.MAPS.faculdade.useLabel({ player: { sitting: null } }, baixo[0]), 'Sentar (embaixo)');
   assert.equal(DL.MAPS.faculdade.useLabel({ player: { sitting: null } }, cima[0]), 'Sentar (em cima)');
+  for (const seat of [baixo[0], cima[0]]) {
+    assert.equal(seat.rug, true, 'invisible bench seat must stay out of depth-sort list');
+    const sl = [];
+    entry(sl, 'actor', { id: 'P', x: seat.px + 4, y: seat.py + 4 }, [seat.px + 1, seat.py + 2, seat.px + 7, seat.py + 5], 36);
+    entry(sl, 'item', frase, [frase.px, frase.py, frase.px + frase.tw * 16, frase.py + 0.5], 44);
+    entry(sl, 'item', degrau, degrau.isoRect, degrau.isoH);
+    const so = Array.from(topo(sl));
+    assert.ok(so.indexOf(1) < so.indexOf(2) && so.indexOf(2) < so.indexOf(0), 'seated player draws after DEGRAU and FRASE (' + seat.tier + ')');
+  }
 }
 console.log('Faculdade: fractional collisions, walls, door footprints and depth ordering OK');

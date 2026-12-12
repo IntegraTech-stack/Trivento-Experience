@@ -2013,8 +2013,8 @@
   naParede({ id: 'FRASE', kind: 'parede-verde', tx: 17, ty: 5, tw: 6 });
   add({ id: 'DEGRAU', kind: 'degrau', tx: 17, ty: 5, tw: 5, drawIso: desenharDegrau, isoRect: [17 * T, 5 * T + 1, 22 * T, 6 * T], isoH: 20 });
   for (let col = 17; col < 22; col++) {
-    add({ kind: 'degrau-assento', tier: 'baixo', tx: col + 0.05, ty: 5.5, tw: 0.5, th: 0.5, solid: false, face: 'S', sitZ: 6, label: 'Sentar (embaixo)', drawIso: () => null });
-    add({ kind: 'degrau-assento', tier: 'cima', tx: col + 0.5, ty: 5, tw: 0.5, th: 0.5, solid: false, face: 'S', sitZ: 12, label: 'Sentar (em cima)', drawIso: () => null });
+    add({ kind: 'degrau-assento', tier: 'baixo', tx: col + 0.05, ty: 5.5, tw: 0.5, th: 0.5, solid: false, rug: true, face: 'S', sitZ: 6, label: 'Sentar (embaixo)', drawIso: () => null });
+    add({ kind: 'degrau-assento', tier: 'cima', tx: col + 0.5, ty: 5, tw: 0.5, th: 0.5, solid: false, rug: true, face: 'S', sitZ: 12, label: 'Sentar (em cima)', drawIso: () => null });
   }
   add({ id: 'VIOLAO', kind: 'violao', tx: 22, ty: 5, dica: 'Tocar violão' });
   add({ kind: 'tapete', rug: true, tx: 21, ty: 6, tw: 4, th: 3, solid: false });

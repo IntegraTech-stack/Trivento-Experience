@@ -103,10 +103,13 @@
       look: 'player', skin, av: p.av === undefined ? null : avatarPayload(p.av, skin),
       papel: p.papel, desde: p.desde, visivel: p.visivel !== false, ...tag, ...clube };
   }
+  const POSES_POS = new Set(['sitR', 'sitA', 'sitB']);
   function position(p) {
     if (!p || !idOK(p.id) || !numberOK(p.x) || !numberOK(p.y) ||
         !['up', 'down', 'left', 'right'].includes(p.dir) || typeof p.moving !== 'boolean' || !timeOK(p.t)) return null;
-    return { id: p.id, x: p.x, y: p.y, dir: p.dir, moving: p.moving, t: p.t,
+    const z = Number.isFinite(p.z) && p.z >= 0 && p.z <= 48 ? Math.round(p.z * 2) / 2 : 0;
+    const pose = POSES_POS.has(p.pose) ? p.pose : null;
+    return { id: p.id, x: p.x, y: p.y, z, pose, dir: p.dir, moving: p.moving, t: p.t,
       sk: salaAtual && salaAtual.endsWith(':praca') ? skatePayload(p.sk) : null };
   }
   // Dados cosméticos: nunca aceitar sprites, poses arbitrárias ou referências da rede.
@@ -375,9 +378,9 @@
       if (!ready || !actor || actor.hidden || (DL.Menu && DL.Menu.aberto)) return;
       const sk = salaAtual && salaAtual.endsWith(':praca') && DL.PracaSkate && typeof DL.PracaSkate.publico === 'function'
         ? DL.PracaSkate.publico() : null;
-      const now = Date.now(), p = position({ id: userId, x: actor.x, y: actor.y, dir: actor.dir, moving: actor.moving, t: now, sk });
+      const now = Date.now(), p = position({ id: userId, x: actor.x, y: actor.y, z: actor.z || 0, pose: actor.pose || null, dir: actor.dir, moving: actor.moving, t: now, sk });
       if (!p || now - lastSent < 100) return;
-      const changed = !lastPos || ['x', 'y', 'dir', 'moving'].some((k) => lastPos[k] !== p[k]) || !mesmoSkate(lastPos.sk, p.sk);
+      const changed = !lastPos || ['x', 'y', 'z', 'pose', 'dir', 'moving'].some((k) => lastPos[k] !== p[k]) || !mesmoSkate(lastPos.sk, p.sk);
       if (!changed && now - lastSent < 2000) return;
       send('pos', p); lastPos = p; lastSent = now;
     },

@@ -95,6 +95,8 @@
         const x = first.x + (next.x - first.x) * f, y = first.y + (next.y - first.y) * f;
         a.dist += Math.hypot(x - a.x, y - a.y);
         a.x = x; a.y = y; a.dir = first.dir;
+        a.z = Number.isFinite(first.z) ? first.z : 0;
+        a.pose = first.pose || null;
         a.moving = first.moving && performance.now() - next.received < 500;
         // O acessório acompanha o mesmo buffer da posição; não salta adiantado ao receber um pacote.
         const sk = scene.world && scene.world.id === 'praca' ? (f < 1 ? first.sk : next.sk) : null;
