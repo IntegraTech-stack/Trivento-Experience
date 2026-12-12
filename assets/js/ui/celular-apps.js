@@ -17,6 +17,10 @@
   let stopApp = null; // desliga o que o app aberto deixou ligado (ex.: o chat ao vivo)
   const apps = {
     tarefas: ['Tarefas', 'Atividades dos cursos', tasks],
+    online: ['Jogadores Online', 'Quem está jogando agora', () => {
+      if (!DL.JogadoresOnline) { view.appendChild(notice('A lista de jogadores não está disponível agora.', true)); return; }
+      stopApp = DL.JogadoresOnline.montar(view);
+    }],
     amigos: ['Amigos', 'Contatos e quem está online', friends],
     room: ['Trivento Room', 'Videochamada no jogo', () => {
       // A sala fica num bloco próprio (não é apagado ao trocar de app): a chamada e o vídeo continuam.
@@ -628,7 +632,11 @@
     node.classList.remove('is-bump'); void node.offsetWidth; node.classList.add('is-bump');
   }
   back.addEventListener('click', renderHome);
+  window.addEventListener('venti:cel-fechou', () => {
+    if (screen.dataset.app === 'online') stopCurrentApp();
+  });
   window.addEventListener('venti:cel-abriu', () => {
+    if (screen.dataset.app === 'online' && !stopApp) renderApp('online');
     atualizaWidget();
     if (!home.hidden) home.classList.remove('is-entering'), void home.offsetWidth, home.classList.add('is-entering');
   });

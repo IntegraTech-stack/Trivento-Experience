@@ -1,10 +1,15 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-11-vet-musicas-shop-1';
+const RELEASE = '2026-12-11-jogadores-online-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
+    "/assets/js/online/fone.js?v=online-1",
+    "/assets/css/jogadores-online.css?v=online-1",
+    "/assets/js/online/lobbyPresence.js?v=online-1",
+    "/assets/js/ui/jogadores-online.js?v=online-1",
+    "/assets/js/ui/celular-apps.js?v=online-1",
     "/assets/css/celular.css?v=ios-1",
     "/assets/css/celular-tutorial.css?v=1",
     "/assets/css/celular-temas.css?v=shop-1",
