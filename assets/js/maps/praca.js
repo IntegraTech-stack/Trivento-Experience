@@ -52,16 +52,20 @@
   const PISTA = { x0: 12 + PX, y0: 3 + PY, x1: 21 + PX, y1: 31 + PY };
   // a academia ao ar livre: plataforma cercada por uma grade (anel Φ, sólido) ao sul da pista, acima do varal da
   // convivência; aparelhos no anel, virados para dentro, e três portões. Desenho em maps/praca-academia.js
-  const ACAD = { x0: 19, y0: 32, x1: 26, y1: 37 };
-  const PORTOES = [[22, 32], [19, 34], [25, 34]];
+  // (ampliada para oeste, x 16-18: o vazio do canto de cima/esquerda na tela; x 12-15 segue calçada até o campo)
+  const ACAD = { x0: 16, y0: 32, x1: 26, y1: 37 };
+  const PORTOES = [[22, 32], [16, 34], [25, 34]];
   const APARELHOS = [
     ['BARRA', 20, 32, 'N'], ['PARALELAS', 21, 32, 'N'], ['REMADA', 23, 32, 'N'], ['ROTACAO', 24, 32, 'N'],
     ['SUPINO', 20, 36, 'S'], ['AGACHAMENTO', 21, 36, 'S'], ['HALTERES', 22, 36, 'S'], ['LEGPRESS', 23, 36, 'S'], ['BICICLETA', 24, 36, 'S'],
-    ['ABDOMINAL', 19, 33, 'O'], ['CAMINHADA', 19, 35, 'O'], ['SACO', 25, 33, 'L'], ['PLACA', 25, 35, 'L'],
+    ['ABDOMINAL', 16, 33, 'O'], ['CAMINHADA', 16, 35, 'O'], ['SACO', 25, 33, 'L'], ['PLACA', 25, 35, 'L'],
+    // a ala nova (oeste): mais uma estação de cada lado, com os mesmos aparelhos (e o mesmo exercício)
+    ['PARALELAS-2', 17, 32, 'N'], ['BARRA-2', 18, 32, 'N'], ['LEGPRESS-2', 17, 36, 'S'], ['HALTERES-2', 18, 36, 'S'],
   ].map(([nome, tx, ty, face]) => ({
     id: 'PRACA-ACAD-' + nome, nome, tx, ty, face,
-    ix: face === 'N' || face === 'S' ? (tx + 0.5) * T : face === 'O' ? 20.4 * T : 24.6 * T,
-    iy: face === 'N' ? 33.6 * T : face === 'S' ? 35.7 * T : (ty + 0.6) * T,
+    // o ponto de uso: um tile para dentro, na frente do aparelho
+    ix: face === 'N' || face === 'S' ? (tx + 0.5) * T : face === 'O' ? (tx + 1.4) * T : (tx - 0.4) * T,
+    iy: face === 'N' ? (ty + 1.6) * T : face === 'S' ? (ty - 0.3) * T : (ty + 0.6) * T,
   }));
   const naGrade = (tx, ty) => tx >= ACAD.x0 && tx < ACAD.x1 && ty >= ACAD.y0 && ty < ACAD.y1 &&
     (tx === ACAD.x0 || tx === ACAD.x1 - 1 || ty === ACAD.y0 || ty === ACAD.y1 - 1) && !PORTOES.some(([x, y]) => x === tx && y === ty);

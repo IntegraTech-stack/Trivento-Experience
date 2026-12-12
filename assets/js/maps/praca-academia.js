@@ -1,6 +1,6 @@
 /* Trivento Experience — Sul da Pista de Skate + Academia ao Ar Livre (Praça Jovem).
    Carrega ANTES de maps/praca.js, que chama DL.PracaAcademia (itens, pintaChao, entra, atualiza, overlay, sai, rotulo, usa).
-   Desenha plataforma emborrachada, grade azul com 3 portões, 12 aparelhos variados + placa e 3 NPCs malhando,
+   Desenha plataforma emborrachada, grade azul com 3 portões, 16 aparelhos (12 tipos) + placa e 3 NPCs malhando,
    tudo guiado por geo (ACAD, PORTOES, APARELHOS, OBST) sem hardcode de coordenadas. */
 (function () {
   'use strict';
@@ -12,8 +12,8 @@
   const K = () => DL.isoKit;
   const KIT = () => DL.Praca && DL.Praca.arte && DL.Praca.arte.kit;
 
-  const ACAD_PADRAO = { x0: 19, y0: 32, x1: 26, y1: 37 };
-  const PORTOES_PADRAO = [[22, 32], [19, 34], [25, 34]];
+  const ACAD_PADRAO = { x0: 16, y0: 32, x1: 26, y1: 37 };
+  const PORTOES_PADRAO = [[22, 32], [16, 34], [25, 34]];
 
   const META_POR_ID = {
     'PRACA-ACAD-BARRA': {
@@ -79,12 +79,14 @@
     'PRACA-ACAD-PLACA': {
       tipo: 'placa',
       rotulo: 'Ler placa da academia',
-      msg: 'Academia ao Ar Livre: alterne os 12 aparelhos e complete suas séries!',
+      msg: 'Academia ao Ar Livre: alterne os 16 aparelhos e complete suas séries!',
       placa: true,
     },
   };
 
   const DIR_POR_FACE = { N: 'up', S: 'down', O: 'left', L: 'right' };
+  // estações repetidas da ala nova ('PRACA-ACAD-BARRA-2') usam o aparelho e o exercício da original
+  const metaDe = (id) => typeof id === 'string' ? META_POR_ID[id] || META_POR_ID[id.replace(/-\d+$/, '')] : undefined;
 
   const SPR = {};
   const sprite = (id, fazer) => SPR[id] || (SPR[id] = fazer());
@@ -403,9 +405,9 @@
       }
     }
 
-    // Os 12 aparelhos + placa (sempre a partir de geo.APARELHOS)
+    // Os aparelhos + placa (sempre a partir de geo.APARELHOS)
     for (const a of S.aparelhos) {
-      const meta = META_POR_ID[a.id] || {};
+      const meta = metaDe(a.id) || {};
       const tipo = meta.tipo || 'placa';
       const ix = a.ix != null ? a.ix : (a.tx + 0.5) * T;
       const iy = a.iy != null ? a.iy : (a.ty + 0.5) * T;
@@ -427,9 +429,9 @@
   }
 
   const NPC_DEFS = [
-    { look: { skin: '#c98e66', hair: '#1a1210', hairStyle: 'buzz', shirt: '#22c55e', pants: '#1e293b', shoes: '#f8fafc', body: 'm' }, ox: 2.2, oy: 2.5, dir: 'up', fase: 0 },
-    { look: { skin: '#f2c8a0', hair: '#5a3220', hairStyle: 'ponytail', shirt: '#f59e0b', pants: '#1e293b', shoes: '#f8fafc', body: 'f' }, ox: 3.5, oy: 2.3, dir: 'down', fase: 1.3 },
-    { look: { skin: '#8d5a3b', hair: '#0f0b0a', hairStyle: 'afro', shirt: '#38bdf8', pants: '#1e293b', shoes: '#f8fafc', body: 'm' }, ox: 4.8, oy: 2.6, dir: 'right', fase: 2.5 },
+    { look: { skin: '#c98e66', hair: '#1a1210', hairStyle: 'buzz', shirt: '#22c55e', pants: '#1e293b', shoes: '#f8fafc', body: 'm' }, ox: 5.2, oy: 2.5, dir: 'up', fase: 0 },
+    { look: { skin: '#f2c8a0', hair: '#5a3220', hairStyle: 'ponytail', shirt: '#f59e0b', pants: '#1e293b', shoes: '#f8fafc', body: 'f' }, ox: 6.5, oy: 2.3, dir: 'down', fase: 1.3 },
+    { look: { skin: '#8d5a3b', hair: '#0f0b0a', hairStyle: 'afro', shirt: '#38bdf8', pants: '#1e293b', shoes: '#f8fafc', body: 'm' }, ox: 7.8, oy: 2.6, dir: 'right', fase: 2.5 },
   ];
   const NPC_POSES = [['reach', 'wave'], ['sitR', 'reach'], ['walkA', 'walkB']];
 
@@ -468,7 +470,7 @@
       const pl = game.player;
       S.ex.t -= dt;
       S.ex.fase += dt * (S.ex.vel || 5);
-      const ap = META_POR_ID[S.ex.id];
+      const ap = metaDe(S.ex.id);
       const alt = Math.floor(S.ex.fase) % 2 === 0;
       pl.pose = ap ? (alt ? ap.poseA : ap.poseB) : 'reach';
       pl.z = Math.abs(Math.sin(S.ex.fase)) * (S.ex.ampZ || 2.5);
@@ -513,13 +515,13 @@
   }
 
   function rotulo(game, e) {
-    if (!e || !META_POR_ID[e.id]) return undefined;
-    return META_POR_ID[e.id].rotulo;
+    const meta = e && metaDe(e.id);
+    return meta ? meta.rotulo : undefined;
   }
 
   function usa(game, e) {
-    if (!e || !S.on || !META_POR_ID[e.id]) return false;
-    const ap = META_POR_ID[e.id];
+    const ap = e && metaDe(e.id);
+    if (!ap || !S.on) return false;
     if (ap.placa) {
       if (game && game.toast) game.toast(ap.msg, 'ok');
       return true;
