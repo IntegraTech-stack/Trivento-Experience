@@ -1695,11 +1695,11 @@
   /* ------------------------------------------------------------------ */
   /* O que dá para fazer com E                                           */
   /* ------------------------------------------------------------------ */
-  const ASSENTOS_OK = { 'cadeira-preta': 1, 'cadeira-aula': 1, 'cadeira-coord': 1, 'poltrona-coord': 1, 'sofa-coord': 1, cadeira: 1, 'banco-pedra': 1, banqueta: 1, 'poltrona-vermelha': 1, 'poltrona-cinza': 1, 'poltrona-madeira': 1, puff: 1 };
+  const ASSENTOS_OK = { 'cadeira-preta': 1, 'cadeira-aula': 1, 'cadeira-coord': 1, 'poltrona-coord': 1, 'sofa-coord': 1, cadeira: 1, 'banco-pedra': 1, banqueta: 1, 'poltrona-vermelha': 1, 'poltrona-cinza': 1, 'poltrona-madeira': 1, puff: 1, 'degrau-assento': 1 };
 
   function useLabel(game, e) {
     if (e.id === 'ALUNO-PROXIMO') return e.aluno ? DL.FacAlunos.rotulo(e.aluno) : null;
-    if (ASSENTOS_OK[e.kind]) return e.ocupado ? null : game.player && game.player.sitting === e ? 'Levantar' : 'Sentar';
+    if (ASSENTOS_OK[e.kind]) return e.ocupado ? null : game.player && game.player.sitting === e ? 'Levantar' : (e.label || 'Sentar');
     if (e.kind === 'notebook' || e.kind === 'notebook-ads') return 'Abrir notebook';
     if (e.dica) return e.dica;
     if (e.kind === 'placa') return 'Ler a placa';
@@ -2011,7 +2011,11 @@
   //    poltronas, puffs, mesa e violão. O caminho para o corredor fica livre nas colunas 19 e 20.
   //    (parede e degrau 2 tiles mais para a esquerda; o violão logo depois do degrau, onde aparece)
   naParede({ id: 'FRASE', kind: 'parede-verde', tx: 17, ty: 5, tw: 6 });
-  add({ kind: 'degrau', tx: 17, ty: 5, tw: 5, drawIso: desenharDegrau, isoRect: [17 * T, 5 * T, 22 * T, 6 * T], isoH: 20 });
+  add({ id: 'DEGRAU', kind: 'degrau', tx: 17, ty: 5, tw: 5, drawIso: desenharDegrau, isoRect: [17 * T, 5 * T + 1, 22 * T, 6 * T], isoH: 20 });
+  for (let col = 17; col < 22; col++) {
+    add({ kind: 'degrau-assento', tier: 'baixo', tx: col + 0.05, ty: 5.5, tw: 0.5, th: 0.5, solid: false, face: 'S', sitZ: 6, label: 'Sentar (embaixo)', drawIso: () => null });
+    add({ kind: 'degrau-assento', tier: 'cima', tx: col + 0.5, ty: 5, tw: 0.5, th: 0.5, solid: false, face: 'S', sitZ: 12, label: 'Sentar (em cima)', drawIso: () => null });
+  }
   add({ id: 'VIOLAO', kind: 'violao', tx: 22, ty: 5, dica: 'Tocar violão' });
   add({ kind: 'tapete', rug: true, tx: 21, ty: 6, tw: 4, th: 3, solid: false });
   add({ kind: 'luz-chao', rug: true, tx: 20, ty: 6, tw: 5, th: 3, solid: false, forca: 0.13 });
@@ -2230,6 +2234,7 @@
       // portas dos lados do corredor das salas: a dica aparece do lado de dentro do corredor
       for (const e of w.items) {
         if (e.lado) { e.ix = e.lado === 'l' ? e.px - 7 : e.px + T + 7; e.iy = e.py + 10; }
+        else if (e.kind === 'degrau-assento') { e.ix = e.px + 4; e.iy = (5 + DY) * T + T + 2; }
         else if (ASSENTOS_OK[e.kind] && e.ix == null) { e.ix = e.px + (e.tw || 1) * 8; e.iy = e.py + (e.th || 1) * 8; }
       }
       const pEsq = w.byId['PORTA-CORREDOR-ESQ'];
