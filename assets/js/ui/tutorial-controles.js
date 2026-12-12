@@ -19,6 +19,26 @@
     }
   }
 
+  // O dock (moedas/XP + tutorial) fica logo ACIMA do chat no canto inferior direito: publica a altura real do
+  // chat em --chat-sala-altura (0 quando o chat está escondido, fora das salas online), e o CSS sobe o dock.
+  function medirChat() {
+    const chat = document.getElementById('chatSala');
+    const style = document.documentElement && document.documentElement.style;
+    if (!style) return;
+    const r = chat && !chat.hidden && typeof chat.getBoundingClientRect === 'function' ? chat.getBoundingClientRect() : null;
+    style.setProperty('--chat-sala-altura', (r && r.height ? Math.ceil(r.height) : 0) + 'px');
+  }
+  let chatVigiado = null;
+  function vigiarChat() {
+    const chat = document.getElementById('chatSala');
+    if (!chat || chat === chatVigiado) { medirChat(); return !!chat; }
+    chatVigiado = chat;
+    if (typeof ResizeObserver === 'function') new ResizeObserver(medirChat).observe(chat);
+    if (typeof MutationObserver === 'function') new MutationObserver(medirChat).observe(chat, { attributes: true, attributeFilter: ['hidden', 'class'] });
+    medirChat();
+    return true;
+  }
+
   function lerOculto() {
     try {
       return window.localStorage && window.localStorage.getItem(STORAGE_KEY) === '1';
@@ -102,6 +122,12 @@
     const dock = document.getElementById('controlsDock');
     if (dock && typeof ResizeObserver === 'function') new ResizeObserver(medirDock).observe(dock);
     window.addEventListener('resize', medirDock);
+    window.addEventListener('resize', medirChat);
+    // o chat é criado pelo chat-sala-ui.js (pode ser depois deste arquivo): espera ele aparecer no body
+    if (!vigiarChat() && typeof MutationObserver === 'function' && document.body) {
+      const espera = new MutationObserver(() => { if (vigiarChat()) espera.disconnect(); });
+      espera.observe(document.body, { childList: true });
+    }
     aplicar(true);
   }
 

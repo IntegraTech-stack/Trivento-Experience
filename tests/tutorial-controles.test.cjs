@@ -138,6 +138,11 @@ function runTutorial(initialHidden, { storageThrows = false, reduced = false } =
   assert(/\.chat-sala\s*\{[^}]*bottom:\s*max\(92px/s.test(chatCss), 'chat-sala deve ficar acima do widget do celular');
   assert(/\.controls-dock\s*\{[^}]*flex-direction:\s*column/s.test(gameCss), 'controls-dock empilha XP e tutorial');
   assert(/\.controls-dock\s+\.mg-xp\s*\{[^}]*order:\s*1/s.test(miniCss), 'mg-xp fica no topo do dock');
+  assert(/\.controls-dock\s*\{[^}]*right:\s*max\(16px/s.test(gameCss), 'dock no canto direito, alinhado ao chat');
+  assert(/\.controls-dock\s*\{[^}]*bottom:[^;]*var\(--chat-sala-altura, 0px\)/s.test(gameCss), 'dock logo acima do chat (altura real do chat)');
+  assert(/\.controls-dock\s*\{[^}]*align-items:\s*flex-end/s.test(gameCss), 'XP e tutorial alinhados à direita');
+  const tutJs = require('node:fs').readFileSync('assets/js/ui/tutorial-controles.js', 'utf8');
+  assert(/--chat-sala-altura/.test(tutJs) && /getElementById\('chatSala'\)/.test(tutJs), 'tutorial publica a altura do chat');
   assert(/\.keys\s*\{[^}]*order:\s*2/s.test(gameCss), 'keys fica logo abaixo do mg-xp');
   assert(/\.keys:hover\s+\.keys__close/.test(gameCss), 'botão X aparece no hover do tutorial');
 }
