@@ -429,6 +429,8 @@
     portoes: PORTOES_PADRAO,
     aparelhos: [],
     repsTotal: {},
+    camAntes: null, // zoom do jogador antes da série (camTreino)
+    camTreino: null, // zoom que camTreino aplicou (diferente no fim = o jogador mexeu: não restaura)
   };
 
   function temPortao(tx, ty) {
@@ -638,6 +640,7 @@
         pl.z = 0;
         if (S.ex.assento) { pl.x = S.ex.assento.sai[0]; pl.y = S.ex.assento.sai[1]; pl.noShadow = false; }
         game.locked = false;
+        camTreino(false);
         const doneId = S.ex.id;
         S.ex = null;
         if (ap && ap.nomeEx) {
@@ -669,10 +672,35 @@
         }
       }
     }
+    camTreino(false);
     S.on = false;
     S.npcs = [];
     S.ex = null;
     S.gameRef = null;
+  }
+
+  /* Câmera do treino: durante a série o zoom do jogador (zoom.js, DL.zoom) aproxima até ZOOM_TREINO,
+     com a mesma transição suave da roda do mouse; o foco do zoom é o alvo da câmera (o jogador, que
+     está no aparelho). Ao terminar ou sair do mapa (loadMap → leave → saiPraca → sai) volta ao zoom que o
+     jogador tinha antes, a menos que ele tenha mexido no zoom durante a série. */
+  const ZOOM_TREINO = 2;
+  function camTreino(liga) {
+    const z = DL.zoom;
+    if (!z || !(z.alvo > 0)) return;
+    if (liga) {
+      if (S.camAntes == null) S.camAntes = z.alvo;
+      const max = (DL.Zoom && DL.Zoom.CFG && DL.Zoom.CFG.MAX) || ZOOM_TREINO;
+      z.gesto = false; z.pinca = null;
+      z.alvo = z.bruto = Math.max(z.alvo, Math.min(ZOOM_TREINO, max));
+      S.camTreino = z.alvo;
+    } else if (S.camAntes != null) {
+      // se o jogador mexeu no zoom durante a série (roda/pinça/teclas), o zoom dele fica
+      if (z.alvo === S.camTreino && !z.gesto) {
+        z.pinca = null;
+        z.alvo = z.bruto = S.camAntes;
+      }
+      S.camAntes = S.camTreino = null;
+    }
   }
 
   function rotulo(game, e) {
@@ -704,6 +732,7 @@
       pl.dir = S.ex.assento.dir;
       pl.x = S.ex.assento.x; pl.y = S.ex.assento.y; pl.z = ap.assento.z; pl.noShadow = true;
     }
+    camTreino(true);
     if (game.toast) game.toast(ap.msg, 'ok');
     return true;
   }
