@@ -59,6 +59,7 @@
       const actor = new DL.Actor(lookDe(member), p.x, p.y, p.dir);
       actor.navIgnore = true;
       actor.skate = null;
+      actor.treino = null;
       r = { actor, packets: [], apelido: member.apelido, lastT: -1, chave: chaveLook(member) };
       remotos.set(p.id, r);
       scene.remoteActors.push(actor); scene.drawables.push(actor);
@@ -113,6 +114,11 @@
         // O acessório acompanha o mesmo buffer da posição; não salta adiantado ao receber um pacote.
         const sk = scene.world && scene.world.id === 'praca' ? (f < 1 ? first.sk : next.sk) : null;
         a.skate = sk ? Object.assign({}, sk) : null;
+        // (academia) treinando num aparelho: praca-academia.js desenha o aparelho em uso e a barra/rolo no corpo
+        const ac = scene.world && scene.world.id === 'praca' ? first.ac || null : null;
+        const infoAc = ac && DL.PracaAcademia && DL.PracaAcademia.remoto ? DL.PracaAcademia.remoto(ac) : null;
+        a.treino = infoAc ? ac : null;
+        a.noShadow = !!(infoAc && infoAc.assento);
         if (a.skate && first.sk && next.sk && first.sk.m === next.sk.m) {
           a.skate.z = first.sk.z + (next.sk.z - first.sk.z) * f;
         }
