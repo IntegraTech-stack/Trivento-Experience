@@ -238,6 +238,102 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Trânsito: carros e motos passando pela rua                         */
+  /* ------------------------------------------------------------------ */
+  // Duas faixas na rua (x 29–37): a da esquerda desce (+y), a da direita sobe (−y). Cada veículo entra por uma
+  // ponta, segue reto e sai pela outra; quem vem atrás freia para não encostar no da frente. Mesmo desenho do
+  // trânsito do lago (DL.Lago.L.drawCarAt: sedã, hatch, SUV, picape e moto com piloto), pintado UMA vez por
+  // tipo/cor/sentido já com a noite e os faróis acesos; a cada quadro é só copiar na posição nova.
+  // Sem colisão: o asfalto já é sólido para quem anda (jogador e pedestres nunca pisam na rua).
+  const TRANSITO_N = 10;
+  const FAIXAS = [{ x: 31 * T, dir: 1 }, { x: 35 * T, dir: -1 }];
+  const Y_ENTRA = -3 * T, Y_SAI = (H + 3) * T, ESMAECE = 4 * T; // nascem e somem fora da borda, esmaecendo
+  const TIPOS_V = [[0, 22], [1, 20], [2, 14], [3, 10], [4, 34]]; // [tipo, peso]: um terço são motos
+  const CORES_CARRO = ['#c8ccd2', '#e9ecef', '#8a3038', '#2a2f38', '#3a6ea5', '#b8333a', '#5a6b3a', '#d9a82b', '#4a4f5c', '#6a4a8a'];
+  const CORES_MOTO = ['#c8262e', '#2a2f38', '#3a6ea5', '#e9ecef', '#d9a82b', '#2f7a4a'];
+  const FORA = [-1e4, -1e4, -1e4 + 1, -1e4 + 1];
+  const SPR_V = {};
+  const sorteia = (lista) => lista[Math.floor(Math.random() * lista.length)];
+  function sorteiaTipo() {
+    let r = Math.random() * 100;
+    for (const [tipo, peso] of TIPOS_V) { if ((r -= peso) < 0) return tipo; }
+    return 0;
+  }
+  function spriteVeiculo(tipo, cor, dir) {
+    const k = tipo + cor + dir;
+    if (SPR_V[k]) return SPR_V[k];
+    const L = DL.Lago && DL.Lago.L;
+    if (!L) return null;
+    const moto = tipo === 4, rx = FAIXAS[dir > 0 ? 0 : 1].x, ry = 20 * T, ang = (dir * Math.PI) / 2;
+    const m = moto ? 18 : 34, a = moto ? 18 : 44, fu = moto ? 13 : 30;
+    const o = isoSpr(rx - m, ry - a, rx + m, ry + a, moto ? 28 : 34, 24, (o2, g) => {
+      L.drawCarAt(g, rx, ry, ang, cor, { tipo });
+      o2.noite(0.45);
+      // acesos depois da noite: faróis na frente, lanternas atrás
+      for (const v of moto ? [0] : [-8, 8]) {
+        o2.brilho(rx + v, ry + dir * fu, moto ? 11 : 8, moto ? 6 : 7, '255,236,190', 0.9);
+        o2.brilho(rx + v, ry - dir * fu, moto ? 9 : 7, 4, '255,60,50', 0.65);
+      }
+    });
+    return (SPR_V[k] = { o, rx, ry });
+  }
+  function desenhaVeiculo(g, sc, e) {
+    if (!e.ativo || !e.spr) return;
+    const s2 = e.spr, dx = e.x - s2.rx, dy = e.y - s2.ry;
+    K.isoT(g, sc);
+    g.globalAlpha = e.alfa;
+    g.drawImage(s2.o.c, Math.round(s2.o.X0 + dx - dy), Math.round(s2.o.Y0 + (dx + dy) / 2));
+    g.globalAlpha = 1;
+  }
+  const progresso = (e) => (e.dir > 0 ? e.y - Y_ENTRA : Y_SAI - e.y); // quanto já andou na faixa
+  function guarda(e) { e.ativo = false; e.isoRect = FORA; }
+  function solta(e, f) {
+    const tipo = sorteiaTipo(), moto = tipo === 4;
+    Object.assign(e, { ativo: true, tipo, dir: f.dir, x: f.x, y: f.dir > 0 ? Y_ENTRA : Y_SAI, meio: moto ? 13 : 31, larg: moto ? 3 : 13,
+      vMax: moto ? 95 + Math.random() * 30 : 70 + Math.random() * 25, alfa: 0 });
+    e.v = e.vMax * 0.85;
+    e.spr = spriteVeiculo(tipo, sorteia(moto ? CORES_MOTO : CORES_CARRO), f.dir);
+    if (!e.spr) guarda(e);
+  }
+  function passoTransito(tr, dt) {
+    for (let i = 0; i < FAIXAS.length; i++) {
+      const f = FAIXAS[i];
+      const naFaixa = tr.frota.filter((e) => e.ativo && e.dir === f.dir).sort((a, b) => progresso(b) - progresso(a)); // da frente para trás
+      // segue o da frente: freia até parar a 14 px dele, acelera de novo quando abre espaço
+      for (let j = 0; j < naFaixa.length; j++) {
+        const e = naFaixa[j], frente = naFaixa[j - 1];
+        let alvo = e.vMax;
+        if (frente) {
+          const vao = progresso(frente) - frente.meio - (progresso(e) + e.meio);
+          if (vao < 90) alvo = Math.min(e.vMax, Math.max(0, (vao - 14) * 1.4), frente.v + Math.max(0, vao - 30));
+        }
+        e.v += (alvo - e.v) * Math.min(1, dt * (alvo < e.v ? 5 : 1.6));
+        e.y += e.dir * e.v * dt;
+        const andou = progresso(e), falta = Y_SAI - Y_ENTRA - andou;
+        e.alfa = clamp(Math.min(andou, falta) / ESMAECE, 0, 1);
+        e.isoRect = [e.x - e.larg, e.y - e.meio, e.x + e.larg, e.y + e.meio];
+        if (falta <= 0) guarda(e);
+      }
+      // entra outro quando dá a hora e a entrada está livre (intervalo sorteado: ora vazio, ora fila)
+      tr.espera[i] -= dt;
+      const ultimo = naFaixa[naFaixa.length - 1];
+      const livre = !ultimo || progresso(ultimo) - ultimo.meio > 80;
+      if (tr.espera[i] <= 0 && livre) {
+        const e = tr.frota.find((v) => !v.ativo);
+        if (e) solta(e, f);
+        tr.espera[i] = 1.6 + Math.random() * 4.5;
+      }
+    }
+  }
+  function iniciaTransito(w) {
+    const tr = { frota: w.items.filter((e) => e.kind === 'rua-transito'), espera: [Math.random() * 2, Math.random() * 2] };
+    for (const e of tr.frota) guarda(e);
+    // a rua já está movimentada quando o jogador chega: adianta 40 s de trânsito
+    for (let k = 0; k < 400; k++) passoTransito(tr, 0.1);
+    return tr;
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Os objetos do mapa                                                  */
   /* ------------------------------------------------------------------ */
   const items = [];
@@ -262,6 +358,9 @@
   // carros parados na vaga (o do jogador é o CARRO)
   items.push({ id: 'CARRO', kind: 'rua-carro', tx: 27, ty: 47, tw: 2, th: 5, isoH: 34, solid: false, drawIso: (g, sc, e) => { K.isoT(g, sc); const s = e.sprs[e.porta >= 1 ? 2 : e.porta > 0 ? 1 : 0]; g.drawImage(s.c, s.X0, s.Y0); if (e.luz > 0) { g.globalCompositeOperation = 'lighter'; const X = CAR.x - CAR.y, Y = (CAR.x + CAR.y) / 2; for (const dx of [-9, 9]) { g.globalAlpha = e.luz; g.drawImage(halo(), X + dx - 2 - 9, Y + 22 - 9, 18, 18); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } } });
   for (const [ty, cor, tipo] of [[35, '#c8ccd2', 1], [23, '#8a3038', 2], [11, '#e9ecef', 0]]) items.push({ kind: 'rua-parado', tx: 27, ty, tw: 2, th: 5, isoH: 34, solid: false, cor, tipo, drawIso: desenha });
+  // trânsito: uma frota FIXA de veículos (ver "Trânsito" abaixo). Fixa porque refreshWorld() refaria a lista de
+  // desenho sem a gente das calçadas; quem não está passando fica fora do mapa e não desenha nada.
+  for (let i = 0; i < TRANSITO_N; i++) items.push({ id: 'TRANSITO-' + i, kind: 'rua-transito', tx: 30 + (i % 2) * 4, ty: 2 + i * 3, tw: 1, th: 1, isoH: 34, solid: false, semOcupar: true, drawIso: desenhaVeiculo });
   // a porta de vidro (só o ponto de interação)
   const fS = () => A.serra();
   const PORTA = (() => { const k = (80 + 4) / 2 / T; return { x: (SERRA.x1 - SERRA.c + k + 0.55) * T, y: (SERRA.y1 - k + 0.55) * T }; })();
@@ -592,6 +691,7 @@
       if (e.kind === 'rua-predio') { r = todos(e, (k, x, y) => k === 'X' || (e.id === 'SERRA' && k === 'K' && noCorte(x, y))); m = 'prédio em cima da calçada ou da rua'; }
       else if (e.kind === 'rua-carro' || e.kind === 'rua-parado') { r = todos(e, (k) => k === 'E' || k === 'A'); m = 'carro fora da rua'; }
       else if (e.kind === 'rua-moto') { r = todos(e, (k) => k === 'E'); m = 'moto fora da vaga'; }
+      else if (e.kind === 'rua-transito') { r = todos(e, (k) => k === 'A'); m = 'veículo do trânsito fora da rua'; }
       else if (e.kind === 'rua-porta') { r = todos(e, (k) => k === 'K'); m = 'porta fora da calçada'; }
       else if (e.kind === 'praca-muro') { r = todos(e, (k) => k === 'X'); m = 'muro da praça fora do lugar'; }
       else if (e.kind && e.kind.indexOf('praca-') === 0) { r = todos(e, (k) => (PR.ANDA + PR.SOLIDOS + 'J').includes(k)); m = 'objeto fora da praça'; }
@@ -765,6 +865,7 @@
         else if (e.kind === 'rua-parado') e.spr = e._spr || (e._spr = isoSpr(28 * T - 34, (e.ty + 2.5) * T - 44, 28 * T + 34, (e.ty + 2.5) * T + 44, 34, 20, (o, g) => { if (L) L.drawCarAt(g, 28 * T, (e.ty + 2.5) * T, Math.PI / 2, e.cor, { tipo: e.tipo }); o.noite(0.5); }));
         else if (e.kind === 'rua-carro') { e.sprs = Pr.carro; e.porta = 0; e.luz = st.fase === 'chegada' ? 1 : 0; }
       }
+      st.transito = iniciaTransito(w);
       const porta = w.byId.PORTA;
       porta.ix = PORTA.x; porta.iy = PORTA.y;
       const mp = w.byId['MESA-PASTEL'];
@@ -842,6 +943,7 @@
 
     update(game, dt) {
       st.t += dt;
+      if (st.transito) passoTransito(st.transito, Math.min(dt, 0.1));
       const pl = game.player, car = game.world.byId.CARRO, t = st.t;
       st.nav.begin(dt);
       for (const q of st.gente) {
