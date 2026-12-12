@@ -56,16 +56,24 @@
   const ACAD = { x0: 16, y0: 32, x1: 26, y1: 37 };
   const PORTOES = [[22, 32], [16, 34], [25, 34]];
   const APARELHOS = [
-    ['BARRA', 20, 32, 'N'], ['PARALELAS', 21, 32, 'N'], ['REMADA', 23, 32, 'N'], ['ROTACAO', 24, 32, 'N'],
-    ['SUPINO', 20, 36, 'S'], ['AGACHAMENTO', 21, 36, 'S'], ['HALTERES', 22, 36, 'S'], ['LEGPRESS', 23, 36, 'S'], ['BICICLETA', 24, 36, 'S'],
+    ['BARRA', 20, 32, 'N'], ['PARALELAS', 21, 32, 'N'], ['REMADA', 23, 32, 'N'], ['ROTACAO', 24, 32, 'N', { ix: 24.2 }],
+    ['SUPINO', 20, 36, 'S'], ['AGACHAMENTO', 21, 36, 'S'], ['HALTERES', 22, 36, 'S'], ['LEGPRESS', 23, 36, 'S'], ['BICICLETA', 24, 36, 'S', { ix: 24.2 }],
     ['ABDOMINAL', 16, 33, 'O'], ['CAMINHADA', 16, 35, 'O'], ['SACO', 25, 33, 'L'], ['PLACA', 25, 35, 'L'],
-    // a ala nova (oeste): mais uma estação de cada lado, com os mesmos aparelhos (e o mesmo exercício)
-    ['PARALELAS-2', 17, 32, 'N'], ['BARRA-2', 18, 32, 'N'], ['LEGPRESS-2', 17, 36, 'S'], ['HALTERES-2', 18, 36, 'S'],
-  ].map(([nome, tx, ty, face]) => ({
-    id: 'PRACA-ACAD-' + nome, nome, tx, ty, face,
+    // ix deslocado em ROTACAO, BICICLETA e PARALELAS-2: o ponto padrão ficava a <5 px do SACO, da PLACA e do ABDOMINAL
+    // a ala nova (oeste): mais uma estação de cada lado na grade norte (o sul virou a mesa flexora)
+    ['PARALELAS-2', 17, 32, 'N', { ix: 17.8 }], ['BARRA-2', 18, 32, 'N'],
+    // remada sentada no cabo: no miolo (a antiga borda oeste, livre), coluna a oeste; usa-se do lado leste (20,35).
+    // ponto de uso em y+0.2 (o padrão y+0.6 ficava a ~2 px do ponto do supino, 20.5,35.7)
+    ['REMADA-CABO', 19, 35, 'O', { dyUso: 0.2 }],
+    // cadeira extensora no vão livre da grade norte; mesa flexora (2 tiles, deitado ao longo de x) no lugar
+    // de LEGPRESS-2 + HALTERES-2, com o ponto de uso no meio da mesa
+    ['EXTENSORA', 19, 32, 'N'],
+    ['FLEXORA', 17, 36, 'S', { tw: 2, ix: 18.0, iy: 35.7 }],
+  ].map(([nome, tx, ty, face, o = {}]) => ({
+    id: 'PRACA-ACAD-' + nome, nome, tx, ty, face, tw: o.tw || 1,
     // o ponto de uso: um tile para dentro, na frente do aparelho
-    ix: face === 'N' || face === 'S' ? (tx + 0.5) * T : face === 'O' ? (tx + 1.4) * T : (tx - 0.4) * T,
-    iy: face === 'N' ? (ty + 1.6) * T : face === 'S' ? (ty - 0.3) * T : (ty + 0.6) * T,
+    ix: o.ix != null ? o.ix * T : face === 'N' || face === 'S' ? (tx + 0.5) * T : face === 'O' ? (tx + 1.4) * T : (tx - 0.4) * T,
+    iy: o.iy != null ? o.iy * T : o.dyUso != null ? (ty + o.dyUso) * T : face === 'N' ? (ty + 1.6) * T : face === 'S' ? (ty - 0.3) * T : (ty + 0.6) * T,
   }));
   const naGrade = (tx, ty) => tx >= ACAD.x0 && tx < ACAD.x1 && ty >= ACAD.y0 && ty < ACAD.y1 &&
     (tx === ACAD.x0 || tx === ACAD.x1 - 1 || ty === ACAD.y0 || ty === ACAD.y1 - 1) && !PORTOES.some(([x, y]) => x === tx && y === ty);

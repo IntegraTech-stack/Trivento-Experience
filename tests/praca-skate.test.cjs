@@ -94,7 +94,7 @@ test('bowl removido, pista ampliada e área dos aparelhos conectada à entrada',
     assert.ok(seen.has(y*world.W+x),'portão alcançável desde a entrada');
     assert.ok(!h.scene.hits((x+.5)*16,(y+.6)*16),'os pés passam pelo portão');
   }
-  for(const suffix of ['BARRA','PARALELAS','REMADA','ROTACAO','SUPINO','AGACHAMENTO','HALTERES','LEGPRESS','BICICLETA','ABDOMINAL','CAMINHADA','SACO','PLACA','PARALELAS-2','BARRA-2','LEGPRESS-2','HALTERES-2']) {
+  for(const suffix of ['BARRA','PARALELAS','REMADA','ROTACAO','SUPINO','AGACHAMENTO','HALTERES','LEGPRESS','BICICLETA','ABDOMINAL','CAMINHADA','SACO','PLACA','PARALELAS-2','BARRA-2','EXTENSORA','FLEXORA']) {
     const e=world.byId['PRACA-ACAD-'+suffix];assert.ok(e,suffix+' existe');
     assert.ok(Number.isFinite(e.ix)&&Number.isFinite(e.iy));
     assert.ok(!h.scene.hits(e.ix,e.iy),suffix+' pode ser usado sem ficar preso');
@@ -224,7 +224,7 @@ test('estado público distingue guardar, carregar e andar sem expor estado inter
 
 test('ala nova (oeste) da academia: estações repetidas funcionam como as originais', () => {
   const h=setup();
-  for(const [nova,orig] of [['PARALELAS-2','PARALELAS'],['BARRA-2','BARRA'],['LEGPRESS-2','LEGPRESS'],['HALTERES-2','HALTERES']]) {
+  for(const [nova,orig] of [['PARALELAS-2','PARALELAS'],['BARRA-2','BARRA']]) {
     const e=h.world.byId['PRACA-ACAD-'+nova],o=h.world.byId['PRACA-ACAD-'+orig];assert.ok(e,nova+' existe');
     assert.ok(e.tx>=16&&e.tx<19,nova+' fica na ala nova');
     assert.equal(h.world.solid[e.ty*h.world.W+e.tx],1,nova+' tem colisão');
@@ -237,7 +237,7 @@ test('ala nova (oeste) da academia: estações repetidas funcionam como as origi
     assert.ok(h.messages.slice(before).some(m=>/\d+\s+repetições/.test(String(m[0]))),nova+' conclui a série');
   }
   const placa=h.world.byId['PRACA-ACAD-PLACA'];h.map.use(h.game,placa);
-  assert.ok(h.messages.some(m=>/16 aparelhos/.test(String(m[0]))),'a placa conta os 16 aparelhos');
+  assert.ok(h.messages.some(m=>/17 aparelhos/.test(String(m[0]))),'a placa conta os 17 aparelhos');
   h.map.leave(h.game);
 });
 
