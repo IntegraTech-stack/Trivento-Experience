@@ -256,7 +256,7 @@
   obj('rua-camera', 26, 57, { isoH: 60 });
   obj('rua-banco', 22, 49, { isoH: 16 });
   // (o banco que ficava na calçada, na frente da entrada da praça, saiu)
-  obj('rua-banco', 22, 11, { isoH: 16 }); obj('rua-vaso', 22, 31, { isoH: 30 }); obj('rua-vaso', 22, 40, { isoH: 30 });
+  obj('rua-banco', 22, 11, { isoH: 16 }); obj('rua-vaso', 22, 31, { isoH: 30 });
   for (const [ty, cor] of [[54, '#b8333a'], [55, '#2a2f38'], [56, '#c8262e']]) obj('rua-moto', 27, ty, { cor, isoH: 18, solid: false, drawIso: desenha });
   // carros parados na vaga (o do jogador é o CARRO)
   items.push({ id: 'CARRO', kind: 'rua-carro', tx: 27, ty: 47, tw: 2, th: 5, isoH: 34, solid: false, drawIso: (g, sc, e) => { K.isoT(g, sc); const s = e.sprs[e.porta >= 1 ? 2 : e.porta > 0 ? 1 : 0]; g.drawImage(s.c, s.X0, s.Y0); if (e.luz > 0) { g.globalCompositeOperation = 'lighter'; const X = CAR.x - CAR.y, Y = (CAR.x + CAR.y) / 2; for (const dx of [-9, 9]) { g.globalAlpha = e.luz; g.drawImage(halo(), X + dx - 2 - 9, Y + 22 - 9, 18, 18); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } } });

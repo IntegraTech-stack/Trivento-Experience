@@ -32,13 +32,10 @@
   const ENTRADA = { y0: 20, y1: 25 };   // as linhas da passagem embaixo do letreiro (y0 ≤ ty < y1)
   const PORTAL_X = 20;                  // a coluna do gatilho (logo depois do letreiro, já dentro do pórtico)
   const CERCA_X = 20.2;                 // o alambrado que fecha a prévia
-  // atrás da faculdade (118 px de altura) o chão some da tela: ali é canteiro
-  const atras = (x, y) => y > 36 && x < y - 20;
   const dentro = (b, x, y) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1;
   function letra(x, y) {
     if (!dentro(PRACA, x, y)) return null;
     if (y < MURO_N.y1 || x < MURO_O.x1) return 'X';
-    if (atras(x, y)) return 'J';
     if (x > 21) return 'ρ';                                                           // o piso da frente
     if (x > PORTAL_X) return y > ENTRADA.y0 && y < ENTRADA.y1 ? 'ρ' : 'J';        // a passagem do pórtico / o pé do alambrado
     return 'ρ';                                                                       // a prévia (só se vê: o alambrado fecha)
@@ -53,8 +50,8 @@
   /* Os objetos                                                          */
   /* ------------------------------------------------------------------ */
   const LETREIRO = { x0: 20.8, x1: 21.4, y0: 19, y1: 26, z0: 38, z1: 74 };
-  const CANTEIROS = [{ y0: 3, y1: 7 }, { y0: 9, y1: 12 }, { y0: 14, y1: 19 }, { y0: 26, y1: 31 }, { y0: 32, y1: 36 }].map((c) => Object.assign({ x: 21 }, c));
-  const CERCAS = [{ x0: CERCA_X, y0: 3.1, x1: CERCA_X, y1: 19 }, { x0: CERCA_X, y0: 26, x1: CERCA_X, y1: 36 }];
+  const CANTEIROS = [{ y0: 3, y1: 7 }, { y0: 9, y1: 12 }, { y0: 14, y1: 19 }, { y0: 26, y1: 31 }, { y0: 32, y1: 43 }].map((c) => Object.assign({ x: 21 }, c));
+  const CERCAS = [{ x0: CERCA_X, y0: 3.1, x1: CERCA_X, y1: 19 }, { x0: CERCA_X, y0: 26, x1: CERCA_X, y1: 43 }];
   const arte = () => DL.Praca.arte;                     // (maps/praca.js carrega depois deste arquivo)
   const nada = () => null;
   const emPe = (g, sc, e) => arte().kit.emPe(g, sc, e);
