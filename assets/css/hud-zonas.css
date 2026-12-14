@@ -1,0 +1,331 @@
+/* Trivento Experience — HUD do celular em ZONAS (assets/js/ui/hud-zonas.js liga a classe html.hud-z).
+
+   Um lugar só decide onde cada coisa fica no toque. Cada zona é um canto, e o tamanho escolhido
+   (botões P/M/G, DL.Prefs) entra nas MEDIDAS, não em zoom: assim uma zona sabe quanto a outra ocupa.
+
+     ┌──────────────────────────────────────────────────────────┐
+     │ [Missão][Mapa]                        [💬][📱][⚙][Perfil] │  cima: SE (missão, minimapa) · SD (atalhos)
+     │                                                ┌Mais┐    │
+     │                  (centro livre)                └────┘    │
+     │ ┌──────┐   ┌chat aberto, entre os dois┐   [Monit.][☰]   │
+     │ │ joy  │   └──────────────────────────┘   [Comer][ USAR ]│  baixo: joystick · arco de ações
+     └──────────────────────────────────────────────────────────┘
+
+   Medidas (todas a partir de --a11y-botoes = 0.85 / 1 / 1.25):
+     --hz-b  botão comum        P 44 · M 52 · G 65 px  (nunca menos de 44)
+     --hz-u  Interagir          P 68 · M 80 · G 100
+     --hz-j  joystick           P 95 · M 112 · G 140
+     --hz-arco  caixa do arco = Interagir + folga + um botão (os secundários ficam à esquerda, na diagonal e em cima)
+   Desktop (mouse) não passa por aqui: sem a classe hud-z nada muda. */
+
+html.hud-z {
+  --hz-g: 10px;
+  --hz-b: max(44px, calc(48px * var(--a11y-botoes, 1)));
+  --hz-u: max(60px, calc(72px * var(--a11y-botoes, 1)));
+  --hz-j: calc(104px * var(--a11y-botoes, 1));
+  /* ícones dos cantos de cima (missão, mapa, chat, celular, ⚙, perfil): menores, só o desenho */
+  --hz-i: max(44px, calc(44px * var(--a11y-botoes, 1)));
+  /* o visual "leve": fundo escuro translúcido, contorno fino, ícone creme (o jogo aparece por trás) */
+  --hz-fundo: rgba(43, 20, 41, 0.5);
+  --hz-borda: rgba(255, 232, 163, 0.28);
+  --hz-arco: calc(var(--hz-u) + var(--hz-g) + var(--hz-b));
+  --hz-e: max(10px, env(safe-area-inset-left));
+  --hz-d: max(10px, env(safe-area-inset-right));
+  --hz-t: max(8px, env(safe-area-inset-top));
+  --hz-f: max(10px, env(safe-area-inset-bottom));
+  /* faixa livre do meio, entre o joystick e o arco (chat aberto, avisos, XP) */
+  --hz-meio-e: calc(var(--hz-e) + var(--hz-j) + var(--hz-g));
+  --hz-meio-d: calc(var(--hz-d) + var(--hz-arco) + var(--hz-g));
+  /* fim da fileira de cima */
+  --hz-topo: calc(var(--hz-t) + var(--hz-i) + var(--hz-g));
+}
+
+/* ---------- o tamanho P/M/G deixa de ser zoom nos botões da HUD (vira medida) ---------- */
+html.hud-z :is(#touchControls, #perfilHudBtn, .som-btn, #emotesHud) { zoom: 1 !important; }
+
+/* ---------- botões da HUD: base comum (pixel art, verde/laranja/dourado) ---------- */
+html.hud-z .hz-bt,
+html.hud-z #touchControls .touch-controls__action {
+  box-sizing: border-box;
+  min-width: var(--hz-b);
+  min-height: var(--hz-b);
+  width: var(--hz-b);
+  height: var(--hz-b);
+  padding: 2px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--hz-borda);
+  border-radius: 0;
+  background: var(--hz-fundo);
+  color: #fff3c0;
+  font: 800 calc(var(--hz-b) * 0.22) / 1.1 var(--font, monospace);
+  text-align: center;
+  box-shadow: none;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+html.hud-z .hz-bt:active:not(:disabled) { transform: translateY(1px); }
+html.hud-z .hz-bt svg,
+html.hud-z #touchControls .touch-controls__action--phone svg { display: block; width: 56%; height: 56%; image-rendering: pixelated; }
+
+/* ---------- a camada de toque cobre a tela; só os botões recebem o dedo ---------- */
+html.hud-z #touchControls {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  /* sem display aqui: as regras do jogo que escondem os controles (menu, cenas, minigames, celular aberto) continuam valendo */
+  padding: 0;
+  pointer-events: none;
+}
+
+/* baixo-esquerda: só o joystick */
+html.hud-z #touchControls .touch-controls__joystick {
+  position: absolute;
+  left: var(--hz-e);
+  bottom: var(--hz-f);
+  width: var(--hz-j);
+  height: var(--hz-j);
+  flex: none;
+}
+
+/* baixo-direita: Interagir grande + secundários em arco (esquerda, diagonal, em cima) */
+html.hud-z #touchControls .touch-controls__actions {
+  position: absolute;
+  right: var(--hz-d);
+  bottom: var(--hz-f);
+  width: var(--hz-arco);
+  height: var(--hz-arco);
+  display: block;
+  pointer-events: none;
+}
+html.hud-z #touchControls .touch-controls__shortcuts { display: contents; }
+html.hud-z #touchControls .touch-controls__action { position: absolute; margin: 0; }
+html.hud-z #touchControls .touch-controls__action[hidden] { display: none; }
+html.hud-z #touchControls .touch-controls__action--use {
+  right: 0;
+  bottom: 0;
+  width: var(--hz-u);
+  height: var(--hz-u);
+  min-width: var(--hz-u);
+  min-height: var(--hz-u);
+  max-width: none;
+  border-width: 3px;
+  font-size: calc(var(--hz-u) * 0.15);
+  background: linear-gradient(180deg, #f4a261 0%, #ec7a1c 100%);
+  color: #2B1429;
+  box-shadow: inset 0 3px 0 #ffe8a3, inset 0 -3px 0 #9e4716, 0 3px 0 #2B1429;
+}
+/* "Interagir" sem nada por perto: vira só um contorno (não some, para o arco não pular de lugar) */
+html.hud-z #touchControls .touch-controls__action--use:disabled { opacity: 1; background: var(--hz-fundo); color: rgba(255, 243, 192, 0.45); border: 2px solid var(--hz-borda); box-shadow: none; }
+html.hud-z #touchControls .touch-controls__action--use.is-active {
+  background: linear-gradient(180deg, #a6f0c0 0%, #7ee0a1 100%);
+  box-shadow: inset 0 3px 0 #e4ffef, inset 0 -3px 0 #0f7a50, 0 3px 0 #2B1429, 0 0 16px rgba(126, 224, 161, 0.45);
+}
+/* os três lugares do arco */
+html.hud-z #touchControls [data-action="eat"] { right: calc(var(--hz-u) + var(--hz-g)); bottom: calc((var(--hz-u) - var(--hz-b)) / 2); }
+html.hud-z #touchControls [data-action="monitor"] { right: calc(var(--hz-u) + var(--hz-g)); bottom: calc(var(--hz-u) + var(--hz-g)); }
+html.hud-z #touchControls .hz-mais { right: calc((var(--hz-u) - var(--hz-b)) / 2); bottom: calc(var(--hz-u) + var(--hz-g)); }
+html.hud-z #touchControls [data-action="eat"],
+html.hud-z #touchControls [data-action="monitor"] { background: linear-gradient(180deg, #0f7a50 0%, #0b5a3c 100%); border-color: #2B1429; }
+
+/* ---------- cima-direita: chat, celular e configurações (o perfil fica no canto, à direita deles) ---------- */
+html.hud-z .hz-sd {
+  position: absolute;
+  top: var(--hz-t);
+  right: calc(var(--hz-d) + var(--hz-i) + var(--hz-g));
+  display: flex;
+  flex-direction: row-reverse;
+  gap: var(--hz-g);
+  pointer-events: none;
+}
+html.hud-z .hz-sd > * { position: relative !important; inset: auto !important; }
+html.hud-z .hz-sd > .hz-bt,
+html.hud-z #touchControls .hz-sd > .touch-controls__action { width: var(--hz-i); height: var(--hz-i); min-width: var(--hz-i); min-height: var(--hz-i); }
+html.hud-z .hz-chat { position: relative; }
+html.hud-z .hz-chat[hidden] { display: none; }
+html.hud-z .hz-chat__aviso {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #2B1429;
+  background: #e76f51;
+  color: #fff3dc;
+  font: 800 11px/1 var(--font, monospace);
+  pointer-events: none;
+}
+html.hud-z .hz-chat__aviso[hidden] { display: none; }
+html.hud-z .hz-chat.is-aberto { background: rgba(226, 178, 58, 0.85); }
+/* o "?" do tutorial do celular vira uma bolinha pulsando no próprio botão (tocar no celular abre o guia) */
+html.hud-z .phone-tutorial-hint { display: none !important; }
+html.hud-z .hz-ponto { position: absolute; top: -5px; right: -5px; width: 14px; height: 14px; border: 2px solid #2B1429; background: #fe0178; pointer-events: none; animation: hz-pisca 1.6s steps(2, jump-none) infinite; }
+html.hud-z .hz-ponto[hidden] { display: none; }
+@keyframes hz-pisca { 50% { transform: scale(0.7); } }
+@media (prefers-reduced-motion: reduce) { html.hud-z .hz-ponto { animation: none; } }
+
+/* perfil: só o rostinho, quadrado, no canto de cima à direita */
+html.hud-z #perfilHudBtn {
+  top: var(--hz-t);
+  right: var(--hz-d);
+  width: var(--hz-i);
+  height: var(--hz-i);
+  min-height: var(--hz-i);
+  max-width: none;
+  padding: 3px;
+  border: 2px solid var(--hz-borda);
+  background: var(--hz-fundo);
+  box-shadow: none;
+  display: grid;
+  place-items: center;
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+html.hud-z #perfilHudBtn > :not(.perfil-hud-btn__ico) { display: none !important; }
+html.hud-z #perfilHudBtn .perfil-hud-btn__ico { grid-row: auto; width: 100%; height: 100%; object-fit: contain; }
+
+/* ---------- Mais (☰): zoom, emotes, som e ranking, numa fileira acima do arco ---------- */
+html.hud-z .hz-mais.is-aberto { background: rgba(226, 178, 58, 0.85); }
+html.hud-z .hz-mais-menu {
+  position: absolute;
+  right: var(--hz-d);
+  bottom: calc(var(--hz-f) + var(--hz-arco) + var(--hz-g));
+  max-width: calc(100vw - var(--hz-d) - var(--hz-e));
+  display: flex;
+  flex-direction: row-reverse;
+  flex-wrap: wrap-reverse;
+  gap: var(--hz-g);
+  padding: 6px;
+  border: 2px solid var(--hz-borda);
+  background: rgba(43, 20, 41, 0.72);
+  pointer-events: auto;
+}
+html.hud-z .hz-mais-menu[hidden] { display: none; }
+html.hud-z .hz-mais-menu > *,
+html.hud-z .hz-mais-menu .touch-controls__zoom > * { position: relative !important; inset: auto !important; right: auto !important; bottom: auto !important; left: auto !important; top: auto !important; margin: 0 !important; transform: none; }
+html.hud-z .hz-mais-menu .touch-controls__zoom { display: flex; gap: var(--hz-g); }
+html.hud-z #touchControls .hz-mais-menu .touch-controls__zoom .touch-controls__action { font-size: calc(var(--hz-b) * 0.42); }
+html.hud-z .hz-mais-menu .emotes-hud,
+html.hud-z .hz-mais-menu .som-btn,
+html.hud-z .hz-mais-menu .ranking-btn {
+  box-sizing: border-box;
+  min-width: var(--hz-b);
+  height: var(--hz-b);
+  min-height: var(--hz-b);
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+html.hud-z .hz-mais-menu .emotes-hud[hidden],
+html.hud-z .hz-mais-menu .som-btn[hidden],
+html.hud-z .hz-mais-menu .ranking-btn[hidden] { display: none !important; }
+html.hud-z .hz-mais-menu .ranking-btn kbd { display: none; }
+
+/* ---------- cima-esquerda: missão e minimapa, lado a lado, recolhidos em botões ---------- */
+html.hud-z .hz-se {
+  position: fixed;
+  z-index: 45;
+  top: var(--hz-t);
+  left: var(--hz-e);
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--hz-g) + 4px);
+  /* nunca desce até o joystick */
+  max-height: calc(100dvh - var(--hz-t) - var(--hz-j) - var(--hz-f) - var(--hz-g));
+  pointer-events: none;
+}
+html.hud-z .hz-se > * { pointer-events: auto; }
+html.hud-z .hz-se .mission,
+html.hud-z .hz-se .minimapa {
+  position: relative !important;
+  inset: auto !important;
+  margin: 0;
+  max-height: calc(100dvh - var(--hz-t) - var(--hz-j) - var(--hz-f) - var(--hz-g) - 6px);
+}
+html.hud-z .hz-se .mission {
+  /* cabe entre o canto esquerdo e a fileira da direita (hud-zonas.js mede --hz-se-livre); o zoom da interface (P/G) é descontado */
+  width: calc(min(240px, 34vw, var(--hz-se-livre, 240px)) / var(--a11y-ui, 1));
+  max-height: min(42dvh, calc(100dvh - var(--hz-t) - var(--hz-j) - var(--hz-f) - var(--hz-g) - 6px));
+  overflow-y: auto;
+  padding: 4px 8px 8px;
+}
+html.hud-z .hz-se .mission__head { min-height: var(--hz-i); }
+html.hud-z .hz-se .mission h1 { margin: 0; }
+/* o botão de abrir/recolher é só o desenho (prancheta da missão, mapa dobrado); aberto, fica dourado */
+html.hud-z .hz-se :is(.mission__toggle, .minimapa__recolher) {
+  display: block;
+  flex: none;
+  width: var(--hz-i);
+  height: var(--hz-i);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 2px solid var(--hz-borda);
+  background: center / 62% no-repeat var(--hz-icone), var(--hz-fundo);
+  box-shadow: none;
+  color: transparent;
+  font-size: 0;
+  image-rendering: pixelated;
+}
+html.hud-z .hz-se .mission__toggle { --hz-icone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect x='3' y='2' width='10' height='13' fill='%232B1429'/%3E%3Crect x='4' y='3' width='8' height='11' fill='%23fff3c0'/%3E%3Crect x='6' y='1' width='4' height='3' fill='%23e2b23a'/%3E%3Crect x='5' y='6' width='1' height='1' fill='%230f7a50'/%3E%3Crect x='7' y='6' width='4' height='1' fill='%232B1429'/%3E%3Crect x='5' y='9' width='1' height='1' fill='%230f7a50'/%3E%3Crect x='7' y='9' width='4' height='1' fill='%232B1429'/%3E%3Crect x='5' y='12' width='1' height='1' fill='%230f7a50'/%3E%3Crect x='7' y='12' width='3' height='1' fill='%232B1429'/%3E%3C/svg%3E"); }
+html.hud-z .hz-se .minimapa__recolher { --hz-icone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect x='1' y='3' width='14' height='11' fill='%232B1429'/%3E%3Crect x='2' y='4' width='4' height='9' fill='%237ee0a1'/%3E%3Crect x='6' y='4' width='4' height='9' fill='%23fff3c0'/%3E%3Crect x='10' y='4' width='4' height='9' fill='%237ee0a1'/%3E%3Crect x='7' y='5' width='3' height='3' fill='%23ec7a1c'/%3E%3Crect x='8' y='8' width='1' height='2' fill='%23ec7a1c'/%3E%3C/svg%3E"); }
+html.hud-z .hz-se .mission:not(.is-collapsed) .mission__toggle,
+html.hud-z .hz-se .minimapa:not(.is-recolhido) .minimapa__recolher { background-color: rgba(226, 178, 58, 0.85); }
+/* recolhidos: some a moldura e o título; fica só o ícone */
+html.hud-z .hz-se .mission.is-collapsed,
+html.hud-z .hz-se .minimapa.is-recolhido { width: auto; max-width: none; padding: 0; border: 0; background: none; box-shadow: none; overflow: visible; }
+html.hud-z .hz-se .mission.is-collapsed .mission__head { display: block; min-height: 0; }
+html.hud-z .hz-se .mission.is-collapsed h1,
+html.hud-z .hz-se .minimapa.is-recolhido .minimapa__nome { display: none; }
+html.hud-z .hz-se .minimapa.is-recolhido .minimapa__topo { padding: 0; border: 0; background: none; box-shadow: none; min-height: 0; }
+html.hud-z .hz-se .minimapa { --minimapa-lado: 120px; animation: none; }
+html.hud-z .hz-se .minimapa__topo { padding-top: 2px; padding-bottom: 2px; }
+
+/* ---------- chat aberto: na faixa do meio, entre o joystick e o arco, abaixo da missão ---------- */
+html.hud-z #chatSala {
+  /* o tamanho da interface (P/G) usa zoom no chat, e o zoom multiplica também as posições: tudo dividido por --a11y-ui */
+  left: calc(var(--hz-meio-e) / var(--a11y-ui, 1)) !important;
+  right: auto !important;
+  bottom: calc(var(--hz-f) / var(--a11y-ui, 1)) !important;
+  width: calc(min(340px, 100vw - var(--hz-meio-e) - var(--hz-meio-d)) / var(--a11y-ui, 1)) !important;
+  max-height: calc((100dvh - var(--hz-f) - max(var(--hz-topo), var(--hz-se-base, 0px) + var(--hz-g))) / var(--a11y-ui, 1));
+  z-index: 47;
+}
+html.hud-z #chatSala .chat-sala__lista { max-height: none; min-height: 40px; }
+html.hud-z #chatSala.is-minimized { display: none !important; }
+html.hud-z #chatSala .chat-sala__toggle { min-width: 44px; min-height: 44px; }
+html.hud-z #chatSala .chat-sala__enviar { min-height: 44px; }
+/* com o chat aberto, o XP sai da faixa do meio */
+html.hud-z.hz-chat-aberto .controls-dock { visibility: hidden; }
+
+/* ---------- avisos (não são botões): ficam na faixa do meio, sem passar por cima dos cantos ---------- */
+html.hud-z .toast,
+html.hud-z .held,
+html.hud-z .done { max-width: calc(100vw - 2 * max(var(--hz-meio-e), var(--hz-meio-d))); }
+html.hud-z .held { left: 50%; transform: translateX(-50%); bottom: calc(var(--hz-f) + 56px); }
+html.hud-z .controls-dock { bottom: var(--hz-f); }
+
+/* ---------- janelas por cima (painel, perfil, celular): a HUD sai do caminho ---------- */
+html.hud-z body:is(.menu-on, .in-cutscene, .map-fade) .hz-se,
+html.hud-z body:has(.panel.is-open) :is(.hz-se, #perfilHudBtn, #touchControls),
+html.hud-z body:has(.login.is-open) :is(.hz-se, #touchControls) { display: none !important; }
+html.hud-z.hz-mais-aberto .phone-tutorial-hint { display: none !important; }
+
+/* "Pular" das cenas e do menu: à esquerda do perfil (antes ficava embaixo dele), com 44 px de toque */
+html.hud-z #cutSkip {
+  top: var(--hz-t);
+  right: calc(var(--hz-d) + max(var(--hz-i), 52px) + var(--hz-g));
+  min-width: 64px;
+  min-height: 44px;
+}
+
+/* ---------- joystick: translúcido parado (o mapa aparece), forte quando o dedo está nele ---------- */
+html.hud-z #touchControls .touch-controls__joystick { opacity: 0.55; transition: opacity 0.15s ease; }
+html.hud-z #touchControls .touch-controls__joystick.is-active { opacity: 1; }

@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="assets/css/ads-rede.css">
   <link rel="stylesheet" href="assets/css/aeroporto.css">
   <link rel="stylesheet" href="assets/css/confins.css">
-  <link rel="stylesheet" href="assets/css/cockpit.css">
+  <link rel="stylesheet" href="assets/css/cockpit.css?v=giro-1">
   <link rel="stylesheet" href="assets/css/trivento.css">
   <link rel="stylesheet" href="assets/css/minigame.css">
   <link rel="stylesheet" href="assets/css/agro-drone.css">
@@ -68,9 +68,13 @@
   <link rel="stylesheet" href="assets/css/mg-padrao.css">
   <link rel="stylesheet" href="assets/css/credencial.css">
   <link rel="stylesheet" href="assets/css/primeiro-acesso.css">
+  <!-- HUD do celular em zonas (vem por último: decide onde cada botão fica no toque) -->
+  <link rel="stylesheet" href="assets/css/hud-zonas.css?v=2">
+  <!-- celular em tela cheia com as Configurações deitadas (só no toque; quem liga é o hud-zonas.js) -->
+  <link rel="stylesheet" href="assets/css/config-cheia.css?v=2">
   <script src="assets/js/ui/venti-ceu.js"></script>
   <script src="assets/js/ui/preload.js"></script>
-  <script src="assets/js/ui/preferencias.js"></script>
+  <script src="assets/js/ui/preferencias.js?v=aviao-1"></script>
   <script src="assets/js/engine/audio-unlock.js"></script>
 </head>
 <body>
@@ -564,7 +568,7 @@
   <script src="assets/js/ui/room.js"></script>
   <script src="assets/js/data/contatos.js"></script>
   <script src="assets/js/ui/celular-whatsapp.js"></script>
-  <script src="assets/js/ui/primeiro-acesso.js"></script>
+  <script src="assets/js/ui/primeiro-acesso.js?v=cheia-1"></script>
   <script src="assets/js/ui/carteira.js?v=hud-1"></script>
   <script src="assets/js/ui/tutorial-controles.js?v=hud-1"></script>
   <script src="assets/js/ui/minimapa.js?v=hud-1"></script>
@@ -573,8 +577,8 @@
   <script src="assets/js/ui/shop-fundos.js"></script>
   <script src="assets/js/ui/jogadores-online.js?v=online-1"></script>
   <script src="assets/js/celular-temas.js?v=shop-1"></script>
-  <script src="assets/js/ui/celular-apps.js?v=online-1"></script>
-  <script src="assets/js/ui/celular-tutorial.js?v=1"></script>
+  <script src="assets/js/ui/celular-apps.js?v=cheia-1"></script>
+  <script src="assets/js/ui/celular-tutorial.js?v=2"></script>
   <!-- a rua da Faculdade Serra Dourada e da Praça Jovem (depois da viagem); a praça vem antes da rua, que a monta -->
   <script src="assets/js/minigames/streetball-logica.js?v=sb4-1"></script>
   <script src="assets/js/online/streetball-rede.js?v=sb4-1"></script>
@@ -633,7 +637,8 @@
   <script src="assets/js/maps/cockpit-arte.js"></script>
   <script src="assets/js/maps/cockpit-volta.js"></script>
   <script src="assets/js/maps/tony.js"></script>
-  <script src="assets/js/maps/cockpit.js"></script>
+  <script src="assets/js/ui/giro-aviao.js?v=1"></script>
+  <script src="assets/js/maps/cockpit.js?v=giro-1"></script>
   <!-- a chegada: da janela do avião para dentro das nuvens, que se abrem no lago -->
   <script src="assets/js/maps/chegada.js"></script>
   <!-- a chegada a Confins: a foto aérea do aeroporto, pixelada, logo depois do menu -->
@@ -676,6 +681,7 @@
   <script src="assets/js/ui/perfil-publico.js?v=atl-2"></script>
   <script src="assets/js/ui/atleticas-painel.js?v=atl-2"></script>
   <script src="assets/js/ui/menu.js"></script>
+  <script src="assets/js/ui/hud-zonas.js?v=3"></script>
   <script src="assets/js/main.js"></script>
 </body>
 </html>

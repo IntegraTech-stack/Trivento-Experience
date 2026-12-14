@@ -4,7 +4,10 @@
    Controles (como num avião de verdade: o manche puxado levanta o nariz):
      ← → / A D   inclina e vira          ↓ / S   puxa: o nariz SOBE        ↑ / W   empurra: o nariz DESCE
      Espaço      giro de 360°            Esc     pular
-   No celular: setas na tela (esquerda) e o botão 360 (direita).
+   No celular: o LEME na tela (esquerda; arrastar para os lados inclina e vira, puxar para baixo sobe o nariz,
+   empurrar para cima desce; quanto mais longe do centro, mais forte) e o botão 360 (direita).
+   Ou, escolhido antes de decolar, INCLINAR O CELULAR (assets/js/ui/giro-aviao.js): gira como volante para virar,
+   o topo para você para subir. Calibra antes de decolar e na pausa; sem permissão ou sem leitura em 1,5 s, volta ao leme.
    Objetivo leve: passar pelos anéis de luz (sem game over). Sem ninguém apertar nada o avião volta a
    voar reto e nivelado sozinho. Depois de DURACAO segundos a pilotagem acaba: o Tony (tony.js), o comandante,
    sentado ao lado, vira para o jogador e diz "Agora eu assumo.", os controles travam, as mãos
@@ -198,7 +201,7 @@
   const AJUSTE_OLHAR = { sens: 1.0, setas: 1.6, segue: 16, atrito: 3.2, mola: 11, borracha: 0.35 };
   const OLHA_CIMA = 0.30, OLHA_BAIXO = -0.25;     // o limite para cima e para baixo (rad)
   const P = { x: 0, z: 0, h: 0, psi: 0, roll: 0, pitch: 0, giro: 0, giroT: -1, mRoll: 0, mPuxa: 0 };
-  const IN = { teclas: new Set(), toque: new Set(), giro: false, ultimo: -99 };
+  const IN = { teclas: new Set(), toque: new Set(), giro: false, ultimo: -99, leme: { x: 0, y: 0 } };
   let NUV = [], ANEIS = [], BRILHOS = [];
   const rnd = (() => { let a = 2026; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
   // uma nuvem nova lá na frente (perto = espalhadas; longe = mais acima ou abaixo de nós)
@@ -221,12 +224,42 @@
     S.aneis = 0; S.pegos = 0; S.proxAnel = 1e9; // (o primeiro anel: logo depois de decolar, iniciaVoo())
   }
 
-  // as entradas juntas: teclado + botões de toque. ix: direita +; iy: puxar (nariz sobe) +
+  // as entradas juntas: teclado (tudo ou nada, como antes) + o leme de toque (valores intermediários, -1..1).
+  // ix: direita +; iy: puxar (nariz sobe) +
   function entradas() {
     const tem = (...c) => c.some((x) => IN.teclas.has(x) || IN.toque.has(x));
-    const ix = (tem('ArrowRight', 'KeyD', 'dir') ? 1 : 0) - (tem('ArrowLeft', 'KeyA', 'esq') ? 1 : 0);
-    const iy = (tem('ArrowDown', 'KeyS', 'puxa') ? 1 : 0) - (tem('ArrowUp', 'KeyW', 'empurra') ? 1 : 0);
+    let ix = (tem('ArrowRight', 'KeyD', 'dir') ? 1 : 0) - (tem('ArrowLeft', 'KeyA', 'esq') ? 1 : 0);
+    let iy = (tem('ArrowDown', 'KeyS', 'puxa') ? 1 : 0) - (tem('ArrowUp', 'KeyW', 'empurra') ? 1 : 0);
+    const G = giroAtivo() ? DL.GiroAviao.ler() : null;
+    if (G && (G.x || G.y)) {
+      const s = sensib();
+      ix = clamp(ix + G.x * s, -1, 1);
+      iy = clamp(iy + G.y * s, -1, 1);
+    }
+    if (IN.leme.x || IN.leme.y) {
+      const s = sensib();
+      ix = clamp(ix + IN.leme.x * s, -1, 1);
+      iy = clamp(iy + IN.leme.y * s, -1, 1);
+    }
     return { ix, iy };
+  }
+  // o jeito de pilotar DESTE voo no celular: 'leme' ou 'giro' (o padrão vem de Configurações → Avião)
+  let MODO = 'leme';
+  const giroAtivo = () => MODO === 'giro' && !!(DL.GiroAviao && DL.GiroAviao.ligado());
+  // a sensibilidade escolhida nas Configurações (Avião): baixa 0,7 · média 1 · alta 1,4
+  function sensib() {
+    const Pr = DL.Prefs;
+    if (!Pr || !Pr.ler || !Pr.SENSIB) return 1;
+    return Pr.SENSIB[Pr.ler().sensib] || 1;
+  }
+  // do dedo no leme para o comando: uma zona morta no meio (tremida não mexe) e uma curva suave
+  // (perto do centro, ajuste fino; na borda, comando inteiro)
+  const LEME_MORTA = 0.1;
+  function lemeValor(v) {
+    const a = Math.abs(v);
+    if (a <= LEME_MORTA) return 0;
+    const k = Math.min(1, (a - LEME_MORTA) / (1 - LEME_MORTA));
+    return Math.sign(v) * Math.pow(k, 1.4);
   }
 
   function simula(dt, pilotando) {
@@ -1331,6 +1364,12 @@
   /* Interface: o cartão dos controles, o contador de anéis, os botões de toque */
   /* ------------------------------------------------------------------ */
   const toque = () => (DL.CamMobile ? DL.CamMobile.toque() : !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
+  // o cartão do celular muda com o jeito de pilotar
+  function cartaoToque() {
+    return MODO === 'giro'
+      ? '<span><i>Volante</i> gire o celular: inclinar e virar</span><span><i>Puxe</i> o topo para você: o nariz sobe</span><span><i>Empurre</i> o topo para longe: o nariz desce</span><span><i>360</i> giro completo</span>'
+      : '<span><i>Leme</i> arraste para os lados: inclinar e virar</span><span><i>Puxe ▼</i> o nariz sobe</span><span><i>Empurre ▲</i> o nariz desce</span><span><i>360</i> giro completo</span>';
+  }
   function montaUI() {
     desmontaUI();
     const ui = document.createElement('div');
@@ -1345,25 +1384,34 @@
       '<div class="ck-cartao" id="ckCartao" role="note">' +
         '<b>Você está no comando!</b>' +
         (toque()
-          ? '<span><i>◀ ▶</i> inclinar e virar</span><span><i>▼</i> puxar: o nariz sobe</span><span><i>▲</i> empurrar: o nariz desce</span><span><i>360</i> giro completo</span>'
+          ? '<span id="ckCartaoToque">' + cartaoToque() + '</span>'
           : '<span><kbd>←</kbd><kbd>→</kbd> ou <kbd>A</kbd><kbd>D</kbd> inclinar e virar</span><span><kbd>↓</kbd> ou <kbd>S</kbd> puxar: o nariz sobe</span><span><kbd>↑</kbd> ou <kbd>W</kbd> empurrar: o nariz desce</span><span><kbd>Espaço</kbd> giro de 360°</span>') +
         '<em>Passe pelos anéis de luz!</em>' +
       '</div>' +
       '<div class="ck-toque" aria-label="Controles do avião">' +
-        '<div class="ck-cruz">' +
-          '<button type="button" data-k="empurra" aria-label="Empurrar: o nariz desce">▲</button>' +
-          '<button type="button" data-k="esq" aria-label="Inclinar para a esquerda">◀</button>' +
-          '<button type="button" data-k="dir" aria-label="Inclinar para a direita">▶</button>' +
-          '<button type="button" data-k="puxa" aria-label="Puxar: o nariz sobe">▼</button>' +
+        // o leme: arrastar o dedo dentro do círculo (para os lados, para baixo = puxar, para cima = empurrar)
+        '<div class="ck-leme" id="ckLeme" role="img" aria-label="Leme: arraste para os lados para virar, para baixo para subir e para cima para descer">' +
+          '<i class="ck-leme__guia ck-leme__guia--c">▲</i><i class="ck-leme__guia ck-leme__guia--b">▼</i>' +
+          '<span class="ck-leme__manche" id="ckLemeManche"><b></b></span>' +
         '</div>' +
         '<button type="button" class="ck-360" data-k="giro" aria-label="Giro de 360 graus">360</button>' +
       '</div>' +
       '<button type="button" class="ck-pausa" id="ckPausa" aria-label="Pausar">II</button>' +
+      // no celular, antes de decolar: leme na tela ou inclinar o celular (e a calibragem)
+      '<div class="ck-menu ck-escolha" id="ckEscolha" role="dialog" aria-modal="true" aria-labelledby="ckEscolhaT" hidden>' +
+        '<b id="ckEscolhaT">Como você quer pilotar?</b><p id="ckEscolhaP"></p>' +
+        '<div class="ck-escolha__ops" id="ckEscolhaOps">' +
+          '<button type="button" data-modo="leme"><i class="ck-escolha__ico ck-escolha__ico--leme" aria-hidden="true"></i><span>Leme na tela</span><small>Arraste o manche com o dedo</small></button>' +
+          '<button type="button" data-modo="giro"><i class="ck-escolha__ico ck-escolha__ico--giro" aria-hidden="true"></i><span>Inclinar o celular</span><small>Gire como um volante</small></button>' +
+        '</div>' +
+        '<div class="ck-menu__bts" id="ckEscolhaB"></div>' +
+      '</div>' +
       '<div class="ck-menu" id="ckMenu" role="dialog" aria-modal="true" aria-labelledby="ckMenuT" hidden>' +
         '<b id="ckMenuT"></b><p id="ckMenuP"></p><div class="ck-menu__bts" id="ckMenuB"></div>' +
       '</div>';
     document.body.appendChild(ui);
-    $('ckIniciar').addEventListener('click', (ev) => { ev.currentTarget.blur(); som.liga(); iniciaVoo(); });
+    $('ckIniciar').addEventListener('click', (ev) => { ev.currentTarget.blur(); som.liga(); if (toque()) escolha('escolha'); else iniciaVoo(); });
+    $('ckEscolhaOps').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { som.clique && som.clique(); escolhe(b.dataset.modo); }));
     $('ckPausa').addEventListener('click', (ev) => { ev.currentTarget.blur(); if (S.fase === 'voo' && !S.menu) pausa(); });
     // os botões de toque: segurar = manter apertado (vários dedos ao mesmo tempo)
     ui.querySelectorAll('.ck-toque button').forEach((b) => {
@@ -1379,9 +1427,44 @@
       b.addEventListener('pointerup', solta); b.addEventListener('pointercancel', solta); b.addEventListener('lostpointercapture', () => solta());
       b.addEventListener('contextmenu', (ev) => ev.preventDefault());
     });
+    montaLeme($('ckLeme'), $('ckLemeManche'));
     hud();
   }
-  function desmontaUI() { const el = $('cockpitUI'); if (el) el.remove(); IN.toque.clear(); }
+  let lemeMostra = null;
+  // o leme de toque: o dedo dentro do círculo vira IN.leme (-1..1 nos dois eixos); soltou, o manche volta ao meio
+  function montaLeme(base, manche) {
+    if (!base) return;
+    let dedo = null;
+    const mostra = lemeMostra = (x, y) => {
+      // o desenho: o manche anda até 30% do raio e gira com o lado (como um volante)
+      manche.style.transform = 'translate(-50%, -50%) translate(' + (x * 30).toFixed(1) + '%, ' + (y * 30).toFixed(1) + '%) rotate(' + (x * 35).toFixed(1) + 'deg)';
+    };
+    const le = (ev) => {
+      const r = base.getBoundingClientRect(), raio = r.width / 2 * 0.8;
+      let dx = (ev.clientX - (r.left + r.width / 2)) / raio, dy = (ev.clientY - (r.top + r.height / 2)) / raio;
+      const d = Math.hypot(dx, dy);
+      if (d > 1) { dx /= d; dy /= d; }
+      IN.leme.x = lemeValor(dx); IN.leme.y = lemeValor(dy);
+      mostra(dx, dy);
+    };
+    const solta = (ev) => {
+      if (ev && dedo !== null && ev.pointerId !== dedo) return;
+      dedo = null; IN.leme.x = 0; IN.leme.y = 0;
+      base.classList.remove('is-on'); mostra(0, 0);
+    };
+    base.addEventListener('pointerdown', (ev) => {
+      if (dedo !== null || MODO === 'giro') return;
+      ev.preventDefault();
+      dedo = ev.pointerId;
+      try { base.setPointerCapture(ev.pointerId); } catch (e) { /* sem captura */ }
+      base.classList.add('is-on'); som.liga(); le(ev);
+    });
+    base.addEventListener('pointermove', (ev) => { if (ev.pointerId === dedo) le(ev); });
+    base.addEventListener('pointerup', solta); base.addEventListener('pointercancel', solta);
+    base.addEventListener('lostpointercapture', solta);
+    base.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  }
+  function desmontaUI() { lemeMostra = null; const el = $('cockpitUI'); if (el) el.remove(); IN.toque.clear(); IN.leme.x = 0; IN.leme.y = 0; }
   function hud() {
     const el = $('ckHud'); if (!el) return;
     el.innerHTML = '<span>Anéis</span><b>' + S.pegos + '<small>/' + N_ANEIS + '</small></b>';
@@ -1393,9 +1476,10 @@
   function menu(tipo) {
     S.menu = tipo;
     const el = $('ckMenu'); if (!el) return;
+    document.body.classList.toggle('ck-menu-pausa', tipo === 'pausa');
     if (!tipo) { el.hidden = true; document.body.classList.remove('ck-menu-on'); return; }
     const bts = tipo === 'pausa'
-      ? [['Continuar', continua], ['Reiniciar o voo', recomecaVoo], ['Voltar à cabine', voltaCabine]]
+      ? [['Continuar', continua]].concat(MODO === 'giro' ? [['Recalibrar o celular', recalibra]] : [], [['Reiniciar o voo', recomecaVoo], ['Voltar à cabine', voltaCabine]])
       : [['Tentar de novo', recomecaVoo], ['Seguir viagem', () => { menu(null); acabouPilotagem(); }]];
     $('ckMenuT').textContent = tipo === 'pausa' ? 'Pausa' : 'Você passou por ' + S.pegos + ' de ' + N_ANEIS + ' anéis';
     $('ckMenuP').textContent = tipo === 'pausa' ? 'O avião espera por você.' : 'Para o voo dar certo, precisa passar por pelo menos ' + META + '. Quer tentar de novo?';
@@ -1405,11 +1489,87 @@
     limpaTeclas();
     setTimeout(() => { const b = box.querySelector('button'); if (b) b.focus(); }, 30);
   }
-  function pausa() { S.pausa = true; menu('pausa'); }
-  function continua() { S.pausa = false; menu(null); }
+  // na pausa o sensor para de ler (economiza bateria e não mexe o avião); volta ao continuar
+  function pausa() { S.pausa = true; giroLiga(false); menu('pausa'); }
+  function continua() { S.pausa = false; menu(null); giroLiga(MODO === 'giro'); }
+  function giroLiga(on) { const Gi = DL.GiroAviao; if (!Gi) return; if (on) Gi.ligar(); else Gi.desligar(); }
+
+  /* ---------- a escolha (celular): leme na tela ou inclinar o celular; a calibragem; o plano B ---------- */
+  // passos: 'escolha' · 'espera' (lendo o sensor) · 'calibra' · 'recalibra' (da pausa) · 'falhou'
+  let PASSO = null;
+  function escolha(passo, msg) {
+    const el = $('ckEscolha'); if (!el) return;
+    if (passo === 'escolha' && (S.fase !== 'explora' || S.t < 0.6)) return;
+    PASSO = passo; S.menu = passo ? 'escolha' : (S.pausa ? 'pausa' : null);
+    document.body.classList.toggle('ck-menu-pausa', !!passo || S.pausa);
+    el.dataset.passo = passo || '';
+    if (!passo) { el.hidden = true; if (!S.pausa) document.body.classList.remove('ck-menu-on'); return; }
+    const T = { escolha: 'Como você quer pilotar?', espera: 'Lendo a inclinação…', calibra: 'Segure o celular', recalibra: 'Segure o celular', falhou: 'Vamos de leme na tela' }[passo];
+    const P = {
+      escolha: 'Dá para trocar depois em Configurações → Avião.',
+      espera: 'Só um instante.',
+      calibra: 'Segure do jeito que vai pilotar, deitado e reto, e toque em Pronto. Esse vai ser o "avião reto".',
+      recalibra: 'Segure do jeito que vai pilotar, deitado e reto, e toque em Pronto.',
+      falhou: msg || 'Não deu para usar a inclinação do celular.',
+    }[passo];
+    $('ckEscolhaT').textContent = T; $('ckEscolhaP').textContent = P;
+    $('ckEscolhaOps').hidden = passo !== 'escolha';
+    const pref = (DL.Prefs && DL.Prefs.ler && DL.Prefs.ler().aviao) || 'leme';
+    $('ckEscolhaOps').querySelectorAll('button').forEach((b) => b.classList.toggle('is-pref', b.dataset.modo === pref));
+    const bts = passo === 'calibra' ? [['Pronto', () => pronto(false)], ['Usar o leme', () => decolaCom('leme')]]
+      : passo === 'recalibra' ? [['Pronto', () => pronto(true)]]
+      : passo === 'falhou' ? [['Usar o leme', () => (S.pausa ? (MODO = 'leme', escolha(null), modoNaTela(), continua()) : decolaCom('leme'))]]
+      : passo === 'escolha' ? [['Voltar', () => escolha(null)]] : [];
+    const box = $('ckEscolhaB'); box.innerHTML = '';
+    for (const [txt, fn] of bts) { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.addEventListener('click', () => { som.clique && som.clique(); fn(); }); box.appendChild(b); }
+    el.hidden = false; document.body.classList.add('ck-menu-on');
+    limpaTeclas();
+    setTimeout(() => { const b = el.querySelector(passo === 'escolha' ? '#ckEscolhaOps .is-pref' : '#ckEscolhaB button'); if (b) b.focus(); }, 30);
+  }
+  function escolhe(modo) {
+    if (modo !== 'giro') { decolaCom('leme'); return; }
+    const Gi = DL.GiroAviao;
+    if (!Gi || !Gi.suportado()) { escolha('falhou', 'Este aparelho não tem o sensor de inclinação.'); return; }
+    // o pedido de permissão sai AQUI, dentro do toque (o iPhone só deixa assim)
+    Gi.pedir().then((r) => {
+      if (r !== 'ok') { escolha('falhou', r === 'negado' ? 'O celular não deu permissão para ler a inclinação.' : 'Este aparelho não tem o sensor de inclinação.'); return; }
+      Gi.ligar(); escolha('espera');
+      return Gi.esperaDados(1500).then((tem) => {
+        if (PASSO !== 'espera') return;
+        if (!tem) { Gi.desligar(); escolha('falhou', 'O sensor de inclinação não respondeu.'); return; }
+        escolha('calibra');
+      });
+    });
+  }
+  // a partir da pausa: liga o sensor, espera a leitura e pede para segurar reto
+  function recalibra() {
+    const Gi = DL.GiroAviao; if (!Gi) return;
+    S.menu = null; $('ckMenu').hidden = true;
+    Gi.ligar(); escolha('espera');
+    Gi.esperaDados(1500).then((tem) => { if (PASSO !== 'espera') return; if (tem) escolha('recalibra'); else { Gi.desligar(); escolha('falhou', 'O sensor de inclinação não respondeu.'); } });
+  }
+  function pronto(daPausa) {
+    const Gi = DL.GiroAviao;
+    if (!Gi || !Gi.calibrar()) { escolha('falhou', 'O sensor de inclinação não respondeu.'); return; }
+    if (daPausa) { escolha(null); continua(); return; }
+    decolaCom('giro');
+  }
+  function decolaCom(modo) {
+    MODO = modo;
+    if (DL.Prefs && DL.Prefs.salvar && modo === 'giro') DL.Prefs.salvar({ aviao: 'giro' });
+    if (DL.Prefs && DL.Prefs.salvar && modo === 'leme' && PASSO === 'escolha') DL.Prefs.salvar({ aviao: 'leme' });
+    if (modo !== 'giro') giroLiga(false);
+    escolha(null); modoNaTela();
+    iniciaVoo();
+  }
+  function modoNaTela() {
+    const ui = $('cockpitUI'); if (ui) ui.classList.toggle('is-giro', MODO === 'giro');
+    const c = $('ckCartaoToque'); if (c) c.innerHTML = cartaoToque();
+    if (lemeMostra) lemeMostra(0, 0);
+  }
   // o voo de novo, do começo (os anéis zeram); o Tony anima
   function recomecaVoo() {
-    S.pausa = false; menu(null);
+    S.pausa = false; menu(null); giroLiga(MODO === 'giro');
     reinicia(); S.fase = 'voo'; document.body.classList.add('ck-voando'); S.v0 = S.t; S.proxAnel = S.t + 1.2; IN.ultimo = S.t;
     Object.assign(VOO, { giro: false, anel: null, fora: false, foraT: 0, altoT: 0, ult: {}, proxConversa: S.t + 9 });
     FALA = null; FILA.length = 0; diz(sorteia(['De novo! Agora vai!', 'Bora, segunda chance!', 'Respira e vamos de novo!', 'Eu confio em você. Vamos!'], 'recomeca'), { expr: 'animado', gesto: 'joinha' });
@@ -1417,7 +1577,7 @@
   }
   // de volta a sentar e explorar (o voo recomeça pelo INICIAR VOO)
   function voltaCabine() {
-    S.pausa = false; menu(null);
+    S.pausa = false; menu(null); giroLiga(false);
     reinicia(); S.fase = 'explora'; document.body.classList.remove('ck-voando'); S.cartao = false; mostra('ckCartao', false);
     FALA = null; FILA.length = 0; balao(null);
     Object.assign(OLHO, { a: 0, b: 0, ta: 0, tb: 0, va: 0, vb: 0, arrasto: null, hist: [] });
@@ -1566,7 +1726,7 @@
     game.goTo(DL.MAPS.chegada ? 'chegada' : DL.MAPS.lago ? 'lago' : 'rua');
   }
   const teclaSolta = (ev) => IN.teclas.delete(ev.code);
-  const limpaTeclas = () => { IN.teclas.clear(); IN.toque.clear(); };
+  const limpaTeclas = () => { IN.teclas.clear(); IN.toque.clear(); IN.leme.x = 0; IN.leme.y = 0; };
 
   DL.registerMap({
     id: 'cockpit',
@@ -1637,6 +1797,11 @@
       if (S.fase === 'voo') vooFalas(dt);
       espia(S.t);
       const pilotando = S.fase === 'voo';
+      if (MODO === 'giro' && DL.GiroAviao) {
+        const Gi = DL.GiroAviao;
+        if (S.fase !== 'voo' && S.fase !== 'prepara' && !PASSO && Gi.ligado()) Gi.desligar();
+        if (Gi.ligado() && lemeMostra) { const g = Gi.ler(); lemeMostra(g.x, g.y); }
+      }
       simula(dt, pilotando);
       // o cartão dos controles: aparece logo depois de decolar e some sozinho (ou antes, se o jogador já está pilotando)
       const u = S.t - S.v0;
@@ -1657,7 +1822,11 @@
       if (ev.type !== 'keydown') return true;
       som.liga(); // (o navegador só deixa tocar som depois de uma tecla ou toque)
       // com o menu aberto, as teclas são dele (Enter/Espaço apertam o botão; Esc continua)
-      if (S.menu) { if (ev.code === 'Escape' && S.menu === 'pausa') { continua(); ev.preventDefault(); } return true; }
+      if (S.menu) {
+        if (ev.code === 'Escape' && S.menu === 'pausa') { continua(); ev.preventDefault(); }
+        else if (ev.code === 'Escape' && PASSO === 'escolha') { escolha(null); ev.preventDefault(); }
+        return true;
+      }
       if (S.fase === 'cena') { if (ev.code === 'Escape') pulaCena(); }
       else if (S.fase === 'explora' || S.fase === 'prepara') {
         if (ev.code === 'Enter' || ev.code === 'NumpadEnter') { if (!ev.repeat) iniciaVoo(); }
@@ -1681,10 +1850,11 @@
       window.removeEventListener('pointercancel', PONTEIRO.up);
       OLHO.arrasto = null;
       limpaTeclas();
+      giroLiga(false); PASSO = null; MODO = 'leme';
       desmontaUI();
       legendaTony(false);
       balao(null);
-      document.body.classList.remove('ck-tony', 'ck-explorando', 'ck-arrastando', 'ck-cena', 'ck-voando', 'ck-menu-on');
+      document.body.classList.remove('ck-tony', 'ck-explorando', 'ck-arrastando', 'ck-cena', 'ck-voando', 'ck-menu-on', 'ck-menu-pausa');
       S.menu = null; S.pausa = false;
       som.desliga();
       document.body.classList.remove('in-cutscene', 'cockpit-on');

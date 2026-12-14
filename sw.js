@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-11-academia-parte2-1';
+const RELEASE = '2026-12-14-hud-zonas-6';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -31,7 +31,7 @@ const PRECACHE = [
     "/assets/css/jogadores-online.css?v=online-1",
     "/assets/js/online/lobbyPresence.js?v=online-1",
     "/assets/js/ui/jogadores-online.js?v=online-1",
-    "/assets/js/ui/celular-apps.js?v=online-1",
+    "/assets/js/ui/celular-apps.js?v=cheia-1",
     "/assets/css/celular.css?v=ios-1",
     "/assets/css/celular-tutorial.css?v=1",
     "/assets/css/celular-temas.css?v=shop-1",
@@ -42,7 +42,9 @@ const PRECACHE = [
     "/assets/js/ui/shop-fundos.js",
     "/assets/js/celular-temas.js?v=shop-1",
     "/assets/js/ui/celular-apps.js?v=ios-2",
-    "/assets/js/ui/celular-tutorial.js?v=1",
+    "/assets/js/ui/celular-tutorial.js?v=2",
+    "/assets/js/ui/hud-zonas.js?v=3",
+    "/assets/js/ui/hud-zonas.js",
     "/assets/css/celular-tutorial.css",
     "/assets/js/ui/celular-tutorial.js",
     "/assets/js/engine/iso.js?v=pick-1",
@@ -204,11 +206,16 @@ const PRECACHE = [
     "/assets/css/confins.css",
     "/assets/css/atividade.css",
     "/assets/css/cockpit.css",
+    "/assets/css/cockpit.css?v=giro-1",
     "/assets/css/game.css",
     "/assets/css/game.css?v=baloes-2",
     "/assets/css/login.css",
     "/assets/css/menu.css",
     "/assets/css/primeiro-acesso.css",
+    "/assets/css/hud-zonas.css?v=2",
+    "/assets/css/hud-zonas.css",
+    "/assets/css/config-cheia.css?v=2",
+    "/assets/css/config-cheia.css",
     "/assets/css/microscope.css",
     "/assets/css/minigames.css",
     "/assets/css/notebook.css",
@@ -280,6 +287,9 @@ const PRECACHE = [
     "/assets/js/maps/confins-entrada-buzina.js",
     "/assets/js/maps/confins-entrada.js",
     "/assets/js/maps/cockpit.js",
+    "/assets/js/maps/cockpit.js?v=giro-1",
+    "/assets/js/ui/giro-aviao.js?v=1",
+    "/assets/js/ui/giro-aviao.js",
     "/assets/js/maps/cockpit-arte.js",
     "/assets/js/maps/cockpit-volta.js",
     "/assets/js/maps/datalab.js",
@@ -385,7 +395,9 @@ const PRECACHE = [
     "/assets/js/ui/login.js",
     "/assets/js/ui/menu.js",
     "/assets/js/ui/primeiro-acesso.js",
+    "/assets/js/ui/primeiro-acesso.js?v=cheia-1",
     "/assets/js/ui/preferencias.js",
+    "/assets/js/ui/preferencias.js?v=aviao-1",
     "/assets/js/ui/monitor.js",
     "/assets/js/ui/notebook.js",
     "/assets/js/ui/preload.js",

@@ -9,7 +9,9 @@
    personagem vira o visual do boneco padrão (avatar-editor.js, skin 'player').
 
    O mesmo bloco de opções da configuração é usado no app Configurações do celular:
-     DL.PrimeiroAcesso.montarConfig(elemento, { naHora: true })  → devolve a função que desmonta.
+     DL.PrimeiroAcesso.montarConfig(elemento, { naHora: true })  → { caixa, padrao, primeiro(), desmontar() }
+     Com { abas: true } (celular deitado, tela cheia): categorias de um lado (Som, Tamanhos, Visual, Avião),
+     as opções da categoria no meio e a prévia do outro lado.
 
    Mouse, toque e teclado: Tab passa de grupo em grupo, as setas escolhem dentro do grupo, Enter confirma.
    A opção escolhida fica com borda grossa e um ✓; o foco tem contorno próprio. */
@@ -169,10 +171,88 @@
       if (DL.game && DL.game.toast && o.naHora) DL.game.toast('Configurações originais de volta.', 'ok');
     }, 'Padrão: voltar às configurações originais');
 
-    caixa.append(col, previa);
+    if (o.abas) montarAbas(caixa, col, previa, { gU, gL, gB, gC, gD, vM, vE }, muda, c, padrao);
+    else caixa.append(col, previa);
     destino.appendChild(caixa);
-    if (o.naHora) { const r = el('div', 'pa-cfg__rodape'); r.appendChild(padrao); destino.appendChild(r); }
+    if (o.naHora && !o.abas) { const r = el('div', 'pa-cfg__rodape'); r.appendChild(padrao); destino.appendChild(r); }
     return { caixa, padrao, primeiro: () => gU.primeiro(), desmontar: () => caixa.remove() };
+  }
+
+  // a versão deitada (celular em tela cheia): categorias | opções | prévia
+  const SENSIB = [['b', 'Baixa'], ['m', 'Média'], ['a', 'Alta']];
+  const CONTROLE = [['leme', 'Leme na tela'], ['giro', 'Inclinar o celular']];
+  function montarAbas(caixa, col, previa, g, muda, c, padrao) {
+    caixa.classList.add('pa-cfg--abas');
+    const gA = grupo('Controle do avião', CONTROLE, c.aviao, (v) => muda({ aviao: v }), { dica: 'Como pilotar no voo. Dá para trocar antes de decolar.' });
+    const gS = grupo('Sensibilidade', SENSIB, c.sensib, (v) => muda({ sensib: v }), { dica: 'O quanto o avião responde ao leme ou à inclinação.' });
+    // calibrar a inclinação (só onde existe o sensor): o jeito de segurar agora vira o "avião reto"
+    const gK = el('div', 'pa-grupo pa-grupo--calibra');
+    gK.append(el('span', 'pa-grupo__rotulo', 'Calibrar a inclinação'), el('span', 'pa-grupo__dica', 'Segure o celular do jeito que vai pilotar e toque em Calibrar. Também dá para calibrar antes de decolar.'));
+    const kStatus = el('span', 'pa-grupo__dica pa-calibra__status');
+    kStatus.setAttribute('role', 'status');
+    const kBt = botao('Calibrar', 'pa-calibra__bt', () => {
+      const Gi = DL.GiroAviao;
+      if (!Gi || !Gi.suportado()) { kStatus.textContent = 'Este aparelho não tem o sensor de inclinação.'; return; }
+      kStatus.textContent = 'Lendo a inclinação…';
+      Gi.pedir().then((r) => {
+        if (r !== 'ok') { kStatus.textContent = r === 'negado' ? 'O celular não deu permissão. Use o leme na tela.' : 'Este aparelho não tem o sensor de inclinação.'; return; }
+        const jaLigado = Gi.ligado();
+        Gi.ligar();
+        return Gi.esperaDados(1500).then((tem) => {
+          const ok = tem && Gi.calibrar();
+          if (!jaLigado) Gi.desligar();
+          kStatus.textContent = ok ? 'Pronto! Calibrado.' : 'O sensor de inclinação não respondeu. Use o leme na tela.';
+        });
+      });
+    });
+    gK.append(kBt, kStatus);
+    if (typeof window.DeviceOrientationEvent === 'undefined') gK.hidden = true;
+    col.append(gA.box, gS.box, gK);
+    const CATS = [
+      ['som', 'Som', [g.vM.box, g.vE.box]],
+      ['tamanhos', 'Tamanhos', [g.gU.box, g.gB.box, g.gL.box]],
+      ['visual', 'Visual', [g.gC.box, g.gD.box]],
+      ['aviao', 'Avião', [gA.box, gS.box].concat(typeof window.DeviceOrientationEvent === 'undefined' ? [] : [gK])],
+    ];
+    const nav = el('div', 'pa-cfg__abas');
+    nav.setAttribute('role', 'tablist'); nav.setAttribute('aria-orientation', 'vertical'); nav.setAttribute('aria-label', 'Categorias');
+    col.id = novoId('painel'); col.setAttribute('role', 'tabpanel');
+    const abas = CATS.map(([id, nome]) => {
+      const b = el('button', 'pa-cfg__aba', nome);
+      b.type = 'button'; b.id = novoId('aba'); b.dataset.cat = id;
+      b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', col.id);
+      b.addEventListener('click', () => mostra(id));
+      nav.appendChild(b);
+      return b;
+    });
+    function mostra(id) {
+      CATS.forEach(([cid, , caixas]) => caixas.forEach((x) => { x.hidden = cid !== id; }));
+      abas.forEach((b) => {
+        const sim = b.dataset.cat === id;
+        b.classList.toggle('is-on', sim); b.setAttribute('aria-selected', String(sim)); b.tabIndex = sim ? 0 : -1;
+        if (sim) col.setAttribute('aria-labelledby', b.id);
+      });
+      caixa.dataset.cat = id;
+      col.scrollTop = 0;
+    }
+    nav.addEventListener('keydown', (ev) => {
+      const i = abas.indexOf(document.activeElement);
+      if (i < 0) return;
+      const j = ev.key === 'ArrowDown' ? (i + 1) % abas.length : ev.key === 'ArrowUp' ? (i - 1 + abas.length) % abas.length : -1;
+      if (j < 0) return;
+      ev.preventDefault(); ev.stopPropagation();
+      mostra(abas[j].dataset.cat); abas[j].focus();
+    });
+    // a prévia ganha um pedaço da HUD (joystick, ícone e Interagir) no tamanho escolhido
+    const hud = el('div', 'pa-previa__hud');
+    hud.setAttribute('aria-hidden', 'true');
+    hud.append(el('span', 'pa-previa__joy'), el('span', 'pa-previa__ico'), el('span', 'pa-previa__usar', 'Interagir'));
+    previa.appendChild(hud);
+    // "Padrão" fica no pé da coluna das categorias
+    padrao.classList.add('pa-cfg__padrao');
+    nav.appendChild(padrao);
+    caixa.append(nav, col, previa);
+    mostra('tamanhos');
   }
 
   /* ------------------------------------------------------------------ */

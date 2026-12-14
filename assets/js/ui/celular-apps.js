@@ -36,7 +36,10 @@
     // as mesmas opções da tela de configuração do primeiro acesso (ui/primeiro-acesso.js); grava na hora
     config: ['Configurações', 'Letras, botões e som', () => {
       if (!DL.PrimeiroAcesso) { view.appendChild(notice('As configurações não estão disponíveis agora.', true)); return; }
-      stopApp = DL.PrimeiroAcesso.montarConfig(view, { naHora: true });
+      // no celular (HUD de toque) o app abre em tela cheia, deitado: categorias de um lado, opções do outro
+      const abas = !!(DL.HudZonas && DL.HudZonas.ativo());
+      const cfg = DL.PrimeiroAcesso.montarConfig(view, { naHora: true, abas });
+      stopApp = cfg && cfg.desmontar; // (antes guardava o objeto inteiro, e fechar o app dava erro no console)
     }],
     // o WhatsApp real das faculdades (ui/celular-whatsapp.js; os números ficam em data/contatos.js)
     whatsapp: ['WhatsApp', 'Fale com a faculdade', () => {

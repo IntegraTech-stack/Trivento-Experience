@@ -105,8 +105,15 @@
     badges.forEach(({ anchor, badge }) => {
       const bounds = anchor.getBoundingClientRect();
       badge.hidden = !ready || done || !DL.Celular || !DL.Celular.podeAbrir() || DL.Celular.aberto() || !bounds.width || !bounds.height;
-      badge.style.left = Math.max(8, Math.min(window.innerWidth - 40, bounds.left + bounds.width - 25)) + 'px';
-      badge.style.top = Math.max(8, bounds.top - 20) + 'px';
+      const raiz = document.documentElement;
+      if (raiz && raiz.classList && raiz.classList.contains('hud-z')) {
+        // HUD em zonas (celular): o botão está na fileira de cima; o "?" fica logo abaixo dele, sem cobrir o vizinho
+        badge.style.left = Math.round(bounds.left + (bounds.width - 44) / 2) + 'px';
+        badge.style.top = Math.round(bounds.bottom + 8) + 'px';
+      } else {
+        badge.style.left = Math.max(8, Math.min(window.innerWidth - 40, bounds.left + bounds.width - 25)) + 'px';
+        badge.style.top = Math.max(8, bounds.top - 20) + 'px';
+      }
     });
   }
   function load(next) {

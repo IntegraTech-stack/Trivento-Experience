@@ -13,6 +13,8 @@
      dicas      true | false      sem dicas: classe a11y-sem-dicas (esconde o quadro Missão e o aviso "aperte E")
      musica     0..100            volume da música e do ambiente  } aplicados em engine/audio-unlock.js
      efeitos    0..100            volume dos efeitos              } (DL.Volume)
+     aviao      'leme' | 'giro'   controle do voo no celular: o leme na tela ou inclinar o celular (giroscópio)
+     sensib     'b' | 'm' | 'a'   sensibilidade do controle do avião (baixa, média, alta)
      personagem { nome, pele, cabelo, corCabelo, roupa }  (o visual vira o do boneco padrão: avatar-editor.js)
 
    DL.Prefs.ler() / salvar(cfg) / aplicar(cfg) / padrao() / feito() / nome() / OPCOES / look(personagem)
@@ -25,6 +27,8 @@
   const UI = { p: 0.88, m: 1, g: 1.2 };
   const UI_JANELA = { p: 0.94, m: 1, g: 1.1 }; // janelas grandes (painéis): crescem menos, para caber na tela
   const BOTOES = { p: 0.85, m: 1, g: 1.25 };
+  const AVIAO = { leme: 1, giro: 1 };
+  const SENSIB = { b: 0.7, m: 1, a: 1.4 }; // multiplica a força do leme / da inclinação
 
   // as escolhas do personagem (poucas, de propósito); o padrão é o boneco de sempre (world.js, LOOKS.player)
   const OPCOES = {
@@ -36,7 +40,7 @@
   const NOME_MAX = 18;
 
   const padrao = () => ({
-    letra: 'm', ui: 'm', botoes: 'm', contraste: false, dicas: true, musica: 100, efeitos: 100,
+    letra: 'm', ui: 'm', botoes: 'm', contraste: false, dicas: true, musica: 100, efeitos: 100, aviao: 'leme', sensib: 'm',
     personagem: { nome: '', pele: 1, cabelo: 0, corCabelo: 1, roupa: 0 },
   });
   const idx = (v, n, d) => (Number.isInteger(v) && v >= 0 && v < n ? v : d);
@@ -50,6 +54,8 @@
     else if (UI[raw.ui]) p.botoes = raw.ui; // gravado antes: botões e interface eram uma escolha só
     if (typeof raw.contraste === 'boolean') p.contraste = raw.contraste;
     if (typeof raw.dicas === 'boolean') p.dicas = raw.dicas;
+    if (AVIAO[raw.aviao]) p.aviao = raw.aviao;
+    if (SENSIB[raw.sensib]) p.sensib = raw.sensib;
     p.musica = pct(raw.musica, p.musica);
     p.efeitos = pct(raw.efeitos, p.efeitos);
     const r = raw.personagem;
@@ -158,7 +164,7 @@
   }
 
   DL.Prefs = {
-    KEY, OPCOES, NOME_MAX, LETRA, UI, BOTOES,
+    KEY, OPCOES, NOME_MAX, LETRA, UI, BOTOES, SENSIB,
     padrao, limpar, aplicar, usar, salvar, look,
     ler: () => limpar(atual),
     guardado: () => limpar(lerGuardado()),
