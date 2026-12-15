@@ -88,7 +88,9 @@
       const tx = emPe ? ix + iw + 7 : x + w / 2, ty = emPe ? yy + 6 : iy + ih + 4, tw = emPe ? x + w - tx - 4 : w - 8;
       M.escreve(g, op.nome, tx, ty, C.tinta, { esc: M.larg(op.nome, 2) <= tw ? 2 : 1, alinha: emPe ? 'e' : 'c' });
       const cabem = Math.min(2, Math.floor((yy + hh - 18 - (ty + 16)) / 9));
-      if (op.frase && cabem > 0) M.quebra(op.frase, tw, 1).slice(0, cabem).forEach((l, n) => M.escreve(g, l, emPe ? tx : x + w / 2, ty + 16 + n * 9, C.cinzaE, { alinha: emPe ? 'e' : 'c' }));
+      // (a frase só aparece inteira: se não couber, o cartão fica só com o nome, sem frase cortada no meio)
+      const lf = op.frase && cabem > 0 ? M.quebra(op.frase, tw, 1) : [];
+      if (lf.length && lf.length <= cabem) lf.forEach((l, n) => M.escreve(g, l, emPe ? tx : x + w / 2, ty + 16 + n * 9, C.cinzaE, { alinha: emPe ? 'e' : 'c' }));
       // as 3 estrelas (o melhor resultado) ou o cadeado
       const sy = yy + hh - 16;
       if (!op.bloqueada) {

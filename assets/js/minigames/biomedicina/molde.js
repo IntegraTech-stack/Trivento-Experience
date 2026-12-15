@@ -516,11 +516,14 @@
     //  o canvas ocupa o celular inteiro — o vôlei usa, porque a quadra se ajusta a qualquer largura)
     //  (só no celular/tablet: no PC, com mouse, a tela cheia esticava o minigame no monitor inteiro — fica como antes)
     const toque = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-    const cheia = Bio.cheia && (toque || Math.min(vw, vh) <= 500);
+    const cheia = Bio.cheia && toque;
     const mg = cheia ? 0 : 8, teto = cheia ? 640 : 400;
-    const aw = Math.max(200, vw - mg), ah = Math.max(200, vh - mg);
+    // (no PC, com mouse: uma janela de ~82% da tela e pixels menores — o lado menor com ~230 pontos de arte, e não
+    //  170 — para o minigame não encher o monitor inteiro com pixels gigantes)
+    const pc = !cheia && !toque, fr = pc ? 0.82 : 1, base = pc ? 230 : 170;
+    const aw = Math.max(200, Math.floor((vw - mg) * fr)), ah = Math.max(200, Math.floor((vh - mg) * fr));
     // (170 e não 180: um celular de 360 px de largura fica em 2× como os outros, e não em 1× com pixels miúdos)
-    const K = Math.max(1, Math.floor(Math.min(aw, ah) / 170));
+    const K = Math.max(1, Math.floor(Math.min(aw, ah) / base));
     const W = clamp(Math.floor(aw / K), 170, teto), H = clamp(Math.floor(ah / K), 170, teto);
     if (W !== Bio.W || H !== Bio.H) { cv.width = W; cv.height = H; Bio.W = W; Bio.H = H; if (tela && tela.redimensiona) tela.redimensiona(); }
     else if (cv.width !== W) { cv.width = W; cv.height = H; }
