@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-11-ambulancia-vet-bisturi-1';
+const RELEASE = '2026-12-15-credenciais-thamires-alexandre-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -199,6 +199,8 @@ const PRECACHE = [
     "/assets/css/celular-whatsapp.css",
     "/assets/img/equipe/orlando-gama.png",
     "/assets/img/equipe/fernanda-teixeira.png",
+    "/assets/img/equipe/thamires.png",
+    "/assets/img/equipe/alexandre.png",
     "/assets/css/ads-codereview.css",
     "/assets/img/icons/apple-touch-icon.png",
     "/assets/img/icons/favicon-32.png",

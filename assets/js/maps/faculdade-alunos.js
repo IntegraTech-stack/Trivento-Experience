@@ -44,8 +44,10 @@
   // Funcionários e professores: cargo/fala aparecem na interação e fala usa uma chave de FALAS.
   const ROSA = '#e75480';
   const FUNCIONARIOS = {
-    90: { cargo: 'a coordenadora', fala: 'coordena', skin: '#f2c8a0', hair: '#e3b552', hairStyle: 'long', shirt: ROSA, pants: '#232a36', shoes: '#1d1f24', body: 'f', glasses: true, earrings: true, badge: '#1f7f96', lanyard: '#1f7f96' },
-    91: { cargo: 'o coordenador', fala: 'coordena', skin: '#e0ac7e', hair: '#2a1c16', hairStyle: 'curly', shirt: ROSA, pants: '#3b3f47', shoes: '#1d1f24', body: 'm', glasses: true, badge: '#1f7f96', lanyard: '#1f7f96' },
+    // Thamires (Atendimento) e Alexandre (TI), data/equipe.js: na mesa redonda branca da coordenação. O cabelo e os
+    // óculos deles são desenhados à parte (look.cabelo, veja CABELOS logo abaixo): os do motor tampavam os olhos.
+    90: { cargo: 'a atendente', fala: 'coordena', skin: '#f3cbaa', hair: '#d6a85e', hairStyle: 'long', cabelo: 'thamires', shirt: ROSA, pants: '#232a36', shoes: '#1d1f24', body: 'f', glasses: false, earrings: true, badge: '#fe0178', lanyard: '#fe0178' },
+    91: { cargo: 'o técnico de TI', fala: 'coordena', skin: '#d9a27c', hair: '#141113', hairStyle: 'curly', cabelo: 'alexandre', shirt: ROSA, pants: '#3b3f47', shoes: '#1d1f24', body: 'm', glasses: false, badge: '#2f6fd6', lanyard: '#2f6fd6' },
     // o diretor (Orlando Gama, data/equipe.js): pele e cabelo no tom da foto, óculos de armação escura, camisa clara.
     // (o mesmo visual vale para o NPC na sala e para o quadro "NO JOGO" do crachá, ui/credencial.js)
     93: { cargo: 'o diretor', fala: 'diretor', skin: '#d39b77', hair: '#3a2417', hairStyle: 'short', shirt: '#eef2f6', pants: '#2d3442', shoes: '#1d1f24', body: 'm', glasses: true, glassesColor: '#15171c', gordinho: true },
@@ -74,6 +76,109 @@
     };
   }
   const CONTORNO = DL.charOutline ? DL.charOutline() : '#14161c';
+
+  /* ------------------------------------------------------------------ */
+  /* Cabelos sob medida (look.cabelo): sem mexer no motor                */
+  /* ------------------------------------------------------------------ */
+  /* O motor desenha o boneco SEM cabelo (hairStyle 'nenhum') e aqui entra o cabelo por cima, com o mesmo
+     contorno de 1 pixel: o contorno só vai onde ainda é vazio em volta do cabelo novo. Vale para a folha
+     (DL.makeSheet: em pé e andando; o crachá usa ela) e para os quadros avulsos (DL.charFrame: sentado).
+     A cabeça fica em (hx, hy): hx = AX (+1 em 'sitL' de costas), hy = AY − 23 + bob (bob: −1 no passo, 4 sentado).
+     Cada função recebe H(x, y, w, h, cor) relativo à cabeça (a cabeça ocupa x −5..4, y 0..9; os olhos ficam em
+     x −3 e 2, linhas 5–6) e desenha também os ÓCULOS: só a armação, com o olho aparecendo dentro da lente. */
+  const CABELOS = {
+    // Thamires: comprido e liso, passando dos ombros, loiro-mel com a raiz mais escura, repartido no meio;
+    // óculos gatinho (a ponta da armação sobe para fora)
+    thamires(H, dir) {
+      const raiz = '#7b5530', esc = '#ad7c40', med = '#d6a85e', cla = '#f1d08f', K = '#111216';
+      if (dir === 'down') {
+        H(-4, -2, 8, 1, esc); H(-5, -1, 10, 2, med); H(-5, 1, 4, 1, med); H(1, 1, 4, 1, med);
+        H(-5, 2, 2, 1, med); H(3, 2, 2, 1, med); H(-5, 3, 1, 3, esc); H(4, 3, 1, 3, esc);
+        H(-1, -2, 2, 1, raiz); H(-1, -1, 1, 3, raiz); H(-2, -1, 1, 1, raiz); H(0, -1, 1, 1, raiz); // a risca do meio, com a raiz
+        H(-4, 0, 2, 1, cla); H(2, 0, 2, 1, cla); H(-3, -1, 1, 1, cla);
+        // as duas cortinas compridas, passando dos ombros (pontas mais claras)
+        for (const x of [-7, 5]) {
+          H(x, 1, 2, 13, med); H(x === -7 ? x : x + 1, 3, 1, 11, esc); H(x === -7 ? x + 1 : x, 2, 1, 6, cla);
+          H(x === -7 ? x + 1 : x, 14, 1, 1, cla);
+        }
+        H(-6, 0, 1, 1, med); H(5, 0, 1, 1, med);
+        // óculos gatinho: a barra de cima grossa com a ponta subindo para fora, o aro de baixo fininho
+        H(-5, 4, 4, 1, K); H(1, 4, 4, 1, K); H(-6, 3, 1, 1, K); H(5, 3, 1, 1, K); H(-5, 5, 1, 1, K); H(4, 5, 1, 1, K);
+        H(-1, 5, 2, 1, K); H(-4, 7, 2, 1, '#4a3a40'); H(2, 7, 2, 1, '#4a3a40');
+      } else if (dir === 'up') {
+        H(-4, -2, 8, 1, esc); H(-6, -1, 12, 1, med); H(-7, 0, 14, 13, med); H(-6, 13, 12, 1, med); H(-5, 14, 3, 1, cla); H(2, 14, 3, 1, cla);
+        H(-1, -2, 2, 1, raiz); H(-1, -1, 1, 3, raiz); H(-7, 2, 1, 11, esc); H(6, 2, 1, 11, esc);
+        for (const x of [-5, -2, 1, 4]) H(x, 3, 1, 9, esc);
+        for (const x of [-4, 2]) H(x, 1, 1, 7, cla);
+      } else {
+        H(-4, -2, 7, 1, raiz); H(-5, -1, 9, 1, esc); H(-6, 0, 10, 1, med); H(-6, 1, 8, 1, med); H(-6, 2, 5, 1, med);
+        H(-2, 0, 3, 1, cla); H(1, 1, 1, 1, cla);
+        H(-7, 1, 5, 13, med); H(-6, 14, 3, 1, cla); H(-7, 3, 1, 10, esc); H(-3, 3, 1, 11, esc); H(-5, 2, 1, 9, cla);
+        H(1, 4, 4, 1, K); H(5, 3, 1, 1, K); H(4, 5, 1, 1, K); H(2, 7, 2, 1, '#4a3a40'); H(-2, 5, 3, 1, K); // os óculos de lado
+      }
+    },
+    // Alexandre: preto, bem cacheado e volumoso no topo, com as laterais mais curtas
+    alexandre(H, dir) {
+      const pre = '#141113', med = '#2a2226', cla = '#4a3f44', aro = '#2c2f37';
+      const cachos = (pts) => { for (const [x, y] of pts) H(x, y, 1, 1, cla); };
+      if (dir === 'down') {
+        H(-3, -5, 2, 1, pre); H(1, -5, 3, 1, pre); H(-5, -4, 10, 1, pre); H(-6, -3, 12, 1, pre); H(-7, -2, 14, 3, pre); H(-6, 1, 12, 1, pre);
+        H(-5, 2, 2, 1, pre); H(-2, 2, 3, 1, pre); H(2, 2, 2, 1, pre); H(-4, 3, 1, 1, pre); H(0, 3, 1, 1, pre);
+        H(-6, 2, 1, 3, pre); H(5, 2, 1, 3, pre);        // as laterais curtas
+        H(-7, 1, 1, 1, med); H(6, 1, 1, 1, med); H(-5, 1, 2, 1, med); H(2, 1, 2, 1, med);
+        cachos([[-2, -5], [-4, -3], [-1, -4], [2, -4], [4, -3], [-6, -1], [-3, -2], [0, -1], [3, -2], [5, 0], [-5, 0], [-2, 1], [1, 0], [4, 1]]);
+        // óculos redondos de armação fina: dois aros com o olho dentro e a ponte no meio
+        for (const x of [-5, 1]) { H(x + 1, 4, 2, 1, aro); H(x + 1, 7, 2, 1, aro); H(x, 5, 1, 2, aro); H(x + 3, 5, 1, 2, aro); }
+        H(-1, 5, 2, 1, aro);
+      } else if (dir === 'up') {
+        H(-3, -5, 2, 1, pre); H(1, -5, 3, 1, pre); H(-5, -4, 10, 1, pre); H(-6, -3, 12, 1, pre); H(-7, -2, 14, 4, pre); H(-6, 2, 12, 4, pre); H(-5, 6, 10, 1, med);
+        cachos([[-2, -5], [-4, -3], [-1, -4], [2, -4], [4, -3], [-6, -1], [-3, -2], [0, -1], [3, -2], [5, 0], [-5, 1], [-2, 2], [1, 1], [4, 2], [-4, 4], [-1, 4], [2, 4]]);
+      } else {
+        H(-3, -5, 2, 1, pre); H(1, -5, 2, 1, pre); H(-5, -4, 9, 1, pre); H(-6, -3, 11, 1, pre); H(-7, -2, 13, 3, pre); H(-6, 1, 10, 1, pre);
+        H(-6, 2, 4, 4, pre); H(-5, 6, 2, 1, med); H(1, 2, 3, 1, pre); H(3, 3, 1, 1, pre);   // a nuca curta e o cacho caindo na testa
+        cachos([[-2, -5], [-4, -3], [-1, -4], [2, -3], [-6, -1], [-3, -2], [0, -1], [3, -1], [-5, 1], [-2, 0], [1, 1], [-5, 3], [-3, 4]]);
+        H(2, 4, 2, 1, aro); H(2, 7, 2, 1, aro); H(1, 5, 1, 2, aro); H(4, 5, 1, 2, aro); H(-2, 5, 3, 1, aro); // os óculos de lado
+      }
+    },
+  };
+  {
+    const quadroBase = DL.charFrame, folhaBase = DL.makeSheet, OUT = CONTORNO;
+    const SEM = new WeakMap(), FOLHAS = new WeakMap();
+    const careca = (L) => { let s = SEM.get(L); if (!s) { s = Object.assign({}, L, { hairStyle: 'nenhum' }); delete s.cabelo; SEM.set(L, s); } return s; };
+    const espelho = (src) => { const c = DL.mk(FW, FH), g = c.getContext('2d'); g.translate(FW, 0); g.scale(-1, 1); g.drawImage(src, 0, 0); return c; };
+    function poeCabelo(c, L, dir, pose) {
+      const sit = pose.indexOf('sit') === 0, bob = pose === 'pass' || pose === 'danceB' ? -1 : sit ? 4 : 0;
+      const hx = AX + (pose === 'sitL' && dir === 'up' ? 1 : 0), hy = AY - 23 + bob;
+      const camada = DL.mk(FW, FH), cg = camada.getContext('2d');
+      CABELOS[L.cabelo]((x, y, w, h, cor) => R(cg, hx + x, hy + y, w, h, cor), dir);
+      const g = c.getContext('2d'), base = g.getImageData(0, 0, FW, FH), cab = cg.getImageData(0, 0, FW, FH), b = base.data, k = cab.data;
+      const [or, og, ob] = [1, 3, 5].map((i) => parseInt(OUT.slice(i, i + 2), 16));
+      const cheio = (x, y) => x >= 0 && y >= 0 && x < FW && y < FH && k[(y * FW + x) * 4 + 3] > 0;
+      for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
+        const i = (y * FW + x) * 4;
+        if (k[i + 3] > 0) { b[i] = k[i]; b[i + 1] = k[i + 1]; b[i + 2] = k[i + 2]; b[i + 3] = 255; }
+        else if (b[i + 3] === 0 && (cheio(x - 1, y) || cheio(x + 1, y) || cheio(x, y - 1) || cheio(x, y + 1))) { b[i] = or; b[i + 1] = og; b[i + 2] = ob; b[i + 3] = 255; }
+      }
+      g.putImageData(base, 0, 0);
+      return c;
+    }
+    const comCabelo = (L) => !!(L && L.cabelo && CABELOS[L.cabelo]);
+    const quadro = (L, dir, pose, closed) => {
+      const d = dir === 'left' ? 'right' : dir, c = poeCabelo(quadroBase(careca(L), d, pose, closed), L, d, pose);
+      return dir === 'left' ? espelho(c) : c;
+    };
+    DL.charFrame = function (L, dir, pose, closed) { return comCabelo(L) ? quadro(L, dir, pose, closed) : quadroBase(L, dir, pose, closed); };
+    DL.makeSheet = function (L) {
+      if (!comCabelo(L)) return folhaBase(L);
+      let s = FOLHAS.get(L);
+      if (s) return s;
+      s = {};
+      for (const d of ['down', 'up', 'right']) s[d] = { idle: quadro(L, d, 'idle', false), blink: quadro(L, d, 'idle', true), walk: ['A', 'pass', 'B', 'pass'].map((p) => quadro(L, d, p, false)) };
+      s.left = { idle: espelho(s.right.idle), blink: espelho(s.right.blink), walk: s.right.walk.map(espelho) };
+      FOLHAS.set(L, s);
+      return s;
+    };
+  }
 
   // mochila no chão: c = centro, b = linha do chão
   function mochilaChao(g, c, b, cor) {
@@ -641,7 +746,7 @@
       G(12, [[21, 28, 'down', true], [23, 29, 'up', true]]);
       // conversando em pé, no saguão
       G(20, [[21.5, 24.6, 'right'], [22.9, 24.6, 'left']]);
-      // coordenação (em coordenadas finais, como a sala do fundo): a coordenadora e o coordenador na mesa redonda, e
+      // coordenação (em coordenadas finais, como a sala do fundo): a Thamires (90) e o Alexandre (91) na mesa redonda, e
       // o diretor, que entra e sai pela porta da parede laranja
       const semMochila = { mochila: false };
       estudar(game, 90, 15, 22, 'right', 0.3, semMochila);

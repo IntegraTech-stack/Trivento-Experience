@@ -148,9 +148,17 @@
     }
     return { k: 1, linhas: [nome] };
   }
+  // o cargo: numa etiqueta só; se não couber (ex.: "Atendimento · Experiência do Aluno"), quebra no "·" em duas linhas
+  function linhasDoCargo(cargo) {
+    const caber = C1 - C0 - 20;
+    if (largura(cargo, 'G') + 12 <= caber) return [cargo];
+    const partes = cargo.split('·').map((s) => s.trim()).filter(Boolean);
+    return partes.length > 1 ? partes : [cargo];
+  }
   const MASCARAS = new Map();
   function pintaBase(p, ator, indice) {
-    const N = linhasDoNome(String(p.nome).toUpperCase()), extra = (N.linhas.length - 1) * (7 * N.k + 3);
+    const N = linhasDoNome(String(p.nome).toUpperCase()), cargos = linhasDoCargo(String(p.cargo || '').toUpperCase());
+    const extra = (N.linhas.length - 1) * (7 * N.k + 3) + (cargos.length - 1) * 10;
     const T1 = T1B + extra, c = mk(CW, CH + extra), g = c.getContext('2d');
     g.imageSmoothingEnabled = false;
     // a sombra dura de 2 pixels, a borda escura, o cartão e a borda clara (volume)
@@ -200,10 +208,10 @@
     let ty = py + PS + 10;
     for (const l of N.linhas) { escreve(g, l, Math.round((CW - largura(l, 'G') * N.k) / 2), ty, 'G', TINTA, '#c9ccd1', N.k); ty += 7 * N.k + 3; }
     ty += 3;
-    const cargo = String(p.cargo || '').toUpperCase(), cor = DL.Equipe.corDoCargo(p.cargo), cw = largura(cargo, 'G') + 12, cx = Math.round((CW - cw) / 2);
-    R(g, cx + 1, ty, cw - 2, 13, cor); R(g, cx, ty + 1, cw, 11, cor); R(g, cx + 1, ty, cw - 2, 1, DL.shade(cor, 0.25)); R(g, cx + 1, ty + 12, cw - 2, 1, DL.shade(cor, -0.35));
-    escreve(g, cargo, cx + 6, ty + 3, 'G', '#ffffff', DL.shade(cor, -0.4));
-    ty += 17;
+    const cor = DL.Equipe.corDoCargo(p.cargo), cw = Math.max(...cargos.map((l) => largura(l, 'G'))) + 12, cx = Math.round((CW - cw) / 2), eh = 13 + (cargos.length - 1) * 10;
+    R(g, cx + 1, ty, cw - 2, eh, cor); R(g, cx, ty + 1, cw, eh - 2, cor); R(g, cx + 1, ty, cw - 2, 1, DL.shade(cor, 0.25)); R(g, cx + 1, ty + eh - 1, cw - 2, 1, DL.shade(cor, -0.35));
+    cargos.forEach((l, i) => escreve(g, l, Math.round((CW - largura(l, 'G')) / 2), ty + 3 + i * 10, 'G', '#ffffff', DL.shade(cor, -0.4)));
+    ty += eh + 4;
     if (p.unidade) { const u = String(p.unidade).toUpperCase(); escreve(g, u, Math.round((CW - largura(u, 'P')) / 2), ty, 'P', '#4d5563'); }
     // o rodapé: a linha, o ID (pela ordem na lista) e o código de barras (só enfeite, nítido: barras de 1 e 2 px)
     const ry = T1 - 18;
