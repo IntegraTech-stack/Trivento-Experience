@@ -3140,7 +3140,7 @@
         drawIso: desenharQuadroCoord, isoH: 43 },
     );
     for (const [i, [x, y]] of [[2, 2], [14, 2], [3, 9], [18, 9]].entries()) // (o de baixo em 3,9: em 2,9 ele fechava a mesa do computador e em 1,9 a cadeira do canto)
-      out.push({ id: 'COORD-PLANTA-' + (i + 1), kind: 'planta-coord', tx: x, ty: y, solid: true,
+      out.push({ id: 'COORD-PLANTA-' + (i + 1), kind: 'planta-coord', tx: x, ty: y, solid: false,
         drawIso: desenharVasoCoordenacao, isoH: 24 });
     const postos = [[2, 7], [7, 7], [12, 7]];
     postos.forEach(([x, y], i) => {

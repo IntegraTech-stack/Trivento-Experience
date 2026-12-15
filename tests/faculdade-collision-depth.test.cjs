@@ -86,4 +86,29 @@ assert.ok(sorted.indexOf(0) < sorted.indexOf(2) && sorted.indexOf(1) < sorted.in
 // Furniture still draws before its seated occupant.
 const chair = entry([], 'item', { kind: 'cadeira' }, [78, 78, 86, 86], 20);
 assert.ok(order(back, chair) > 0);
+// Green wall (FRASE) stays behind the wooden benches (DEGRAU), and both bench tiers are sittable.
+{
+  const frase = world.byId.FRASE, degrau = world.byId.DEGRAU;
+  const l = [];
+  const fEn = entry(l, 'item', frase, [frase.px, frase.py, frase.px + frase.tw * 16, frase.py + 0.5], 44);
+  const dEn = entry(l, 'item', degrau, degrau.isoRect, degrau.isoH);
+  assert.ok(order(fEn, dEn) < 0, 'green wall must sort behind wooden benches');
+  const baixo = world.items.filter((e) => e.kind === 'degrau-assento' && e.tier === 'baixo');
+  const cima = world.items.filter((e) => e.kind === 'degrau-assento' && e.tier === 'cima');
+  assert.equal(baixo.length, 5);
+  assert.equal(cima.length, 5);
+  assert.equal(baixo[0].sitZ, 6);
+  assert.equal(cima[0].sitZ, 12);
+  assert.equal(DL.MAPS.faculdade.useLabel({ player: { sitting: null } }, baixo[0]), 'Sentar (embaixo)');
+  assert.equal(DL.MAPS.faculdade.useLabel({ player: { sitting: null } }, cima[0]), 'Sentar (em cima)');
+  for (const seat of [baixo[0], cima[0]]) {
+    assert.equal(seat.rug, true, 'invisible bench seat must stay out of depth-sort list');
+    const sl = [];
+    entry(sl, 'actor', { id: 'P', x: seat.px + 4, y: seat.py + 4 }, [seat.px + 1, seat.py + 2, seat.px + 7, seat.py + 5], 36);
+    entry(sl, 'item', frase, [frase.px, frase.py, frase.px + frase.tw * 16, frase.py + 0.5], 44);
+    entry(sl, 'item', degrau, degrau.isoRect, degrau.isoH);
+    const so = Array.from(topo(sl));
+    assert.ok(so.indexOf(1) < so.indexOf(2) && so.indexOf(2) < so.indexOf(0), 'seated player draws after DEGRAU and FRASE (' + seat.tier + ')');
+  }
+}
 console.log('Faculdade: fractional collisions, walls, door footprints and depth ordering OK');

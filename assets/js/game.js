@@ -458,7 +458,7 @@
       if (!p.sitting) p._antesSentar = { x: p.x, y: p.y, dir: p.dir };
       p.x = x; p.y = y;
       p.dir = d[2];
-      p.z = e.kind === 'puff' || e.kind === 'sofa' || e.kind === 'sofa-coord' ? 5 : 8;
+      p.z = e.sitZ != null ? e.sitZ : (e.kind === 'puff' || e.kind === 'sofa' || e.kind === 'sofa-coord' ? 5 : 8);
       p.pose = 'sitR';
       p.sitting = e;
       p.vx = 0; p.vy = 0; p.moving = false;

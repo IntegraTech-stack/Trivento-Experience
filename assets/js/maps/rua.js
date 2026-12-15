@@ -238,6 +238,102 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Trânsito: carros e motos passando pela rua                         */
+  /* ------------------------------------------------------------------ */
+  // Duas faixas na rua (x 29–37): a da esquerda desce (+y), a da direita sobe (−y). Cada veículo entra por uma
+  // ponta, segue reto e sai pela outra; quem vem atrás freia para não encostar no da frente. Mesmo desenho do
+  // trânsito do lago (DL.Lago.L.drawCarAt: sedã, hatch, SUV, picape e moto com piloto), pintado UMA vez por
+  // tipo/cor/sentido já com a noite e os faróis acesos; a cada quadro é só copiar na posição nova.
+  // Sem colisão: o asfalto já é sólido para quem anda (jogador e pedestres nunca pisam na rua).
+  const TRANSITO_N = 10;
+  const FAIXAS = [{ x: 31 * T, dir: 1 }, { x: 35 * T, dir: -1 }];
+  const Y_ENTRA = -3 * T, Y_SAI = (H + 3) * T, ESMAECE = 4 * T; // nascem e somem fora da borda, esmaecendo
+  const TIPOS_V = [[0, 22], [1, 20], [2, 14], [3, 10], [4, 34]]; // [tipo, peso]: um terço são motos
+  const CORES_CARRO = ['#c8ccd2', '#e9ecef', '#8a3038', '#2a2f38', '#3a6ea5', '#b8333a', '#5a6b3a', '#d9a82b', '#4a4f5c', '#6a4a8a'];
+  const CORES_MOTO = ['#c8262e', '#2a2f38', '#3a6ea5', '#e9ecef', '#d9a82b', '#2f7a4a'];
+  const FORA = [-1e4, -1e4, -1e4 + 1, -1e4 + 1];
+  const SPR_V = {};
+  const sorteia = (lista) => lista[Math.floor(Math.random() * lista.length)];
+  function sorteiaTipo() {
+    let r = Math.random() * 100;
+    for (const [tipo, peso] of TIPOS_V) { if ((r -= peso) < 0) return tipo; }
+    return 0;
+  }
+  function spriteVeiculo(tipo, cor, dir) {
+    const k = tipo + cor + dir;
+    if (SPR_V[k]) return SPR_V[k];
+    const L = DL.Lago && DL.Lago.L;
+    if (!L) return null;
+    const moto = tipo === 4, rx = FAIXAS[dir > 0 ? 0 : 1].x, ry = 20 * T, ang = (dir * Math.PI) / 2;
+    const m = moto ? 18 : 34, a = moto ? 18 : 44, fu = moto ? 13 : 30;
+    const o = isoSpr(rx - m, ry - a, rx + m, ry + a, moto ? 28 : 34, 24, (o2, g) => {
+      L.drawCarAt(g, rx, ry, ang, cor, { tipo });
+      o2.noite(0.45);
+      // acesos depois da noite: faróis na frente, lanternas atrás
+      for (const v of moto ? [0] : [-8, 8]) {
+        o2.brilho(rx + v, ry + dir * fu, moto ? 11 : 8, moto ? 6 : 7, '255,236,190', 0.9);
+        o2.brilho(rx + v, ry - dir * fu, moto ? 9 : 7, 4, '255,60,50', 0.65);
+      }
+    });
+    return (SPR_V[k] = { o, rx, ry });
+  }
+  function desenhaVeiculo(g, sc, e) {
+    if (!e.ativo || !e.spr) return;
+    const s2 = e.spr, dx = e.x - s2.rx, dy = e.y - s2.ry;
+    K.isoT(g, sc);
+    g.globalAlpha = e.alfa;
+    g.drawImage(s2.o.c, Math.round(s2.o.X0 + dx - dy), Math.round(s2.o.Y0 + (dx + dy) / 2));
+    g.globalAlpha = 1;
+  }
+  const progresso = (e) => (e.dir > 0 ? e.y - Y_ENTRA : Y_SAI - e.y); // quanto já andou na faixa
+  function guarda(e) { e.ativo = false; e.isoRect = FORA; }
+  function solta(e, f) {
+    const tipo = sorteiaTipo(), moto = tipo === 4;
+    Object.assign(e, { ativo: true, tipo, dir: f.dir, x: f.x, y: f.dir > 0 ? Y_ENTRA : Y_SAI, meio: moto ? 13 : 31, larg: moto ? 3 : 13,
+      vMax: moto ? 95 + Math.random() * 30 : 70 + Math.random() * 25, alfa: 0 });
+    e.v = e.vMax * 0.85;
+    e.spr = spriteVeiculo(tipo, sorteia(moto ? CORES_MOTO : CORES_CARRO), f.dir);
+    if (!e.spr) guarda(e);
+  }
+  function passoTransito(tr, dt) {
+    for (let i = 0; i < FAIXAS.length; i++) {
+      const f = FAIXAS[i];
+      const naFaixa = tr.frota.filter((e) => e.ativo && e.dir === f.dir).sort((a, b) => progresso(b) - progresso(a)); // da frente para trás
+      // segue o da frente: freia até parar a 14 px dele, acelera de novo quando abre espaço
+      for (let j = 0; j < naFaixa.length; j++) {
+        const e = naFaixa[j], frente = naFaixa[j - 1];
+        let alvo = e.vMax;
+        if (frente) {
+          const vao = progresso(frente) - frente.meio - (progresso(e) + e.meio);
+          if (vao < 90) alvo = Math.min(e.vMax, Math.max(0, (vao - 14) * 1.4), frente.v + Math.max(0, vao - 30));
+        }
+        e.v += (alvo - e.v) * Math.min(1, dt * (alvo < e.v ? 5 : 1.6));
+        e.y += e.dir * e.v * dt;
+        const andou = progresso(e), falta = Y_SAI - Y_ENTRA - andou;
+        e.alfa = clamp(Math.min(andou, falta) / ESMAECE, 0, 1);
+        e.isoRect = [e.x - e.larg, e.y - e.meio, e.x + e.larg, e.y + e.meio];
+        if (falta <= 0) guarda(e);
+      }
+      // entra outro quando dá a hora e a entrada está livre (intervalo sorteado: ora vazio, ora fila)
+      tr.espera[i] -= dt;
+      const ultimo = naFaixa[naFaixa.length - 1];
+      const livre = !ultimo || progresso(ultimo) - ultimo.meio > 80;
+      if (tr.espera[i] <= 0 && livre) {
+        const e = tr.frota.find((v) => !v.ativo);
+        if (e) solta(e, f);
+        tr.espera[i] = 1.6 + Math.random() * 4.5;
+      }
+    }
+  }
+  function iniciaTransito(w) {
+    const tr = { frota: w.items.filter((e) => e.kind === 'rua-transito'), espera: [Math.random() * 2, Math.random() * 2] };
+    for (const e of tr.frota) guarda(e);
+    // a rua já está movimentada quando o jogador chega: adianta 40 s de trânsito
+    for (let k = 0; k < 400; k++) passoTransito(tr, 0.1);
+    return tr;
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Os objetos do mapa                                                  */
   /* ------------------------------------------------------------------ */
   const items = [];
@@ -245,22 +341,26 @@
   predio('SERRA', SERRA);
   JARDINS.forEach((j, i) => items.push({ id: 'MURO-' + i, kind: 'rua-muro', jardim: j, tx: FRENTE - 1, ty: j.y0, tw: 1, th: j.y1 - j.y0, isoH: 20, solid: false, drawIso: desenha }));
   // postes de luz quente na beira da calçada (dos dois lados), árvores de copa cheia nos canteiros do meio-fio
+  const caixa = (tx, ty, w, h, dx, dy) => (DL.Colisao && DL.Colisao.caixaBase ? DL.Colisao.caixaBase(tx, ty, w, h, 1, 1, dx || 0, dy || 0) : undefined);
   const obj = (kind, tx, ty, extra) => items.push(Object.assign({ kind, tx, ty, tw: 1, th: 1, isoH: 70, solid: true, drawIso: emPe }, extra));
-  for (const ty of [9, 26, 40, 60]) obj('rua-poste', 26, ty, { lado: 1, drawIso: desenhaPoste, luz: true });
-  for (const ty of [18, 34, 52]) obj('rua-poste', 37, ty, { lado: -1, drawIso: desenhaPoste, luz: true });
-  obj('rua-poste', 12, 60, { lado: 1, drawIso: desenhaPoste, luz: true });
-  obj('rua-poste', 27, 69, { lado: 1, drawIso: desenhaPoste, luz: true }); // a esquina de baixo, do outro lado da transversal (o canto escuro)
-  for (const [tx, ty, r] of [[26, 14, 15], [26, 22, 13], [26, 33, 15], [26, 45, 13], [38, 10, 14], [38, 26, 16], [38, 44, 14], [38, 58, 15], [8, 61, 14], [3, 61, 15]]) obj('rua-arvore', tx, ty, { raio: r, isoH: 90 });
+  for (const ty of [9, 26, 40, 60]) obj('rua-poste', 26, ty, { lado: 1, drawIso: desenhaPoste, luz: true, hit: caixa(26, ty, 4, 4, -3.5, 3.5) });
+  for (const ty of [18, 34, 52]) obj('rua-poste', 37, ty, { lado: -1, drawIso: desenhaPoste, luz: true, hit: caixa(37, ty, 4, 4, 3, -3) });
+  obj('rua-poste', 12, 60, { lado: 1, drawIso: desenhaPoste, luz: true, hit: caixa(12, 60, 4, 4, -3.5, 3.5) });
+  obj('rua-poste', 27, 69, { lado: 1, drawIso: desenhaPoste, luz: true, hit: caixa(27, 69, 4, 4, -3.5, 3.5) }); // a esquina de baixo, do outro lado da transversal (o canto escuro)
+  for (const [tx, ty, r] of [[26, 14, 15], [26, 22, 13], [26, 33, 15], [26, 45, 13], [38, 10, 14], [38, 26, 16], [38, 44, 14], [38, 58, 15], [8, 61, 14], [3, 61, 15]]) obj('rua-arvore', tx, ty, { raio: r, isoH: 90, hit: caixa(tx, ty, 8, 6) });
   // em volta da faculdade: vasos, banco, o poste das câmeras e as motos paradas (foto 07)
-  for (const [tx, ty] of [[14, 59], [22, 51], [22, 46], [22, 44], [10, 59], [6, 59]]) obj('rua-vaso', tx, ty, { isoH: 30 });
-  obj('rua-camera', 26, 57, { isoH: 60 });
-  obj('rua-banco', 22, 49, { isoH: 16 });
+  for (const [tx, ty] of [[14, 59], [22, 51], [22, 46], [22, 44], [10, 59], [6, 59]]) obj('rua-vaso', tx, ty, { solid: false, isoH: 30 });
+  obj('rua-camera', 26, 57, { isoH: 60, hit: caixa(26, 57, 4, 4) });
+  obj('rua-banco', 22, 49, { isoH: 16, hit: caixa(22, 49, 12, 8) });
   // (o banco que ficava na calçada, na frente da entrada da praça, saiu)
-  obj('rua-banco', 22, 11, { isoH: 16 }); obj('rua-vaso', 22, 31, { isoH: 30 }); obj('rua-vaso', 22, 40, { isoH: 30 });
+  obj('rua-banco', 22, 11, { isoH: 16, hit: caixa(22, 11, 12, 8) }); obj('rua-vaso', 22, 31, { solid: false, isoH: 30 });
   for (const [ty, cor] of [[54, '#b8333a'], [55, '#2a2f38'], [56, '#c8262e']]) obj('rua-moto', 27, ty, { cor, isoH: 18, solid: false, drawIso: desenha });
   // carros parados na vaga (o do jogador é o CARRO)
   items.push({ id: 'CARRO', kind: 'rua-carro', tx: 27, ty: 47, tw: 2, th: 5, isoH: 34, solid: false, drawIso: (g, sc, e) => { K.isoT(g, sc); const s = e.sprs[e.porta >= 1 ? 2 : e.porta > 0 ? 1 : 0]; g.drawImage(s.c, s.X0, s.Y0); if (e.luz > 0) { g.globalCompositeOperation = 'lighter'; const X = CAR.x - CAR.y, Y = (CAR.x + CAR.y) / 2; for (const dx of [-9, 9]) { g.globalAlpha = e.luz; g.drawImage(halo(), X + dx - 2 - 9, Y + 22 - 9, 18, 18); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } } });
   for (const [ty, cor, tipo] of [[35, '#c8ccd2', 1], [23, '#8a3038', 2], [11, '#e9ecef', 0]]) items.push({ kind: 'rua-parado', tx: 27, ty, tw: 2, th: 5, isoH: 34, solid: false, cor, tipo, drawIso: desenha });
+  // trânsito: uma frota FIXA de veículos (ver "Trânsito" abaixo). Fixa porque refreshWorld() refaria a lista de
+  // desenho sem a gente das calçadas; quem não está passando fica fora do mapa e não desenha nada.
+  for (let i = 0; i < TRANSITO_N; i++) items.push({ id: 'TRANSITO-' + i, kind: 'rua-transito', tx: 30 + (i % 2) * 4, ty: 2 + i * 3, tw: 1, th: 1, isoH: 34, solid: false, semOcupar: true, drawIso: desenhaVeiculo });
   // a porta de vidro (só o ponto de interação)
   const fS = () => A.serra();
   const PORTA = (() => { const k = (80 + 4) / 2 / T; return { x: (SERRA.x1 - SERRA.c + k + 0.55) * T, y: (SERRA.y1 - k + 0.55) * T }; })();
@@ -444,6 +544,87 @@
     1: { titulo: 'Barraca da Tia · Pastéis', sub: '“Pastel feito na hora, coxinha e caldo de cana geladinho!”', nome: 'Tia do Pastel', x: 24 * T + 8, y: 54 * T + 8, cardapio: CARDAPIO_LANCHE },
     2: { titulo: 'Barraca da Tia Rosa · Açaí & Tapioca', sub: '“Açaí cremoso, tapioca na chapa e suco natural!”', nome: 'Tia Rosa', x: 24 * T + 8, y: 41 * T + 8, cardapio: CARDAPIO_LANCHE_2 },
   };
+  function desenharComidaCardapio(id) {
+    const c = document.createElement('canvas');
+    c.width = 24;
+    c.height = 22;
+    c.className = 'lanche__pic';
+    c.setAttribute('aria-hidden', 'true');
+    const g = c.getContext && c.getContext('2d');
+    if (!g) return c;
+    const p = (x, y, w, h, cor) => { g.fillStyle = cor; g.fillRect(x, y, w, h); };
+    // Pratinho / sombra
+    p(4, 18, 16, 2, 'rgba(20,10,20,0.45)');
+    if (id === 'coxinha') {
+      p(11, 2, 2, 2, '#b46b22');
+      p(10, 4, 4, 2, '#d98a36');
+      p(9, 6, 6, 3, '#e8a848');
+      p(8, 9, 8, 4, '#f0b654');
+      p(7, 13, 10, 4, '#d98a36');
+      p(8, 17, 8, 2, '#9e5818');
+      p(10, 7, 2, 4, '#ffe08a');
+      p(12, 13, 3, 2, '#fff3c0');
+    } else if (id === 'pastel') {
+      p(4, 6, 16, 11, '#b46b22');
+      p(5, 7, 14, 9, '#f0b654');
+      p(6, 8, 12, 7, '#ffd26a');
+      for (let x = 5; x <= 17; x += 2) { p(x, 6, 1, 1, '#ffe8a3'); p(x, 16, 1, 1, '#9e5818'); }
+      p(8, 10, 7, 2, '#e69d38');
+    } else if (id === 'caldo') {
+      p(14, 1, 2, 5, '#7ee0a1');
+      p(12, 3, 2, 3, '#5bc482');
+      p(7, 5, 10, 2, '#e6eef5');
+      p(8, 7, 8, 11, '#b6d85a');
+      p(9, 8, 6, 9, '#d6eb7a');
+      p(14, 7, 2, 11, '#8fb83d');
+      p(6, 4, 4, 3, '#7ee0a1');
+      p(7, 5, 2, 1, '#fff3c0');
+    } else if (id === 'combo') {
+      // Pastel + Copo
+      p(2, 9, 11, 8, '#b46b22');
+      p(3, 10, 9, 6, '#f0b654');
+      p(4, 11, 7, 4, '#ffd26a');
+      p(17, 2, 2, 4, '#7ee0a1');
+      p(14, 6, 7, 2, '#e6eef5');
+      p(15, 8, 5, 9, '#b6d85a');
+      p(16, 9, 3, 7, '#d6eb7a');
+    } else if (id === 'tapioca') {
+      p(4, 10, 16, 7, '#d9d2c2');
+      p(5, 8, 14, 7, '#f4efe2');
+      p(6, 7, 12, 6, '#ffffff');
+      p(7, 12, 10, 2, '#ffd23a');
+      p(9, 13, 6, 2, '#f4a261');
+      p(8, 9, 3, 1, '#e8dfd0');
+    } else if (id === 'acai') {
+      p(13, 1, 2, 5, '#ffd166');
+      p(7, 6, 10, 3, '#4c1d95');
+      p(8, 4, 8, 3, '#6d28d9');
+      p(9, 3, 6, 2, '#f4a261');
+      p(10, 5, 4, 1, '#ffe8a3');
+      p(8, 9, 8, 9, '#5b21b6');
+      p(9, 10, 6, 7, '#7c3aed');
+      p(9, 12, 6, 2, '#ede9fe');
+    } else if (id === 'cachorro') {
+      p(4, 8, 16, 9, '#b46b22');
+      p(5, 9, 14, 7, '#e8a848');
+      p(6, 10, 12, 5, '#f0b654');
+      p(5, 11, 14, 3, '#c8322c');
+      p(6, 11, 12, 1, '#e85d4a');
+      p(7, 12, 2, 1, '#ffd23a'); p(10, 12, 3, 1, '#ffd23a'); p(14, 12, 3, 1, '#ffd23a');
+      p(8, 9, 8, 1, '#ffe8a3');
+    } else if (id === 'suco') {
+      p(14, 1, 2, 5, '#ffe8a3');
+      p(14, 4, 4, 4, '#ff9f1c');
+      p(15, 5, 2, 2, '#ffd166');
+      p(7, 6, 10, 2, '#eef3f8');
+      p(8, 8, 8, 10, '#f48c06');
+      p(9, 9, 6, 8, '#ff9f1c');
+      p(14, 8, 2, 10, '#d96b00');
+      p(9, 10, 2, 4, '#ffd166');
+    }
+    return c;
+  }
+
   let lancheCloseWired = false;
   function abrirLanche(game, lojaId) {
     const panel = $('lanchePanel'), grid = $('lancheGrid');
@@ -456,11 +637,25 @@
     for (const item of loja.cardapio) {
       const card = document.createElement('div');
       card.className = 'lanche__item';
-      card.innerHTML =
-        '<div class="lanche__top"><b>' + item.nome + '</b><span class="lanche__price">' + item.preco + '</span></div>' +
-        '<small>' + item.desc + '</small>' +
-        '<button type="button" class="btn">Pedir</button>';
-      card.querySelector('button').onclick = () => {
+      const foto = document.createElement('div');
+      foto.className = 'lanche__foto';
+      foto.appendChild(desenharComidaCardapio(item.id));
+      const top = document.createElement('div');
+      top.className = 'lanche__top';
+      const nome = document.createElement('b');
+      nome.textContent = item.nome;
+      const preco = document.createElement('span');
+      preco.className = 'lanche__price';
+      preco.textContent = item.preco;
+      top.appendChild(nome);
+      top.appendChild(preco);
+      const desc = document.createElement('small');
+      desc.textContent = item.desc;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn';
+      btn.textContent = 'Pedir';
+      btn.onclick = () => {
         panel.classList.remove('is-open');
         game.locked = false;
         if (game.giveSnack) game.giveSnack(item.id, item.nome);
@@ -470,6 +665,10 @@
         else { st.falaT = 2.6; st.falaIdx = 2; }
         game.toast(loja.nome + ': “Saindo ' + item.nome + '!” · Aperte F para comer', 'ok');
       };
+      card.appendChild(foto);
+      card.appendChild(top);
+      card.appendChild(desc);
+      card.appendChild(btn);
       grid.appendChild(card);
     }
     if (!lancheCloseWired) {
@@ -492,6 +691,7 @@
       if (e.kind === 'rua-predio') { r = todos(e, (k, x, y) => k === 'X' || (e.id === 'SERRA' && k === 'K' && noCorte(x, y))); m = 'prédio em cima da calçada ou da rua'; }
       else if (e.kind === 'rua-carro' || e.kind === 'rua-parado') { r = todos(e, (k) => k === 'E' || k === 'A'); m = 'carro fora da rua'; }
       else if (e.kind === 'rua-moto') { r = todos(e, (k) => k === 'E'); m = 'moto fora da vaga'; }
+      else if (e.kind === 'rua-transito') { r = todos(e, (k) => k === 'A'); m = 'veículo do trânsito fora da rua'; }
       else if (e.kind === 'rua-porta') { r = todos(e, (k) => k === 'K'); m = 'porta fora da calçada'; }
       else if (e.kind === 'praca-muro') { r = todos(e, (k) => k === 'X'); m = 'muro da praça fora do lugar'; }
       else if (e.kind && e.kind.indexOf('praca-') === 0) { r = todos(e, (k) => (PR.ANDA + PR.SOLIDOS + 'J').includes(k)); m = 'objeto fora da praça'; }
@@ -665,6 +865,7 @@
         else if (e.kind === 'rua-parado') e.spr = e._spr || (e._spr = isoSpr(28 * T - 34, (e.ty + 2.5) * T - 44, 28 * T + 34, (e.ty + 2.5) * T + 44, 34, 20, (o, g) => { if (L) L.drawCarAt(g, 28 * T, (e.ty + 2.5) * T, Math.PI / 2, e.cor, { tipo: e.tipo }); o.noite(0.5); }));
         else if (e.kind === 'rua-carro') { e.sprs = Pr.carro; e.porta = 0; e.luz = st.fase === 'chegada' ? 1 : 0; }
       }
+      st.transito = iniciaTransito(w);
       const porta = w.byId.PORTA;
       porta.ix = PORTA.x; porta.iy = PORTA.y;
       const mp = w.byId['MESA-PASTEL'];
@@ -742,6 +943,7 @@
 
     update(game, dt) {
       st.t += dt;
+      if (st.transito) passoTransito(st.transito, Math.min(dt, 0.1));
       const pl = game.player, car = game.world.byId.CARRO, t = st.t;
       st.nav.begin(dt);
       for (const q of st.gente) {

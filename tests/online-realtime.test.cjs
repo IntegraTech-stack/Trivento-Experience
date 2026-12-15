@@ -77,8 +77,11 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
   const ordem = [];
   next.ctx = new Proxy({ globalAlpha: 1, drawImage(img) { if (img === 'remoto') ordem.push('remoto'); },
     createLinearGradient: () => ({ addColorStop() {} }) }, { get: (o, k) => k in o ? o[k] : () => {} });
-  callbacks.pos({ id: 'a', x: 100, y: 80, dir: 'down', moving: false, t: 500 });
+  callbacks.pos({ id: 'a', x: 100, y: 80, z: 12, pose: 'sitR', dir: 'down', moving: false, t: 500 });
   const avatar = next.remoteActors[0]; avatar.frame = () => 'remoto';
+  clock = 1950; next.update(0.05);
+  assert.equal(avatar.z, 12, 'remoto recebe altura z ao sentar');
+  assert.equal(avatar.pose, 'sitR', 'remoto recebe pose sitR ao sentar');
   for (const [id, rect, h] of [['BALCAO', [80, 100, 120, 108], 40],
     ['CADEIRA', [90, 100, 110, 108], 22], ['PAREDE', [80, 100, 120, 104], 70]]) {
     next.drawables = [avatar, { kind: 'ap', isoRect: rect, isoH: h, drawIso() { ordem.push(id); } }];
@@ -450,6 +453,27 @@ const member = (desde, papel = 'jogador', apelido = 'Pessoa') => ({ desde, papel
       assert.equal(outro().av, null, 'av malicioso descartado: ' + JSON.stringify(ruim));
       assert.equal(outro().skin, 'player', 'o jogador continua visível com a skin do catálogo');
     }
+    R.sair();
+  }
+  // Sincronização de pose sentada e altura z (e sanitização de valores inválidos)
+  {
+    const { R, channels, advance } = setup();
+    await R.entrar('faculdade');
+    const c = channels[0]; c.status('SUBSCRIBED');
+    c.state = { local: [member(10000)], outro: [member(1)] }; c.fire('presence', 'sync');
+    const actor = { x: 100, y: 200, z: 12, pose: 'sitR', dir: 'down', moving: false };
+    R.publicarPosicao(actor);
+    assert.equal(c.sent.at(-1).payload.z, 12);
+    assert.equal(c.sent.at(-1).payload.pose, 'sitR');
+    advance(150);
+    actor.z = 0; actor.pose = null;
+    R.publicarPosicao(actor);
+    assert.equal(c.sent.at(-1).payload.z, 0);
+    assert.equal(c.sent.at(-1).payload.pose, null);
+    const posRecebidas = []; R.on('pos', (p) => posRecebidas.push(p));
+    c.fire('broadcast', 'pos', { payload: { id: 'outro', x: 50, y: 60, z: 999, pose: 'hacked', dir: 'down', moving: false, t: 10000 } });
+    assert.equal(posRecebidas.at(-1).z, 0, 'z fora do intervalo é zerado');
+    assert.equal(posRecebidas.at(-1).pose, null, 'pose arbitrária é descartada');
     R.sair();
   }
   console.log('online-realtime: eleição, sucessão, validação, throttle, solo, tags acadêmicas, avatar online e ciclo de canais OK');

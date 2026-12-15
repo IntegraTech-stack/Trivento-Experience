@@ -1,0 +1,157 @@
+/* Trivento Experience — o celular do jogo em TELA CHEIA com o app Configurações (só no toque).
+
+   Quem liga: assets/js/ui/hud-zonas.js põe body.phone-cheia ao tocar no ⚙ da HUD (ou ao abrir o app
+   Configurações pelo celular) e tira ao voltar ao menu do celular, abrir outro app ou fechar.
+   O celular sobe de baixo e ocupa a tela inteira; as Configurações ficam deitadas (assets/js/ui/primeiro-acesso.js,
+   montarConfig com { abas: true }):
+
+     ┌─────────────────────────────────────────────────────────┐
+     │ ‹  Configurações                       [Voltar ao jogo ×]│
+     │ ┌────────┐ ┌──────────────────────────┐ ┌─────────────┐ │
+     │ │Som     │ │ Tamanho da interface     │ │ Prévia      │ │
+     │ │Tamanhos│ │ [Pequeno][Médio][Grande] │ │ texto       │ │
+     │ │Visual  │ │ Tamanho dos botões ...   │ │ [joy][Inter]│ │
+     │ │Avião   │ │                          │ │             │ │
+     │ └────────┘ └──────────────────────────┘ └─────────────┘ │
+     └─────────────────────────────────────────────────────────┘ */
+
+/* ---------- o celular inteiro: sobe de baixo e cobre a tela ---------- */
+body.phone-cheia .phone-overlay {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  transform-origin: bottom center;
+  transform: translate3d(0, 100%, 0);
+  filter: none;
+  transition: transform 420ms var(--cel-suave, cubic-bezier(0.22, 1, 0.36, 1)), opacity 200ms ease, visibility 0s linear 420ms;
+}
+body.phone-cheia .phone-overlay.is-visible { transform: none; filter: none; transition-delay: 0s; }
+body.phone-cheia .phone {
+  box-sizing: border-box;
+  /* o tamanho da interface (P/G) dá zoom no celular aberto: a medida é dividida para caber certinho na tela */
+  width: calc(100vw / var(--a11y-ui, 1));
+  height: calc(100vh / var(--a11y-ui, 1));
+  height: calc(100dvh / var(--a11y-ui, 1));
+  max-width: none;
+  min-width: 0;
+  aspect-ratio: auto;
+  padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  border: 0;
+  border-radius: 0;
+  transition: width 380ms ease, height 380ms ease;
+}
+body.phone-cheia .phone::before,
+body.phone-cheia .phone::after,
+body.phone-cheia .phone__notch,
+body.phone-cheia .phone__gesture { display: none; }
+body.phone-cheia .phone__screen { border-radius: 16px; }
+body.phone-cheia .phone__status { min-height: 20px; padding: 3px 16px 0; }
+
+/* ---------- topo: voltar ao menu do celular e um botão grande para voltar ao jogo ---------- */
+body.phone-cheia .phone__header.is-app { min-height: 52px; padding: 4px 12px; gap: 10px; }
+body.phone-cheia .phone__header.is-app h1 { font-size: 18px; }
+body.phone-cheia .phone__header.is-app p { display: none; }
+body.phone-cheia .phone__header.is-app .phone__back { width: 44px; height: 44px; font-size: 24px; }
+body.phone-cheia .phone__header.is-app .phone__close {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(180deg, #fde28a 0 28%, #f9a83a 28% 100%);
+  color: #2a0f2e;
+  font: 800 15px/1 var(--font, system-ui, sans-serif);
+  box-shadow: 0 0 0 2px #2a0f2e, 0 3px 0 2px #2a0f2e;
+}
+body.phone-cheia .phone__header.is-app .phone__close::before { content: "Voltar ao jogo"; font-size: 14px; }
+
+/* ---------- o app Configurações deitado: categorias | opções | prévia ---------- */
+body.phone-cheia .phone__app-view { overflow: hidden; padding: 6px 10px 4px; gap: 6px; }
+.pa-cfg--abas {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(118px, 160px) minmax(0, 1fr) minmax(150px, 210px);
+  gap: 12px;
+  align-items: stretch;
+  padding: 10px;
+}
+.pa-cfg__abas { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
+.pa-cfg__aba {
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  background: #fffdf4;
+  color: var(--vinho);
+  font: 800 15px/1.1 var(--font, system-ui, sans-serif);
+  text-align: left;
+  box-shadow: 0 0 0 2px #b89aa4, 0 3px 0 2px #b89aa4;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.pa-cfg__aba.is-on { background: var(--ouro2); box-shadow: 0 0 0 3px var(--vinho), 0 3px 0 3px var(--vinho); }
+.pa-cfg--abas .pa-cfg__opcoes {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 6px 10px 4px;
+}
+.pa-cfg--abas .pa-grupo[hidden] { display: none; }
+.pa-cfg--abas .pa-previa { align-self: start; min-width: 0; }
+/* um pedaço da HUD na prévia, no tamanho escolhido (as medidas vêm de hud-zonas.css) */
+.pa-previa__hud {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  background: #4a3a52;
+  box-shadow: inset 0 0 0 2px #2a0f2e;
+}
+.pa-previa__joy,
+.pa-previa__ico,
+.pa-previa__usar { display: grid; place-items: center; box-sizing: border-box; flex: none; }
+.pa-previa__joy { width: calc(var(--hz-j, 104px) * 0.5); height: calc(var(--hz-j, 104px) * 0.5); background: rgba(11, 90, 60, 0.6); box-shadow: inset 0 0 0 2px #2B1429; }
+.pa-previa__joy::after { content: ""; width: 40%; height: 40%; background: #e2b23a; box-shadow: inset 0 0 0 2px #2B1429; }
+.pa-previa__ico { width: calc(var(--hz-i, 44px) * 0.6); height: calc(var(--hz-i, 44px) * 0.6); margin-left: auto; background: rgba(43, 20, 41, 0.6); box-shadow: inset 0 0 0 2px rgba(255, 232, 163, 0.4); }
+.pa-previa__usar { width: calc(var(--hz-u, 72px) * 0.6); height: calc(var(--hz-u, 72px) * 0.6); background: linear-gradient(180deg, #f4a261, #ec7a1c); color: #2B1429; font: 800 calc(var(--hz-u, 72px) * 0.1) / 1 var(--font, monospace); box-shadow: inset 0 0 0 2px #2B1429; }
+body.phone-cheia .pa-cfg__rodape { padding: 2px 6px 2px; }
+
+/* celular estreito (ou interface/letras grandes): a prévia vira uma faixa em cima das opções.
+   A medida é a da tela do celular (container), que já desconta o zoom da interface. */
+body.phone-cheia .phone__app-view { container-type: inline-size; container-name: cfg; }
+@container cfg (max-width: 700px) {
+  .pa-cfg--abas { grid-template-columns: minmax(100px, 130px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; padding: 8px; }
+  .pa-cfg--abas .pa-cfg__abas { grid-row: 1 / 3; }
+  .pa-cfg--abas .pa-previa { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; }
+  .pa-cfg--abas .pa-previa__rotulo { display: none; }
+  .pa-cfg--abas .pa-previa__txt { flex: 1 1 150px; font-size: 13px; }
+  .pa-cfg--abas .pa-previa__btn { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+  .pa-cfg--abas .pa-previa__hud { width: auto; padding: 4px 6px; }
+  .pa-cfg--abas .pa-cfg__opcoes { grid-column: 2; grid-row: 2; }
+  .pa-cfg__aba { min-height: 44px; padding: 6px 10px; font-size: 14px; }
+  /* aqui a prévia só aparece onde ela mostra algo (tamanhos e visual), e sem o botão de exemplo (o pedaço da HUD já mostra) */
+  .pa-cfg--abas:not([data-cat="tamanhos"]):not([data-cat="visual"]) .pa-previa { display: none; }
+  .pa-cfg--abas:not([data-cat="tamanhos"]):not([data-cat="visual"]) .pa-cfg__opcoes { grid-row: 1 / 3; }
+  .pa-cfg--abas .pa-previa__btn { display: none; }
+  .pa-cfg--abas .pa-previa__txt { margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.phone-cheia .phone-overlay, body.phone-cheia .phone { transition-duration: 0.01ms; }
+}
+
+/* "Padrão": no pé da coluna das categorias */
+.pa-cfg__abas .pa-cfg__padrao { margin-top: auto; min-height: 44px; --vinho: #2a0f2e; --creme2: #f6e3c2; }
+
+/* Avião → Calibrar a inclinação */
+.pa-grupo--calibra .pa-calibra__bt { justify-self: start; min-height: 44px; --vinho: #2a0f2e; --creme2: #f6e3c2; }
+.pa-calibra__status:empty { display: none; }

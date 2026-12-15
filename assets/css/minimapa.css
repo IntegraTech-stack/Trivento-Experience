@@ -1,0 +1,137 @@
+/* Venti Experience — Minimapa (canto inferior esquerdo, lugar antigo do chat), Sunset Pixel Art.
+   Largura real do elemento: canvas + 2 × 4 px de respiro + 2 × 2 px de borda.
+     desktop ............. canvas 200 → root 212 px
+     641–1000 px (mouse) .. canvas 152 → root 164 px (o trio minimapa / tutorial+XP / chat cabe)
+     toque / ≤ 640 px ..... canvas 128 → root 140 px, acima do joystick
+   O contorno (box-shadow) desenha mais 4 px por fora, sem ocupar layout. */
+
+.minimapa {
+  --minimapa-lado: 200px;
+  position: fixed;
+  z-index: 44;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: calc(var(--minimapa-lado) + 12px);
+  box-sizing: border-box;
+  border: 2px solid #2B1429;
+  background: linear-gradient(180deg, rgba(74, 37, 69, 0.92) 0%, rgba(56, 20, 50, 0.94) 55%, rgba(43, 20, 41, 0.96) 100%);
+  color: #FFF3DC;
+  font: 12px/1.4 var(--font, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  box-shadow:
+    inset 0 2px 0 #FFE8A3,
+    0 0 0 2px #F4A261,
+    0 0 0 4px #2B1429,
+    0 6px 0 4px rgba(43, 20, 41, 0.45);
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0s;
+  animation: minimapa-entra 0.28s ease-out;
+}
+.minimapa[hidden] { display: none !important; }
+
+@keyframes minimapa-entra {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.minimapa__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 4px 3px 8px;
+  border-bottom: 2px solid #2B1429;
+  background: linear-gradient(180deg, #5D2E46 0%, #4A2545 100%);
+}
+.minimapa__nome {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #FFD166;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-shadow: 1px 1px 0 #2B1429;
+}
+.minimapa__recolher {
+  flex: none;
+  min-width: 26px;
+  min-height: 22px;
+  padding: 0;
+  border: 2px solid #2B1429;
+  border-radius: 0;
+  background: linear-gradient(180deg, #FFE8A3 0 32%, #F4A261 32% 100%);
+  color: #2B1429;
+  font: 800 12px/1 var(--font, monospace);
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.minimapa__recolher:hover { filter: brightness(1.08); }
+.minimapa__recolher:active { transform: translateY(1px); }
+.minimapa__recolher:focus-visible { outline: 2px solid #FFE8A3; outline-offset: 2px; }
+
+.minimapa__corpo {
+  padding: 4px;
+  max-height: calc(var(--minimapa-lado) + 8px);
+  overflow: hidden;
+  transition: max-height 0.22s ease, padding 0.22s ease, opacity 0.18s ease;
+}
+.minimapa__canvas {
+  display: block;
+  width: var(--minimapa-lado);
+  height: var(--minimapa-lado);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background: #2B1429;
+}
+
+/* recolhido: só a barra com o nome */
+.minimapa.is-recolhido .minimapa__corpo { max-height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; }
+
+/* some nas mesmas situações do chat: menu, cutscene, troca de mapa, celular/painéis abertos, carregando */
+.menu-on .minimapa,
+.in-cutscene .minimapa,
+.map-fade .minimapa,
+.phone-open .minimapa,
+body:has(.panel.is-open) .minimapa,
+body:has(.login.is-open) .minimapa,
+body:has(.perfil-panel.is-open) .minimapa,
+body:has(.loading:not([hidden])) .minimapa {
+  opacity: 0;
+  transform: translateY(8px);
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0.2s;
+}
+
+/* tela média com mouse: o trio minimapa / tutorial+XP / chat cabe na mesma faixa */
+@media (min-width: 641px) and (max-width: 1000px) and (pointer: fine) {
+  .minimapa { --minimapa-lado: 152px; }
+}
+
+/* toque ou tela estreita: menor, acima do joystick virtual (mesmo ponto que o chat ocupava) */
+@media (pointer: coarse), (any-pointer: coarse), (max-width: 640px) {
+  .minimapa {
+    --minimapa-lado: 128px;
+    left: max(12px, env(safe-area-inset-left));
+    bottom: calc(clamp(104px, 30vw, 136px) + 22px + env(safe-area-inset-bottom));
+  }
+  .minimapa__recolher { min-width: 32px; min-height: 28px; }
+}
+
+/* No celular deitado, cabe entre a missão e o joystick, mesmo em telas de 320 px de altura. */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse),
+       (orientation: landscape) and (max-height: 500px) and (any-pointer: coarse) {
+  .minimapa {
+    --minimapa-lado: clamp(64px, calc(100dvh - 260px), 104px);
+    bottom: calc(122px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .minimapa, .minimapa__corpo, .minimapa__recolher { transition: none; animation: none; }
+}
+
+html.a11y-contraste .minimapa { background: #000; box-shadow: 0 0 0 2px #fff; }

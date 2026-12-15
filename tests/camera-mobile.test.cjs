@@ -13,7 +13,7 @@ const telas = [
   ['iPhone 12 deitado', 844, 390, 3], ['iPhone SE deitado', 667, 375, 2], ['iPad mini em pé', 768, 1024, 2], ['iPad deitado', 1024, 768, 2], ['tablet 800x1280', 800, 1280, 2],
 ];
 // mapas: [nome, pixelH?, minS, lead]
-const mapas = [['faculdade', true, 2, [-48, 48]], ['salas', true, 2, null], ['rua/lago', true, 1, null], ['datalab', false, 2, null]];
+const mapas = [['faculdade', true, 2, [0, 0]], ['salas', true, 2, null], ['rua/lago', true, 1, null], ['datalab', false, 2, null]];
 
 console.log('1. escala inteira, mundo visível confortável em todas as telas');
 for (const [nome, w, h, dpr] of telas) {
@@ -83,7 +83,7 @@ for (const [nome, w, h] of telas) {
   ok(lead[0] === 0 && lead[1] === 0, `${nome}: sem deslocamento do personagem para o lado do prédio`);
 }
 game.scene._camMobile = false;
-ok(game.camLead().join() === '-48,48', 'faculdade no desktop preserva enquadramento original');
+ok(game.camLead().join() === '0,0', 'faculdade no desktop: câmera centralizada no personagem');
 game.scene._camMobile = true;
 game.map = { camera: { lead: [20, 10] } };
 const esperado = CM.lead(game.scene, [20, 10]);

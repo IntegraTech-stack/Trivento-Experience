@@ -44,6 +44,23 @@
     painel.addEventListener('click', (ev) => { if (ev.target === painel) fechar(); });
   }
 
+  function skinDoJogador(l, eu) {
+    if (eu && l.id === eu.id && DL.Avatar && typeof DL.Avatar.atual === 'function') {
+      return DL.Avatar.atual();
+    }
+    const online = (DL.Online && DL.Online.Lobby && typeof DL.Online.Lobby.jogadores === 'function' && DL.Online.Lobby.jogadores())
+      || (DL.Online && DL.Online.Realtime && typeof DL.Online.Realtime.jogadores === 'function' && DL.Online.Realtime.jogadores())
+      || [];
+    const achado = online.find((m) => m.id === l.id);
+    if (achado && achado.skin) return achado.skin;
+    const lista = DL.Avatar && typeof DL.Avatar.lista === 'function' ? DL.Avatar.lista() : [];
+    if (!lista.length) return undefined;
+    const chave = String(l.id || l.apelido || '');
+    let h = 0;
+    for (let i = 0; i < chave.length; i++) h = (h * 31 + chave.charCodeAt(i)) >>> 0;
+    return lista[h % lista.length].id;
+  }
+
   async function desenhar() {
     const curso = document.getElementById('rankingCurso').value || null;
     const eu = DL.Perfil && DL.Perfil.atual();
@@ -55,12 +72,22 @@
       linhas.innerHTML = '<li class="ranking__vazio">Não foi possível carregar o ranking agora. Confira a internet.</li>';
       lista = null;
     }
-    if (lista) linhas.innerHTML = lista.length ? lista.slice(0, 50).map((l, i) => `
-      <li class="${eu && l.id === eu.id ? 'is-eu' : ''}"><span class="ranking__pos">${i + 1}º</span>
-        <span class="ranking__nome">${esc(l.apelido)}${eu && l.id === eu.id ? ' <small>(você)</small>' : ''}</span>
-        <span class="ranking__tipo ranking__tipo--${l.tipo}">${l.tipo === 'aluno' ? 'Aluno' : 'Visitante'}</span>
-        <span class="ranking__pts">${l.pontos} pts</span></li>`).join('')
-      : '<li class="ranking__vazio">Ninguém pontuou aqui ainda. Seja o primeiro!</li>';
+    if (lista) {
+      const top = lista.slice(0, 50);
+      linhas.innerHTML = top.length ? top.map((l, i) => `
+        <li class="${eu && l.id === eu.id ? 'is-eu' : ''}"><span class="ranking__pos">${i + 1}º</span>
+          <canvas class="ranking__avatar" width="24" height="22" aria-hidden="true"></canvas>
+          <span class="ranking__nome">${esc(l.apelido)}${eu && l.id === eu.id ? ' <small>(você)</small>' : ''}</span>
+          <span class="ranking__tipo ranking__tipo--${l.tipo}">${l.tipo === 'aluno' ? 'Aluno' : 'Visitante'}</span>
+          <span class="ranking__pts">${l.pontos} pts</span></li>`).join('')
+        : '<li class="ranking__vazio">Ninguém pontuou aqui ainda. Seja o primeiro!</li>';
+      if (top.length && DL.Avatar && typeof DL.Avatar.desenharRetrato === 'function') {
+        const canvases = linhas.querySelectorAll('.ranking__avatar');
+        top.forEach((l, i) => {
+          if (canvases[i]) DL.Avatar.desenharRetrato(canvases[i], skinDoJogador(l, eu));
+        });
+      }
+    }
 
     const modo = document.getElementById('rankingModo');
     modo.hidden = DL.Ranking.modo() !== 'local';

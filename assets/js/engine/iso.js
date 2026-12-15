@@ -690,7 +690,9 @@
     }
     g.globalAlpha = ga * alpha * (ghost ? 0.24 : 1);
     // (emotes) o pulo/balanço sobe só o sprite; a sombra fica no chão
-    g.drawImage(a.frame(), X - C.AX, Y - C.AY - (a.emoteLift || 0));
+    // (academia) um quadro deitado traz o próprio âncora (DL.charFrame: ax/ay = o quadril)
+    const f = a.frame();
+    g.drawImage(f, X - (f.ax != null ? f.ax : C.AX), Y - (f.ay != null ? f.ay : C.AY) - (a.emoteLift || 0));
     g.globalAlpha = ga;
     return { rect: [X - 7, Y - C.AY + 1, X + 7, Y + 1] };
   }

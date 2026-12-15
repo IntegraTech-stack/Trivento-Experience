@@ -148,7 +148,7 @@
     add({ kind: 'rug', rug: true, tx: 1, ty: 1, tw: 1, th: VY - 1, solid: false, drawIso: A.faixaNeon, lado: 'O', cor: '155,92,255' });
     add({ kind: 'rug', rug: true, tx: 1, ty: VY + 1, tw: 1, th: H - VY - 2, solid: false, drawIso: A.faixaNeon, lado: 'O', cor: '155,92,255' });
     add({ kind: 'rug', rug: true, tx: VX + 1, ty: 1, tw: W - VX - 2, th: 1, solid: false, drawIso: A.faixaNeon, lado: 'N', cor: '46,230,255' });
-    for (const [x, y] of [[13, 1], [1, 8], [1, 15], [22, 15]]) add({ kind: 'plant', tx: x, ty: y });
+    for (const [x, y] of [[13, 1], [1, 8], [1, 15], [22, 15]]) add({ kind: 'plant', tx: x, ty: y, solid: false });
     // nas paredes de fora: o quadro da Serra Dourada, relógio, quadrinhos, tomadas, interruptor (tudo pequeno)
     add(itemParede('QUADRO-SERRA', 'O', 2 * T + 2, 46, 38, 24, A.quadroSerra));
     add(itemParede('RELOGIO', 'N', 9 * T + 12, 22, 40, 7, A.relogio, 20));

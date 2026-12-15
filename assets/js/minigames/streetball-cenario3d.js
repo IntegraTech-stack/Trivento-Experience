@@ -500,9 +500,9 @@
     desenharMuros(cena, tex);
     desenharAlambrados(cena, tex, modoVolei);
     desenharPistaSkate(cena);
-    // Academia ao sul da pista, cercada em azul com os três acessos abertos.
-    for (const [x0, y0, x1, y1] of [[19,32,22,32],[23,32,26,32],[19,37,26,37],
-      [19,32,19,34],[19,35,19,37],[26,32,26,34],[26,35,26,37]]) {
+    // Academia ao sul da pista, cercada em azul com os três acessos abertos (borda oeste em x=16, como praca.js ACAD).
+    for (const [x0, y0, x1, y1] of [[16,32,22,32],[23,32,26,32],[16,37,26,37],
+      [16,32,16,34],[16,35,16,37],[26,32,26,34],[26,35,26,37]]) {
       for (const z of [4, 10]) cena.linha([x0*T,y0*T,z],[x1*T,y1*T,z],'#2785c7',2);
       const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0));
       for(let i=0;i<=n;i++) posteRedondo(cena,(x0+(x1-x0)*i/n)*T,(y0+(y1-y0)*i/n)*T,0,12,0.8,

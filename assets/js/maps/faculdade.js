@@ -1695,11 +1695,11 @@
   /* ------------------------------------------------------------------ */
   /* O que dá para fazer com E                                           */
   /* ------------------------------------------------------------------ */
-  const ASSENTOS_OK = { 'cadeira-preta': 1, 'cadeira-aula': 1, 'cadeira-coord': 1, 'poltrona-coord': 1, 'sofa-coord': 1, cadeira: 1, 'banco-pedra': 1, banqueta: 1, 'poltrona-vermelha': 1, 'poltrona-cinza': 1, 'poltrona-madeira': 1, puff: 1 };
+  const ASSENTOS_OK = { 'cadeira-preta': 1, 'cadeira-aula': 1, 'cadeira-coord': 1, 'poltrona-coord': 1, 'sofa-coord': 1, cadeira: 1, 'banco-pedra': 1, banqueta: 1, 'poltrona-vermelha': 1, 'poltrona-cinza': 1, 'poltrona-madeira': 1, puff: 1, 'degrau-assento': 1 };
 
   function useLabel(game, e) {
     if (e.id === 'ALUNO-PROXIMO') return e.aluno ? DL.FacAlunos.rotulo(e.aluno) : null;
-    if (ASSENTOS_OK[e.kind]) return e.ocupado ? null : game.player && game.player.sitting === e ? 'Levantar' : 'Sentar';
+    if (ASSENTOS_OK[e.kind]) return e.ocupado ? null : game.player && game.player.sitting === e ? 'Levantar' : (e.label || 'Sentar');
     if (e.kind === 'notebook' || e.kind === 'notebook-ads') return 'Abrir notebook';
     if (e.dica) return e.dica;
     if (e.kind === 'placa') return 'Ler a placa';
@@ -1890,8 +1890,8 @@
   const ret = (x, y) => [x - 1, y - 1 - DY * T, x + 1, y + 1 - DY * T]; // um retângulo de ordem de desenho bem pequeno, no ponto
   add({ id: 'ENTRADA', kind: 'porta-vidro', axis: 'd', tx: 22, ty: 35 - DY, solid: false, drawIso: desenharVidro, isoRect: ret(23 * T, 35 * T), isoH: 44 });
   // (a borda baixa da ponta direita, linhas 17 a 27, saiu: ali agora tem parede cheia e vidro, ver abaixo)
-  add({ kind: 'planta-alta', tx: 21, ty: 35 - DY });
-  add({ kind: 'planta-alta', tx: 23, ty: 33 - DY, variant: 'folhas' });
+  add({ kind: 'planta-alta', tx: 21, ty: 35 - DY, solid: false });
+  add({ kind: 'planta-alta', tx: 23, ty: 33 - DY, variant: 'folhas', solid: false });
 
   // 2. As mesas, em frente à porta
   // esquerda (sul): a vidraça é a parede da frente, de vidro
@@ -1972,7 +1972,7 @@
     add({ id: 'ESTUDO-' + o.n, kind: 'sala-estudo', estudo: o, tx: x / T, ty: 16, solid: false, drawIso: desenharSalaEstudo, isoRect: [x, 16 * T, x + SE_W, 16 * T + 0.5], isoH: 48,
       dica: 'Ver a Sala de Estudos ' + o.n, texto: 'Sala de Estudos ' + o.n + ' · “' + o.frase.join(' ') + '”' });
   }
-  add({ kind: 'plantinha', tx: 5, ty: 16, drawIso: desenharPlantinha, isoRect: [5 * T + 3, 16 * T + 2, 5 * T + 13, 16 * T + 12], isoH: 20 });
+  add({ kind: 'plantinha', tx: 5, ty: 16, solid: false, drawIso: desenharPlantinha, isoRect: [5 * T + 3, 16 * T + 2, 5 * T + 13, 16 * T + 12], isoH: 20 });
   naParede({ kind: 'ar-parede', tx: (247 - OX) / T, ty: 16, tw: 2 });
   naParede({ kind: 'extintor', tx: (249 - OX) / T, ty: 16 });
   naParede({ kind: 'interruptor', tx: (263 - OX) / T, ty: 16 });
@@ -2003,7 +2003,7 @@
   assento({ kind: 'poltrona-madeira', tx: 24, ty: 11 }, 'O');
   lustre('MESA-MADEIRA', 23, 11, 'b');
   add({ kind: 'luz-chao', rug: true, tx: 22, ty: 10, tw: 3, th: 3, solid: false, forca: 0.14 });
-  add({ kind: 'planta-alta', tx: 24, ty: 9, variant: 'folhas' });
+  add({ kind: 'planta-alta', tx: 24, ty: 9, variant: 'folhas', solid: false });
 
   // 4. Coordenação: ver o fim da lista (já em coordenadas finais)
 
@@ -2011,8 +2011,12 @@
   //    poltronas, puffs, mesa e violão. O caminho para o corredor fica livre nas colunas 19 e 20.
   //    (parede e degrau 2 tiles mais para a esquerda; o violão logo depois do degrau, onde aparece)
   naParede({ id: 'FRASE', kind: 'parede-verde', tx: 17, ty: 5, tw: 6 });
-  add({ kind: 'degrau', tx: 17, ty: 5, tw: 5, drawIso: desenharDegrau, isoRect: [17 * T, 5 * T, 22 * T, 6 * T], isoH: 20 });
-  add({ id: 'VIOLAO', kind: 'violao', tx: 22, ty: 5, dica: 'Tocar violão' });
+  add({ id: 'DEGRAU', kind: 'degrau', tx: 17, ty: 5, tw: 5, drawIso: desenharDegrau, isoRect: [17 * T, 5 * T + 1, 22 * T, 6 * T], isoH: 20 });
+  for (let col = 17; col < 22; col++) {
+    add({ kind: 'degrau-assento', tier: 'baixo', tx: col + 0.05, ty: 5.5, tw: 0.5, th: 0.5, solid: false, rug: true, face: 'S', sitZ: 6, label: 'Sentar (embaixo)', drawIso: () => null });
+    add({ kind: 'degrau-assento', tier: 'cima', tx: col + 0.5, ty: 5, tw: 0.5, th: 0.5, solid: false, rug: true, face: 'S', sitZ: 12, label: 'Sentar (em cima)', drawIso: () => null });
+  }
+  add({ id: 'VIOLAO', kind: 'violao', tx: 22, ty: 5, solid: false, dica: 'Tocar violão' });
   add({ kind: 'tapete', rug: true, tx: 21, ty: 6, tw: 4, th: 3, solid: false });
   add({ kind: 'luz-chao', rug: true, tx: 20, ty: 6, tw: 5, th: 3, solid: false, forca: 0.13 });
   add({ id: 'MESA-VERDE', kind: 'table', variant: 'small', color: '#c49261', tx: 22, ty: 7, tw: 2, drawIso: desenharMesinhaCentro, isoH: 16 });
@@ -2029,6 +2033,7 @@
   for (const o of itens) {
     o.ty += DY;
     if (o.isoRect) { o.isoRect[1] += DY * T; o.isoRect[3] += DY * T; }
+    if (o.hit) { o.hit[1] += DY * T; o.hit[3] += DY * T; }
   }
 
   // (já nas linhas finais) o material dos alunos (faculdade-alunos.js): cadernos, livros e notebooks na
@@ -2079,7 +2084,7 @@
   }
   // Corredor da Sala 2: o quadro e o bebedouro ficam mais afastados das portas para alongar a passagem.
   naParede({ id: 'QUADRO-GIZ', kind: 'quadro-giz', tx: 7, ty: 17, tw: 5, dica: 'Desenhar no quadro de giz', texto: 'Quadro preto cheio de assinaturas, nomes e desenhos feitos com giz.' });
-  add({ id: 'BEBEDOURO', kind: 'bebedouro', tx: 6, ty: 17, solid: true, drawIso: desenharBebedouro, isoRect: [6 * T + 2, 17 * T + 1, 6 * T + 14, 17 * T + 9], isoH: 24, dica: 'Beber água', texto: 'Bebedouro · água gelada.' });
+  add({ id: 'BEBEDOURO', kind: 'bebedouro', tx: 6, ty: 17, solid: true, hit: [6 * T + 2, 17 * T + 2, 6 * T + 14, 17 * T + 10], drawIso: desenharBebedouro, isoRect: [6 * T + 2, 17 * T + 1, 6 * T + 14, 17 * T + 9], isoH: 24, dica: 'Beber água', texto: 'Bebedouro · água gelada.' });
   // A posição da antiga Sala 2 agora recebe o laboratório de engenharia.
   add({ id: 'PORTA-2', kind: 'porta', sala: 3, tx: 0, ty: 16, solid: false, drawIso: desenharPorta, isoRect: [0, 16 * T + 12, 16, 16 * T + 16], isoH: 48, to: 'faculdade-sala3', toSpawn: ENTRADA_SALA3 });
   // (isoRect só um pouco mais comprido, até a quina da parede ao lado: sem ciclo na ordem de desenho)
@@ -2109,6 +2114,7 @@
   for (const o of itens) {
     if (typeof o.tx === 'number') o.tx += SX;
     if (o.isoRect) { o.isoRect[0] += OX; o.isoRect[2] += OX; }
+    if (o.hit) { o.hit[0] += OX; o.hit[2] += OX; }
     if (o.pilar) o.pilar[0] += OX;
     // 'v': lin é x e a0/a1 são y; 'h': lin é y e a0/a1 são x; 'd': lin (x + y) e a0/a1 são x
     if (typeof o.lin === 'number' && o.eixo !== 'h') o.lin += OX;
@@ -2201,9 +2207,9 @@
     ],
     // (tela interna de 480 px de altura: numa tela Full HD cabe ~50% mais sala, com os pixels nítidos;
     //  minS 2: em telas menores nunca fica menor que antes)
-    // lead: a câmera fica 3 tiles para a esquerda da tela em relação ao jogador (−x, +y no mapa), para o lado
-    // esquerdo do prédio (a sala de vidro do fundo) não ficar cortado
-    camera: { tilesWide: 20, minTilesHigh: 9, pixelH: 480, minS: 2, noBase: true, lead: [-48, 48], mobileLead: [0, 0] }, // No celular, acompanha o personagem no centro desde a entrada.
+    // sem lead: a câmera fica centralizada no personagem (o deslocamento antigo de 3 tiles deixava a câmera
+    // para trás e o personagem fora do centro), no desktop e no celular
+    camera: { tilesWide: 20, minTilesHigh: 9, pixelH: 480, minS: 2, noBase: true, lead: [0, 0], mobileLead: [0, 0] },
 
     enter(game) {
       prepararSalas(game);
@@ -2230,6 +2236,7 @@
       // portas dos lados do corredor das salas: a dica aparece do lado de dentro do corredor
       for (const e of w.items) {
         if (e.lado) { e.ix = e.lado === 'l' ? e.px - 7 : e.px + T + 7; e.iy = e.py + 10; }
+        else if (e.kind === 'degrau-assento') { e.ix = e.px + 4; e.iy = (5 + DY) * T + T + 2; }
         else if (ASSENTOS_OK[e.kind] && e.ix == null) { e.ix = e.px + (e.tw || 1) * 8; e.iy = e.py + (e.th || 1) * 8; }
       }
       const pEsq = w.byId['PORTA-CORREDOR-ESQ'];

@@ -51,6 +51,20 @@ function setup() {
   return {DL,map,world,scene,player,game,drawing,document,messages,tick,key,move,get state(){return DL.Praca.estado;}};
 }
 
+test('skate detects a thin obstacle between the four foot corners outside the ramps', () => {
+  const h = setup();
+  h.move(20, 18); h.tick(); h.key('Space'); h.tick();
+  assert.ok(h.state.sk, 'skate is active');
+  const { x, y } = h.world.spawn;
+  assert.equal(h.scene.hits(x, y), false, 'entry floor starts clear');
+  h.world.add({ id: 'TEST-THIN', kind: 'poste', tx: Math.floor(x / 16), ty: Math.floor(y / 16),
+    solid: true, hit: [x - 1, y - 3, x + 1, y - 1] });
+  assert.equal(h.scene.actorHits(h.player, x, y), true, 'AABB detects the pole between corner samples');
+  h.world.remove(h.world.byId['TEST-THIN']);
+  assert.equal(h.scene.actorHits(h.player, x, y), false, 'removal restores the open entry');
+  h.map.leave(h.game);
+});
+
 test('bowl removido, pista ampliada e área dos aparelhos conectada à entrada', () => {
   const h=setup(),{world}=h;
   assert.equal(h.DL.SkateBowl,undefined);
@@ -58,10 +72,11 @@ test('bowl removido, pista ampliada e área dos aparelhos conectada à entrada',
   assert.ok(!world.items.some(e=>/bowl/i.test(e.id||'')));
   assert.equal(world.tiles[20*world.W+24],'σ','antiga academia agora é pista');
   assert.equal(world.tiles[34*world.W+22],'α','academia ocupa o espaço vazio ao sul da pista');
-  for(let y=32;y<37;y++)for(let x=12;x<18;x++)assert.equal(world.tiles[y*world.W+x],'ρ','antiga academia volta a ser calçada');
-  const gates=new Set(['22,32','19,34','25,34']);
-  for(let y=32;y<37;y++)for(let x=19;x<26;x++) {
-    const edge=x===19||x===25||y===32||y===36,gate=gates.has(x+','+y),k=y*world.W+x;
+  // (ampliação) a academia cresceu para oeste até x=16; x 12-15 segue calçada entre ela e o campo
+  for(let y=32;y<37;y++)for(let x=12;x<16;x++)assert.equal(world.tiles[y*world.W+x],'ρ','corredor de calçada entre o campo e a academia');
+  const gates=new Set(['22,32','16,34','25,34']);
+  for(let y=32;y<37;y++)for(let x=16;x<26;x++) {
+    const edge=x===16||x===25||y===32||y===36,gate=gates.has(x+','+y),k=y*world.W+x;
     assert.equal(world.tiles[k],edge&&!gate?'Φ':'α','grade sólida só no anel, com aberturas nos portões');
     if(edge&&!gate)assert.equal(world.solid[k],1);
     if(gate)assert.equal(world.solid[k],0,'portão não é bloqueado por aparelho');
@@ -75,15 +90,15 @@ test('bowl removido, pista ampliada e área dos aparelhos conectada à entrada',
     seen.add(k);queue.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]);
   }
   world.tiles.forEach((tile,k)=>{if((tile==='σ'||tile==='α')&&!world.solid[k])assert.ok(seen.has(k),'todo piso livre da pista/academia é alcançável');});
-  for(const [x,y] of [[22,32],[19,34],[25,34]]) {
+  for(const [x,y] of [[22,32],[16,34],[25,34]]) {
     assert.ok(seen.has(y*world.W+x),'portão alcançável desde a entrada');
     assert.ok(!h.scene.hits((x+.5)*16,(y+.6)*16),'os pés passam pelo portão');
   }
-  for(const suffix of ['BARRA','PARALELAS','REMADA','ROTACAO','SUPINO','AGACHAMENTO','HALTERES','LEGPRESS','BICICLETA','ABDOMINAL','CAMINHADA','SACO','PLACA']) {
+  for(const suffix of ['BARRA','PARALELAS','REMADA','ROTACAO','SUPINO','AGACHAMENTO','HALTERES','LEGPRESS','BICICLETA','ABDOMINAL','CAMINHADA','SACO','PLACA','PARALELAS-2','BARRA-2','EXTENSORA','FLEXORA']) {
     const e=world.byId['PRACA-ACAD-'+suffix];assert.ok(e,suffix+' existe');
     assert.ok(Number.isFinite(e.ix)&&Number.isFinite(e.iy));
     assert.ok(!h.scene.hits(e.ix,e.iy),suffix+' pode ser usado sem ficar preso');
-    assert.ok(e.tx>=19&&e.tx<26&&e.ty>=32&&e.ty<37,suffix+' está na nova academia');
+    assert.ok(e.tx>=16&&e.tx<26&&e.ty>=32&&e.ty<37,suffix+' está na nova academia');
     assert.ok(seen.has(Math.floor(e.iy/16)*world.W+Math.floor(e.ix/16)),suffix+' tem ponto de interação alcançável');
   }
   for(const id of ['PRACA-KICKER','PRACA-PIRAMIDE','PRACA-RAIL','PRACA-CAIXOTE']) assert.ok(world.byId[id],id+' integrado');
@@ -161,9 +176,10 @@ test('assets e cache não carregam o antigo runtime 3D', () => {
   const html=read('index.html'),sw=read('sw.js'),scenery=read('assets/js/minigames/streetball-cenario3d.js');
   assert.ok(!/skate-bowl|sk3d/.test(html+sw));assert.ok(!/modoSkate/.test(scenery));
   for(const file of ['assets/js/minigames/skate-bowl.js','assets/js/minigames/skate-bowl-cenario3d.js','assets/css/skate-bowl.css','tests/skate-bowl.test.cjs'])assert.equal(fs.existsSync(path.join(root,file)),false);
-  for(const file of ['assets/js/maps/praca-academia.js','assets/js/minigames/streetball-cenario3d.js']) {assert.ok(html.includes(file+'?v=acad-3'));assert.ok(sw.includes('/'+file+'?v=acad-3'));}
-  // (praca.js subiu para pick-1: emPe devolve a caixa do desenho, correção do pickAt)
-  assert.ok(html.includes('assets/js/maps/praca.js?v=pick-1'));assert.ok(sw.includes('/assets/js/maps/praca.js?v=pick-1'));
+  for(const [file,ver] of [['assets/js/maps/praca-academia.js','acad-4'],['assets/js/minigames/streetball-cenario3d.js','acad-3']]) {assert.ok(html.includes(file+'?v='+ver));assert.ok(sw.includes('/'+file+'?v='+ver));}
+  const plazaAsset = html.match(/src="(assets\/js\/maps\/praca\.js\?v=[^"]+)"/);
+  assert.ok(plazaAsset, 'plaza script is versioned');
+  assert.ok(sw.includes('/' + plazaAsset[1]), 'cache contains the current plaza script version');
   for(const file of ['assets/css/skate-praca.css','assets/js/online/realtimeManager.js','assets/js/online/jogadores-remotos.js']) {assert.ok(html.includes(file+'?v=acad-2'));assert.ok(sw.includes('/'+file+'?v=acad-2'));}
   assert.ok(html.indexOf('maps/praca-academia.js')<html.indexOf('maps/praca.js'));
 });
@@ -204,6 +220,25 @@ test('estado público distingue guardar, carregar e andar sem expor estado inter
   p.z=500;assert.equal(s.z,9.3,'snapshot não muda a física local');
   s.z=0;h.move(26,18);h.tick();assert.equal(h.DL.PracaSkate.publico(),null);
   h.map.leave(h.game);assert.equal(h.DL.PracaSkate.publico(),null);
+});
+
+test('ala nova (oeste) da academia: estações repetidas funcionam como as originais', () => {
+  const h=setup();
+  for(const [nova,orig] of [['PARALELAS-2','PARALELAS'],['BARRA-2','BARRA']]) {
+    const e=h.world.byId['PRACA-ACAD-'+nova],o=h.world.byId['PRACA-ACAD-'+orig];assert.ok(e,nova+' existe');
+    assert.ok(e.tx>=16&&e.tx<19,nova+' fica na ala nova');
+    assert.equal(h.world.solid[e.ty*h.world.W+e.tx],1,nova+' tem colisão');
+    assert.equal(h.map.useLabel(h.game,e),h.map.useLabel(h.game,o),nova+' usa o mesmo exercício');
+    h.move(e.ix/16,e.iy/16);h.tick();
+    assert.ok(!h.scene.hits(h.player.x,h.player.y),nova+' tem ponto de uso livre');
+    const before=h.messages.length;h.map.use(h.game,e);assert.equal(h.game.locked,true,nova+' começa a série');
+    for(let i=0;i<35;i++)h.tick(.1);
+    assert.equal(h.game.locked,false,nova+' devolve controle');
+    assert.ok(h.messages.slice(before).some(m=>/\d+\s+repetições/.test(String(m[0]))),nova+' conclui a série');
+  }
+  const placa=h.world.byId['PRACA-ACAD-PLACA'];h.map.use(h.game,placa);
+  assert.ok(h.messages.some(m=>/17 aparelhos/.test(String(m[0]))),'a placa conta os 17 aparelhos');
+  h.map.leave(h.game);
 });
 
 test('doze exercícios distintos ficam acessíveis, animam e completam séries com repetições', () => {

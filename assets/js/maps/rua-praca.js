@@ -32,13 +32,10 @@
   const ENTRADA = { y0: 20, y1: 25 };   // as linhas da passagem embaixo do letreiro (y0 ≤ ty < y1)
   const PORTAL_X = 20;                  // a coluna do gatilho (logo depois do letreiro, já dentro do pórtico)
   const CERCA_X = 20.2;                 // o alambrado que fecha a prévia
-  // atrás da faculdade (118 px de altura) o chão some da tela: ali é canteiro
-  const atras = (x, y) => y > 36 && x < y - 20;
   const dentro = (b, x, y) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1;
   function letra(x, y) {
     if (!dentro(PRACA, x, y)) return null;
     if (y < MURO_N.y1 || x < MURO_O.x1) return 'X';
-    if (atras(x, y)) return 'J';
     if (x > 21) return 'ρ';                                                           // o piso da frente
     if (x > PORTAL_X) return y > ENTRADA.y0 && y < ENTRADA.y1 ? 'ρ' : 'J';        // a passagem do pórtico / o pé do alambrado
     return 'ρ';                                                                       // a prévia (só se vê: o alambrado fecha)
@@ -53,8 +50,8 @@
   /* Os objetos                                                          */
   /* ------------------------------------------------------------------ */
   const LETREIRO = { x0: 20.8, x1: 21.4, y0: 19, y1: 26, z0: 38, z1: 74 };
-  const CANTEIROS = [{ y0: 3, y1: 7 }, { y0: 9, y1: 12 }, { y0: 14, y1: 19 }, { y0: 26, y1: 31 }, { y0: 32, y1: 36 }].map((c) => Object.assign({ x: 21 }, c));
-  const CERCAS = [{ x0: CERCA_X, y0: 3.1, x1: CERCA_X, y1: 19 }, { x0: CERCA_X, y0: 26, x1: CERCA_X, y1: 36 }];
+  const CANTEIROS = [{ y0: 3, y1: 7 }, { y0: 9, y1: 12 }, { y0: 14, y1: 19 }, { y0: 26, y1: 31 }, { y0: 32, y1: 43 }].map((c) => Object.assign({ x: 21 }, c));
+  const CERCAS = [{ x0: CERCA_X, y0: 3.1, x1: CERCA_X, y1: 19 }, { x0: CERCA_X, y0: 26, x1: CERCA_X, y1: 43 }];
   const arte = () => DL.Praca.arte;                     // (maps/praca.js carrega depois deste arquivo)
   const nada = () => null;
   const emPe = (g, sc, e) => arte().kit.emPe(g, sc, e);
@@ -71,7 +68,8 @@
     previa(add);
     // a mureta verde e os postes da frente
     CANTEIROS.forEach((c, i) => add({ id: 'PRACA-FACHADA-CANTEIRO-' + i, kind: 'praca-fachada', canteiro: c, tx: c.x, ty: c.y0, th: c.y1 - c.y0, solid: true, isoH: 20, drawIso: desenha }));
-    for (const ty of [4, 10, 17, 29, 34]) add({ kind: 'praca-fachada-poste', tx: 20, ty, lado: 0, solid: true, isoH: 44, luz: true, drawIso: desenhaLampiao });
+    const caixa = (tx, ty, w, h) => (DL.Colisao && DL.Colisao.caixaBase ? DL.Colisao.caixaBase(tx, ty, w, h) : undefined);
+    for (const ty of [4, 10, 17, 29, 34]) add({ kind: 'praca-fachada-poste', tx: 20, ty, lado: 0, solid: true, isoH: 44, luz: true, hit: caixa(20, ty, 4, 4), drawIso: desenhaLampiao });
     // o pórtico: o letreiro em dois postes; embaixo dele é a passagem para dentro da praça
     // (o retângulo de ordem fica só na face da frente: quem passa embaixo ou atrás fica coberto pelo painel)
     add({ id: 'PRACA-FACHADA-LETREIRO', kind: 'praca-fachada', L0: LETREIRO, tx: 21, ty: 19, th: 7, isoH: 80, isoRect: [21.35 * T, 19 * T, 21.45 * T, 26 * T], drawIso: desenhaLetreiro });
@@ -79,7 +77,7 @@
     add({ kind: 'praca-fachada-poste-letreiro', tx: 21, ty: 25, solid: true, semOcupar: true, drawIso: nada });
     // as árvores da frente e as do canteiro junto da faculdade
     for (const [tx, ty, r] of [[20, 15, 14], [20, 26, 14], [18, 38, 15], [12, 38, 16], [7, 38, 15], [3, 37, 14]]) {
-      add({ kind: 'rua-arvore', tx, ty, solid: true, raio: r, isoH: 90, drawIso: emPe }); // (a rua põe a imagem)
+      add({ kind: 'rua-arvore', tx, ty, solid: true, raio: r, isoH: 90, hit: caixa(tx, ty, 8, 6), drawIso: emPe }); // (a rua põe a imagem)
     }
   }
 

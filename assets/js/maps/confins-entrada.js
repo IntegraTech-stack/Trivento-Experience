@@ -60,9 +60,17 @@
   const SEM = {};       // host vazio: sem a sombra quadrada do motor embaixo
   const PR = {};        // os sprites prontos
   const ITENS = [];
+  // Bases físicas conferidas nos desenhos, relativas a dx/dy (sem usar copa ou altura do sprite).
+  const BASES_FISICAS = {
+    coluna: [-3, -3, 3, 3], posteN: [-2, -2, 2, 2], posteS: [-2, -2, 2, 2],
+    banco: [0, 0, 32, 10], lixeira: [-4, -4, 4, 4], carrinhos: [0, 0, 44, 12],
+    canteiro: [0, 0, 28, 10], placaPedestre: [5, -2, 9, 2], placaTaxi: [2, -2, 6, 2], placaOnibus: [4, -2, 8, 2],
+  };
   // poe um sprite: arte (chave em PR), deslocado (dx, dy) em px do mundo; r = o retângulo de chão (ordem de desenho)
   function peca(o) {
     const e = Object.assign({ kind: 'ce', tx: 0, ty: 0, tw: 1, th: 1, solid: false, host: SEM, dx: 0, dy: 0, isoH: 60 }, o);
+    const base = BASES_FISICAS[e.arte];
+    if (e.solid && !e.hit && base) e.hit = [e.dx + base[0], e.dy + base[1], e.dx + base[2], e.dy + base[3]];
     if (!e.drawIso) e.drawIso = (g, sc, it) => { const s = PR[it.arte]; if (s) CA.blit(g, sc, s, it.dx, it.dy); return null; };
     ITENS.push(e);
     return e;
@@ -91,7 +99,7 @@
   const CT0 = L.CT[0];
   for (const tx of [47, 51, 61, 65, 79, 83, 91]) {
     const x = tx * T + 8, y = CT0 * T + 8;
-    peca({ arte: 'vaso', dx: x, dy: y, tx, ty: CT0, solid: true, isoRect: [x - 7, y - 7, x + 7, y + 7], isoH: 40, sombra: { copa: [x, y, 26, 7] },
+    peca({ arte: 'vaso', dx: x, dy: y, tx, ty: CT0, solid: false, isoRect: [x - 7, y - 7, x + 7, y + 7], isoH: 40, sombra: { copa: [x, y, 26, 7] },
       drawIso: (g, sc, e) => { const v = PR.vaso; if (!v) return null; CA.blit(g, sc, v.s, x, y); if (v.pl) { K.isoT(g, sc); g.drawImage(v.pl, Math.round(x - y - v.pl.width / 2), Math.round((x + y) / 2 - 9 - v.pl.height)); } return null; } });
   }
   for (const tx of [43, 87, 93]) peca({ arte: 'banco', dx: tx * T, dy: CT0 * T + 3, tx, ty: CT0, tw: 2, solid: true, isoRect: [tx * T, CT0 * T + 3, tx * T + 32, CT0 * T + 13], isoH: 16 });

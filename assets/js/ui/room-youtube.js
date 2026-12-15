@@ -126,6 +126,8 @@
 
     function aoMudar(s) {
       if (s === YTS.PLAYING) { toque.hidden = true; clearTimeout(bloqueioTimer); bloqueioTimer = 0; }
+      // vídeo tocando: a música da Trivento Shop abaixa (volta quando o vídeo para)
+      if (DL.MusicaShop) DL.MusicaShop.abafa('youtube', s === YTS.PLAYING || s === YTS.BUFFERING);
       if (!o.souDono || !st) { mudou(); return; }
       // O dono também pode usar os controles do próprio player do YouTube: vira o novo estado da sala.
       if (s === YTS.PLAYING && !st.playing) publicar(true, tempoAtual());
@@ -273,6 +275,7 @@
 
     function destruir() {
       vivo = false;
+      if (DL.MusicaShop) DL.MusicaShop.abafa('youtube', false);
       clearInterval(laco); clearInterval(batida); clearTimeout(bloqueioTimer);
       try { if (player) player.destroy(); } catch (e) { /* ok */ }
       player = null;

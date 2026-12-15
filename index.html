@@ -7,7 +7,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:54321 ws://127.0.0.1:54321 https://*.trycloudflare.com wss://*.trycloudflare.com https://*.ngrok-free.app wss://*.ngrok-free.app; frame-src 'self' https://aluno.triventoeducacao.com.br https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Venti Experience</title>
-  <link rel="stylesheet" href="assets/css/game.css?v=baloes-2">
+  <link rel="stylesheet" href="assets/css/game.css?v=hud-1">
+  <link rel="stylesheet" href="assets/css/collision-debug.css?v=collision-1">
   <link rel="stylesheet" href="assets/css/menu.css">
   <link rel="stylesheet" href="assets/css/login.css">
   <link rel="stylesheet" href="assets/css/violao.css">
@@ -17,7 +18,7 @@
   <link rel="stylesheet" href="assets/css/ads-rede.css">
   <link rel="stylesheet" href="assets/css/aeroporto.css">
   <link rel="stylesheet" href="assets/css/confins.css">
-  <link rel="stylesheet" href="assets/css/cockpit.css">
+  <link rel="stylesheet" href="assets/css/cockpit.css?v=giro-1">
   <link rel="stylesheet" href="assets/css/trivento.css">
   <link rel="stylesheet" href="assets/css/minigame.css">
   <link rel="stylesheet" href="assets/css/agro-drone.css">
@@ -28,6 +29,7 @@
   <link rel="stylesheet" href="assets/css/datalab-console.css">
   <link rel="stylesheet" href="assets/css/datalab-netlab.css">
   <link rel="stylesheet" href="assets/css/celular.css?v=ios-1">
+  <link rel="stylesheet" href="assets/css/jogadores-online.css?v=online-1">
   <link rel="stylesheet" href="assets/css/celular-tutorial.css?v=1">
   <link rel="stylesheet" href="assets/css/celular-temas.css?v=shop-1">
   <link rel="stylesheet" href="assets/css/celular-whatsapp.css">
@@ -35,7 +37,7 @@
   <link rel="stylesheet" href="assets/css/celular-pixel.css">
   <link rel="stylesheet" href="assets/css/vet.css">
   <link rel="stylesheet" href="assets/css/arquitetura-obra.css">
-  <link rel="stylesheet" href="assets/css/minigames.css">
+  <link rel="stylesheet" href="assets/css/minigames.css?v=hud-1">
   <link rel="stylesheet" href="assets/css/biomedicina.css">
   <link rel="stylesheet" href="assets/css/ui-minigame.css">
   <link rel="stylesheet" href="assets/css/volei.css">
@@ -60,18 +62,23 @@
   <link rel="stylesheet" href="assets/css/pwa-notifications.css">
   <link rel="stylesheet" href="assets/css/perfil-painel.css">
   <link rel="stylesheet" href="assets/css/atleticas.css?v=atl-2">
-  <link rel="stylesheet" href="assets/css/chat-sala.css">
+  <link rel="stylesheet" href="assets/css/chat-sala.css?v=hud-1">
+  <link rel="stylesheet" href="assets/css/minimapa.css?v=hud-1">
   <link rel="stylesheet" href="assets/css/emotes.css">
   <link rel="stylesheet" href="assets/css/mg-padrao.css">
   <link rel="stylesheet" href="assets/css/credencial.css">
   <link rel="stylesheet" href="assets/css/primeiro-acesso.css">
+  <!-- HUD do celular em zonas (vem por último: decide onde cada botão fica no toque) -->
+  <link rel="stylesheet" href="assets/css/hud-zonas.css?v=2">
+  <!-- celular em tela cheia com as Configurações deitadas (só no toque; quem liga é o hud-zonas.js) -->
+  <link rel="stylesheet" href="assets/css/config-cheia.css?v=2">
   <script src="assets/js/ui/venti-ceu.js"></script>
   <script src="assets/js/ui/preload.js"></script>
-  <script src="assets/js/ui/preferencias.js"></script>
+  <script src="assets/js/ui/preferencias.js?v=aviao-1"></script>
   <script src="assets/js/engine/audio-unlock.js"></script>
 </head>
 <body>
-  <canvas id="game" aria-label="Sala do DataLab em pixel art isométrica"></canvas>
+  <canvas id="game" tabindex="-1" aria-label="Sala do DataLab em pixel art isométrica"></canvas>
 
   <!-- missão (canto de cima) -->
   <section id="mission" class="mission">
@@ -84,7 +91,12 @@
     <div id="carry" class="carry"></div>
   </section>
 
-  <div class="keys"><kbd>WASD</kbd> / setas andar · <kbd>E</kbd> interagir · <kbd>F</kbd> comer · <kbd>M</kbd> monitor · Roda / <kbd>+</kbd> / <kbd>−</kbd> zoom</div>
+  <aside id="controlsDock" class="controls-dock" aria-label="Saldo e controles do jogo">
+    <div id="controlTutorial" class="keys" hidden>
+      <button id="controlTutorialClose" class="keys__close" type="button" aria-label="Ocultar tutorial de controles" title="Ocultar tutorial">×</button>
+      <kbd>WASD</kbd> / setas andar · <kbd>E</kbd> interagir · <kbd>F</kbd> comer · <kbd>M</kbd> monitor · Roda / <kbd>+</kbd> / <kbd>−</kbd> zoom
+    </div>
+  </aside>
   <!-- QR Code para abrir o jogo no celular (asset local; some nas cenas, no menu, nas trocas de mapa e com painel aberto) -->
   <aside id="gameQr" class="game-qr" aria-label="Acesse o jogo em venti-experience.vercel.app">
     <img src="assets/img/qr-venti-experience.svg" width="132" height="132" alt="QR Code para https://venti-experience.vercel.app/" decoding="async">
@@ -144,6 +156,9 @@
             <div class="phone__apps" role="list" aria-label="Aplicativos">
               <button class="phone__app" type="button" data-phone-app="tarefas" role="listitem">
                 <span class="phone__app-icon phone__app-icon--tasks" aria-hidden="true">✓</span><span>Tarefas</span>
+              </button>
+              <button class="phone__app" type="button" data-phone-app="online" role="listitem">
+                <span class="phone__app-icon phone__app-icon--friends" aria-hidden="true">&#9679;</span><span>Jogadores Online</span>
               </button>
               <button class="phone__app" type="button" data-phone-app="amigos" role="listitem">
                 <span class="phone__app-icon phone__app-icon--friends" aria-hidden="true">+</span><span>Amigos</span>
@@ -449,9 +464,9 @@
   </section>
   <script src="assets/js/ui/pwa-install.js"></script>
   <script src="assets/js/ui/mobile-orientation.js"></script>
-  <script src="assets/js/engine/sprites.js?v=atl-2"></script>
+  <script src="assets/js/engine/sprites.js?v=atl-3"></script>
   <script src="assets/js/engine/moveis.js"></script>
-  <script src="assets/js/engine/scene.js?v=online-1"></script>
+  <script src="assets/js/engine/scene.js?v=collision-1"></script>
   <script src="assets/js/engine/npc-navigation.js?v=npc-contact-stable-3"></script>
   <script src="assets/js/engine/iso.js?v=pick-1"></script>
   <script src="assets/js/engine/zoom.js?v=zoom-1"></script>
@@ -459,8 +474,9 @@
   <script src="assets/js/engine/camera-mobile.js?v=camera-mobile-3"></script>
   <!-- as nuvens que fecham na chegada e abrem no lago (as mesmas nos dois) -->
   <script src="assets/js/engine/nuvens.js"></script>
-  <script src="assets/js/engine/world.js"></script>
+  <script src="assets/js/engine/world.js?v=collision-1"></script>
   <script src="assets/js/game.js?v=zoom-1"></script>
+  <script src="assets/js/engine/collision-debug.js?v=collision-1"></script>
   <!-- Supabase: biblioteca (versão fixa, assets/vendor/VERSOES.md), config pública e cliente (sessão anônima) -->
   <script src="assets/vendor/supabase.js"></script>
   <script src="/api/supabase-config"></script>
@@ -486,7 +502,7 @@
   <script src="assets/js/avatar-editor.js"></script>
   <script src="assets/js/avatar-looks.js"></script>
   <script src="assets/js/chat-sala.js"></script>
-  <script src="assets/js/ui/chat-sala-ui.js"></script>
+  <script src="assets/js/ui/chat-sala-ui.js?v=hud-1"></script>
   <script src="assets/js/ui/ranking.js"></script>
   <script src="assets/js/ui/minigame.js"></script>
   <script src="assets/js/ui/mg-padrao.js"></script>
@@ -510,7 +526,7 @@
   <script src="assets/js/ui/violao.js"></script>
   <script src="assets/js/ui/notebook.js"></script>
   <script src="assets/js/maps/datalab-arte.js"></script>
-  <script src="assets/js/maps/datalab-sala.js"></script>
+  <script src="assets/js/maps/datalab-sala.js?v=collision-1"></script>
   <script src="assets/js/maps/datalab.js"></script>
   <script src="assets/js/maps/arte.js?v=atl-2"></script>
   <script src="assets/js/maps/abertura-pecas.js"></script>
@@ -530,8 +546,8 @@
   <script src="assets/js/maps/faculdade-alunos.js?v=baloes-1"></script>
   <script src="assets/js/maps/datalab-gente.js?v=baloes-1"></script>
   <script src="assets/js/maps/datalab-som.js"></script>
-  <script src="assets/js/maps/faculdade.js?v=camera-mobile-1"></script>
-  <script src="assets/js/maps/faculdade-salas.js"></script>
+  <script src="assets/js/maps/faculdade.js?v=collision-1"></script>
+  <script src="assets/js/maps/faculdade-salas.js?v=collision-1"></script>
   <!-- Arquitetura (Sala 8): Casa em Reforma — lógica, mapa/cena e HUD -->
   <script src="assets/js/minigames/arquitetura-logica.js"></script>
   <script src="assets/js/maps/arquitetura-reforma.js"></script>
@@ -545,18 +561,24 @@
   <script src="assets/js/maps/quadra-futsal.js?v=atl-2"></script>
   <script src="assets/js/ui/pwa-notifications.js"></script>
   <script src="assets/js/ui/room-icones.js"></script>
-  <script src="assets/js/online/fone.js"></script>
+  <script src="assets/js/online/fone.js?v=online-1"></script>
+  <script src="assets/js/online/lobbyPresence.js?v=online-1"></script>
   <script src="assets/js/online/ponte.js"></script>
   <script src="assets/js/ui/room-youtube.js"></script>
   <script src="assets/js/ui/room.js"></script>
   <script src="assets/js/data/contatos.js"></script>
   <script src="assets/js/ui/celular-whatsapp.js"></script>
-  <script src="assets/js/ui/primeiro-acesso.js"></script>
-  <script src="assets/js/ui/carteira.js"></script>
+  <script src="assets/js/ui/primeiro-acesso.js?v=cheia-1"></script>
+  <script src="assets/js/ui/carteira.js?v=hud-1"></script>
+  <script src="assets/js/ui/tutorial-controles.js?v=hud-1"></script>
+  <script src="assets/js/ui/minimapa.js?v=hud-1"></script>
+  <!-- as músicas da Trivento Shop (tocador de fundo; a lista e o preço ficam no começo do arquivo) -->
+  <script src="assets/js/ui/musica-shop.js"></script>
   <script src="assets/js/ui/shop-fundos.js"></script>
+  <script src="assets/js/ui/jogadores-online.js?v=online-1"></script>
   <script src="assets/js/celular-temas.js?v=shop-1"></script>
-  <script src="assets/js/ui/celular-apps.js?v=ios-2"></script>
-  <script src="assets/js/ui/celular-tutorial.js?v=1"></script>
+  <script src="assets/js/ui/celular-apps.js?v=cheia-1"></script>
+  <script src="assets/js/ui/celular-tutorial.js?v=2"></script>
   <!-- a rua da Faculdade Serra Dourada e da Praça Jovem (depois da viagem); a praça vem antes da rua, que a monta -->
   <script src="assets/js/minigames/streetball-logica.js?v=sb4-1"></script>
   <script src="assets/js/online/streetball-rede.js?v=sb4-1"></script>
@@ -577,12 +599,12 @@
   <script src="assets/js/minigames/futebol-partida.js?v=fo-1"></script>
   <script src="assets/js/minigames/futebol-praca-ui.js?v=fo-1"></script>
   <script src="assets/js/minigames/futebol-praca.js?v=fo-1"></script>
-  <script src="assets/js/maps/rua-praca.js?v=praca-6"></script>
+  <script src="assets/js/maps/rua-praca.js?v=collision-1"></script>
   <!-- o Espaço das Atléticas: carrega antes da praça, que chama os ganchos dele -->
   <script src="assets/js/maps/praca-atleticas.js?v=atl-2"></script>
-  <script src="assets/js/maps/praca-academia.js?v=acad-3"></script>
-  <script src="assets/js/maps/praca.js?v=pick-1"></script>
-  <script src="assets/js/maps/rua.js?v=pick-1"></script>
+  <script src="assets/js/maps/praca-academia.js?v=acad-4"></script>
+  <script src="assets/js/maps/praca.js?v=collision-1"></script>
+  <script src="assets/js/maps/rua.js?v=collision-1"></script>
   <script src="assets/js/maps/datalab-saida.js?v=dominio-2"></script>
   <script src="assets/js/maps/datalab-ads.js"></script>
   <script src="assets/js/minigames/datalab-console-data.js"></script>
@@ -601,7 +623,7 @@
   <!-- o começo do jogo: aeroporto (jogável) → pista (decolagem) → cabine (dentro do avião) → cockpit (pilotar; o Tony assume) → chegada (janela → nuvens) → lago
        (o voo.js, do Thiago, saiu do caminho mas continua aqui: ?mapa=voo) -->
   <script src="assets/js/maps/aeroporto-shop.js"></script>
-  <script src="assets/js/maps/aeroporto.js"></script>
+  <script src="assets/js/maps/aeroporto.js?v=collision-1"></script>
   <script src="assets/js/maps/aeroporto-lojas.js"></script>
   <script src="assets/js/maps/aeroporto-lazer.js"></script>
   <script src="assets/js/maps/aeroporto-aviao.js"></script>
@@ -615,7 +637,8 @@
   <script src="assets/js/maps/cockpit-arte.js"></script>
   <script src="assets/js/maps/cockpit-volta.js"></script>
   <script src="assets/js/maps/tony.js"></script>
-  <script src="assets/js/maps/cockpit.js"></script>
+  <script src="assets/js/ui/giro-aviao.js?v=1"></script>
+  <script src="assets/js/maps/cockpit.js?v=giro-1"></script>
   <!-- a chegada: da janela do avião para dentro das nuvens, que se abrem no lago -->
   <script src="assets/js/maps/chegada.js"></script>
   <!-- a chegada a Confins: a foto aérea do aeroporto, pixelada, logo depois do menu -->
@@ -624,7 +647,7 @@
   <script src="assets/js/maps/confins-entrada-arte.js"></script>
   <script src="assets/js/maps/confins-entrada-vida.js"></script>
   <script src="assets/js/maps/confins-entrada-buzina.js"></script>
-  <script src="assets/js/maps/confins-entrada.js"></script>
+  <script src="assets/js/maps/confins-entrada.js?v=collision-1"></script>
   <script src="assets/js/maps/voo.js"></script>
   <!-- os minigames de Biomedicina: EMERGÊNCIA! (tenda na rua) e CAÇA NO MICROSCÓPIO (Sala 3); docs/biomedicina-progresso.md -->
   <script src="assets/js/minigames/biomedicina/molde.js"></script>
@@ -658,6 +681,7 @@
   <script src="assets/js/ui/perfil-publico.js?v=atl-2"></script>
   <script src="assets/js/ui/atleticas-painel.js?v=atl-2"></script>
   <script src="assets/js/ui/menu.js"></script>
+  <script src="assets/js/ui/hud-zonas.js?v=3"></script>
   <script src="assets/js/main.js"></script>
 </body>
 </html>

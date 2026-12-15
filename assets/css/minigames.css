@@ -89,6 +89,7 @@ body:has(.mg.is-open) .touch-controls, body:has(.mg.is-open) .keys, body:has(.mg
 .mg__aviso { margin: 2px 0 0; font-size: 12px; color: var(--dim); }
 /* o XP total no HUD do jogo (debaixo do QR no computador; no canto de cima no celular) */
 .mg-xp { position: fixed; z-index: 4; top: 196px; right: 16px; display: flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-left: 3px solid #ffd23a; border-radius: 6px; background: var(--panel); color: #ffe08a; font-size: 12px; pointer-events: none; }
+.controls-dock .mg-xp { position: relative; top: auto; right: auto; order: 1; }
 .mg-xp[hidden] { display: none; }
 .mg-xp i { width: 10px; height: 10px; background: #ffd23a; clip-path: polygon(50% 0, 62% 35%, 100% 38%, 70% 60%, 80% 100%, 50% 78%, 20% 100%, 30% 60%, 0 38%, 38% 35%); }
 .mg-xp.is-novo { animation: mg-xp 1.2s ease-out; }
@@ -110,6 +111,7 @@ body:has(.mg.is-open) .touch-controls, body:has(.mg.is-open) .keys, body:has(.mg
 @media (max-width: 640px), (pointer: coarse) { .mg-xp.xp-selo { top: 60px; padding: 3px 8px 3px 5px; } .xp-selo__moeda { width: 20px; height: 20px; } .xp-selo__num b { font-size: 14px; } }
 /* (no celular, logo abaixo do botão Perfil, que fica no mesmo canto: 48 px deitado, 67 px em pé) */
 @media (max-width: 640px) { .mg-xp.xp-selo { top: 80px; } }
+.controls-dock .mg-xp.xp-selo { inset: auto; flex-shrink: 0; }
 html.a11y-contraste .mg-xp.xp-selo { background: #000; box-shadow: 0 0 0 2px #fff; }
 @media (prefers-reduced-motion: reduce) { .xp-selo__mais.is-on, .mg-xp.xp-selo.is-novo { animation: none; } }
 @media (max-width: 720px) { .mg__status { padding: 6px 10px 0; } .mg__relogio { font-size: 16px; } }

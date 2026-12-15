@@ -748,7 +748,7 @@
   add({ id: 'PILAR-0', kind: 'ap', tx: 10, ty: 8, solid: true, isoH: HP + 6, drawIso: blit('pilar0') });
   add({ id: 'PILAR-1', kind: 'ap', tx: 21, ty: 8, solid: true, isoH: HP + 6, drawIso: blit('pilar1') });
   const PLANTAS = [[2, 3], [SALAO.x1 - 2, 3], [1, 9], [SALAO.x1 - 2, 16], [27, 3]]; // (a do canto de baixo à esquerda subiu: ali fica a placa do Portão 3)
-  PLANTAS.forEach(([tx, ty], i) => add({ id: 'PLANTA-' + i, kind: 'ap', tx, ty, solid: true, isoH: 60, drawIso: blit('planta' + i) }));
+  PLANTAS.forEach(([tx, ty], i) => add({ id: 'PLANTA-' + i, kind: 'ap', tx, ty, solid: false, isoH: 60, drawIso: blit('planta' + i) }));
   add({ id: 'LIXO-0', kind: 'ap', tx: 9, ty: 14, solid: true, isoH: 20, drawIso: blit('lixo0') });
   add({ id: 'LIXO-1', kind: 'ap', tx: 18, ty: 11, solid: true, isoH: 20, drawIso: blit('lixo1') });
   add({ id: 'TOTEM', kind: 'ap', tx: 6, ty: 7, solid: true, isoH: 44, drawIso: blit('totem') });
