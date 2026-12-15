@@ -112,7 +112,7 @@
         estrelas: () => perfil().salvo.estrelasNivel('volei', 'partida', id) })),
       escolher: (op) => comecar(op.id),
       botoes: P.botoesBaixo([
-        { rotulo: 'Como jogar', icone: 'livro', acao: () => comoJogar(null) },
+        { rotulo: 'Treino', icone: 'livro', acao: () => abreTreino(null) },
         { rotulo: 'Voltar', icone: 'voltar', cor: M().COR.creme, acao: () => M().fechar() },
       ]),
     });
@@ -130,28 +130,57 @@
     bola(g, bx + 9, py - 30 + (id === 'facil' ? 6 : 0), t * 6);
   }
 
-  /* ---------------------------------------------------------------- instruções */
-  function comoJogar(depois) {
-    const des = (pose, bx, by) => (g, cx, cy) => { g.drawImage(quadro(meuLook(), 'left', pose), cx - DL.CHAR.AX, cy + 14 - DL.CHAR.AY - (pose === 'reach' ? 6 : 0)); bola(g, cx + bx, cy + by, 0); };
-    DL.Padrao.comoJogar([
-      { titulo: 'ANDE E PULE', texto: 'Ande pelo seu lado da quadra (◀ ▶ ou as setas) e toque em PULAR (ou ↑).', desenho: des('walk0', -14, -16) },
-      { titulo: 'BATER', texto: 'No chão, BATER faz a manchete e levanta a bola perto da rede. Pule e BATA no ar perto da rede: CORTADA!', desenho: des('reach', -8, -26) },
-      { titulo: 'O PLACAR', texto: 'A bola caiu do lado do professor: ponto seu. Quem fizer 5 pontos primeiro vence.', botao: depois ? 'Jogar!' : 'Entendi' },
-    ], depois);
+  /* ---------------------------------------------------------------- o TREINO (tutorial jogável) */
+  // 5 passos, um de cada vez: o jogo só segue quando você faz. No celular o botão certo pisca; no computador as
+  // teclas aparecem desenhadas. 'teclas': { k } = uma tecla (esq/dir/cima são setas), { t } = um texto entre elas.
+  const PASSOS = [
+    { id: 'andar', titulo: 'ANDAR', alvo: ['esq', 'dir'],
+      pc: 'Ande pela quadra.', toque: 'Segure as setas (embaixo, à esquerda) para andar. Ou arraste o dedo na quadra.',
+      teclas: [{ k: 'esq' }, { k: 'dir' }, { t: 'ou' }, { k: 'A' }, { k: 'D' }] },
+    { id: 'pular', titulo: 'PULAR', alvo: ['pul'], meta: 2,
+      pc: 'Pule duas vezes.', toque: 'Toque em PULAR duas vezes.',
+      teclas: [{ k: 'cima' }, { t: 'ou' }, { k: 'W' }] },
+    { id: 'receber', titulo: 'RECEBER', alvo: ['bat'],
+      pc: 'O professor vai sacar. Fique embaixo da bola (siga a marca no chão) e bata quando ela chegar.', toque: 'O professor vai sacar. Fique embaixo da bola (siga a marca no chão) e toque em BATER quando ela chegar.',
+      teclas: [{ k: 'ESPAÇO' }] },
+    { id: 'cortar', titulo: 'CORTAR', alvo: ['pul', 'bat'],
+      pc: 'Receba de novo: a bola sobe perto da rede. Corra até ela, pule e bata no ar!', toque: 'Receba de novo: a bola sobe perto da rede. Corra até ela, toque em PULAR e, no ar, em BATER!',
+      teclas: [{ k: 'cima' }, { t: 'e no ar' }, { k: 'ESPAÇO' }] },
+    { id: 'sacar', titulo: 'SACAR', alvo: ['bat'],
+      pc: 'Agora o saque é seu. Bata para sacar.', toque: 'Agora o saque é seu. Toque em BATER para sacar.',
+      teclas: [{ k: 'ESPAÇO' }] },
+  ];
+  // uma tecla do teclado em pixel art (devolve a largura)
+  function teclaPx(g, x, y, k, aceso) {
+    const R = M().R, C = M().COR, seta = k === 'esq' || k === 'dir' || k === 'cima', w = seta || k.length === 1 ? 13 : M().larg(k, 1) + 10, h = 13;
+    R(g, x, y, w, h, C.contorno); R(g, x + 1, y + 1, w - 2, h - 2, aceso ? '#ffe9a0' : '#f6ecd2'); R(g, x + 1, y + h - 3, w - 2, 2, aceso ? '#e0b84a' : '#cdbf9c');
+    const cx = x + Math.floor(w / 2), cy = y + 5;
+    if (k === 'cima') for (let i = 0; i < 4; i++) R(g, cx - i, cy - 2 + i, 1 + 2 * i, 1, C.tinta);
+    else if (seta) { const d = k === 'esq' ? -1 : 1; for (let i = 0; i < 4; i++) R(g, cx - d * 2 + d * i, cy - 3 + i, 1, 7 - 2 * i, C.tinta); }
+    else M().escreve(g, k, cx, y + 3, C.tinta, { alinha: 'c' });
+    return w;
   }
+  function abreTreino(depois) { M().ir(telaPartida('facil', { treino: true, depois })); }
+
+  /* ---------------------------------------------------------------- instruções */
   function comecar(modo) {
     const P = DL.Padrao, vai = () => M().ir(telaPartida(modo));
-    if (P.primeiraVez(perfil(), 'comoJogar2')) comoJogar(vai); else vai();
+    const s = perfil().salvo.le(); if (!(s.vistos && s.vistos.treinoVolei)) abreTreino(modo); else vai();
   }
 
   /* ---------------------------------------------------------------- a partida */
-  function telaPartida(modo) {
+  function telaPartida(modo, op) {
     const P = DL.Padrao;
     let partida = null, s = null, ui = null, t = 0, fimT = -1;
-    const tec = { e: false, d: false }, B = { esq: null, dir: null, pul: null, bat: null };
+    const tec = { e: false, d: false }, B = { esq: null, dir: null, pul: null, bat: null, pulaT: null };
     let toqueMov = 0, alvoArrasto = null, pular = false, bater = false;
     const cam = { x: 0, up: 0 }, fx = { parts: [], treme: 0, rede: 0, vibra: 0, rastro: [] };
     let ultimoLado = null;
+    // o treino: em que passo está, o progresso do passo e se você está no teclado ou no toque
+    const treino = !!(op && op.treino);
+    let passo = 0, passoT = 0, prog = 0, andou = 0, xAntes = null, treinoFim = -1;
+    let entrada = window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 'toque' : 'pc';
+    const passoAt = () => (treino ? PASSOS[passo] || null : null);
 
     function lay() {
       const W = M().W, H = M().H, top = J().topo(), ch = 30, cy = H - ch - 4;
@@ -178,30 +207,104 @@
       }
     }
     const fala = (texto, humor, dur) => { if (ui && ui.guia) ui.guia.fala(texto, humor, dur); };
+    let aviso = null, avisoT = 0;
+    const avisa = (txt) => { aviso = txt; avisoT = 3.5; };
+    function proximoPasso(l) {
+      passo++; passoT = 0; prog = 0; aviso = null; avisoT = 0;
+      M().flutua('MUITO BEM!', l.W / 2, l.top + 64, M().COR.verdeC, 2); faiscas(s.jogador.x, V.CHAO - 30, 10, ['#fe0178', '#ffe08a', '#ffffff'], 60);
+      if (DL.sfx && DL.sfx.chord) DL.sfx.chord(passo);
+      const p = passoAt();
+      if (!p) { treinoFim = 0; M().banner('TREINO COMPLETO!', '#fe0178', 1.8); DL.Padrao.primeiraVez(perfil(), 'treinoVolei'); return; }
+      if (p.id === 'receber' || p.id === 'cortar') partida.forcarSaque('professor');
+      if (p.id === 'sacar') partida.forcarSaque('jogador');
+    }
+    function passoTreino(dt, l) {
+      const p = passoAt(); if (!p || treinoFim >= 0) return;
+      passoT += dt; avisoT = Math.max(0, avisoT - dt); if (!avisoT) aviso = null;
+      ui.missao.set('bola', 'Treino ' + (passo + 1) + '/' + PASSOS.length + ': ' + p.titulo.charAt(0) + p.titulo.slice(1).toLowerCase());
+      if (p.id === 'andar') { if (xAntes != null) andou += Math.abs(s.jogador.x - xAntes); xAntes = s.jogador.x; prog = Math.min(1, andou / 60); if (andou >= 60) proximoPasso(l); return; }
+      for (const e of s.eventos) {
+        if (p.id === 'pular' && e.tipo === 'pulo' && e.lado === 'jogador') { prog++; if (prog >= p.meta) { proximoPasso(l); return; } }
+        if (p.id === 'receber') {
+          if ((e.tipo === 'manchete' || e.tipo === 'toque') && e.lado === 'jogador') { proximoPasso(l); return; }
+          if (e.tipo === 'ponto') { avisa('Quase! Fique embaixo da marca rosa e bata quando a bola chegar.'); partida.forcarSaque('professor'); passoT = 0.4; }
+        }
+        if (p.id === 'cortar') {
+          if (e.tipo === 'cortada' && e.lado === 'jogador') { proximoPasso(l); return; }
+          if (e.tipo === 'manchete' && e.lado === 'jogador') avisa('Isso! Agora corra até a bola, pule e bata no ar!');
+          if (e.tipo === 'ponto') { avisa('De novo: receba, corra até a bola perto da rede, pule e bata no ar.'); partida.forcarSaque('professor'); passoT = 0.4; }
+        }
+        if (p.id === 'sacar' && e.tipo === 'saque' && e.lado === 'jogador') { proximoPasso(l); return; }
+      }
+    }
+    // o painel do passo (em cima da quadra) e o destaque nos botões certos
+    function desenhaTreino(g, l) {
+      const p = passoAt(); if (!p) return;
+      const R = M().R, C = M().COR, pc = entrada === 'pc';
+      // os botões certos piscam com uma moldura rosa e uma mãozinha (setinha) pulando em cima
+      const pisca = Math.floor(t * 4) % 2;
+      for (const k of p.alvo) {
+        const r = B[k]; if (!r) continue;
+        const m = 2 + pisca;
+        R(g, r[0] - m, r[1] - m, r[2] + 2 * m, 2, '#fe0178'); R(g, r[0] - m, r[1] + r[3] + m - 2, r[2] + 2 * m, 2, '#fe0178');
+        R(g, r[0] - m, r[1] - m, 2, r[3] + 2 * m, '#fe0178'); R(g, r[0] + r[2] + m - 2, r[1] - m, 2, r[3] + 2 * m, '#fe0178');
+        if (!pc) { const ax = r[0] + Math.round(r[2] / 2), ay = r[1] - 12 - Math.round(Math.abs(Math.sin(t * 6)) * 3); for (let i = 0; i < 5; i++) R(g, ax - 4 + i, ay + i, 9 - 2 * i, 1, i === 0 ? C.contorno : '#fe0178'); R(g, ax - 1, ay - 4, 3, 4, '#fe0178'); }
+      }
+      // a marca no chão onde a bola vai cair (receber/cortar), do seu lado
+      if ((p.id === 'receber' || p.id === 'cortar') && s.bola && s.bola.x > V.REDE_X - 4) {
+        const x = l.X(s.bola.x), y = l.fy + 2 * l.Z, w = (6 + pisca * 2) * l.Z;
+        R(g, x - w, y, 2 * w, l.Z, '#fe0178'); R(g, x - l.Z, y - 3 * l.Z, 2 * l.Z, 2 * l.Z, '#fe0178');
+      }
+      // o painel
+      const pw = Math.min(l.W - 8, 250), px = l.W >= pw + 90 ? Math.round((l.W - pw - 74) / 2) : Math.round((l.W - pw) / 2), py = l.top + 3;
+      // (o aviso de erro entra no lugar do texto do passo: o painel não cresce e não cobre a quadra)
+      const texto = aviso || (pc ? p.pc : p.toque), linhas = M().quebra(texto, pw - 12, 1), lav = [];
+      const temTeclas = pc && p.teclas, ph = 15 + (linhas.length + lav.length) * 9 + (temTeclas ? 17 : 0) + 3;
+      M().caixa(g, px, py, pw, ph, C.creme);
+      R(g, px + 2, py + 2, pw - 4, 11, '#5e2a52');
+      M().escreve(g, 'TREINO ' + (passo + 1) + '/' + PASSOS.length + ' · ' + p.titulo, px + 6, py + 4, '#ffffff');
+      // as bolinhas dos passos (feito = rosa)
+      for (let i = 0; i < PASSOS.length; i++) R(g, px + pw - 8 - (PASSOS.length - 1 - i) * 6, py + 6, 4, 4, i < passo ? '#fe0178' : i === passo ? (pisca ? '#ffe08a' : '#ffffff') : '#8a5a78');
+      linhas.forEach((ln, i) => M().escreve(g, ln, px + 6, py + 16 + i * 9, aviso ? '#c2185b' : C.tinta));
+      lav.forEach((ln, i) => M().escreve(g, ln, px + 6, py + 16 + (linhas.length + i) * 9, '#c2185b'));
+      if (temTeclas) {
+        let x = px + 6; const y = py + 16 + (linhas.length + lav.length) * 9 + 2;
+        for (const tk of p.teclas) { if (tk.k) x += teclaPx(g, x, y, tk.k, pisca && passoT > 0.5) + 3; else { M().escreve(g, tk.t, x + 1, y + 3, C.cinzaE); x += M().larg(tk.t, 1) + 5; } }
+      }
+      // o progresso do passo (andar: a barrinha; pular: 1/2)
+      const fimTit = px + 6 + M().larg('TREINO ' + (passo + 1) + '/' + PASSOS.length + ' · ' + p.titulo, 1) + 4; // (o progresso só se couber ao lado do título)
+      if (p.id === 'andar' && px + pw - 12 - PASSOS.length * 6 - 30 > fimTit) { const bw = 30, bx = px + pw - 12 - PASSOS.length * 6 - bw, by = py + 6; R(g, bx - 1, by - 1, bw + 2, 5, C.contorno); R(g, bx, by, Math.round(bw * prog), 3, '#fe0178'); }
+      if (p.id === 'pular' && px + pw - 12 - PASSOS.length * 6 - 16 > fimTit) M().escreve(g, prog + '/' + p.meta, px + pw - 12 - PASSOS.length * 6 - 16, py + 4, '#ffe08a');
+      const bw2 = M().larg('Pular treino', 1) + 12, lado = px + pw + 4 + bw2 <= l.W - 3;
+      B.pulaT = lado ? [px + pw + 4, py, bw2, 18] : [px + pw - bw2, py + ph + 3, bw2, 18];
+      botao(g, B.pulaT, 'Pular treino', false, false);
+    }
+    function pularTreino() { passo = PASSOS.length; treinoFim = 1.2; DL.Padrao.primeiraVez(perfil(), 'treinoVolei'); M().banner('BOM JOGO!', '#fe0178', 1); }
     function faiscas(x, y, n, cores, forca) {
       for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + Math.random() * 0.4, v = forca * (0.6 + Math.random() * 0.6); fx.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - forca * 0.3, g: 160, vida: 0.35 + Math.random() * 0.2, t: 0, cor: cores[i % cores.length], s: i % 3 ? 1 : 2 }); }
     }
     function poeira(x, n) { for (let i = 0; i < n; i++) fx.parts.push({ x: x + (Math.random() - 0.5) * 6, y: V.CHAO - 1, vx: (Math.random() - 0.5) * 50, vy: -10 - Math.random() * 25, g: 40, vida: 0.4 + Math.random() * 0.3, t: 0, cor: ['#e8d3b0', '#d6bb92', '#c4a57c'][i % 3], s: i % 2 ? 2 : 1 }); }
 
     const tela = {
-      titulo: 'Vôlei · ' + V.MODOS[modo].nome, tituloCurto: ['Vôlei'], pontos: true, guiaNaCena: true,
+      titulo: treino ? 'Vôlei · Treino' : 'Vôlei · ' + V.MODOS[modo].nome, tituloCurto: ['Vôlei'], pontos: !treino, guiaNaCena: true,
       entrar() {
         if (partida) return;
         J().dificuldade = modo;
-        partida = V.criar(modo); s = partida.estado();
-        ui = P.partida({ grupo: 'volei', id: 'partida', tempoAlvo: 150, icone: 'bola', texto: 'Prepare-se para o saque' });
-        fala('Primeiro a 5 vence!', 'fala', 2);
-        lay(); M().dica(() => B.bat[0] + B.bat[2] / 2, () => B.bat[1] + 6, 'volei-bater');
+        partida = treino ? V.criar(modo, { treino: true, podeSacar: () => { const p = passoAt(); return !!p && (p.id === 'receber' || p.id === 'cortar') && passoT > 1; } }) : V.criar(modo);
+        s = partida.estado();
+        ui = P.partida({ grupo: 'volei', id: 'partida', tempoAlvo: 150, icone: 'bola', texto: treino ? 'Treino' : 'Prepare-se para o saque' });
+        if (!treino) fala('Primeiro a 5 vence!', 'fala', 2);
       },
       sair() { toqueMov = 0; alvoArrasto = null; tec.e = tec.d = false; },
       redimensiona() { lay(); },
-      ajuda() { lay(); M().dica(() => B.pul[0] + B.pul[2] / 2, () => B.pul[1] + 6); fala('Manchete no chão; depois pule perto da rede e BATA no ar!', 'fala', 3.4); },
+      ajuda() { lay(); if (treino) { const p = passoAt(); if (p) avisa(entrada === 'pc' ? p.pc : p.toque); return; } M().dica(() => B.pul[0] + B.pul[2] / 2, () => B.pul[1] + 6); fala('Manchete no chão; depois pule perto da rede e BATA no ar!', 'fala', 3.4); },
       update(dt) {
         t += dt;
         if (!partida) return;
         fx.treme = Math.max(0, fx.treme - dt); fx.rede = Math.max(0, fx.rede - dt); fx.vibra = Math.max(0, fx.vibra - dt * 0.8);
         for (const p of fx.parts) { p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
         fx.parts = fx.parts.filter((p) => p.t < p.vida);
+        if (treinoFim >= 0) { treinoFim += dt; camera(dt); if (treinoFim > 2 && treinoFim < 9) { treinoFim = 9; const d = op.depois; if (d) M().ir(telaPartida(d)); else M().ir(abertura()); } return; }
         if (fimT >= 0) { fimT += dt; camera(dt); if (fimT > 1.8 && fimT < 9) { fimT = 9; M().ir(resultado(modo, s)); } return; }
         let mov = toqueMov || ((tec.d ? 1 : 0) - (tec.e ? 1 : 0));
         if (!mov && alvoArrasto != null && s) { const d = alvoArrasto - s.jogador.x; mov = Math.abs(d) > 3 ? Math.sign(d) : 0; }
@@ -223,7 +326,8 @@
           else if (e.tipo === 'chao') { poeira(e.x, e.forte ? 12 : 7); if (e.forte) fx.treme = Math.max(fx.treme, 0.15); }
           else if (e.tipo === 'ponto') {
             fx.vibra = 1;
-            if (e.lado === 'jogador') { J().acerto(l.X(s.jogador.x), l.Y(V.CHAO - 40), { base: 200 }); M().flutua('PONTO!', l.W / 2, l.top + 40, M().COR.verdeC, 2); }
+            if (treino) { /* (o treino decide abaixo) */ }
+            else if (e.lado === 'jogador') { J().acerto(l.X(s.jogador.x), l.Y(V.CHAO - 40), { base: 200 }); M().flutua('PONTO!', l.W / 2, l.top + 40, M().COR.verdeC, 2); }
             else J().erro(l.X(s.professor.x), l.Y(V.CHAO - 30), null);
           }
           if (e.tipo === 'cortada' || e.tipo === 'manchete' || e.tipo === 'toque' || e.tipo === 'ataque') ultimoLado = e.tipo === 'cortada' && e.lado === 'jogador' ? 'cortada-jogador' : null;
@@ -231,6 +335,7 @@
         // o rastro da bola rápida
         if (s.bola && Math.hypot(s.bola.vx, s.bola.vy) > 190) fx.rastro.unshift([s.bola.x, s.bola.y]); else fx.rastro.length = 0;
         fx.rastro.length = Math.min(fx.rastro.length, 4);
+        if (treino) { passoTreino(dt, l); return; }
         ui.missao.set('bola', !s.bola ? (s.saque === 'jogador' ? 'Seu saque: toque em BATER' : 'Prepare-se para o saque') : (s.ultimoToque === 'jogador' && s.toques.jogador === 1 ? 'Pule e corte!' : 'Levante e corte!'));
         if (s.vencedor && fimT < 0) {
           fimT = 0;
@@ -244,7 +349,7 @@
         const tela0 = g, bufC = BUF.c && BUF.c.width === l.bw && BUF.c.height === l.bh ? BUF.c : (BUF.c = DL.mk ? DL.mk(l.bw, l.bh) : Object.assign(document.createElement('canvas'), { width: l.bw, height: l.bh }));
         g = bufC.getContext('2d'); g.clearRect(0, 0, l.bw, l.bh);
         const lt = l; { const b = l.b; l = { W: l.bw, top: 0, cy: l.bh, fy: l.fyb, X: b.X, Y: b.Y }; }
-        arena(g, l.W, 0, l.fy, t, s ? [s.pontosProfessor, s.pontosJogador] : null, fx.vibra); // (o fundo na mesma escala dos atletas)
+        arena(g, l.W, 0, l.fy, t, s && !treino ? [s.pontosProfessor, s.pontosJogador] : null, fx.vibra); // (o fundo na mesma escala dos atletas)
         piso(g, l.W, l.fy, l.cy, l.X);
         if (s) {
           // as sombras no chão (encolhem com a altura) e a bola atrás da rede quando está do outro lado não muda: é 2D
@@ -272,9 +377,12 @@
         if (ui && ui.guia && s) ui.guia.draw(g, [Math.max(40, Math.min(l.W - 40, l.X(s.professor.x))), Math.max(l.top + 30, l.Y(s.professor.y) - 36)]);
         botao(g, B.esq, '<', !!(toqueMov < 0 || tec.e)); botao(g, B.dir, '>', !!(toqueMov > 0 || tec.d));
         botao(g, B.pul, 'PULAR', false, false); botao(g, B.bat, 'BATER', false, true);
+        if (treino) desenhaTreino(g, l);
         if (ui) ui.missao.draw(g);
       },
       toque(tipo, x, y) {
+        if (tipo === 'down') entrada = 'toque';
+        if (treino && tipo === 'down' && B.pulaT && passoAt() && M().dentro(x, y, B.pulaT)) { pularTreino(); return; }
         if (!partida || fimT >= 0) return;
         const l = lay(), em = (r) => M().dentro(x, y, r), wx = x / l.Z - l.ox;
         if (tipo === 'down') {
@@ -292,6 +400,7 @@
       },
       tecla(ev) {
         if (M().confirmandoSair()) return false;
+        entrada = 'pc';
         const c = ev.code;
         if (c === 'ArrowLeft' || c === 'KeyA') { tec.e = true; J().tocou(); return true; }
         if (c === 'ArrowRight' || c === 'KeyD') { tec.d = true; J().tocou(); return true; }
@@ -304,7 +413,7 @@
         if (c === 'ArrowLeft' || c === 'KeyA') tec.e = false;
         if (c === 'ArrowRight' || c === 'KeyD') tec.d = false;
       },
-      _teste: { estado: () => s, partida: () => partida, lay: () => lay(), B, cmd: (o) => { if (o.pular) pular = true; if (o.bater) bater = true; if (o.mover != null) toqueMov = o.mover; } },
+      _teste: { passo: () => (treino ? (passoAt() ? passoAt().id : 'fim') : null), estado: () => s, partida: () => partida, lay: () => lay(), B, cmd: (o) => { if (o.pular) pular = true; if (o.bater) bater = true; if (o.mover != null) toqueMov = o.mover; } },
     };
     return tela;
   }

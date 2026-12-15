@@ -51,6 +51,8 @@
     const cfg = MODOS[modo];
     if (!cfg) throw new RangeError('Escolha uma dificuldade válida para o vôlei.');
     const rnd = (opcoes && opcoes.rnd) || Math.random;
+    // o TREINO (tutorial): ninguém vence, o seu saque não sai sozinho e o professor só saca quando o treino deixa
+    const treino = !!(opcoes && opcoes.treino), podeSacar = (opcoes && opcoes.podeSacar) || (() => true);
     let s, ia;
 
     function atleta(lado, x) { return { lado, x, y: CHAO, vy: 0, noAr: false, cd: 0, anim: null, animT: 0, buffer: 0 }; }
@@ -140,6 +142,7 @@
       s.ultimoPonto = lado; s.saque = lado; s.bola = null; s.espera = 1.3;
       s[lado].anim = 'comemora'; s[lado].animT = 1.2;
       ev('ponto', { lado });
+      if (treino) return true;
       if (s.pontosJogador >= PONTOS) s.vencedor = 'jogador';
       if (s.pontosProfessor >= PONTOS) s.vencedor = 'professor';
       return true;
@@ -194,11 +197,11 @@
       // o saque
       if (!s.bola) {
         s.espera -= dt;
-        moverAtleta(s.jogador, s.saque === 'jogador' ? 0 : clamp(c.mover || 0, -1, 1), false, dt);
+        moverAtleta(s.jogador, s.saque === 'jogador' ? 0 : clamp(c.mover || 0, -1, 1), treino && s.saque !== 'jogador' && !!c.pular, dt);
         const ci = cerebro(dt); moverAtleta(s.professor, s.saque === 'professor' ? 0 : ci.mover, false, dt);
         if (s.espera <= 0) {
-          if (s.saque === 'professor' && s.espera < -0.4) sacar('professor');
-          else if (s.saque === 'jogador' && (s.jogador.buffer > 0 || s.espera < -4)) sacar('jogador');
+          if (s.saque === 'professor' && s.espera < -0.4 && podeSacar()) sacar('professor');
+          else if (s.saque === 'jogador' && (s.jogador.buffer > 0 || (!treino && s.espera < -4))) sacar('jogador');
         }
         return estado();
       }
@@ -231,7 +234,9 @@
     }
 
     reiniciar();
-    return { estado, atualizar, marcarPonto, reiniciar, _alcanca: (lado) => alcanca(s[lado]) };
+    // (treino) a próxima jogada começa com o saque de quem o treino quer
+    function forcarSaque(lado) { s.saque = lado; prepararSaque(); s.espera = 0.5; return estado(); }
+    return { estado, atualizar, marcarPonto, reiniciar, forcarSaque, _alcanca: (lado) => alcanca(s[lado]) };
   }
 
   DL.VoleiArcade = Object.freeze({ MODOS, W, REDE_X, CHAO, REDE_TOPO, RAIO, PONTOS, criar, prever, arco });
