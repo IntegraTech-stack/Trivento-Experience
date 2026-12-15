@@ -512,10 +512,13 @@
   function ajustar() {
     const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
     const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-    const aw = Math.max(200, vw - 8), ah = Math.max(200, vh - 8);
+    // (o minigame pode pedir TELA CHEIA: { cheia: true } em DL.Moldura.abrir; sem margem e sem o teto de 400 pontos,
+    //  o canvas ocupa o celular inteiro — o vôlei usa, porque a quadra se ajusta a qualquer largura)
+    const mg = Bio.cheia ? 0 : 8, teto = Bio.cheia ? 640 : 400;
+    const aw = Math.max(200, vw - mg), ah = Math.max(200, vh - mg);
     // (170 e não 180: um celular de 360 px de largura fica em 2× como os outros, e não em 1× com pixels miúdos)
     const K = Math.max(1, Math.floor(Math.min(aw, ah) / 170));
-    const W = clamp(Math.floor(aw / K), 170, 400), H = clamp(Math.floor(ah / K), 170, 400);
+    const W = clamp(Math.floor(aw / K), 170, teto), H = clamp(Math.floor(ah / K), 170, teto);
     if (W !== Bio.W || H !== Bio.H) { cv.width = W; cv.height = H; Bio.W = W; Bio.H = H; if (tela && tela.redimensiona) tela.redimensiona(); }
     else if (cv.width !== W) { cv.width = W; cv.height = H; }
     Bio.K = K;
@@ -551,6 +554,7 @@
     // jogo (dados, salvamento, guia: Bio.Jogo usa) e a frase da pergunta "Sair agora?"
     Bio.nome = (o && o.nome) || 'Biomedicina';
     Bio.perfil = (o && o.perfil) || null;
+    Bio.cheia = !!(o && o.cheia);
     Bio.tema = Bio.TEMAS[(o && o.tema) || (Bio.perfil ? 'padrao' : 'trivento')] || Bio.TEMAS.padrao;
     Bio.textoSair = (o && o.textoSair) || 'O progresso deste caso se perde.';
     cv.setAttribute('aria-label', 'Minigame de ' + Bio.nome); painel.setAttribute('aria-label', 'Minigame de ' + Bio.nome);

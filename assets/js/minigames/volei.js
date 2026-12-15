@@ -469,7 +469,7 @@
     if (aberto) return;
     jogo = game || DL.game || null;
     aberto = true;
-    DL.Padrao.abrir(jogo, abertura(), perfil(), () => { aberto = false; jogo = null; }, { tema: 'trivento' });
+    DL.Padrao.abrir(jogo, abertura(), perfil(), () => { aberto = false; jogo = null; }, { tema: 'trivento', cheia: true });
     if (DL.sfx) DL.sfx.blip();
   }
   function fechar() { if (aberto && M().aberto()) M().fechar(); aberto = false; }

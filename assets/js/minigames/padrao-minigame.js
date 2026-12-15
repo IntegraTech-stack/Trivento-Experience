@@ -41,7 +41,7 @@
     };
   };
   P.abrir = function (game, tela, perfil, aoSair, o) {
-    M.abrir(game, tela, { nome: perfil.nome, perfil, textoSair: perfil.textoSair, aoSair, tema: o && o.tema });
+    M.abrir(game, tela, { nome: perfil.nome, perfil, textoSair: perfil.textoSair, aoSair, tema: o && o.tema, cheia: !!(o && o.cheia) });
   };
   P.primeiraVez = function (perfil, chave) {
     const s = perfil.salvo.le(); s.vistos = s.vistos || {};
