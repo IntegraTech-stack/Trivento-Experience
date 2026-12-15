@@ -68,6 +68,8 @@
     g.drawImage(c, Math.round(x), Math.round(y));
   };
   A.temIcone = (nome) => !!ICONES[nome];
+  // outro minigame da moldura pode juntar os seus ícones (12 × 12, letras da paleta P): A.novoIcone('bola', [...])
+  A.novoIcone = (nome, linhas) => { if (!ICONES[nome]) ICONES[nome] = linhas; };
 
   /* ---------------------------------------------------------------- a mãozinha da dica */
   const MAO = ['....kk......', '...kwwk.....', '...kwwk.....', '...kwwkkk...', '...kwwkwwkk.', '.kkkwwkwwkwk', 'kwwkwwwwwkwk', 'kwwwwwwwwwwk', '.kwwwwwwwwwk', '..kwwwwwwwk.', '...kwwwwwk..', '...kkkkkkk..'];

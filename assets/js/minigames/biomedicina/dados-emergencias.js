@@ -8,7 +8,8 @@
      abertura   { tipo: 'cobra' | 'abelha' | 'roxo' | 'simples', falas: [{ ate: segundos, texto }] }
                 ('simples' serve para qualquer cenário novo: o ícone grande + as falas, sem arte própria)
      ambulancia true = depois da abertura, o filme da ambulância até o "Hospital Municipal Daniel Gonçalves"
-     sala       a SALA JOGÁVEL (sala.js): { tipo: 'hospital' | 'enfermaria', titulo, boasVindas, agradece,
+     sala       a SALA JOGÁVEL (sala.js): { tipo: 'hospital' | 'enfermaria', titulo, tituloCurto (versões menores do
+                título, se não couber), lugar ('Emergência'), quem (o paciente, na faixa do topo), boasVindas, agradece,
                 estabiliza, rotuloSaude, machucado: 'tornozelo' | 'braco' | 'roxo', estacoes: [...] }
        cada estação: { onde: 'maca' | 'bancada' | 'armario' | 'monitor' | 'quadro', tipo, nome, icone,
                        ir (missão para andar até lá, até 6 palavras), missao (lá dentro, até 6 palavras),
@@ -125,7 +126,7 @@
       },
       ambulancia: true,
       sala: {
-        tipo: 'hospital', titulo: 'Hospital Municipal Daniel Gonçalves · Emergência', machucado: 'tornozelo',
+        tipo: 'hospital', titulo: 'Hospital Municipal Daniel Gonçalves · Emergência', machucado: 'tornozelo', quem: 'Pescador', tituloCurto: ['Hospital Daniel Gonçalves · Emergência', 'Hospital · Emergência', 'Emergência'],
         boasVindas: 'Rápido! Vá até a maca.', agradece: 'Obrigado! Já me sinto melhor.', estabiliza: 'PACIENTE ESTÁVEL!',
         estacoes: [
           {
@@ -190,7 +191,7 @@
       },
       ambulancia: true,
       sala: {
-        tipo: 'hospital', titulo: 'Hospital Municipal Daniel Gonçalves · Emergência', machucado: 'braco',
+        tipo: 'hospital', titulo: 'Hospital Municipal Daniel Gonçalves · Emergência', machucado: 'braco', quem: 'Turista', tituloCurto: ['Hospital Daniel Gonçalves · Emergência', 'Hospital · Emergência', 'Emergência'],
         paciente: { hair: '#7a3a1e', hairStyle: 'ponytail', skin: '#c98e66', shirt: '#e86a8a', pants: '#3d7fd6' },
         boasVindas: 'Ela foi picada! Vá até a maca.', agradece: 'Obrigada! Respiro melhor.', estabiliza: 'PACIENTE ESTÁVEL!',
         estacoes: [

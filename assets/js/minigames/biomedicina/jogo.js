@@ -14,19 +14,25 @@
   'use strict';
   const DL = window.DL, Bio = DL.Bio, C = Bio.COR, R = Bio.R, Px = Bio.Px;
   const J = (Bio.Jogo = {});
-  const D = () => DL.BioDados;
+  // O PERFIL: quem está usando a moldura agora (DL.Moldura.abrir(game, tela, { perfil })). Sem perfil = a Biomedicina.
+  //   perfil = { dados: { REGRAS, NIVEIS, RANKS, CONQUISTAS, album }, salvo: Bio.criaSalvo('chave'),
+  //              grupos: ['volei'] (somam estrelas para o rank), verifica(ctx, ganha) (as conquistas), guia: look }
+  const PF = () => Bio.perfil || null;
+  const D = () => (PF() && PF().dados) || DL.BioDados;
+  const S = () => (PF() && PF().salvo) || Bio.salvo;
+  J.S = S;
   const REG = () => D().REGRAS;
   const A = () => Bio.Arte;
 
   /* ================================================================ OS NÍVEIS (rodada 3, Fase 5; dados em D.NIVEIS) */
   // J.dificuldade: 'facil' | 'normal' | 'dificil' | 'plantao' (fica salvo). J.nivel(): a linha de D.NIVEIS
-  Object.defineProperty(J, 'dificuldade', { get: () => Bio.salvo.nivel(), set: (v) => Bio.salvo.escolheNivel(v), enumerable: true });
+  Object.defineProperty(J, 'dificuldade', { get: () => S().nivel(), set: (v) => S().escolheNivel(v), enumerable: true });
   J.nivel = (id) => { const L = D().NIVEIS || []; return L.find((n) => n.id === (id || J.dificuldade)) || L[1] || {}; };
   // um nível com "libera" só abre com medalha naquele nível (ou num mais difícil)
   J.liberado = function (n) {
     if (!n || !n.libera) return true;
     const L = D().NIVEIS, i = L.findIndex((x) => x.id === n.libera);
-    return L.slice(i).some((x) => x.id !== n.id && Bio.salvo.medalhaEm(x.id));
+    return L.slice(i).some((x) => x.id !== n.id && S().medalhaEm(x.id));
   };
   // o botão do nível (para os menus): toca para trocar (Fácil › Normal › Difícil › Plantão)
   J.seletorNivel = function (r) {
@@ -95,54 +101,109 @@
 
   /* ================================================================ A FAIXA DA MISSÃO (topo) */
   // altura da faixa; as telas começam a desenhar o jogo abaixo de J.topo()
-  J.ALT = 24;
-  J.topo = () => Bio.ALT_BARRA + 3 + J.ALT + 2;
+  // em pé (tela estreita) a faixa ganha 2 linhas: a frase inteira em cima e as etapas embaixo (nada cortado)
+  J.alt = () => (Bio.W < 260 ? 36 : 24);
+  Object.defineProperty(J, 'ALT', { get: () => J.alt(), enumerable: true });
+  // a FAIXA DO PACIENTE (logo abaixo da missão, só na emergência): quem é, o que tem, a saúde e o relógio
+  // (tela baixa, celular deitado: uma linha só, 12 px; senão 2 linhas com o rosto, 18 px)
+  J.altPac = () => (Bio.H < 240 ? 12 : 18);
+  J.temPaciente = () => !!(J.ui && J.ui.ativo && (J.ui.faixa || (J.ui.saude && J.ui.paciente)));
+  J.temFaixa = J.temPaciente;
+  J.topo = () => Bio.ALT_BARRA + 3 + J.alt() + 2 + (J.temPaciente() ? J.altPac() + 1 : 0);
   J.Missao = class {
     constructor(o) { Object.assign(this, { etapas: [], atual: 0, icone: 'sirene', texto: '', t: 0, troca: 0 }, o);
       const self = this;
-      this.botao = new Bio.Botao({ rotulo: '?', cor: Px.c('i'), r: () => { const y = Bio.ALT_BARRA + 4; return [Bio.W - 24, y, 20, J.ALT - 2]; }, acao: () => self.ajuda && self.ajuda() });
+      this.botao = new Bio.Botao({ rotulo: '?', cor: Px.c('i'), r: () => { const y = Bio.ALT_BARRA + 4; return J.alt() > 24 ? [Bio.W - 24, y + 18, 20, 15] : [Bio.W - 24, y, 20, J.alt() - 2]; }, acao: () => self.ajuda && self.ajuda() });
     }
     set(icone, texto) { if (texto !== this.texto) { this.troca = 0; Bio.som('cartao'); } this.icone = icone; this.texto = texto; }
     etapa(i) { if (i !== this.atual) { this.atual = i; this.troca = 0; } }
     update(dt) { this.t += dt; this.troca += dt; }
     draw(g) {
       this._quadro = performance.now();
-      const W = Bio.W, y = Bio.ALT_BARRA + 3, h = J.ALT, t = this.t;
+      const W = Bio.W, y = Bio.ALT_BARRA + 3, h = J.alt(), t = this.t, duas = h > 24, hl = duas ? 19 : h;
       // a faixa
       R(g, 0, y - 1, W, h + 2, Px.K);
       Px.transicao(g, 0, y, W, h, '#2c3550', '#232a40');
       R(g, 0, y, W, 1, '#47557a');
       // o ícone grande num selo amarelo (pula quando a missão troca)
       const pula = this.troca < 0.4 ? Math.round(Math.sin(this.troca * 20) * 2) : 0;
-      Bio.disco(g, 13, y + h / 2, 11, Px.K); Bio.disco(g, 13, y + h / 2, 10, Px.c('d')); Bio.disco(g, 12, y + h / 2 - 1, 7, Px.c('f'));
-      if (A().temIcone(this.icone)) A().icone(g, this.icone, 7, y + h / 2 - 6 + pula, 1);
+      const iy = y + Math.round(hl / 2), ir = duas ? 9 : 11;
+      Bio.disco(g, 13, iy, ir, Px.K); Bio.disco(g, 13, iy, ir - 1, Px.c('d')); Bio.disco(g, 12, iy - 1, ir - 4, Px.c('f'));
+      if (A().temIcone(this.icone)) A().icone(g, this.icone, 7, iy - 6 + pula, 1);
+      if (duas) R(g, 4, y + hl, W - 8, 1, '#47557a');
       // as etapas (à direita): bolinhas com ícone; feita = ✓ verde; agora = amarela pulsando
-      const n = this.etapas.length, cw = W >= 300 ? 22 : 14, ex0 = W - 28 - n * cw;
+      const n = this.etapas.length, cw = W >= 300 ? 22 : duas ? 20 : 14, ex0 = duas ? Math.round((W - n * cw) / 2) : W - 28 - n * cw;
       this.etapas.forEach((e, i) => {
-        const cx = ex0 + i * cw + cw / 2, cy = y + h / 2, feita = i < this.atual, agora = i === this.atual;
+        const cx = ex0 + i * cw + cw / 2, cy = duas ? y + hl + 8 : y + h / 2, feita = i < this.atual, agora = i === this.atual;
         if (i > 0) R(g, cx - cw + 5, cy, cw - 10, 1, feita || agora ? Px.c('c') : '#47557a');
-        const r = agora ? 8 + Math.round((Math.sin(t * 6) + 1) / 2) : 7;
+        const r = duas ? (agora ? 6 + Math.round((Math.sin(t * 6) + 1) / 2) : 5) : agora ? 8 + Math.round((Math.sin(t * 6) + 1) / 2) : 7;
         Bio.disco(g, cx, cy, r + 1, Px.K); Bio.disco(g, cx, cy, r, feita ? Px.c('x') : agora ? Px.c('d') : '#47557a');
         if (feita) { R(g, cx - 3, cy, 2, 2, Px.c(8)); R(g, cx - 1, cy + 1, 2, 2, Px.c(8)); R(g, cx + 1, cy - 2, 2, 3, Px.c(8)); R(g, cx + 3, cy - 3, 1, 2, Px.c(8)); }
         else if (W >= 300 && e.icone && A().temIcone(e.icone)) { g.globalAlpha = agora ? 1 : 0.5; A().icone(g, e.icone, cx - 6, cy - 6, 1); g.globalAlpha = 1; }
         else Bio.escreve(g, String(i + 1), cx + 1, cy - 3, agora ? Px.K : '#8a93ad', { alinha: 'c' });
       });
       // a frase da missão (some e volta quando troca)
-      const k = Math.min(1, this.troca / 0.25), maxW = ex0 - 30;
+      const k = Math.min(1, this.troca / 0.25), maxW = duas ? W - 28 - 4 : ex0 - 30;
       g.globalAlpha = k;
       let s = this.texto;
       while (s.length > 4 && Bio.larg(s, 1) > maxW) s = s.slice(0, -2) + '…';
-      Bio.escreve(g, s, 28, y + h / 2 - 3 + Math.round((1 - k) * 4), Px.c(8), { sombra: Px.K });
+      Bio.escreve(g, s, 28, y + Math.round(hl / 2) - 3 + Math.round((1 - k) * 4), Px.c(8), { sombra: Px.K });
       g.globalAlpha = 1;
       // o combo (selo piscando ao lado das etapas)
       const m = J.mult();
       if (m > 1 && P && P.combo > 1) {
-        const bx = ex0 - 30, by = y + 4;
-        R(g, bx - 1, by - 1, 26, h - 6, Px.K); R(g, bx, by, 24, h - 8, m >= 3 ? Px.c('e') : Px.c('s'));
+        const bx = duas ? 4 : ex0 - 30, by = duas ? y + hl + 2 : y + 4;
+        R(g, bx - 1, by - 1, 26, duas ? 15 : h - 6, Px.K); R(g, bx, by, 24, duas ? 13 : h - 8, m >= 3 ? Px.c('e') : Px.c('s'));
         Bio.escreve(g, 'x' + m, bx + 12, by + 4, Px.c('f'), { alinha: 'c', sombra: Px.K });
       }
     }
   };
+
+  /* ================================================================ A FAIXA DE STATUS (abaixo da missão, durante a partida)
+     Um rosto + 2 linhas (quem / o quê) + uma barra (0..1) + um texto à direita. Fica numa faixa própria (J.topo já
+     desconta a altura): não cobre a cena. Na emergência é o PACIENTE (nome, caso, saúde, "piora em"); outro minigame
+     põe J.ui.faixa = { look, humor, nome, sub, v (0..1 ou null), direita, corDireita, alerta } (ou uma função que
+     devolve isso a cada quadro). */
+  J.dadosFaixa = function (t) {
+    const f = J.ui.faixa;
+    if (f) return typeof f === 'function' ? f(t) : f;
+    const s = J.ui.saude, pac = J.ui.paciente; if (!s || !pac) return null;
+    const rl = J.ui.relogio, seg = rl ? Math.max(0, Math.ceil(rl.t)) : 0;
+    const alerta = !!(rl && !s.parada && rl.t < 10);
+    return { look: pac.look, humor: s.parada ? 'feliz' : 'preocupada', nome: pac.nome, sub: pac.caso, v: s.v, coracao: true,
+      direita: s.parada ? 'ESTÁVEL' : rl ? (Bio.W >= 300 ? 'piora em ' : '') + Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0') : '',
+      corDireita: s.parada ? Px.c('c') : alerta && Math.floor(t * 4) % 2 ? Px.c('r') : alerta ? '#ffffff' : '#c7d0e6' };
+  };
+  J.desenhaFaixa = function (g, t) {
+    const f = J.dadosFaixa(t); if (!f) return;
+    const W = Bio.W, y = Bio.ALT_BARRA + 3 + J.alt() + 2, h = J.altPac(), K = Px.K, fina = h < 18;
+    R(g, 0, y - 1, W, h + 2, K); R(g, 0, y, W, h, '#1d2338'); R(g, 0, y, W, 1, '#323b58');
+    // o rosto; na faixa fina, só o alto da cabeça (cabelo e olhos)
+    const fw = f.look ? (fina ? 12 : 17) : 0, fh = h - 2;
+    if (f.look) {
+      R(g, 3, y + 1, fw, fh, '#cde9e4'); g.save(); g.beginPath(); g.rect(3, y + 1, fw, fh); g.clip();
+      Px.rosto(g, f.look, fina ? 1 : 3, fina ? y - 1 : y + 2, 1, f.humor || 'feliz', t); g.restore();
+      R(g, 2, y + 1, 1, fh, K); R(g, 3 + fw, y + 1, 1, fh, K);
+    }
+    // a barra e o texto (à direita)
+    const txtR = f.direita || '', temBarra = typeof f.v === 'number';
+    const bw = temBarra ? (W >= 300 ? 56 : 36) : 0, tw = fina && txtR ? Bio.larg(txtR, 1) + 6 : 0, bx = W - bw - 6 - tw, by = y + 3;
+    if (temBarra) {
+      const v = Math.max(0, Math.min(1, f.v)), baixa = v < 0.3 && Math.floor(t * 4) % 2;
+      if (f.coracao) Px.draw(g, 'coracao', bx - 7, by - 1, { quadro: Math.floor(t * (1 + (1 - v) * 2)) % 2, sombra: false });
+      R(g, bx - 1, by, bw + 2, 7, K); R(g, bx, by + 1, bw, 5, '#141826');
+      R(g, bx, by + 1, Math.round(bw * v), 5, f.corBarra || (baixa ? Px.c(8) : v < 0.35 ? Px.c('r') : v < 0.7 ? Px.c('d') : Px.c('c')));
+      R(g, bx, by + 1, Math.round(bw * v), 1, 'rgba(255,255,255,0.4)');
+    }
+    if (txtR) Bio.escreve(g, txtR, W - 5, fina || !temBarra ? y + (fina ? 3 : Math.round(h / 2) - 3) : y + 11, f.corDireita || '#c7d0e6', { alinha: 'd' });
+    // as 2 linhas (cortadas com "…" se faltar espaço)
+    const x0 = 3 + fw + (f.look ? 5 : 3), fimX = temBarra ? bx - 12 : W - 8 - (txtR ? Bio.larg(txtR, 1) + 6 : 0), maxW = fimX - x0;
+    const corta = (str) => { let q = String(str || ''); while (q.length > 3 && Bio.larg(q, 1) > maxW) q = q.slice(0, -2) + '…'; return q; };
+    if (fina) { Bio.escreve(g, corta(f.sub ? f.nome + ' · ' + f.sub : f.nome), x0, y + 3, '#ffe08a'); return; }
+    Bio.escreve(g, corta(f.nome), x0, f.sub ? y + 2 : y + Math.round(h / 2) - 3, '#ffe08a');
+    if (f.sub) Bio.escreve(g, corta(f.sub), x0, y + 10, '#c7d0e6');
+  };
+  J.desenhaSaude = J.desenhaFaixa; // (o nome antigo)
 
   /* ================================================================ A INTERFACE COMUM (missão + guia em todas as telas da partida) */
   // J.ui.ativo: ligada do começo da partida até o resultado. As telas antigas (fases) usam a faixa da
@@ -151,10 +212,13 @@
   J.ligaUI = function (o) {
     J.ui.missao = new J.Missao(Object.assign({ ajuda: () => J.pedeAjuda(true) }, o && o.missao));
     J.ui.guia = new J.Guia(o && o.guia);
-    J.ui.ativo = true; J.ui.ocioso = 0; J.ui.saude = null;
+    J.ui.ativo = true; J.ui.ocioso = 0; J.ui.saude = null; J.ui.paciente = null; J.ui.estacao = null; J.ui.faixa = null;
     return J.ui;
   };
-  J.desligaUI = () => { J.ui.ativo = false; };
+  J.desligaUI = () => { J.ui.ativo = false; J.ui.estacao = null; };
+  // a estação aberta agora (a sala põe { titulo, curto, voltar } ao entrar numa estação): a barra de cima mostra
+  // o título dela e o botão "Sala" (volta sem terminar)
+  J.estacao = () => (J.ui.ativo ? J.ui.estacao || null : null);
   // a ajuda da tela atual (o botão "?" e a dica automática chamam isto)
   J.pedeAjuda = function (manual) {
     const tela = Bio.telaAtual && Bio.telaAtual();
@@ -221,7 +285,7 @@
 
   /* ================================================================ A GUIA (enfermeira com balão) */
   J.Guia = class {
-    constructor(o) { Object.assign(this, { look: Px.LOOKS.enfermeira, texto: '', humor: 'feliz', t: 0, ft: 0, dur: 0, fila: [] }, o); }
+    constructor(o) { Object.assign(this, { look: (PF() && PF().guia) || Px.LOOKS.enfermeira, texto: '', humor: 'feliz', t: 0, ft: 0, dur: 0, fila: [] }, o); }
     // fala (máx. ~12 palavras). humor: 'feliz' | 'preocupada' | 'comemora' | 'fala'
     fala(texto, humor, dur) {
       if (!texto) return;
@@ -290,10 +354,9 @@
 
   /* ================================================================ RANK */
   J.estrelasTotais = function () {
-    const s = Bio.salvo.le();
+    const s = S().le(), grupos = (PF() && PF().grupos) || ['emerg', 'laminas'];
     let n = 0;
-    for (const k in s.emerg) n += s.emerg[k];
-    for (const k in s.laminas) n += s.laminas[k];
+    for (const gr of grupos) for (const k in s[gr] || {}) n += s[gr][k];
     return n;
   };
   J.rank = function (est) {
@@ -311,14 +374,15 @@
 
   /* ================================================================ CONQUISTAS */
   J.verifica = function (ctx) {
-    const novas = [], ganha = (id) => { if (Bio.salvo.conquista(id)) novas.push(D().CONQUISTAS.find((c) => c.id === id)); };
+    const novas = [], ganha = (id) => { if (S().conquista(id)) novas.push((D().CONQUISTAS || []).find((c) => c.id === id)); };
+    if (PF()) { if (PF().verifica) PF().verifica(ctx, ganha); return novas.filter(Boolean); }
     if (ctx.grupo === 'emerg' && (ctx.id === 'cobra' || ctx.id === 'abelha') && !ctx.errosMito) ganha('sem_mitos');
     if (ctx.grupo === 'emerg' && !ctx.erros) ganha('mao_de_ouro');
     if (ctx.grupo === 'laminas' && !ctx.erros) ganha('olho_de_aguia');
-    if (D().emergencias.every((e) => Bio.salvo.estrelas('emerg', e.id) > 0)) ganha('salvou_3');
+    if (D().emergencias.every((e) => S().estrelas('emerg', e.id) > 0)) ganha('salvou_3');
     if (ctx.maxCombo >= 3) ganha('combo_x3');
     if (ctx.rapido) ganha('relampago');
-    if (D().album.every((it) => Bio.salvo.tem(it.id))) ganha('colecionador');
+    if (D().album.every((it) => S().tem(it.id))) ganha('colecionador');
     if (ctx.maxCombo >= 5) ganha('combo_x5');
     if (ctx.chavePrimeira) ganha('chave_primeira');
     if (ctx.grupo === 'emerg' && (ctx.nivel === 'dificil' || ctx.nivel === 'plantao') && !ctx.complicacoes) ganha('sem_complicacao');
@@ -340,28 +404,30 @@
     const r = REG(), p = P || J.comecar({});
     p.ativo = false;
     const N = J.nivel(p.nivel), alvo = Math.round((o.tempoAlvo || 120) * (o.tempoFixo ? 1 : N.tempoAlvo || 1)), rapido = p.t <= alvo, semErros = p.erros === 0;
-    const estrelas = 1 + (rapido ? 1 : 0) + (semErros ? 1 : 0);
+    // (o.linhas / o.estrelas: um minigame com outra pontuação manda as suas 3 linhas, cada uma { icone, nome,
+    //  valor, ok, bonus }, e as estrelas; sem isso valem Acertos / Velocidade / Sem erros)
+    const estrelas = o.estrelas || 1 + (rapido ? 1 : 0) + (semErros ? 1 : 0);
     const antes = J.rank();
-    const plantao = D().NIVEIS.find((n) => n.libera), plantaoAntes = plantao ? J.liberado(plantao) : true;
-    Bio.salvo.vence(o.grupo, o.id, estrelas);
-    Bio.salvo.venceNivel(o.grupo, o.id, N.id, estrelas);
+    const plantao = (D().NIVEIS || []).find((n) => n.libera), plantaoAntes = plantao ? J.liberado(plantao) : true;
+    S().vence(o.grupo, o.id, estrelas);
+    S().venceNivel(o.grupo, o.id, N.id, estrelas);
     // figurinhas LENDÁRIAS só no Difícil e no Plantão
-    const lendaria = (id) => { const it = D().album.find((x) => x.id === id); return it && it.raridade === 'lendaria'; };
+    const lendaria = (id) => { const it = (D().album || []).find((x) => x.id === id); return it && it.raridade === 'lendaria'; };
     const itens = (o.itens || []).filter((id) => N.raras || !lendaria(id));
-    const rarasFora = (o.itens || []).filter((id) => !N.raras && lendaria(id) && !Bio.salvo.tem(id)).length;
-    const novosItens = itens.filter((id) => Bio.salvo.ganha(id));
+    const rarasFora = (o.itens || []).filter((id) => !N.raras && lendaria(id) && !S().tem(id)).length;
+    const novosItens = itens.filter((id) => S().ganha(id));
     const complicacoes = (p.complicacoes || 0) + (p.semComplicacao === false ? 1 : 0);
     const conquistas = J.verifica({ grupo: o.grupo, id: o.id, erros: p.erros, errosMito: p.errosMito, rapido, maxCombo: p.maxCombo, nivel: N.id, chavePrimeira: !!p.chavePrimeira, complicacoes });
     const liberouPlantao = plantao && !plantaoAntes && J.liberado(plantao);
     const depois = J.rank();
-    const linhas = [
+    const linhas = o.linhas || [
       { icone: 'estrela', nome: 'Acertos', valor: p.acertos + '', ok: true, bonus: 0 },
       { icone: 'play', nome: 'Velocidade', valor: tempoTxt(p.t), ok: rapido, bonus: rapido ? r.bonusRapido : 0 },
       { icone: 'coracao', nome: 'Sem erros', valor: p.erros ? p.erros + (p.erros === 1 ? ' erro' : ' erros') : 'perfeito!', ok: semErros, bonus: semErros ? r.bonusSemErros : 0 },
     ];
     // o ranking local (5 melhores) deste desafio neste nível, com os bônus que a tela vai somar
     const total = Bio.pontos.valor + linhas.reduce((a, L) => a + L.bonus, 0);
-    const posicao = Bio.salvo.placar(o.grupo + ':' + o.id + ':' + N.id, total);
+    const posicao = S().placar(o.grupo + ':' + o.id + ':' + N.id, total);
     const ctx = { o, p, estrelas, linhas, novosItens, conquistas, antes, depois, N, total, posicao, rarasFora, liberouPlantao };
     return telaResultado(ctx);
   };
@@ -377,8 +443,18 @@
     const seguir = new Bio.Botao({ rotulo: 'Continuar', icone: 'play', cor: Px.c('d'), principal: true, pulsa: true,
       r: () => { const [x, y, w, h] = caixa(); return [x + w / 2 - 50, y + h - 26, 100, 20]; },
       acao: () => { if (t < 2.4) { t = 2.4; return; } Bio.ir(telaAprendeu(ctx)); } });
+    // sem "o que você aprendeu" e sem figurinhas: o resultado já termina com Jogar de novo / Voltar
+    const curto = !(o.aprendeu && o.aprendeu.length) && !(o.itens && o.itens.length);
+    // (caixa estreita: os dois botões vão um embaixo do outro, na largura toda, para nenhum rótulo cortar)
+    const rotVoltar = o.voltarRotulo || 'Voltar';
+    const pilha = () => { const w = caixa()[2], bw = Math.min(130, Math.floor((w - 24) / 2)); return curto && Math.max(Bio.larg('Jogar de novo', 1) + 26, Bio.larg(rotVoltar, 1) + 14) > bw; };
+    const rBotao = (i) => () => { const [x, y, w, h] = caixa(); if (pilha()) { const bw = Math.min(160, w - 20); return [Math.round(x + (w - bw) / 2), y + h - 48 + i * 23, bw, 20]; } const bw = Math.min(130, Math.floor((w - 24) / 2)); return [i ? x + w / 2 + 4 : x + w / 2 - bw - 4, y + h - 26, bw, 20]; };
+    const fimBotoes = curto ? [
+      new Bio.Botao({ rotulo: 'Jogar de novo', icone: 'play', cor: Px.c('d'), principal: true, r: rBotao(0), acao: () => { if (t < 2.4) { t = 2.4; return; } if (o.deNovo) o.deNovo(); } }),
+      new Bio.Botao({ rotulo: rotVoltar, cor: Px.c(7), r: rBotao(1), acao: () => { if (t < 2.4) { t = 2.4; return; } if (o.voltar) o.voltar(); else Bio.fechar(); } }),
+    ] : [seguir];
     return {
-      titulo: o.titulo, pontos: true, botoes: [seguir],
+      titulo: o.titulo, pontos: true, botoes: fimBotoes,
       entrar() { t = 0; Bio.som('fase'); },
       update(dt) {
         t += dt;
@@ -406,7 +482,9 @@
           R(g, lx, ly - 3, lw, 15, i % 2 ? 'rgba(0,0,0,0.04)' : 'rgba(0,0,0,0.08)');
           A().icone(g, L.icone, lx + 2, ly - 1, 1);
           Bio.escreve(g, L.nome, lx + 18, ly + 2, C.tinta);
-          Bio.escreve(g, L.valor, lx + lw - 20, ly + 2, L.ok ? C.verdeE : C.cinzaE, { alinha: 'd' });
+          // (linha estreita: o valor perde o "!" e, se ainda encostar no nome, vira só a estrela)
+          let val = L.valor; if (Bio.larg(L.nome + '  ' + val, 1) > lw - 38) val = String(val).replace(/!$/, '');
+          if (Bio.larg(L.nome + '  ' + val, 1) <= lw - 38) Bio.escreve(g, val, lx + lw - 20, ly + 2, L.ok ? C.verdeE : C.cinzaE, { alinha: 'd' });
           A().estrelaGrande(g, lx + lw - 9, ly + 4, L.ok, Bio.saidaVolta(Math.min(1, (t - 0.4 - i * 0.45) / 0.3)) * 0.42);
         });
         // a medalha (cai e balança)
@@ -418,19 +496,32 @@
         // o rank e as conquistas novas
         if (t > 2.2) {
           const ry = posLinha(3)[1] + 4;
-          J.seloRank(g, x + 10, ry, t, ctx.depois);
-          ctx.conquistas.forEach((c, i) => {
+          const seloW = J.seloRank(g, x + 10, ry, t, ctx.depois) || 80;
+          var fimConq = ry + 14; // (até onde vão as conquistas: o aviso das lendárias não pode cair em cima)
+          // (não passa por cima da linha do nível: as que não cabem viram "+N conquistas" na última vaga)
+          let cabem = 0; while (ry + 20 + cabem * 14 + 10 <= y + h - (pilha() ? 63 : 40) - 10) cabem++;
+          const nC = ctx.conquistas.length, mostra = nC > cabem ? Math.max(0, cabem - 1) : nC;
+          ctx.conquistas.slice(0, mostra).forEach((c, i) => {
             const cy = ry + 20 + i * 14;
-            if (cy > y + h - 40) return;
+            fimConq = cy + 10;
             A().icone(g, c.icone, x + 10, cy, 1);
             Bio.escreve(g, 'Conquista: ' + c.nome, x + 26, cy + 3, Px.c('h'));
           });
+          if (nC && cabem === 0) { const txt = '+' + nC + (nC === 1 ? ' conquista' : ' conquistas'); if (x + 10 + seloW + 8 + Bio.larg(txt, 1) <= x + w - 70) Bio.escreve(g, txt, x + 10 + seloW + 8, ry + 3, Px.c('h')); }
+          if (mostra < nC && cabem > 0) { const cy = ry + 20 + mostra * 14; fimConq = cy + 10; Bio.escreve(g, '+' + (nC - mostra) + (mostra ? ' conquistas' : ' conquistas novas'), x + 26, cy + 3, Px.c('h')); }
           // o nível, o ranking local e o aviso das lendárias
-          const N = ctx.N, ny = y + h - 40;
+          const N = ctx.N, ny = y + h - (pilha() ? 63 : 40);
           Bio.disco(g, x + 15, ny + 3, 4, Px.K); Bio.disco(g, x + 15, ny + 3, 3, N.cor);
           const pos = ctx.posicao === 1 ? 'RECORDE!' : ctx.posicao ? ctx.posicao + 'º no ranking' : 'fora do top 5';
-          Bio.escreve(g, N.nome + ' · ' + Math.round(ctx.total) + ' pts · ' + pos, x + 23, ny, ctx.posicao === 1 ? Px.c('h') : C.tinta);
-          if (ctx.rarasFora && Bio.W >= 260) Bio.escreve(g, 'Figurinha LENDÁRIA: só no Difícil!', x + w - 8, ny - 12, Px.c('e'), { alinha: 'd' });
+          // (caixa estreita: a posição no ranking desce para a linha de baixo, em vez de passar da borda)
+          const linha1 = N.nome + ' · ' + Math.round(ctx.total) + ' pts', cor = ctx.posicao === 1 ? Px.c('h') : C.tinta;
+          if (Bio.larg(linha1 + ' · ' + pos, 1) <= w - 31) Bio.escreve(g, linha1 + ' · ' + pos, x + 23, ny, cor);
+          else { Bio.escreve(g, linha1, x + 23, ny - 5, cor); Bio.escreve(g, pos, x + 23, ny + 5, cor); }
+          if (ctx.rarasFora && Bio.W >= 260) {
+            const aviso = 'Figurinha LENDÁRIA: só no Difícil!', aw = Bio.larg(aviso, 1);
+            if (ny - 12 > fimConq) Bio.escreve(g, aviso, x + w - 8, ny - 12, Px.c('e'), { alinha: 'd' });
+            else if (x + 10 + seloW + 8 < x + w - 8 - aw) Bio.escreve(g, aviso, x + w - 8, posLinha(3)[1] + 8, Px.c('e'), { alinha: 'd' });
+          }
         }
       },
     };

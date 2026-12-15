@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-15-hud-zonas-6-credenciais-2';
+const RELEASE = '2026-12-15-credenciais-volei-arcade-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -211,10 +211,11 @@ const PRECACHE = [
     "/assets/css/game.css?v=baloes-2",
     "/assets/css/login.css",
     "/assets/css/menu.css",
+    "/assets/css/primeiro-acesso.css?v=cfg-1",
     "/assets/css/primeiro-acesso.css",
     "/assets/css/hud-zonas.css?v=2",
     "/assets/css/hud-zonas.css",
-    "/assets/css/config-cheia.css?v=2",
+    "/assets/css/config-cheia.css?v=3",
     "/assets/css/config-cheia.css",
     "/assets/css/microscope.css",
     "/assets/css/minigames.css",
@@ -248,6 +249,7 @@ const PRECACHE = [
     "/assets/css/arquitetura-obra.css",
     "/assets/img/datalab-landing.png",
     "/assets/img/confins-foto.png",
+    "/assets/img/ginasio.png",
     "/assets/img/confins-frente.png",
     "/assets/img/qr-venti-experience.svg",
     "/assets/js/api/supabase.js",
@@ -284,6 +286,7 @@ const PRECACHE = [
     "/assets/js/maps/cabine.js",
     "/assets/js/maps/chegada.js",
     "/assets/js/maps/confins.js",
+    "/assets/js/maps/ida-quadra.js",
     "/assets/js/maps/confins-entrada-arte.js",
     "/assets/js/maps/confins-entrada-vida.js",
     "/assets/js/maps/confins-entrada-buzina.js",
@@ -311,6 +314,7 @@ const PRECACHE = [
     "/assets/js/maps/quadra-futsal.js",
     "/assets/css/volei.css",
     "/assets/js/minigames/volei-logica.js",
+    "/assets/js/minigames/volei-arcade-logica.js",
     "/assets/js/minigames/volei.js",
     "/assets/css/xadrez.css",
     "/assets/js/minigames/xadrez-logica.js",
@@ -370,6 +374,8 @@ const PRECACHE = [
     "/assets/js/minigames/biomedicina/microscopio-arte.js",
     "/assets/js/minigames/biomedicina/microscopio.js",
     "/assets/js/minigames/biomedicina/entradas.js",
+    "/assets/js/minigames/padrao-minigame.js",
+    "/assets/js/minigames/ef-arte.js",
     "/assets/js/minigames/ui-minigame.js",
     "/assets/js/minigames/eng-telas.js",
     "/assets/css/biomedicina.css",

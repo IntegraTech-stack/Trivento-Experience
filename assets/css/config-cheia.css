@@ -76,6 +76,7 @@ body.phone-cheia .phone__app-view { overflow: hidden; padding: 6px 10px 4px; gap
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(118px, 160px) minmax(0, 1fr) minmax(150px, 210px);
+  grid-template-rows: minmax(0, 1fr);
   gap: 12px;
   align-items: stretch;
   padding: 10px;
@@ -148,6 +149,45 @@ body.phone-cheia .phone__app-view { container-type: inline-size; container-name:
 @media (prefers-reduced-motion: reduce) {
   body.phone-cheia .phone-overlay, body.phone-cheia .phone { transition-duration: 0.01ms; }
 }
+
+/* ---------- o que cabe na tela (Etapa 1 dos minigames: nada cortado no celular, em pé ou deitado, P ou G) ---------- */
+/* deitado: a grade tem a altura da tela; quem não couber rola dentro da coluna (opções e categorias) */
+.pa-cfg--abas .pa-cfg__opcoes, .pa-cfg--abas .pa-cfg__abas { min-height: 0; max-height: 100%; }
+.pa-cfg--abas .pa-previa { max-height: 100%; overflow-y: auto; }
+/* alvo de toque de 44 px de verdade: o celular aberto leva o zoom da interface (P encolhe), então a medida é dividida por ele */
+body.phone-cheia .phone :is(.pa-cfg__aba, .pa-op, .pa-btn) { min-height: calc(44px / var(--a11y-ui, 1)); }
+body.phone-cheia .phone .pa-op:not(.pa-op--cor) { min-width: calc(48px / var(--a11y-ui, 1)); }
+body.phone-cheia .phone__header.is-app .phone__back { width: calc(44px / var(--a11y-ui, 1)); height: calc(44px / var(--a11y-ui, 1)); }
+body.phone-cheia .phone__header.is-app .phone__close { height: calc(48px / var(--a11y-ui, 1)); }
+/* o título não passa por baixo do "Voltar ao jogo": no estreito o botão vira um × quadrado e a letra do título encolhe */
+body.phone-cheia .phone__header.is-app { container-type: inline-size; container-name: topo; }
+body.phone-cheia .phone__header.is-app h1 { overflow: hidden; white-space: nowrap; }
+@container topo (max-width: 420px) {
+  body.phone-cheia .phone__header.is-app h1 { font-size: 16px; }
+  body.phone-cheia .phone__header.is-app .phone__close { justify-content: center; width: calc(48px / var(--a11y-ui, 1)); padding: 0; font-size: 24px; }
+  body.phone-cheia .phone__header.is-app .phone__close::before { content: none; }
+}
+@container topo (max-width: 330px) {
+  body.phone-cheia .phone__header.is-app h1 { font-size: 14px; }
+}
+/* celular em pé (tela do app estreita): as categorias viram uma faixa em cima e as opções ganham a largura toda */
+@container cfg (max-width: 460px) {
+  .pa-cfg--abas { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 8px; padding: 6px 4px; }
+  .pa-cfg--abas .pa-cfg__abas { grid-row: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; overflow: visible; padding-bottom: 3px; }
+  .pa-cfg--abas .pa-cfg__aba { text-align: center; }
+  .pa-cfg__abas .pa-cfg__padrao { margin-top: 0; }
+  .pa-cfg--abas .pa-previa { grid-column: 1; grid-row: 2; max-height: none; overflow: visible; }
+  .pa-cfg--abas .pa-cfg__opcoes { grid-column: 1; grid-row: 3; }
+  .pa-cfg--abas:not([data-cat="tamanhos"]):not([data-cat="visual"]) .pa-cfg__opcoes { grid-row: 2 / 4; }
+  .pa-cfg--abas .pa-previa__hud { max-width: 100%; }
+  .pa-cfg--abas .pa-previa__txt { flex: 1 1 100%; }
+}
+/* volume: a barra encolhe para o número caber ao lado */
+.pa-cfg--abas .pa-vol { min-width: 0; }
+.pa-cfg--abas .pa-vol__barra { flex: 1 1 auto; min-width: 0; width: auto; }
+.pa-cfg--abas .pa-grupo, .pa-cfg--abas .pa-grupo__rotulo { min-width: 0; overflow-wrap: anywhere; }
+/* computador (celular pequeno, sem tela cheia): o título das Configurações não passa por baixo do × */
+.phone__screen[data-app="config"] .phone__header.is-app h1 { font-size: 15px; overflow: hidden; white-space: nowrap; }
 
 /* "Padrão": no pé da coluna das categorias */
 .pa-cfg__abas .pa-cfg__padrao { margin-top: auto; min-height: 44px; --vinho: #2a0f2e; --creme2: #f6e3c2; }

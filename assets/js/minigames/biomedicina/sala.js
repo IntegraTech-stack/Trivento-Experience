@@ -164,6 +164,15 @@
       } });
     }
     if (hosp) {
+      // VIDA NA SALA (sem atrapalhar a leitura): o ponteiro dos segundos do relógio, a luz sobre a porta
+      // (verde; vermelha piscando quando o paciente está mal) e um reflexo que passa no vidro da janela
+      L.push({ base: -1, draw: (g, ox, oy, t) => {
+        const a = (t / 60) * Math.PI * 2 - Math.PI / 2, cx = ox + 220, cy = oy + 16;
+        for (let i = 1; i <= 4; i++) R(g, Math.round(cx + Math.cos(a) * i), Math.round(cy + Math.sin(a) * i), 1, 1, '#d8433b');
+        const mal = sala.saude.v < 0.35 && !sala.sentou, liga = mal ? Math.floor(t * 3) % 2 : 1;
+        R(g, ox + 302, oy + 1, 10, 5, Px.K); R(g, ox + 303, oy + 2, 8, 3, mal ? (liga ? '#ff5a4a' : '#7a2a24') : '#3fae5a'); R(g, ox + 304, oy + 2, 2, 1, '#ffffff');
+        const rx = Math.floor((t * 9) % 60) - 20; if (rx > -3 && rx < 20) { g.globalAlpha = 0.35; R(g, ox + 109 + Math.max(0, rx), oy + 7, Math.min(3, 20 - Math.max(0, rx)), 22, '#ffffff'); g.globalAlpha = 1; }
+      } });
       // ARMÁRIO dos soros (portas de vidro)
       L.push({ base: 66, draw: (g, ox, oy) => {
         const x = ox + 236, y = oy + 4;
@@ -290,10 +299,27 @@
     };
     ests.forEach((e) => { sala.lugar[e.onde] = e.objeto || e.onde; });
     const eu = new Andador(Px.LOOKS.jogador, 300, 128), enf = new Andador(Px.LOOKS.enfermeira, 150, 110);
+    // um médico de passagem (só no hospital): entra pela porta, anda pelo fundo da sala, olha o monitor e volta
+    const med = tipo === 'hospital' && Px.LOOKS.medico ? new Andador(Px.LOOKS.medico, 306, 70) : null;
+    const ROTA = [[306, 70, 6], [236, 140, 2.5], [44, 140, 3], [236, 142, 2], [306, 70, 9]];
+    let medI = 0, medPausa = 4;
+    if (med) { med.vel = 34; med.dir = 'down'; }
+    function medUpdate(dt) {
+      if (!med) return;
+      med.update(dt);
+      if (med.andando()) return;
+      medPausa -= dt;
+      if (medPausa > 0) return;
+      medI = (medI + 1) % ROTA.length; const r = ROTA[medI]; medPausa = r[2];
+      med.vai(r[0], r[1], () => { med.dir = medI === 2 ? 'up' : 'down'; });
+    }
     eu.dir = 'left'; enf.dir = 'down';
     const ui = J.ligaUI({ missao: { etapas: ests.map((e) => ({ icone: e.icone })), icone: ests[0].icone, texto: ests[0].ir } });
     ui.saude = sala.saude; ui.rotuloSaude = def.rotuloSaude || 'Paciente'; ui.lookPaciente = sala.lookPaciente;
+    ui.paciente = { look: sala.lookPaciente, nome: def.quem || 'Paciente', caso: cen.titulo };
     const lista = moveis(sala, tipo);
+    // o lugar (para os títulos): "Emergência · Maca" nas estações; a sala tenta o nome inteiro e encurta se não couber
+    const lugarTitulo = def.lugar || (tipo === 'hospital' ? 'Emergência' : 'Primeiros socorros');
     let t = 0, fimT = -1, abrindo = false, cam = [0, 0];
     const atual = () => ests[sala.etapa];
     // rodada 3 (Fase 5): o relógio "piora em" e os EVENTOS da sala, conforme o nível (D.NIVEIS / D.EVENTOS)
@@ -341,7 +367,9 @@
 
     function vista() {
       const top = J.topo(), W = Bio.W, H = Bio.H, vh = H - top;
-      const cx = W >= WW ? -Math.round((W - WW) / 2) : Bio.clamp(Math.round(eu.x - W / 2), 0, WW - W);
+      // tela estreita: a câmera fica entre o jogador e a próxima estação (as duas aparecem quando dá)
+      const alvoX = fimT < 0 && atual() ? LUGAR[atual().onde].p[0] : eu.x, foco = Bio.clamp((eu.x + alvoX) / 2, eu.x - W / 2 + 24, eu.x + W / 2 - 24);
+      const cx = W >= WW ? -Math.round((W - WW) / 2) : Bio.clamp(Math.round(foco - W / 2), 0, WW - W);
       const cy = vh >= WH ? -Math.round((vh - WH) / 2) : Bio.clamp(Math.round(eu.y - vh / 2), 0, WH - vh);
       return { ox: -cx, oy: top - cy, top };
     }
@@ -350,7 +378,20 @@
     function abre(e) {
       if (abrindo) return;
       abrindo = true; Bio.semDica();
+      // "Sala" (na barra de cima): volta sem terminar. Os pontos ganhos nesta visita são devolvidos (para não
+      // dar para repetir a estação e somar de novo); os erros continuam contando.
+      const P0 = J.partida(), snap = P0 ? { acertos: P0.acertos, combo: P0.combo, maxCombo: P0.maxCombo, pontos: Bio.pontos.valor } : null;
+      let saiu = false;
+      J.ui.estacao = { titulo: lugarTitulo + ' · ' + e.nome, curto: [e.nome], voltar: () => {
+        if (saiu || !abrindo) return; saiu = true;
+        const P = J.partida(); if (P && snap) { P.acertos = snap.acertos; P.combo = snap.combo; P.maxCombo = snap.maxCombo; Bio.pontos.valor = snap.pontos; }
+        abrindo = false; sala.labAtivo = false; J.ui.estacao = null; Bio.semDica();
+        ui.missao.set(atual().icone, atual().ir);
+        ui.guia.fala('Tudo bem! Volte à ' + e.nome.toLowerCase() + ' quando quiser.', 'fala', 2.4);
+        Bio.ir(tela);
+      } };
       const volta = () => {
+        if (saiu) return; saiu = true; J.ui.estacao = null;
         abrindo = false; sala.etapa++;
         sala.saude.v = Math.min(1, sala.saude.v + 0.2);
         J.relogio(); // estação concluída: o relógio da piora recomeça
@@ -369,7 +410,7 @@
       ui.guia.fala(def.agradece ? 'Conseguimos! Ele está estável.' : 'Conseguimos!', 'comemora');
     }
     const tela = {
-      titulo: def.titulo || cen.titulo, pontos: true, guiaNaCena: true,
+      titulo: def.titulo || cen.titulo, tituloCurto: def.tituloCurto || [lugarTitulo], pontos: true, guiaNaCena: true,
       get semAjuda() { return fimT >= 0 || abrindo; },
       entrar() {
         if (t === 0) { enfVaiPara(atual()); ui.guia.fala(def.boasVindas || 'Rápido! Vá até a ' + atual().nome.toLowerCase() + '.', 'preocupada', 3.5); }
@@ -383,7 +424,7 @@
       update(dt) {
         // a missão da sala é sempre o 'ir' da próxima estação (uma tela que fechou pode ter deixado o texto dela)
         if (fimT < 0 && !abrindo && sala.etapa < ests.length && Bio.telaAtual() === tela && ui.missao.texto !== atual().ir) ui.missao.set(atual().icone, atual().ir);
-        t += dt; eu.update(dt); enf.update(dt); eventoUpdate(dt);
+        t += dt; eu.update(dt); enf.update(dt); medUpdate(dt); eventoUpdate(dt);
         // a saúde piora devagar (nunca chega a zero) e melhora no fim
         const s = sala.saude;
         if (fimT >= 0) {
@@ -408,6 +449,7 @@
         const coisas = lista.map((m) => ({ base: m.base, draw: () => m.draw(g, v.ox, v.oy, t) }));
         coisas.push({ base: eu.y, draw: () => eu.draw(g, v.ox, v.oy, fimT >= 0 ? 'comemora' : 'parado') });
         coisas.push({ base: enf.y, draw: () => enf.draw(g, v.ox, v.oy, fimT >= 0 ? 'comemora' : ui.guia.falando() ? 'fala' : 'parado') });
+        if (med && !(med.x > 300 && med.y < 72 && !med.andando())) coisas.push({ base: med.y, draw: () => med.draw(g, v.ox, v.oy, 'parado') });
         coisas.sort((a, b) => a.base - b.base).forEach((c) => c.draw());
         if (e) {
           const l = LUGAR[e.onde], sx = v.ox + l.seta[0];
@@ -486,9 +528,9 @@
       soltar: (a, cx, cy) => {
         const l = L(), noPac = Bio.dentro(cx, cy, l.mrect), noLixo = Bio.dentro(cx, cy, [l.lix[0] - 8, l.lix[1] - 8, l.lix[2] + 16, l.lix[3] + 16]);
         if (!noPac && !noLixo) return false;
-        if (noPac && it.certo) { a.ativo = false; aplicados.push(it); feitos++; J.acerto(cx, cy); if (it.feedback && !/^Certo/.test(it.feedback)) Bio.flutua(it.feedback, cx, cy + 12, Px.c('c')); sala.saude.v = Math.min(1, sala.saude.v + 0.05); ui.guia.fala(it.fala || 'Isso ajuda!', 'feliz', 1.6); checa(); return true; }
-        if (noLixo && !it.certo) { a.ativo = false; feitos++; chomp = 0.5; J.acerto(l.lix[0] + l.lix[2] / 2, l.lix[1]); Bio.flutua('Mito no lixo!', l.lix[0] + l.lix[2] / 2, l.lix[1] + l.lix[3] + 6, Px.c('d')); Bio.estoura(l.lix[0] + l.lix[2] / 2, l.lix[1] + 4, [Px.c(6), Px.c(7)], 8, { forma: 'poeira' }); checa(); return true; }
-        if (noPac && !it.certo) { naoT = 1.1; a.devolve(true); J.erro(cx, cy - 10, 'NÃO!', { grande: true, mito: true }); Bio.flash(Px.c('w'), 0.12); ui.guia.fala(it.erro || 'Isso é MITO! Vai para o lixo.', 'preocupada'); return true; }
+        if (noPac && it.certo) { a.ativo = false; aplicados.push(it); feitos++; J.acerto(cx, cy); sala.saude.v = Math.min(1, sala.saude.v + 0.05); ui.guia.fala(it.fala || (it.feedback && !/^Certo/.test(it.feedback) ? 'Isso ajuda! ' + it.feedback : 'Isso ajuda!'), 'feliz', 2.2); checa(); return true; }
+        if (noLixo && !it.certo) { a.ativo = false; feitos++; chomp = 0.5; J.acerto(l.lix[0] + l.lix[2] / 2, l.lix[1]); Bio.estoura(l.lix[0] + l.lix[2] / 2, l.lix[1] + 4, [Px.c(6), Px.c(7)], 8, { forma: 'poeira' }); ui.guia.fala('Isso! "' + it.nome + '" é mito.', 'feliz', 2.2); checa(); return true; }
+        if (noPac && !it.certo) { naoT = 1.1; a.devolve(true); J.erro(cx, cy - 10, null, { mito: true }); Bio.flash(Px.c('w'), 0.12); ui.guia.fala(it.erro || 'Isso é MITO! Vai para o lixo.', 'preocupada'); return true; }
         a.devolve(true); J.erro(cx, cy - 10, 'Esse ajuda!'); ui.guia.fala('Esse ajuda o paciente! Ponha na maca.', 'preocupada'); return true;
       } }));
     function checa() { if (feitos >= itens.length) { fimT = 0; ui.guia.fala(e.falaFim || 'Muito bem! Paciente cuidado.', 'comemora'); } }
@@ -496,6 +538,7 @@
     function posiciona() { const l = L(); arr.forEach((a) => { const r = l.cel(a.i); a.w = r[2]; a.h = r[3]; a.casa = [r[0], r[1]]; if (!a.pegando && !a.voltando) { a.x = r[0]; a.y = r[1]; } }); }
     const tela = {
       titulo: cen.titulo + ' · ' + e.nome, pontos: true, arrastaveis: arr,
+      _teste: { L: () => L() }, // (para testes: onde ficam o paciente e a lixeira)
       entrar() { t = 0; posiciona(); const l = L(), a = arr[0]; Bio.dicaArrasta(() => a.x + a.w / 2, () => a.y + a.h / 2, () => (a.it.certo ? l.pac[0] : l.lix[0] + l.lix[2] / 2), () => (a.it.certo ? l.pac[1] : l.lix[1] + l.lix[3] / 2), 'maca-arrasta'); },
       redimensiona() { posiciona(); },
       ajuda() {
@@ -553,9 +596,9 @@
     function L() {
       const W = Bio.W, H = Bio.H, top = J.topo(), n = fr.length, emPe = Bio.emPe();
       const e3 = H - top > 150 ? 3 : 2, fw = 16 * e3, fh = 26 * e3;
-      const passo = Math.min(fw + 80, Math.floor((W - 20) / n)), x0 = Math.round((W - passo * n) / 2 + passo / 2 - fw / 2);
+      const passo = Math.min(fw + 80, Math.floor((W - (emPe ? 6 : 20)) / n)), x0 = Math.round((W - passo * n) / 2 + passo / 2 - fw / 2);
       const y = emPe ? top + 90 : top + Math.max(16, Math.round((H - top - fh - 56) / 2));
-      return { e3, fw, fh, y, pos: (i) => [x0 + i * passo, y] };
+      return { e3, fw, fh, y, passo, pos: (i) => [x0 + i * passo, y] };
     }
     const tela = {
       titulo: cen.titulo + ' · ' + e.nome, pontos: true,
@@ -576,11 +619,11 @@
           if (f.certoT >= 0) Px.brilho(g, x - 4, y - 4 + sobe, l.fw + 8, l.fh + 8, t, Px.c('c'));
           g.save(); g.translate(x + dx, y + sobe); g.scale(l.e3, l.e3); EA().frasco(g, 0, 0, f.cor, t); g.restore();
           // o rótulo com o desenho (embaixo do frasco)
-          const rw = Math.max(l.fw + 36, Bio.larg(f.nome, 1) + 8), rx = Math.round(x + l.fw / 2 - rw / 2), ry = y + l.fh + 9, rh = 40;
+          const passo = l.passo - 2, rw = Math.min(passo, Math.max(l.fw + 36, Bio.larg(f.nome, 1) + 8)), rx = Math.round(x + l.fw / 2 - rw / 2), ry = y + l.fh + 9, rh = 40;
           Bio.caixa(g, rx, ry, rw, rh, C.cremeC);
           if (f.figura) Px.draw(g, f.figura, rx + rw / 2, ry + 15, { esc: rw > 80 ? 2 : 1, t });
           else if (f.icone && Bio.Arte.temIcone(f.icone)) Bio.Arte.icone(g, f.icone, rx + rw / 2 - 12, ry + 3, 2);
-          Bio.escreve(g, f.nome, rx + rw / 2, ry + rh - 10, C.tinta, { alinha: 'c' });
+          Bio.quebra(f.nome, rw - 4, 1).slice(0, 2).reverse().forEach((ln, k) => Bio.escreve(g, ln, rx + rw / 2, ry + rh - 10 - k * 9, C.tinta, { alinha: 'c' }));
         });
         J.ui.missao.draw(g);
       },
@@ -598,23 +641,6 @@
     return tela;
   };
 
-  /* ================================================================ A SAÚDE (no canto, durante a partida) */
-  J.desenhaSaude = function (g, t) {
-    const s = J.ui.saude; if (!s) return;
-    const w = Bio.W >= 300 ? 70 : 52, x = Bio.W - w - 6, y = J.topo() + 3;
-    R(g, x - 13, y - 1, w + 15, 11, Px.K); R(g, x - 12, y, w + 13, 9, '#2c3550');
-    const baixa = s.v < 0.3 && Math.floor(t * 4) % 2;
-    Px.draw(g, 'coracao', x - 6, y + 1, { quadro: Math.floor(t * (1 + (1 - s.v) * 2)) % 2, sombra: false });
-    R(g, x, y + 2, w - 2, 5, '#141826');
-    R(g, x, y + 2, Math.round((w - 2) * s.v), 5, baixa ? Px.c(8) : s.v < 0.35 ? Px.c('r') : s.v < 0.7 ? Px.c('d') : Px.c('c'));
-    R(g, x, y + 2, Math.round((w - 2) * s.v), 1, 'rgba(255,255,255,0.4)');
-    // o relógio "piora em" (logo abaixo): pisca em vermelho nos últimos 10 s
-    const rl = J.ui.relogio;
-    if (rl && !s.parada) {
-      const seg = Math.max(0, Math.ceil(rl.t)), txt = (Bio.W >= 300 ? 'PIORA EM ' : '') + Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
-      const alerta = rl.t < 10, cor = alerta && Math.floor(t * 4) % 2 ? Px.c('r') : alerta ? '#ffffff' : '#c7d0e6';
-      R(g, x - 13, y + 10, w + 15, 11, Px.K); R(g, x - 12, y + 11, w + 13, 9, alerta ? '#4a1f2a' : '#2c3550');
-      Bio.escreve(g, txt, x - 6 + Math.round((w + 1) / 2), y + 12, cor, { alinha: 'c' });
-    }
-  };
+  // (a faixa do paciente, abaixo da missão, é a FAIXA DE STATUS comum: jogo.js, J.desenhaFaixa. A sala só põe
+  //  ui.paciente e ui.saude; o relógio "piora em" vem de J.ui.relogio)
 })();

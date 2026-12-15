@@ -324,6 +324,9 @@ body:has(.pa) > .perfil-hud-btn { visibility: hidden; }
 @media (max-width: 720px) {
   .pa-wz__titulo { font-size: 23px; }
   .pa-op--grande { min-height: 54px; padding: 8px 8px; gap: 7px; font-size: 16px; }
+  /* com letras grandes as opções não cabem lado a lado: quebram em outra linha em vez de cortar o texto */
+  .pa-grupo--grande .pa-grupo__opcoes { flex-wrap: wrap; }
+  .pa-grupo--grande .pa-op--grande { flex: 1 1 auto; max-width: none; white-space: nowrap; }
   .pa-painel--passos .pa-painel__rodape .pa-btn { min-width: 0; flex: 1 1 0; }
   .pa-cfg { grid-template-columns: minmax(0, 1fr); }
   .pa-painel { padding: 12px 12px 10px; gap: 8px; }

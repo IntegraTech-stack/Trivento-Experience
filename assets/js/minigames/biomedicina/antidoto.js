@@ -147,7 +147,8 @@
       const W = Bio.W, H = Bio.H, top = TOPO(), emPe = Bio.emPe(), n = ops.length;
       if (emPe) { const ch = Math.floor((H - top - 40) / n) - 6, cw = W - 24; return { cel: (i) => [12, top + 30 + i * (ch + 6), cw, ch], esc: Math.max(1, Math.min(4, Math.floor(ch / 26))) }; }
       const cw = Math.min(110, Math.floor((W - 24 - (n - 1) * 8) / n)), ch = Math.min(H - top - 46, 120), x0 = Math.round((W - (cw * n + (n - 1) * 8)) / 2);
-      return { cel: (i) => [x0 + i * (cw + 8), top + 26, cw, ch], esc: Math.max(1, Math.min(5, Math.floor(Math.min(cw / 26, (ch - 20) / 24)))) };
+      // (celular deitado: o cartão é baixo, mas o desenho do bicho ainda cabe em 2×; em 1× ele some no cartão)
+      return { cel: (i) => [x0 + i * (cw + 8), top + 26, cw, ch], esc: Math.max(ch >= 44 ? 2 : 1, Math.min(5, Math.floor(Math.min(cw / 26, (ch - 20) / 24)))) };
     }
     const tela = {
       titulo: cen.titulo + ' · LAB', pontos: true,
@@ -161,8 +162,9 @@
           const r = l.cel(i), dx = o.treme > 0 ? Math.round(Math.sin(o.treme * 50) * 3) : 0, sobe = o.ok >= 0 ? -Math.round(Math.min(6, o.ok * 20)) : 0;
           if (o.ok >= 0) Px.brilho(g, r[0] - 3 + dx, r[1] - 3 + sobe, r[2] + 6, r[3] + 6, t, Px.c('c'));
           Bio.caixa(g, r[0] + dx, r[1] + sobe, r[2], r[3], o.fora ? '#7d89a6' : C.cremeC);
-          Px.draw(g, o.figura, r[0] + dx + r[2] / 2, r[1] + sobe + Math.round(r[3] * 0.42), { esc: l.esc, t });
-          const ln = Bio.quebra(o.nome, r[2] - 6, 1); ln.forEach((x, k) => Bio.escreve(g, x, r[0] + dx + r[2] / 2, r[1] + sobe + r[3] - 4 - (ln.length - k) * 10, C.tinta, { alinha: 'c' }));
+          const ln = Bio.quebra(o.nome, r[2] - 6, 1), livre = r[3] - 6 - ln.length * 10; // (o desenho não pode encostar no nome)
+          let eF = l.esc; while (eF > 1 && 14 * eF > livre) eF--;
+          Px.draw(g, o.figura, r[0] + dx + r[2] / 2, r[1] + sobe + Math.round(Math.min(r[3] * 0.42, 3 + livre / 2)), { esc: eF, t }); ln.forEach((x, k) => Bio.escreve(g, x, r[0] + dx + r[2] / 2, r[1] + sobe + r[3] - 4 - (ln.length - k) * 10, C.tinta, { alinha: 'c' }));
           if (o.fora) { CA().linha(g, r[0] + 6, r[1] + 6, r[0] + r[2] - 6, r[1] + r[3] - 6, '#e04a3f', 2); CA().linha(g, r[0] + r[2] - 6, r[1] + 6, r[0] + 6, r[1] + r[3] - 6, '#e04a3f', 2); }
         });
         passos(g, 0, t); ui.missao.draw(g);
