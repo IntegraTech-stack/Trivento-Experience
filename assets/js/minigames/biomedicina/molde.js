@@ -514,7 +514,10 @@
     const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     // (o minigame pode pedir TELA CHEIA: { cheia: true } em DL.Moldura.abrir; sem margem e sem o teto de 400 pontos,
     //  o canvas ocupa o celular inteiro — o vôlei usa, porque a quadra se ajusta a qualquer largura)
-    const mg = Bio.cheia ? 0 : 8, teto = Bio.cheia ? 640 : 400;
+    //  (só no celular/tablet: no PC, com mouse, a tela cheia esticava o minigame no monitor inteiro — fica como antes)
+    const toque = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const cheia = Bio.cheia && (toque || Math.min(vw, vh) <= 500);
+    const mg = cheia ? 0 : 8, teto = cheia ? 640 : 400;
     const aw = Math.max(200, vw - mg), ah = Math.max(200, vh - mg);
     // (170 e não 180: um celular de 360 px de largura fica em 2× como os outros, e não em 1× com pixels miúdos)
     const K = Math.max(1, Math.floor(Math.min(aw, ah) / 170));
