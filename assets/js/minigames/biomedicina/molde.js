@@ -529,6 +529,16 @@
   Bio.aberto = () => !!(painel && painel.classList.contains('is-open'));
 
   // abre o minigame (por cima do jogo) já na tela pedida
+  // as cores do HUD (barra, missão, faixa de status, fundos de painel): 'padrao' (azul-noite) ou 'trivento'
+  // (roxo do menu do jogo + o rosa da logo). A Biomedicina e o vôlei usam 'trivento'.
+  Bio.TEMAS = {
+    padrao: { barra: '#120e18', acento: null, faixa: '#2c3550', faixa2: '#232a40', linha: '#47557a', status: '#1d2338', status2: '#323b58',
+      apagado: '#8a93ad', sub: '#c7d0e6', poço: '#141826', fundo: '#24304e', fundo2: '#202a45', lab: '#202838', lab2: '#232c3e', labLinha: '#2c3650', painel: '#2c3550' },
+    trivento: { barra: '#1d0b20', acento: '#fe0178', faixa: '#3a1640', faixa2: '#2a0f2e', linha: '#682a52', status: '#24102a', status2: '#4a1f45',
+      apagado: '#b48aa8', sub: '#e7bfd4', poço: '#1a0a1d', fundo: '#2a0f2e', fundo2: '#25102a', lab: '#2a1230', lab2: '#2e1535', labLinha: '#3d1d44', painel: '#3a1640' },
+  };
+  Bio.tema = Bio.TEMAS.padrao;
+  Bio.tc = (k) => Bio.tema[k];
   Bio.abrir = function (jogo, primeira, o) {
     montar();
     if (Bio.aberto()) return;
@@ -538,6 +548,7 @@
     // jogo (dados, salvamento, guia: Bio.Jogo usa) e a frase da pergunta "Sair agora?"
     Bio.nome = (o && o.nome) || 'Biomedicina';
     Bio.perfil = (o && o.perfil) || null;
+    Bio.tema = Bio.TEMAS[(o && o.tema) || (Bio.perfil ? 'padrao' : 'trivento')] || Bio.TEMAS.padrao;
     Bio.textoSair = (o && o.textoSair) || 'O progresso deste caso se perde.';
     cv.setAttribute('aria-label', 'Minigame de ' + Bio.nome); painel.setAttribute('aria-label', 'Minigame de ' + Bio.nome);
     dicasVistas.clear(); cartaoAt = null; faixa = null; pego = null; dicaAt = null; confirma = null;
@@ -646,8 +657,8 @@
     botaoVoltar.visivel = !!(est && est.voltar); botaoVoltar.rotulo = Bio.W < 260 ? '' : (est && est.rotulo) || 'Sala';
     if (!tela || tela.semBarra) { botaoSair.visivel = !!(tela && !tela.semSair); if (botaoSair.visivel) botaoSair.draw(g, T); return; }
     botaoSair.visivel = true;
-    g.globalAlpha = 0.82; R(g, 0, 0, Bio.W, Bio.ALT_BARRA + 2, '#120e18'); g.globalAlpha = 1;
-    R(g, 0, Bio.ALT_BARRA + 2, Bio.W, 1, COR.contorno);
+    g.globalAlpha = 0.9; R(g, 0, 0, Bio.W, Bio.ALT_BARRA + 2, Bio.tc('barra')); g.globalAlpha = 1;
+    R(g, 0, Bio.ALT_BARRA + 2, Bio.W, 1, Bio.tc('acento') || COR.contorno);
     // o título (onde estou): o mais completo que couber; tela.tituloCurto (texto ou lista) são as versões menores.
     // Numa estação da emergência o título é o da estação (ex.: "Emergência · Maca" / "Maca").
     const tit = est ? est.titulo : typeof tela.titulo === 'function' ? tela.titulo() : tela.titulo;

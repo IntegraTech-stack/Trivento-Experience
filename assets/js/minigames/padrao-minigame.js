@@ -40,8 +40,8 @@
       dados: { REGRAS: regras, NIVEIS: niveis, RANKS: o.ranks || P.RANKS, CONQUISTAS: o.conquistas || [], album: [], item: () => null },
     };
   };
-  P.abrir = function (game, tela, perfil, aoSair) {
-    M.abrir(game, tela, { nome: perfil.nome, perfil, textoSair: perfil.textoSair, aoSair });
+  P.abrir = function (game, tela, perfil, aoSair, o) {
+    M.abrir(game, tela, { nome: perfil.nome, perfil, textoSair: perfil.textoSair, aoSair, tema: o && o.tema });
   };
   P.primeiraVez = function (perfil, chave) {
     const s = perfil.salvo.le(); s.vistos = s.vistos || {};
@@ -105,7 +105,7 @@
       entrar() { aparece = 0; if (M.Jogo) M.Jogo.desligaUI(); if (o.entrar) o.entrar(); },
       update(dt) { aparece += dt; },
       draw(g, t) {
-        if (o.fundo) o.fundo(g, t); else M.Px.dither(g, 0, 0, M.W, M.H, '#24304e', '#202a45');
+        if (o.fundo) o.fundo(g, t); else M.Px.dither(g, 0, 0, M.W, M.H, M.tc('fundo'), M.tc('fundo2'));
         const W = M.W;
         M.escreve(g, o.titulo, W / 2, 28, C.branco, { esc: M.larg(o.titulo, 3) <= W - 16 ? 3 : 2, alinha: 'c', contorno: C.contorno });
         // (o subtítulo quebra em 2 linhas se não couber; nunca sai cortado)

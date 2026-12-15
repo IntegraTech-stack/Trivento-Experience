@@ -48,13 +48,13 @@
     const vy = top + 6;
     for (let x = 4; x < W - 4; x += 30) { R(g, x, vy, 24, 10, '#7e7462'); for (let k = 0; k < 4; k++) R(g, x + 1, vy + 1 + k * 2, 22, 1, k % 2 ? '#a99f88' : '#c3b9a1'); }
     const fx = vy + 16;
-    R(g, 0, fx, W, 10, '#87a865'); R(g, 0, fx, W, 1, '#a3c27f'); R(g, 0, fx + 9, W, 1, '#56723d');
+    R(g, 0, fx, W, 10, '#5e2a52'); R(g, 0, fx, W, 1, '#8a3f78'); R(g, 0, fx + 9, W, 1, '#fe0178');
     if (W >= 150) M().escreve(g, 'GINÁSIO POLIESPORTIVO', Math.round(W / 2), fx + 2, '#ffffff', { alinha: 'c' });
     // o placar eletrônico no meio
     if (placar) {
-      const pw = 66, ph = 17, px = Math.round(W / 2 - pw / 2), py = fx + 14;
-      if (py + ph < fy - 46) {
-        R(g, px - 1, py - 1, pw + 2, ph + 2, '#3a3d45'); R(g, px, py, pw, ph, '#14161c'); R(g, px, py, pw, 1, '#2a2d36');
+      const pw = 66, ph = 17, px = Math.round(W / 2 - pw / 2), py = Math.min(fx + 14, fy - 46 - ph);
+      {
+        R(g, px - 1, py - 1, pw + 2, ph + 2, '#fe0178'); R(g, px, py, pw, ph, '#1d0b20'); R(g, px, py, pw, 1, '#3a1640');
         M().escreve(g, String(placar[0]), px + 14, py + 5, '#ffcf4a', { alinha: 'c' }); M().escreve(g, String(placar[1]), px + pw - 14, py + 5, '#ffcf4a', { alinha: 'c' });
         M().escreve(g, '×', px + pw / 2, py + 5, '#7f8696', { alinha: 'c' });
         R(g, px + 3, py + 3, 1, 1, '#ff5a5a'); R(g, px + pw - 4, py + 3, 1, 1, '#5ad1ff');
@@ -64,29 +64,29 @@
     const ay = fy - 40;
     for (let k = 0; k < 3; k++) { const y = ay + k * 9; R(g, 0, y + 7, W, 2, '#9a9a96'); R(g, 0, y + 9, W, 1, '#7c7c78'); }
     R(g, 0, ay + 27, W, 3, '#8a8a86');
-    const cores = ['#e8553e', '#2f6fc4', '#f2c14e', '#3f9b5a', '#9b59b6', '#ffffff', '#fe0178', '#1f2430'];
+    const cores = ['#7b2f8e', '#fe0178', '#5e2a52', '#9b59b6', '#b84a8e'];
     const peles = ['#f2c8a0', '#e0ac7e', '#c98e66', '#a86f4c', '#8d5a3b'];
     for (let k = 0; k < 3; k++) for (let x = 3 + (k % 2) * 5; x < W - 3; x += 10) {
       const h = Math.sin(x * 12.9898 + k * 78.233) * 43758.5453, r = h - Math.floor(h);
-      if (r < 0.18) continue;
+      if (r < 0.5) continue; // (torcida mais espaçada: o fundo fica limpo)
       const pula = vibra > 0 ? Math.round(Math.abs(Math.sin(t * 14 + x)) * 2 * vibra) : (Math.sin(t * 2 + x) > 0.96 ? 1 : 0);
       const y = ay + k * 9 + 1 - pula;
       R(g, x, y + 3, 5, 3, cores[Math.floor(r * 97) % cores.length]); R(g, x + 1, y, 3, 3, peles[Math.floor(r * 31) % peles.length]); R(g, x + 1, y, 3, 1, r > 0.6 ? '#2a1c16' : '#6b4a2a');
     }
     // as placas de propaganda na beira da quadra
-    R(g, 0, fy - 12, W, 10, '#2c5d9e'); R(g, 0, fy - 12, W, 1, '#4f84c9'); R(g, 0, fy - 3, W, 1, '#1d3f6d');
-    for (let x = 6, i = 0; x < W; x += 92, i++) M().escreve(g, i % 2 ? 'SERRA DOURADA' : 'TRIVENTO', x, fy - 10, '#ffffff');
+    R(g, 0, fy - 12, W, 10, '#2a0f2e'); R(g, 0, fy - 12, W, 1, '#682a52'); R(g, 0, fy - 3, W, 1, '#fe0178');
+    for (let x = 12; x < W; x += 140) { if (DL.logoTrivento) DL.logoTrivento(g, x + 3, fy - 7, 3); M().escreve(g, 'TRIVENTO', x + 9, fy - 10, '#ffffff'); }
   }
   // o chão da quadra (de lado): a faixa do piso com as tábuas, as linhas brancas e a margem verde
   function piso(g, W, fy, bottom, X) {
     const R = M().R;
-    R(g, 0, fy - 2, W, bottom - fy + 2, '#3f7d4f');
+    R(g, 0, fy - 2, W, bottom - fy + 2, '#4a1f45');
     const a = X(4), b = X(V.W - 4);
     R(g, a, fy - 2, b - a, 12, '#d9783f');
     for (let y = fy - 2; y < fy + 10; y += 3) R(g, a, y, b - a, 1, y % 2 ? '#cf6f38' : '#e0854b');
     R(g, a, fy - 2, b - a, 1, '#f0a06a');
     R(g, a, fy + 10, b - a, 2, '#9c4c26');
-    R(g, 0, fy + 12, W, bottom - fy - 12, '#2f5f3c');
+    R(g, 0, fy + 12, W, bottom - fy - 12, '#36173a');
     for (const x of [4, V.W - 5, V.REDE_X - 52, V.REDE_X + 52]) R(g, X(x), fy - 2, 1, 12, '#fff6e6');
     R(g, a, fy + 3, b - a, 1, '#fff6e6');
   }
@@ -189,10 +189,8 @@
         if (partida) return;
         J().dificuldade = modo;
         partida = V.criar(modo); s = partida.estado();
-        ui = P.partida({ grupo: 'volei', id: 'partida', tempoAlvo: 150, etapas: [1, 2, 3, 4, 5].map(() => ({ icone: 'bola' })), icone: 'bola', texto: 'Prepare-se para o saque',
-          faixa: () => ({ look: Ef().LOOKS.professor, humor: s && s.ultimoPonto === 'professor' ? 'feliz' : 'fala', nome: (M().W < 260 ? 'Prof. ' : 'Professor ') + s.pontosProfessor + ' × ' + s.pontosJogador + ' Você',
-            sub: (M().W < 360 ? 'Até 5 pontos · ' : 'Primeiro a 5 vence · ') + V.MODOS[modo].nome, direita: s.bola ? '' : 'saque', corDireita: '#ffe08a' }) });
-        fala('Vamos lá! Levante e corte!', 'fala', 2.6);
+        ui = P.partida({ grupo: 'volei', id: 'partida', tempoAlvo: 150, icone: 'bola', texto: 'Prepare-se para o saque' });
+        fala('Primeiro a 5 vence!', 'fala', 2);
         lay(); M().dica(() => B.bat[0] + B.bat[2] / 2, () => B.bat[1] + 6, 'volei-bater');
       },
       sair() { toqueMov = 0; alvoArrasto = null; tec.e = tec.d = false; },
@@ -216,30 +214,28 @@
           if (e.tipo === 'cortada') {
             fx.treme = 0.2; faiscas(e.x, e.y, 12, ['#ffffff', '#ffe08a', '#ffcf4a'], 90);
             if (e.lado === 'jogador') { J().acerto(ex, ey - 6, { base: 150 }); M().flutua('CORTADA!', ex, ey - 18, M().COR.amarelo, 1.4); }
-            else fala('Toma essa!', 'feliz', 1.4);
+
           } else if (e.tipo === 'manchete' || e.tipo === 'toque' || e.tipo === 'ataque') {
             faiscas(e.x, e.y, 5, ['#ffffff', '#f6c935'], 40);
             if (e.lado === 'jogador') J().acerto(ex, ey - 6);
-            else if (ultimoLado === 'cortada-jogador') fala('Defendi!', 'feliz', 1.4);
           } else if (e.tipo === 'saque') { faiscas(e.x, e.y, 4, ['#ffffff'], 30); if (DL.sfx) DL.sfx.blip(); }
           else if (e.tipo === 'rede') { fx.rede = 0.35; if (DL.sfx) DL.sfx.door(); }
           else if (e.tipo === 'chao') { poeira(e.x, e.forte ? 12 : 7); if (e.forte) fx.treme = Math.max(fx.treme, 0.15); }
           else if (e.tipo === 'ponto') {
             fx.vibra = 1;
-            if (e.lado === 'jogador') { J().acerto(l.X(s.jogador.x), l.Y(V.CHAO - 40), { base: 200 }); M().flutua('PONTO SEU!', l.W / 2, l.top + 34, M().COR.verdeC, 2); fala(s.pontosJogador >= 4 && !s.vencedor ? 'Ponto seu! Falta pouco!' : 'Ponto seu! Boa!', 'preocupada', 2); }
-            else { J().erro(l.X(s.professor.x), l.Y(V.CHAO - 30), null); fala('Meu ponto! Fique atento.', 'feliz', 2); }
+            if (e.lado === 'jogador') { J().acerto(l.X(s.jogador.x), l.Y(V.CHAO - 40), { base: 200 }); M().flutua('PONTO!', l.W / 2, l.top + 40, M().COR.verdeC, 2); }
+            else J().erro(l.X(s.professor.x), l.Y(V.CHAO - 30), null);
           }
           if (e.tipo === 'cortada' || e.tipo === 'manchete' || e.tipo === 'toque' || e.tipo === 'ataque') ultimoLado = e.tipo === 'cortada' && e.lado === 'jogador' ? 'cortada-jogador' : null;
         }
         // o rastro da bola rápida
         if (s.bola && Math.hypot(s.bola.vx, s.bola.vy) > 190) fx.rastro.unshift([s.bola.x, s.bola.y]); else fx.rastro.length = 0;
         fx.rastro.length = Math.min(fx.rastro.length, 4);
-        ui.missao.etapa(s.pontosJogador);
-        ui.missao.set('bola', !s.bola ? (s.saque === 'jogador' ? 'Seu saque: toque em BATER' : 'Prepare-se para o saque') : (s.ultimoToque === 'jogador' && s.toques.jogador === 1 ? 'Pule perto da rede e corte!' : 'Levante e corte!'));
+        ui.missao.set('bola', !s.bola ? (s.saque === 'jogador' ? 'Seu saque: toque em BATER' : 'Prepare-se para o saque') : (s.ultimoToque === 'jogador' && s.toques.jogador === 1 ? 'Pule e corte!' : 'Levante e corte!'));
         if (s.vencedor && fimT < 0) {
           fimT = 0;
-          if (s.vencedor === 'jogador') { M().banner('VOCÊ VENCEU!', M().COR.verde, 1.6); fala('Parabéns! Você venceu!', 'preocupada', 2); }
-          else { M().banner('FIM DE JOGO', M().COR.azul, 1.6); fala('Boa partida! Tente de novo.', 'feliz', 2); }
+          if (s.vencedor === 'jogador') { M().banner('VOCÊ VENCEU!', '#fe0178', 1.6); }
+          else { M().banner('FIM DE JOGO', M().COR.roxo, 1.6); }
         }
       },
       draw(g) {
@@ -364,7 +360,7 @@
     if (aberto) return;
     jogo = game || DL.game || null;
     aberto = true;
-    DL.Padrao.abrir(jogo, abertura(), perfil(), () => { aberto = false; jogo = null; });
+    DL.Padrao.abrir(jogo, abertura(), perfil(), () => { aberto = false; jogo = null; }, { tema: 'trivento' });
     if (DL.sfx) DL.sfx.blip();
   }
   function fechar() { if (aberto && M().aberto()) M().fechar(); aberto = false; }

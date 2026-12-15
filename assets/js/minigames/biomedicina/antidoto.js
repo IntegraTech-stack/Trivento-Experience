@@ -116,7 +116,7 @@
   // os 4 passos do laboratório (embaixo, pequenos): Analisar > Montar > Produzir > Aplicar
   function passos(g, atual, t) {
     const W = Bio.W, H = Bio.H, nomes = D().rotulos.passos, e = 1, emPe = Bio.emPe();
-    if (W < 220) return;
+    if (W < 9999) return; // (a tela mais limpa: as etapas da faixa do topo já mostram onde você está)
     const ws = nomes.map((n) => Bio.larg(n, e) + 8), tot = ws.reduce((a, b) => a + b, 0) + (nomes.length - 1) * 8;
     let x = Math.round(W - tot - 6); const y = H - 14;
     if (emPe) return;
@@ -131,9 +131,9 @@
   // o fundo do laboratório (azulejo frio)
   function fundoLab(g, top, t) {
     const W = Bio.W, H = Bio.H;
-    Px.dither(g, 0, top, W, H - top, '#202838', '#232c3e');
-    for (let y = top; y < H; y += 16) R(g, 0, y, W, 1, '#2c3650');
-    for (let x = 0; x < W; x += 16) R(g, x, top, 1, H - top, '#2c3650');
+    Px.dither(g, 0, top, W, H - top, Bio.tc('lab'), Bio.tc('lab2'));
+    for (let y = top; y < H; y += 16) R(g, 0, y, W, 1, Bio.tc('labLinha'));
+    for (let x = 0; x < W; x += 16) R(g, x, top, 1, H - top, Bio.tc('labLinha'));
   }
   // onde o conteúdo das telas do LAB começa: abaixo da missão E da faixa do retrato da guia + barra de saúde
   const TOPO = () => J.topo() + 38;
@@ -273,7 +273,7 @@
         g.restore();
         R(g, cx - 18, cy + lr + 5, 36, 9, K); R(g, cx - 17, cy + lr + 6, 34, 7, '#3b4250'); Bio.escreve(g, D().rotulos.lente, cx, cy + lr + 6, '#c3ccd6', { alinha: 'c' });
         // a PRATELEIRA das toxinas achadas
-        const p = l.prat; R(g, p[0] - 1, p[1] - 1, p[2] + 2, p[3] + 2, K); R(g, p[0], p[1], p[2], p[3], '#2c3550');
+        const p = l.prat; R(g, p[0] - 1, p[1] - 1, p[2] + 2, p[3] + 2, K); R(g, p[0], p[1], p[2], p[3], Bio.tc('painel'));
         const tot = st.escondida ? '?' : st.ids.length;
         Bio.escreve(g, ro.achadas + ': ' + st.achadas.length + '/' + tot, p[0] + 5, p[1] + 4, '#f6c443');
         chips().forEach((c) => {
@@ -364,13 +364,13 @@
         if (ok >= 0 && ok < 0.7) { Bio.escreve(g, d.rotulos.encaixe, l.cx, l.fy + 2 * u, '#ffffff', { alinha: 'c', esc: Bio.W >= 300 ? 2 : 1 }); }
         // o nome e o efeito
         const ny = l.fy + 9 * u + 4, nw = Bio.larg(T.nome, 1) + Bio.larg(T.efeito, 1) + 30;
-        R(g, Math.round(l.cx - nw / 2) - 1, ny - 1, nw + 2, 12, K); R(g, Math.round(l.cx - nw / 2), ny, nw, 10, '#2c3550'); R(g, Math.round(l.cx - nw / 2), ny, 3, 10, T.cor);
+        R(g, Math.round(l.cx - nw / 2) - 1, ny - 1, nw + 2, 12, K); R(g, Math.round(l.cx - nw / 2), ny, nw, 10, Bio.tc('painel')); R(g, Math.round(l.cx - nw / 2), ny, 3, 10, T.cor);
         Bio.escreve(g, T.nome, Math.round(l.cx - nw / 2) + 6, ny + 2, '#ffffff');
         AD.efeito(g, T.icone, Math.round(l.cx - nw / 2) + 10 + Bio.larg(T.nome, 1), ny, 1); Bio.escreve(g, T.efeito, Math.round(l.cx - nw / 2) + 23 + Bio.larg(T.nome, 1), ny + 2, '#c3ccd6');
         // o progresso (uma bolinha por toxina)
         lista.forEach((x, k) => { const bx = Bio.W - 12 - (lista.length - 1 - k) * 12; Bio.disco(g, bx, top + 9, 4, K); Bio.disco(g, bx, top + 9, 3, k < i || (k === i && ok >= 0) ? '#3fae5a' : k === i ? '#f6c443' : '#3b4250'); });
         // a bandeja de pontas
-        pecas.forEach((p, k) => { const r = l.cel(k); R(g, r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, K); R(g, r[0], r[1], r[2], r[3], '#2c3550'); R(g, r[0], r[1] + r[3] - 3, r[2], 3, '#1d2436'); });
+        pecas.forEach((p, k) => { const r = l.cel(k); R(g, r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2, K); R(g, r[0], r[1], r[2], r[3], Bio.tc('painel')); R(g, r[0], r[1] + r[3] - 3, r[2], 3, '#1d2436'); });
         if (n.dicas === 'sempre' && ok < 0) { const k = pecas.findIndex((p) => p.certa), r = l.cel(k); Px.brilho(g, r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4, t, Px.c('d')); }
         casa(); pecas.forEach((p) => { if (p === pega || (ok >= 0 && p.certa)) return; const dx = p.treme > 0 ? Math.round(Math.sin(p.treme * 50) * 3) : 0; AD.ponta(g, p.x + dx, p.y, u, p.chave, '#dbe1ea'); });
         if (pega) AD.ponta(g, pega.x, pega.y, u, pega.chave, '#ffffff');
@@ -695,7 +695,7 @@
       // o painel dos efeitos (somem em ordem quando a toxina é comida) e o monitor
       const ef = efeitos(), larg = ef.map((x) => 16 + Bio.larg(tox(x.id).efeito, 1)), cabe = larg.reduce((a, b) => a + b, 0) + 6 <= W - 70;
       const ws = cabe ? larg : ef.map(() => 16), pw = ws.reduce((a, b) => a + b, 0) + 6, px = W - pw - 4, py = v1 + 9;
-      R(g, px - 1, py - 1, pw + 2, 16, K); R(g, px, py, pw, 14, '#2c3550');
+      R(g, px - 1, py - 1, pw + 2, 16, K); R(g, px, py, pw, 14, Bio.tc('painel'));
       let ex = px + 4;
       ef.forEach((x, k) => { const T = tox(x.id); g.globalAlpha = x.ok ? 0.45 : 1; AD.efeito(g, T.icone, ex, py + 2, 1); if (cabe) Bio.escreve(g, T.efeito, ex + 12, py + 3, x.ok ? '#9fdc78' : '#ffffff'); if (x.ok) R(g, ex, py + 7, ws[k] - 4, 1, '#9fdc78'); g.globalAlpha = 1; ex += ws[k]; });
       const mx = 4, mw = 56, mh = 22, my = Math.min(H - mh - 3, v1 + 9), estavel = fimT >= 0;

@@ -123,24 +123,24 @@
       const W = Bio.W, y = Bio.ALT_BARRA + 3, h = J.alt(), t = this.t, duas = h > 24, hl = duas ? 19 : h;
       // a faixa
       R(g, 0, y - 1, W, h + 2, Px.K);
-      Px.transicao(g, 0, y, W, h, '#2c3550', '#232a40');
-      R(g, 0, y, W, 1, '#47557a');
+      Px.transicao(g, 0, y, W, h, Bio.tc('faixa'), Bio.tc('faixa2'));
+      R(g, 0, y, W, 1, Bio.tc('linha'));
       // o ícone grande num selo amarelo (pula quando a missão troca)
       const pula = this.troca < 0.4 ? Math.round(Math.sin(this.troca * 20) * 2) : 0;
       const iy = y + Math.round(hl / 2), ir = duas ? 9 : 11;
       Bio.disco(g, 13, iy, ir, Px.K); Bio.disco(g, 13, iy, ir - 1, Px.c('d')); Bio.disco(g, 12, iy - 1, ir - 4, Px.c('f'));
       if (A().temIcone(this.icone)) A().icone(g, this.icone, 7, iy - 6 + pula, 1);
-      if (duas) R(g, 4, y + hl, W - 8, 1, '#47557a');
+      if (duas) R(g, 4, y + hl, W - 8, 1, Bio.tc('linha'));
       // as etapas (à direita): bolinhas com ícone; feita = ✓ verde; agora = amarela pulsando
       const n = this.etapas.length, cw = W >= 300 ? 22 : duas ? 20 : 14, ex0 = duas ? Math.round((W - n * cw) / 2) : W - 28 - n * cw;
       this.etapas.forEach((e, i) => {
         const cx = ex0 + i * cw + cw / 2, cy = duas ? y + hl + 8 : y + h / 2, feita = i < this.atual, agora = i === this.atual;
-        if (i > 0) R(g, cx - cw + 5, cy, cw - 10, 1, feita || agora ? Px.c('c') : '#47557a');
+        if (i > 0) R(g, cx - cw + 5, cy, cw - 10, 1, feita || agora ? Px.c('c') : Bio.tc('linha'));
         const r = duas ? (agora ? 6 + Math.round((Math.sin(t * 6) + 1) / 2) : 5) : agora ? 8 + Math.round((Math.sin(t * 6) + 1) / 2) : 7;
-        Bio.disco(g, cx, cy, r + 1, Px.K); Bio.disco(g, cx, cy, r, feita ? Px.c('x') : agora ? Px.c('d') : '#47557a');
+        Bio.disco(g, cx, cy, r + 1, Px.K); Bio.disco(g, cx, cy, r, feita ? Px.c('x') : agora ? Px.c('d') : Bio.tc('linha'));
         if (feita) { R(g, cx - 3, cy, 2, 2, Px.c(8)); R(g, cx - 1, cy + 1, 2, 2, Px.c(8)); R(g, cx + 1, cy - 2, 2, 3, Px.c(8)); R(g, cx + 3, cy - 3, 1, 2, Px.c(8)); }
         else if (W >= 300 && e.icone && A().temIcone(e.icone)) { g.globalAlpha = agora ? 1 : 0.5; A().icone(g, e.icone, cx - 6, cy - 6, 1); g.globalAlpha = 1; }
-        else Bio.escreve(g, String(i + 1), cx + 1, cy - 3, agora ? Px.K : '#8a93ad', { alinha: 'c' });
+        else Bio.escreve(g, String(i + 1), cx + 1, cy - 3, agora ? Px.K : Bio.tc('apagado'), { alinha: 'c' });
       });
       // a frase da missão (some e volta quando troca)
       const k = Math.min(1, this.troca / 0.25), maxW = duas ? W - 28 - 4 : ex0 - 30;
@@ -172,12 +172,12 @@
     const alerta = !!(rl && !s.parada && rl.t < 10);
     return { look: pac.look, humor: s.parada ? 'feliz' : 'preocupada', nome: pac.nome, sub: pac.caso, v: s.v, coracao: true,
       direita: s.parada ? 'ESTÁVEL' : rl ? (Bio.W >= 300 ? 'piora em ' : '') + Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0') : '',
-      corDireita: s.parada ? Px.c('c') : alerta && Math.floor(t * 4) % 2 ? Px.c('r') : alerta ? '#ffffff' : '#c7d0e6' };
+      corDireita: s.parada ? Px.c('c') : alerta && Math.floor(t * 4) % 2 ? Px.c('r') : alerta ? '#ffffff' : Bio.tc('sub') };
   };
   J.desenhaFaixa = function (g, t) {
     const f = J.dadosFaixa(t); if (!f) return;
     const W = Bio.W, y = Bio.ALT_BARRA + 3 + J.alt() + 2, h = J.altPac(), K = Px.K, fina = h < 18;
-    R(g, 0, y - 1, W, h + 2, K); R(g, 0, y, W, h, '#1d2338'); R(g, 0, y, W, 1, '#323b58');
+    R(g, 0, y - 1, W, h + 2, K); R(g, 0, y, W, h, Bio.tc('status')); R(g, 0, y, W, 1, Bio.tc('status2'));
     // o rosto; na faixa fina, só o alto da cabeça (cabelo e olhos)
     const fw = f.look ? (fina ? 12 : 17) : 0, fh = h - 2;
     if (f.look) {
@@ -191,17 +191,17 @@
     if (temBarra) {
       const v = Math.max(0, Math.min(1, f.v)), baixa = v < 0.3 && Math.floor(t * 4) % 2;
       if (f.coracao) Px.draw(g, 'coracao', bx - 7, by - 1, { quadro: Math.floor(t * (1 + (1 - v) * 2)) % 2, sombra: false });
-      R(g, bx - 1, by, bw + 2, 7, K); R(g, bx, by + 1, bw, 5, '#141826');
+      R(g, bx - 1, by, bw + 2, 7, K); R(g, bx, by + 1, bw, 5, Bio.tc('poço'));
       R(g, bx, by + 1, Math.round(bw * v), 5, f.corBarra || (baixa ? Px.c(8) : v < 0.35 ? Px.c('r') : v < 0.7 ? Px.c('d') : Px.c('c')));
       R(g, bx, by + 1, Math.round(bw * v), 1, 'rgba(255,255,255,0.4)');
     }
-    if (txtR) Bio.escreve(g, txtR, W - 5, fina || !temBarra ? y + (fina ? 3 : Math.round(h / 2) - 3) : y + 11, f.corDireita || '#c7d0e6', { alinha: 'd' });
+    if (txtR) Bio.escreve(g, txtR, W - 5, fina || !temBarra ? y + (fina ? 3 : Math.round(h / 2) - 3) : y + 11, f.corDireita || Bio.tc('sub'), { alinha: 'd' });
     // as 2 linhas (cortadas com "…" se faltar espaço)
     const x0 = 3 + fw + (f.look ? 5 : 3), fimX = temBarra ? bx - 12 : W - 8 - (txtR ? Bio.larg(txtR, 1) + 6 : 0), maxW = fimX - x0;
     const corta = (str) => { let q = String(str || ''); while (q.length > 3 && Bio.larg(q, 1) > maxW) q = q.slice(0, -2) + '…'; return q; };
     if (fina) { Bio.escreve(g, corta(f.sub ? f.nome + ' · ' + f.sub : f.nome), x0, y + 3, '#ffe08a'); return; }
     Bio.escreve(g, corta(f.nome), x0, f.sub ? y + 2 : y + Math.round(h / 2) - 3, '#ffe08a');
-    if (f.sub) Bio.escreve(g, corta(f.sub), x0, y + 10, '#c7d0e6');
+    if (f.sub) Bio.escreve(g, corta(f.sub), x0, y + 10, Bio.tc('sub'));
   };
   J.desenhaSaude = J.desenhaFaixa; // (o nome antigo)
 
@@ -546,7 +546,7 @@
       entrar() { t = 0; },
       update(dt) { const a = Math.floor((t - 0.2) / 0.4); t += dt; const b = Math.floor((t - 0.2) / 0.4); if (b > a && b >= 0 && b < cartoes.length) Bio.som('cartao'); },
       draw(g) {
-        Px.dither(g, 0, 0, Bio.W, Bio.H, '#24304e', '#202a45');
+        Px.dither(g, 0, 0, Bio.W, Bio.H, Bio.tc('fundo'), Bio.tc('fundo2'));
         Bio.escreve(g, 'O QUE VOCÊ APRENDEU', Bio.W / 2, Bio.ALT_BARRA + 10, Px.c('d'), { alinha: 'c', sombra: Px.K });
         cartoes.forEach((c, i) => {
           const k = Bio.saidaVolta(Math.min(1, Math.max(0, (t - 0.2 - i * 0.4) / 0.35)));
