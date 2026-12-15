@@ -12,8 +12,9 @@
   80% { transform: translateY(0) rotate(-1.5deg); }
   100% { transform: none; }
 }
-/* o cordão: duas fitas rosa (em blocos de pixel) que descem do topo e chegam no prendedor */
-.crd__cordao { position: relative; width: calc(var(--crd-p, 2px) * 30); height: clamp(32px, 10vh, 84px); margin-bottom: calc(var(--crd-p, 2px) * -1); }
+/* o cordão: duas fitas rosa (em blocos de pixel) que descem do topo e chegam no prendedor (mais curto quando o
+   crachá é mais alto, --crd-cresce, para todos ficarem do mesmo tamanho e caberem na tela) */
+.crd__cordao { position: relative; width: calc(var(--crd-p, 2px) * 30); height: max(12px, calc(clamp(32px, 10vh, 84px) - var(--crd-cresce, 0px))); margin-bottom: calc(var(--crd-p, 2px) * -1); }
 .crd__cordao i { position: absolute; top: 0; bottom: 0; width: calc(var(--crd-p, 2px) * 5); background: #fe0178;
   background-image: repeating-linear-gradient(180deg, transparent 0 calc(var(--crd-p, 2px) * 6), #ff7ab8 calc(var(--crd-p, 2px) * 6) calc(var(--crd-p, 2px) * 7));
   box-shadow: inset calc(var(--crd-p, 2px) * -1) 0 0 #b3004f, inset var(--crd-p, 2px) 0 0 #ff5aa5; }

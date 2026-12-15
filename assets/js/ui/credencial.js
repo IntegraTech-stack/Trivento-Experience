@@ -233,9 +233,12 @@
   function escala() {
     if (!painel) return;
     const dpr = window.devicePixelRatio || 1;
-    // k: quantos pixels de CSS por pixel de arte (o maior que couber); M: quantos pixels FÍSICOS (inteiro)
+    // k: quantos pixels de CSS por pixel de arte (o maior que couber); M: quantos pixels FÍSICOS (inteiro).
+    // A escala sai da altura PADRÃO do crachá (CH), a mesma para todos: um crachá mais alto (nome ou cargo em
+    // duas linhas) não fica menor que os outros; em troca, o cordão de cima encurta o tanto que ele cresceu.
     const BH = base ? base.height : CH;
-    const k = Math.max(1, Math.min(4, Math.floor((window.innerHeight - 150) / BH), Math.floor((window.innerWidth - 6) / CW)));
+    const k = Math.max(1, Math.min(4, Math.floor((window.innerHeight - 150) / CH), Math.floor((window.innerWidth - 6) / CW)));
+    painel.style.setProperty('--crd-cresce', Math.max(0, BH - CH) * k + 'px');
     M = Math.max(1, Math.round(k * dpr));
     cv.width = CW * M; cv.height = BH * M;
     cv.style.width = (CW * M) / dpr + 'px'; cv.style.height = (BH * M) / dpr + 'px';
