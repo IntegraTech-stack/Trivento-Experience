@@ -530,12 +530,15 @@
 
   // abre o minigame (por cima do jogo) já na tela pedida
   // as cores do HUD (barra, missão, faixa de status, fundos de painel): 'padrao' (azul-noite) ou 'trivento'
-  // (roxo do menu do jogo + o rosa da logo). A Biomedicina e o vôlei usam 'trivento'.
+  // (roxo do menu do jogo + o rosa da logo) ou 'serra' (verde e âmbar). Biomedicina e vôlei: 'trivento'; xadrez: 'serra'.
   Bio.TEMAS = {
     padrao: { barra: '#120e18', acento: null, faixa: '#2c3550', faixa2: '#232a40', linha: '#47557a', status: '#1d2338', status2: '#323b58',
       apagado: '#8a93ad', sub: '#c7d0e6', poço: '#141826', fundo: '#24304e', fundo2: '#202a45', lab: '#202838', lab2: '#232c3e', labLinha: '#2c3650', painel: '#2c3550' },
     trivento: { barra: '#1d0b20', acento: '#fe0178', faixa: '#3a1640', faixa2: '#2a0f2e', linha: '#682a52', status: '#24102a', status2: '#4a1f45',
       apagado: '#b48aa8', sub: '#e7bfd4', poço: '#1a0a1d', fundo: '#2a0f2e', fundo2: '#25102a', lab: '#2a1230', lab2: '#2e1535', labLinha: '#3d1d44', painel: '#3a1640' },
+    // a Faculdade Serra Dourada: verde e âmbar (as cores do tema do celular)
+    serra: { barra: '#062016', acento: '#ec7a1c', faixa: '#0b5a3c', faixa2: '#09442e', linha: '#1f7a55', status: '#072a1d', status2: '#145c40',
+      apagado: '#8fbfa8', sub: '#b9decb', poço: '#041810', fundo: '#0b3a28', fundo2: '#09301f', lab: '#0b3a28', lab2: '#09301f', labLinha: '#145c40', painel: '#0b5a3c' },
   };
   Bio.tema = Bio.TEMAS.padrao;
   Bio.tc = (k) => Bio.tema[k];

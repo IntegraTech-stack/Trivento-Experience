@@ -55,7 +55,7 @@
     const R = M().R, q = Math.max(6, Math.floor(Math.min(w, h) / 4));
     R(g, x, y, w, h, '#8a6a5a');
     const bx = Math.round(x + w / 2 - q * 2), by = Math.round(y + h / 2 - q * 2);
-    for (let i = 0; i < 16; i++) R(g, bx + (i % 4) * q, by + Math.floor(i / 4) * q, q, q, ((i % 4) + Math.floor(i / 4)) % 2 ? '#b07a4a' : '#f0d9a8');
+    for (let i = 0; i < 16; i++) R(g, bx + (i % 4) * q, by + Math.floor(i / 4) * q, q, q, ((i % 4) + Math.floor(i / 4)) % 2 ? '#2f7a55' : '#f3ead2');
     const e = 1;
     peca(g, 'K', bx + q * 2 + (q - 12) / 2, by + q * 3 + (q - 12) / 2 - Math.round(Math.abs(Math.sin(t * 2)) * 2), e);
     peca(g, 'k', bx + q + (q - 12) / 2, by + (q - 12) / 2, e);
@@ -175,7 +175,7 @@
       } else if (s.xeque) {
         const rei = estado.board.indexOf(s.turno === 'w' ? 'K' : 'k'), [rx, ry] = centro(l, rei);
         fx.ondas.push({ x: rx, y: ry, t: 0, dur: 0.5, max: l.q * 1.8, cor: '#ff3b3b' }, { x: rx, y: ry, t: -0.15, dur: 0.5, max: l.q * 1.8, cor: '#ff3b3b' });
-        M().flutua('XEQUE!', l.bx + l.lado / 2, l.by + l.lado / 2, s.turno === 'w' ? M().COR.vermelhoC : M().COR.verdeC, l.W >= 300 ? 2 : 1);
+        M().flutua('XEQUE!', l.bx + l.lado / 2, l.by + l.lado / 2, s.turno === 'w' ? M().COR.vermelhoC : '#ffb25a', l.W >= 300 ? 2 : 1);
         M().tremer(0.18);
         if (s.turno === 'w') fala('Xeque! Proteja o seu rei.', 'feliz', 2);
       }
@@ -244,17 +244,17 @@
         const l = lay(), R = M().R, C = M().COR;
         Ef().ginasio(g, 0, l.top, l.W, l.H - l.top, l.H - 4, t, { degraus: 8 });
         // a penumbra: o ginásio escurece em pontilhado e só o tabuleiro fica na luz; a poeira flutua na luz
-        g.globalAlpha = 0.45; R(g, 0, l.top, l.W, l.H - l.top, '#0c0812'); g.globalAlpha = 1;
+        g.globalAlpha = 0.45; R(g, 0, l.top, l.W, l.H - l.top, '#06180f'); g.globalAlpha = 1;
         for (let i = 0; i < 14; i++) { const h = Math.sin(i * 91.7) * 43758.5; const r = h - Math.floor(h); const px = Math.round((r * l.W + t * (3 + i % 4)) % l.W), py = Math.round(l.H - ((t * (5 + (i % 3) * 2) + r * 300) % (l.H - l.top))); R(g, px, py, 1, 1, i % 3 ? '#cdb58a' : '#fff3c8'); }
         // a mesa (com a borda acesa)
-        R(g, l.bx - 5, l.by - 5, l.lado + 10, l.lado + 10, '#3a2416'); R(g, l.bx - 4, l.by - 4, l.lado + 8, l.lado + 8, '#5c3a24'); R(g, l.bx - 3, l.by - 3, l.lado + 6, l.lado + 6, '#86512e'); R(g, l.bx - 3, l.by - 3, l.lado + 6, 1, '#b07a4a');
+        R(g, l.bx - 5, l.by - 5, l.lado + 10, l.lado + 10, '#062016'); R(g, l.bx - 4, l.by - 4, l.lado + 8, l.lado + 8, '#8f440c'); R(g, l.bx - 3, l.by - 3, l.lado + 6, l.lado + 6, '#ec7a1c'); R(g, l.bx - 3, l.by - 3, l.lado + 6, 1, '#ffb25a');
         R(g, l.bx - 1, l.by - 1, l.lado + 2, l.lado + 2, C.contorno);
         const s = estado ? L.situacao(estado) : null, vb = anim ? anim.vis : estado.board, esc = l.esc, off = Math.floor((l.q - 12 * esc) / 2);
         const escondida = (i) => (anim && (anim.movs.some((v) => v.de === i) || (anim.impacto && anim.caps.some((c) => c.casa === i)))) || (queda && queda.casa === i);
         for (let i = 0; i < 64; i++) {
           const x = l.bx + (i % 8) * l.q, y = l.by + Math.floor(i / 8) * l.q, clara = ((i % 8) + Math.floor(i / 8)) % 2 === 0;
-          R(g, x, y, l.q, l.q, clara ? '#f0d9a8' : '#b07a4a');
-          if (clara) R(g, x, y, l.q, 1, '#f8e8c4');
+          R(g, x, y, l.q, l.q, clara ? '#f3ead2' : '#2f7a55');
+          R(g, x, y, l.q, 1, clara ? '#fbf4e2' : '#3c8f66');
           if (ultimo && !anim && (ultimo.from === i || ultimo.to === i)) { g.globalAlpha = 0.35; R(g, x, y, l.q, l.q, '#ffd23a'); g.globalAlpha = 1; }
           const p = vb[i];
           if (s && s.xeque && !anim && p && p === (s.turno === 'w' ? 'K' : 'k')) { g.globalAlpha = Math.floor(t * 4) % 2 ? 0.65 : 0.35; R(g, x, y, l.q, l.q, '#d8433b'); g.globalAlpha = 1; }
@@ -267,7 +267,7 @@
           if (!anim && alvos.some((m) => m.to === i)) {
             const cap = p && p !== '.', pul = Math.floor(t * 3) % 2;
             if (cap) { const c2 = pul ? '#ff5a4a' : '#ffd23a'; R(g, x, y, 3, 1, c2); R(g, x, y, 1, 3, c2); R(g, x + l.q - 3, y, 3, 1, c2); R(g, x + l.q - 1, y, 1, 3, c2); R(g, x, y + l.q - 1, 3, 1, c2); R(g, x, y + l.q - 3, 1, 3, c2); R(g, x + l.q - 3, y + l.q - 1, 3, 1, c2); R(g, x + l.q - 1, y + l.q - 3, 1, 3, c2); }
-            else { const d = Math.max(2, Math.round(l.q / 5)) + pul; R(g, x + Math.round((l.q - d) / 2), y + Math.round((l.q - d) / 2), d, d, '#257a3b'); }
+            else { const d = Math.max(2, Math.round(l.q / 5)) + pul; R(g, x + Math.round((l.q - d) / 2), y + Math.round((l.q - d) / 2), d, d, '#ec7a1c'); }
           }
         }
         // o clarão da casa atingida
@@ -303,19 +303,20 @@
         }
         for (const p of fx.parts) { const k = p.t / p.vida, sz = k > 0.7 ? Math.max(1, p.s - 1) : p.s; R(g, Math.round(p.x), Math.round(p.y), sz, sz, p.cor); }
         // as letras das colunas (só cabem com casas grandes)
-        if (l.q >= 18) for (let k = 0; k < 8; k++) { M().escreve(g, 'abcdefgh'[k], l.bx + k * l.q + 2, l.by + l.lado - 9, k % 2 ? '#f0d9a8' : '#b07a4a'); }
+        if (l.q >= 18) for (let k = 0; k < 8; k++) { M().escreve(g, 'abcdefgh'[k], l.bx + k * l.q + 2, l.by + l.lado - 9, k % 2 ? '#f3ead2' : '#2f7a55'); }
         // o PAINEL do Rafa: ele (treme quando perde uma peça), o nome e as peças que você pegou (caem pulando)
         const [px0, py0, pw0, ph0] = l.pain;
         if (pw0 > 40 && ph0 > 26) {
           const tr = rafaTreme > 0 ? (Math.floor(t * 30) % 2 ? 1 : -1) : 0;
           const pw = Math.min(pw0, l.emPe ? 260 : 150), ph = Math.min(ph0, l.emPe ? 110 : l.lado), px = Math.round(px0 + (pw0 - pw) / 2), py = l.emPe ? py0 : Math.round(l.by + (l.lado - ph) / 2);
           M().caixa(g, px, py, pw, ph, C.creme);
+          if (DL.Arte && DL.Arte.brasao && pw >= 80 && ph >= 30) DL.Arte.brasao(g, px + pw - 21, py + 6, 1, '#0b5a3c'); // (o brasão da Serra Dourada)
           const e = ph >= 96 && !l.emPe ? 2 : 1, rx = (l.emPe ? px + 22 : px + Math.round(pw / 2)) + tr, ry = py + 8 + 29 * e, curto = ph < 44;
           const humor = rafaTreme > 0 ? 'preocupada' : pensa >= 0 ? 'fala' : 'feliz';
           if (curto) {
             R(g, px + 4, py + 4, 18, 17, Px().K); M().R(g, px + 5, py + 5, 16, 15, '#cde9e4'); Px().rosto(g, Ef().LOOKS.rafa, px + 5 + tr, py + 5, 1, humor, t);
           } else {
-            R(g, rx - 14 * e, ry - 2, 28 * e, 3, '#86512e');
+            R(g, rx - 14 * e, ry - 2, 28 * e, 3, '#ec7a1c'); R(g, rx - 14 * e, ry + 1, 28 * e, 1, '#8f440c');
             Px().boneco(g, Ef().LOOKS.rafa, rx, ry - 2, { dir: 'down', esc: e, sombra: false, estado: rafaTreme > 0 ? 'preocupado' : pensa >= 0 ? 'fala' : fimT >= 0 && L.situacao(estado).vencedor === 'b' ? 'comemora' : 'parado', t });
           }
           const tx = curto ? px + 26 : l.emPe ? px + 44 : px + 6, ty = curto ? py + 4 : l.emPe ? py + 8 : ry + 6;
@@ -390,7 +391,7 @@
       if (g0.player && g0.player.sitting && typeof g0.stand === 'function') g0.stand();
       g0.locked = bloqueioAnterior;
       jogo = null;
-    });
+    }, { tema: 'serra' });
   }
   function fechar() { if (aberto && M().aberto()) M().fechar(); aberto = false; }
 
