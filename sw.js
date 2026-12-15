@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-15-minigame-pc-3';
+const RELEASE = '2026-12-15-celular-fonte-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -37,7 +37,7 @@ const PRECACHE = [
     "/assets/js/online/lobbyPresence.js?v=online-1",
     "/assets/js/ui/jogadores-online.js?v=online-1",
     "/assets/js/ui/celular-apps.js?v=cheia-1",
-    "/assets/css/celular.css?v=ios-1",
+    "/assets/css/celular.css?v=ios-2",
     "/assets/css/celular-tutorial.css?v=1",
     "/assets/css/celular-temas.css?v=shop-1",
     "/assets/css/celular-pixel.css",
@@ -216,7 +216,7 @@ const PRECACHE = [
     "/assets/css/game.css?v=baloes-2",
     "/assets/css/login.css",
     "/assets/css/menu.css",
-    "/assets/css/primeiro-acesso.css?v=cfg-1",
+    "/assets/css/primeiro-acesso.css?v=cfg-2",
     "/assets/css/primeiro-acesso.css",
     "/assets/css/hud-zonas.css?v=2",
     "/assets/css/hud-zonas.css",
