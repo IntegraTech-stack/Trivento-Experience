@@ -554,7 +554,7 @@
     // jogo (dados, salvamento, guia: Bio.Jogo usa) e a frase da pergunta "Sair agora?"
     Bio.nome = (o && o.nome) || 'Biomedicina';
     Bio.perfil = (o && o.perfil) || null;
-    Bio.cheia = !!(o && o.cheia);
+    Bio.cheia = o && o.cheia != null ? !!o.cheia : !(o && o.perfil); // (a Biomedicina, sem perfil, também é tela cheia)
     Bio.tema = Bio.TEMAS[(o && o.tema) || (Bio.perfil ? 'padrao' : 'trivento')] || Bio.TEMAS.padrao;
     Bio.textoSair = (o && o.textoSair) || 'O progresso deste caso se perde.';
     cv.setAttribute('aria-label', 'Minigame de ' + Bio.nome); painel.setAttribute('aria-label', 'Minigame de ' + Bio.nome);

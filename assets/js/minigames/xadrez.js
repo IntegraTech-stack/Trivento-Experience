@@ -391,7 +391,7 @@
       if (g0.player && g0.player.sitting && typeof g0.stand === 'function') g0.stand();
       g0.locked = bloqueioAnterior;
       jogo = null;
-    }, { tema: 'serra' });
+    }, { tema: 'serra', cheia: true });
   }
   function fechar() { if (aberto && M().aberto()) M().fechar(); aberto = false; }
 
