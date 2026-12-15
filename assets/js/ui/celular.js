@@ -14,6 +14,7 @@
   const canOpen = () => game.map && !game.fade &&
     !document.body.classList.contains('menu-on') &&
     !document.body.classList.contains('in-cutscene') &&
+    !document.body.classList.contains('teletransporte-on') && // (ui/celular-teletransporte.js: o efeito em andamento)
     !document.querySelector('.panel.is-open');
   function setPeek(on) {
     clearTimeout(peekTimer);

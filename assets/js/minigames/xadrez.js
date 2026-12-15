@@ -46,7 +46,7 @@
       opcoes: [{ id: 'partida', nome: 'Partida', frase: 'Você joga com as peças claras.', desenho: cartaz, estrelas: () => perfil().salvo.estrelasNivel('xadrez', 'partida', 'normal') }],
       escolher: () => comecar(),
       botoes: P.botoesBaixo([
-        { rotulo: 'Como jogar', icone: 'livro', acao: () => comoJogar(null) },
+        { rotulo: 'Como jogar', icone: 'livro', acao: () => tutorial(false) },
         { rotulo: 'Voltar', icone: 'voltar', cor: M().COR.creme, acao: () => M().fechar() },
       ]),
     });
@@ -61,16 +61,16 @@
     peca(g, 'k', bx + q + (q - 12) / 2, by + (q - 12) / 2, e);
   }
 
-  /* ---------------------------------------------------------------- instruções */
-  function comoJogar(depois) {
-    DL.Padrao.comoJogar([
-      { titulo: 'COMO JOGAR', texto: 'Toque numa peça clara e depois na casa de destino. As casas possíveis ficam marcadas.', desenho: (g, cx, cy) => { peca(g, 'N', cx - 18, cy - 10, 1); peca(g, 'P', cx + 4, cy - 10, 1); } },
-      { titulo: 'O OBJETIVO', texto: 'Dê xeque-mate no rei do Rafa. O peão que chega ao fim vira dama.', botao: depois ? 'Jogar!' : 'Entendi' },
-    ], depois);
+  /* ---------------------------------------------------------------- instruções: o TUTORIAL interativo */
+  // (xadrez-tutorial.js) abre sozinho na 1ª vez e depois pelo "Como jogar"; terminar ou pular fica guardado
+  // (vistos.tutorial). Na 1ª vez, ao terminar (ou pular), a partida começa; pelo botão, volta para a abertura.
+  const viuTutorial = () => { const s = perfil().salvo.le(); return !!(s.vistos && s.vistos.tutorial); };
+  function telaTutorial(jogar) {
+    return DL.XadrezTutorial.tela({ perfil: perfil(), jogarDepois: jogar, fim: () => M().ir(jogar ? telaPartida() : abertura()) });
   }
+  function tutorial(jogar) { M().ir(telaTutorial(jogar)); }
   function comecar() {
-    const vai = () => M().ir(telaPartida());
-    if (DL.Padrao.primeiraVez(perfil(), 'comoJogar')) comoJogar(vai); else vai();
+    if (!viuTutorial()) tutorial(true); else M().ir(telaPartida());
   }
 
   /* ---------------------------------------------------------------- a partida */
@@ -385,7 +385,7 @@
     bloqueioAnterior = !!jogo.locked;
     aberto = true;
     const g0 = jogo;
-    DL.Padrao.abrir(jogo, abertura(), perfil(), () => {
+    DL.Padrao.abrir(jogo, DL.XadrezTutorial && !viuTutorial() ? telaTutorial(true) : abertura(), perfil(), () => {
       aberto = false;
       // levanta da cadeira, como antes
       if (g0.player && g0.player.sitting && typeof g0.stand === 'function') g0.stand();
@@ -395,5 +395,5 @@
   }
   function fechar() { if (aberto && M().aberto()) M().fechar(); aberto = false; }
 
-  DL.Xadrez = Object.freeze({ abrir, fechar, aberto: () => aberto });
+  DL.Xadrez = Object.freeze({ abrir, fechar, aberto: () => aberto, arte: Object.freeze({ peca }) }); // (arte: o tutorial usa as mesmas peças)
 })();

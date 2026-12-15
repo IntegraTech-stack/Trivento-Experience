@@ -1,0 +1,49 @@
+/* Trivento Experience — o app TELETRANSPORTE do celular (ui/celular-teletransporte.js). Tudo em pixel art:
+   imagens em escala inteira, sem suavizar; cantos em degrau; animações em passos (steps), sem desfoque. */
+
+/* o ícone: o portal de quadradinhos ocupa o quadrado inteiro */
+html .phone__app-icon--teleporte { padding: 0; background: #141a2e; }
+.phone__app-icon--teleporte .tele-icone { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+
+/* a exclamação: o aviso do app novo (em cima do ícone, como o número dos outros apps) */
+.phone__app { position: relative; }
+.tele-alerta {
+  position: absolute; z-index: 3; top: -5px; right: calc(50% - clamp(42px, 17cqw, 54px) / 2 - 7px);
+  width: 18px; height: 18px; image-rendering: pixelated; pointer-events: none;
+  animation: tele-pisca 1.1s steps(1, end) infinite;
+}
+.phone__dock .tele-alerta { right: calc(50% - clamp(36px, 15cqw, 50px) / 2 - 7px); }
+.phone__app.is-alerta .phone__app-icon { animation: tele-chacoalha 2.4s steps(1, end) infinite; }
+@keyframes tele-pisca { 0%, 70% { filter: none; } 71%, 100% { filter: brightness(1.35); } }
+@keyframes tele-chacoalha {
+  0%, 60%, 100% { translate: 0 0; }
+  64% { translate: -2px 0; } 68% { translate: 2px 0; } 72% { translate: -2px 0; } 76% { translate: 2px 0; } 80% { translate: 0 0; }
+}
+/* o mesmo aviso no botão do celular da HUD (no toque) */
+#phoneHudButton { position: relative; }
+.tele-alerta-hud {
+  position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; image-rendering: pixelated; pointer-events: none;
+  animation: tele-pisca 1.1s steps(1, end) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tele-alerta, .tele-alerta-hud, .phone__app.is-alerta .phone__app-icon { animation: none; }
+}
+
+/* a tela do app: um canvas de pixel art com botões transparentes por cima */
+.tele-app { position: relative; flex: none; width: 100%; margin: -2px 0 0; }
+.tele-app__tela { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.tele-app__botao {
+  position: absolute; z-index: 1; margin: 0; padding: 0; border: 0; background: transparent; color: transparent;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 0 !important; box-shadow: none !important;
+}
+.tele-app__botao:disabled { cursor: default; }
+.tele-app__botao:focus, .tele-app__botao:focus-visible { outline: none; } /* (o foco é desenhado no canvas, em amarelo) */
+.tele-app__lido { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+/* no app, a área de rolagem não tem o fundo translúcido dos outros apps (o canvas já tem o dele) */
+.phone__screen[data-app="teleporte"] .phone__app-view { padding: 6px; }
+
+/* o efeito por cima do jogo (mesmo tamanho e mesmo pixel do canvas do jogo) */
+.tele-efeito { position: fixed; z-index: 6; pointer-events: none; image-rendering: pixelated; }
+.tele-efeito[hidden] { display: none; }
+/* (celular-pixel.css arredonda 3 px tudo dentro do celular: aqui o pixel art fica reto) */
+html .phone .tele-app__tela, html .phone .tele-app__botao, html .phone .tele-icone, html .phone .tele-alerta { border-radius: 0 !important; }

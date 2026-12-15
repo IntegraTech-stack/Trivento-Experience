@@ -1,10 +1,15 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-15-tela-cheia-bio-xadrez-1';
+const RELEASE = '2026-12-15-teletransporte-xadrez-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
+    "/assets/css/celular-teletransporte.css?v=1",
+    "/assets/js/ui/celular-teletransporte.js?v=1",
+    "/assets/js/ui/celular-apps.js?v=tele-1",
+    "/assets/js/ui/celular.js?v=tele-1",
+    "/assets/js/ui/hud-zonas.js?v=tele-1",
     "/assets/css/game.css?v=hud-1",
     "/assets/css/minigames.css?v=hud-1",
     "/assets/css/chat-sala.css?v=hud-1",
@@ -316,7 +321,8 @@ const PRECACHE = [
     "/assets/js/minigames/volei.js",
     "/assets/css/xadrez.css",
     "/assets/js/minigames/xadrez-logica.js",
-    "/assets/js/minigames/xadrez.js",
+    "/assets/js/minigames/xadrez.js?v=tutorial-1",
+    "/assets/js/minigames/xadrez-tutorial.js?v=1",
     "/assets/js/maps/lago.js",
     "/assets/js/maps/lago-cenario.js",
     "/assets/js/maps/lago-ceu.js",
