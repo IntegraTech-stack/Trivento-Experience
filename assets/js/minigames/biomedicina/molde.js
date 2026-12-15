@@ -524,7 +524,10 @@
     const aw = Math.max(200, Math.floor((vw - mg) * fr)), ah = Math.max(200, Math.floor((vh - mg) * fr));
     // (170 e não 180: um celular de 360 px de largura fica em 2× como os outros, e não em 1× com pixels miúdos)
     const K = Math.max(1, Math.floor(Math.min(aw, ah) / base));
-    const W = clamp(Math.floor(aw / K), 170, teto), H = clamp(Math.floor(ah / K), 170, teto);
+    const W = clamp(Math.floor(aw / K), 170, teto);
+    // (no PC a janela fica na proporção para a qual os minigames foram feitos: no máximo 0,55 de altura por largura;
+    //  mais alta que isso, a quadra do vôlei descia e sobrava parede vazia em cima)
+    const H = clamp(Math.floor(ah / K), 170, pc ? Math.max(170, Math.round(W * 0.55)) : teto);
     if (W !== Bio.W || H !== Bio.H) { cv.width = W; cv.height = H; Bio.W = W; Bio.H = H; if (tela && tela.redimensiona) tela.redimensiona(); }
     else if (cv.width !== W) { cv.width = W; cv.height = H; }
     Bio.K = K;
