@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-16-arq-lote-1';
+const RELEASE = '2026-12-16-arq-lote-sala8-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -251,7 +251,6 @@ const PRECACHE = [
     "/assets/img/icons/icon-512.png",
     "/assets/img/icons/icon-maskable-512.png",
     "/assets/css/vet.css",
-    "/assets/css/arquitetura-obra.css",
     "/assets/img/datalab-landing.png",
     "/assets/img/confins-foto.png",
     "/assets/img/ginasio.png",
@@ -405,9 +404,6 @@ const PRECACHE = [
     "/assets/js/minigames/vet.js",
     "/assets/js/minigames/vet-pequenos.js",
     "/assets/js/minigames/vet-grandes.js",
-    "/assets/js/minigames/arquitetura-logica.js",
-    "/assets/js/maps/arquitetura-reforma.js",
-    "/assets/js/minigames/arquitetura-ui.js",
     "/assets/js/ui/login.js",
     "/assets/js/ui/menu.js",
     "/assets/js/ui/primeiro-acesso.js",

@@ -206,8 +206,8 @@
     px('#f2c14e', 0, 0); R(g, bx + 1, Y, 1, 5, '#fff2a8');
     return caixaTela(x - 7, y - 5, x + 7, y + 5, 0, ZT);
   }
-  // o TOTEM do minigame "Projeto no Lote" (arquitetura/game.js) na Sala 1, ao lado do totem do phishing: o mesmo pé e
-  // a mesma coluna, a tela azul com uma plantinha baixa (cômodos e o lote) e o "!" amarelo flutuando em cima
+  // o TOTEM do minigame "Projeto no Lote" (arquitetura/game.js) na Sala 8 · Arquitetura (AULAS[8].totem): o mesmo pé
+  // e a mesma coluna do totem do phishing, a tela azul com uma plantinha baixa e o "!" amarelo flutuando em cima
   const EXCL_ARQ = ['###', '###', '###', '###', '###', '.#.', '.#.', '...', '###', '###'];
   let haloArq = null;
   function desenharTotemArquitetura(g, sc, e, t) {
@@ -603,11 +603,6 @@
     out.push(Object.assign({ id: 'ADS-PHISHING', kind: 'minigame', minigameId: 'ads_phishing', tx: 1, ty: 15, solid: true, drawIso: desenharTotemPhishing, isoH: 40 },
       ver('Jogar · ' + (mgPhish ? mgPhish.titulo : 'Caça ao Phishing'), 'Task de ADS: confie nas mensagens verdadeiras e reporte os golpes.'),
       ponto(2 * T + 8, 15 * T + 8)));
-    // minigame "Projeto no Lote" (arquitetura/game.js): outro totem com "!" na mesma parede, 2 m antes do phishing
-    const mgArq = DL.Minigames && DL.Minigames.arq_lote;
-    out.push(Object.assign({ id: 'ARQ-LOTE', kind: 'minigame', minigameId: 'arq_lote', tx: 1, ty: 13, solid: true, drawIso: desenharTotemArquitetura, isoH: 40 },
-      ver('Jogar · ' + (mgArq ? mgArq.titulo : 'Projeto no Lote'), 'Minigame de Arquitetura: projete no lote respeitando recuos, sol, ventilação, circulação e orçamento.'),
-      ponto(2 * T + 8, 13 * T + 8)));
     out.push({ kind: 'ponto', solid: false, wall: true, tx: 1, ty: 4, drawIso: () => null, dica: 'Ler os avisos', texto: 'Quadro de avisos da sala de ADS.', ponto: [T + 10, 4.5 * T] });
     out.push({ id: 'PORTA', kind: 'porta', sala: 1, tx: S1.porta, ty: 1, solid: false, drawIso: desenharPortaAds, isoRect: [S1.porta * T, T + 12, S1.porta * T + T, 2 * T], isoH: 48, to: 'faculdade', toSpawn: F.VOLTA[1], ponto: [S1.porta * T + 8, 2 * T + 8] });
     return out;
@@ -1366,6 +1361,7 @@
       madeira: '#9b482b', veio: '#74331f', luz: '#b7643f', sombra: '#5d2e20' },
     8: { nome: 'Sala 8 · Arquitetura', materia: 'Arquitetura', id: 'faculdade-sala8-aula', cena: 'sala8Aula',
       atividades: ['arq_escala', 'arq_area', 'arq_rampa'],
+      totem: { id: 'arq_lote', titulo: 'Projeto no Lote', tx: 15, ty: 6, desenho: (g, sc, e, t) => desenharTotemArquitetura(g, sc, e, t) },
       madeira: '#b18a53', veio: '#8a693e', luz: '#c5a36b', sombra: '#674d31' },
   };
   function pintarForroAula(g, W) {
@@ -1479,6 +1475,13 @@
         ver('Jogar · ' + (mg ? mg.titulo : 'minigame'), 'Minigame de ' + aula.materia + ': jogue e some pontos no ranking.'),
         ponto(9 * T, 2 * T + 8),
       ));
+    }
+    // minigame do curso num TOTEM com "!" (como o "Caça ao Phishing" da Sala 1): aula.totem = { id, titulo, tx, ty, desenho }
+    if (aula.totem) {
+      const mg = DL.Minigames && DL.Minigames[aula.totem.id], { tx, ty } = aula.totem;
+      out.push(Object.assign({ id: 'AULA-' + n + '-TOTEM', kind: 'minigame', minigameId: aula.totem.id, tx, ty, solid: true, drawIso: aula.totem.desenho, isoH: 40 },
+        ver('Jogar · ' + (mg ? mg.titulo : aula.totem.titulo), 'Minigame de ' + aula.materia + '.'),
+        ponto(tx * T + 8, (ty + 1) * T + 8)));
     }
     out.push({ id: 'PORTA', kind: 'porta', sala: n, lado: 'l', tx: SC.W - 1, ty: SC.porta, solid: false,
       drawIso: F.desenharPortaLado,
