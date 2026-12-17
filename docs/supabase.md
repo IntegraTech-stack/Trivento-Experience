@@ -63,9 +63,9 @@ Regra de pontos: os minigames de um curso somam no máximo 300 no ranking geral 
 
 `node tests/minigames-ranking.test.cjs` falha se um minigame do código não estiver no CATALOGO ou numa migration, se os números divergirem, se duas migrations tiverem a mesma versão ou se a nota máxima de bolsa mudar sem atualizar o teste.
 
-Medicina Veterinária (Sala 5, "Clínica Veterinária"): dois modos, `vet_pequenos` (cirurgia) e `vet_grandes` (odontologia equina), cada um com o seu ranking em `ranking_minigames`. O ranking geral da Veterinária (recorde em Pequenos + recorde em Grandes, desempate pela soma dos tempos) é montado no navegador a partir dessas duas listas. Casos clínicos e textos para o professor revisar: `assets/js/minigames/vet-casos.js`.
+Medicina Veterinária (Sala 5, "Clínica Veterinária"): dois modos, `vet_pequenos` (cirurgia) e `vet_grandes` (odontologia equina), cada um com o seu ranking em `ranking_minigames`. O ranking geral da Veterinária (recorde em Pequenos + recorde em Grandes, desempate pela soma dos tempos) é montado no navegador a partir dessas duas listas. Textos para o professor revisar: `dados.js` (cachorro) e `dados-cavalo.js`, em `assets/js/minigames/veterinaria/`.
 
-Testes: `node tests/desafios.test.cjs`, `node tests/perfil.test.cjs`, `node tests/agro-drone.test.cjs`, `node tests/vet.test.cjs`, `node tests/minigames-ranking.test.cjs`.
+Testes: `node tests/desafios.test.cjs`, `node tests/perfil.test.cjs`, `node tests/agro-drone.test.cjs`, `node tests/vet.test.cjs`, `node tests/vet-cirurgia.test.cjs`, `node tests/vet-cavalo.test.cjs`, `node tests/minigames-ranking.test.cjs`.
 
 ## Chat global (app do celular)
 

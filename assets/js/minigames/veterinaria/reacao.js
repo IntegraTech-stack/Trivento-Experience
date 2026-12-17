@@ -124,11 +124,14 @@
     return o;
   }
 
+  const CAO = { variacoes: [1, DESCONFIADO.length, ASSUSTADO.length, VOOS.length], 1: (t, p, v) => DESCONFIADO[v](t, p), 2: (t, p, v) => ASSUSTADO[v](t, p), 3: (t, p, v) => panico(t, p, v), jeito: JEITO };
+
   Vet.Reacao = class {
-    constructor() { this.tensao = 0; this.nivel = 0; this.t = 0; this.v = 0; this.ultima = [0, -1, -1, -1]; this.descanso = 0; this.sai = null; this.ev = []; this.contas = [0, 0, 0, 0]; this.sensivel = 1; this.jeito = null; this.contato = 0; this.tempo = 0; }
+    // o: { cfg, cenas } (sem nada: o cachorrinho). cenas = { variacoes: [1, n, n, n], 1(t, p, v), 2(t, p, v), 3(t, p, v), jeito }
+    constructor(o) { this.C = (o && o.cfg) || C(); this.cenas = (o && o.cenas) || CAO; this.tensao = 0; this.nivel = 0; this.t = 0; this.v = 0; this.ultima = [0, -1, -1, -1]; this.descanso = 0; this.sai = null; this.ev = []; this.contas = [0, 0, 0, 0]; this.sensivel = 1; this.jeito = null; this.contato = 0; this.tempo = 0; }
     // a mão do jogador, a cada quadro em que a ferramenta encosta
     sente(m, dt) {
-      const c = C();
+      const c = this.C;
       if (this.nivel === 3 || this.descanso > 0) return;
       const pressa = Math.max(0, m.vel - m.boa) / m.boa, torto = Math.max(0, (m.desvio || 0) - m.folga) / m.folga;
       this.sobe((Math.min(c.PRESSA.max, pressa) * c.PRESSA.peso + Math.min(c.DESVIO.max, torto) * c.DESVIO.peso) * dt);
@@ -136,17 +139,17 @@
     // um tranco de uma vez (encostou onde não devia, escorregou)
     sobe(v) { if (this.nivel === 3 || this.descanso > 0 || !(v > 0)) return; this.tensao = Math.min(100, this.tensao + v * this.sensivel); this.calma = 0; }
     entra(n) {
-      const antes = this.nivel, c = C();
+      const antes = this.nivel, c = this.C;
       if (n < antes) { this.sai = { pose: this.ultPose, t: 0 }; if (antes === 2) this.ev.push('ufa'); if (antes === 3) { this.ev.push('recompos'); this.tensao = 0; this.descanso = c.DESCANSO; this.sai = null; } }
       else this.sai = null;
       this.nivel = n; this.t = 0;
       if (!n) return;
-      do this.v = Math.floor(Math.random() * 4); while (this.v === this.ultima[n]);
+      do this.v = Math.floor(Math.random() * this.cenas.variacoes[n]); while (this.v === this.ultima[n]);
       this.ultima[n] = this.v;
       if (n > antes) { this.contas[n]++; this.ev.push(['', 'desconfia', 'susto', 'panico'][n]); }
     }
     update(dt) {
-      const c = C(), n = this.nivel;
+      const c = this.C, n = this.nivel;
       this.tempo += dt; this.contato = Math.max(0, this.contato - dt);
       this.t += dt; this.descanso = Math.max(0, this.descanso - dt);
       if (this.sai) { this.sai.t += dt; if (this.sai.t >= c.SAIDA) this.sai = null; }
@@ -161,23 +164,24 @@
     }
     eventos() { const e = this.ev; this.ev = []; return e; }
     // no começo de um susto a animação roda a todo quadro (os 2–3 quadros do estouro)
-    get rapido() { return (this.nivel >= 2 && this.t < 0.4) || (this.nivel === 3 && this.t > C().PANICO.patinha && this.t < C().PANICO.disfarca); }
+    get rapido() { return (this.nivel >= 2 && this.t < 0.4) || (this.nivel === 3 && this.t > this.C.PANICO.patinha && this.t < this.C.PANICO.disfarca); }
     // o jeito da ferramenta que está encostada agora (ou null)
     get sentindo() { return this.contato > 0 && this.nivel < 3 ? this.jeito : null; }
     // o paciente acordou de vez (fim da cirurgia): não reage mais
     desliga() { this.nivel = 0; this.tensao = 0; this.sai = null; this.jeito = null; this.descanso = 1e9; this.ev = []; }
-    get forte() { return this.nivel === 3 && this.t >= C().PANICO.estoura && this.t < C().PANICO.segura; }
+    get forte() { return this.nivel === 3 && this.t >= this.C.PANICO.estoura && this.t < this.C.PANICO.segura; }
     aplica(sono) {
       let p = sono;
       const n = this.nivel;
       if (n) {
-        if (n === 1) DESCONFIADO[this.v](this.t, p); else if (n === 2) ASSUSTADO[this.v](this.t, p); else panico(this.t, p, this.v);
+        this.cenas[n](this.t, p, this.v);
       }
-      if (this.sentindo) JEITO[this.jeito](this.tempo, p, n);
-      if (this.sai && this.sai.pose) p = mistura(this.sai.pose, p, macio(this.sai.t / C().SAIDA));
+      if (this.sentindo) this.cenas.jeito[this.jeito](this.tempo, p, n);
+      if (this.sai && this.sai.pose) p = mistura(this.sai.pose, p, macio(this.sai.t / this.C.SAIDA));
       this.ultPose = p;
       return p;
     }
   };
-  Vet.Reacao.VARIACOES = [1, DESCONFIADO.length, ASSUSTADO.length, VOOS.length];
+  Vet.Reacao.VARIACOES = CAO.variacoes;
+  Vet.Reacao.AJUDA = { lim, trecho, macio, mola, dois };   // (as curvas, para as cenas de outros pacientes)
 })();

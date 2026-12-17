@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-17-vet-objetivos-1';
+const RELEASE = '2026-12-17-vet-cavalo-2';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -390,8 +390,16 @@ const PRECACHE = [
     "/assets/js/minigames/veterinaria/reacao.js",
     "/assets/js/minigames/veterinaria/arte-campo.js",
     "/assets/js/minigames/veterinaria/etapas.js",
+    "/assets/js/minigames/veterinaria/mesa.js",
     "/assets/js/minigames/veterinaria/fluxo.js",
     "/assets/js/minigames/veterinaria/final.js",
+    "/assets/js/minigames/veterinaria/dados-cavalo.js",
+    "/assets/js/minigames/veterinaria/arte-cavalo.js",
+    "/assets/js/minigames/veterinaria/arte-boca.js",
+    "/assets/js/minigames/veterinaria/sustos-cavalo.js",
+    "/assets/js/minigames/veterinaria/etapas-cavalo.js",
+    "/assets/js/minigames/veterinaria/gestos-cavalo.js",
+    "/assets/js/minigames/veterinaria/cavalo.js",
     "/assets/js/minigames/ef-arte.js",
     "/assets/js/minigames/ui-minigame.js",
     "/assets/js/minigames/eng-telas.js",
@@ -412,11 +420,9 @@ const PRECACHE = [
     "/assets/css/datalab-codigo.css",
     "/assets/css/datalab-netlab.css",
     "/assets/js/minigames/datalab-netlab.js",
-    "/assets/js/minigames/vet-casos.js",
     "/assets/js/minigames/vet-logica.js",
     "/assets/js/minigames/vet-arte.js",
     "/assets/js/minigames/vet.js",
-    "/assets/js/minigames/vet-grandes.js",
     "/assets/js/ui/login.js",
     "/assets/js/ui/menu.js",
     "/assets/js/ui/primeiro-acesso.js",

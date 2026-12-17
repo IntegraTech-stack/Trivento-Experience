@@ -59,16 +59,21 @@
       mascara: { v: m.v ? 1 : 0, dx: Math.round(m.dx || 0), dy: Math.round(m.dy || 0), giro: q(m.giro, 16), nevoa: q(m.nevoa, 8) },
     };
   }
-  // o: { raca, w, h, x, y (centro da cabeça), esc, giro, tubo: [x, y], max: quadros guardados }
+  // quem pinta a cabeça: { arredonda(pose), pinta(T, raca, pose, rosto) }. Sem dizer nada, é o cachorrinho
+  const CAO = {
+    arredonda,
+    pinta(T, raca, p, r) { if (p.cone) Cao.cone(T); Cao.cabeca(T, raca, p); if (p.lambe) Cao.lambe(T, p.lambe); if (p.mascara.v) Cao.mascaraVidro(T, p.mascara, { tubo: r.tubo }); Cao.bolha(T, p.bolha); if (p.pata) Cao.patinha(T, raca, p.pata.x, p.pata.y); },
+  };
+  // o: { raca, w, h, x, y (centro da cabeça), esc, giro, tubo: [x, y], max: quadros guardados, pintor }
   Vet.Rosto = class {
-    constructor(o) { Object.assign(this, { max: 60, giro: 0 }, o); this.T = new Tinta(o.w, o.h); this.c = new Map(); this.ult = null; this.prox = 0; }
+    constructor(o) { Object.assign(this, { max: 60, giro: 0, pintor: CAO }, o); this.T = new Tinta(o.w, o.h); this.c = new Map(); this.ult = null; this.prox = 0; }
     // o canvas da pose
     quadro(pose) {
-      const p = arredonda(pose), ch = JSON.stringify(p);
+      const p = this.pintor.arredonda(pose), ch = JSON.stringify(p);
       let c = this.c.get(ch);
       if (c) { this.c.delete(ch); this.c.set(ch, c); return c; }
       const T = this.T.limpa(), dentro = (f) => T.em(this.x + p.dx, this.y + p.dy, this.giro + p.giro, this.esc * p.sx, this.esc * p.sy, f);
-      dentro(() => { if (p.cone) Cao.cone(T); Cao.cabeca(T, this.raca, p); if (p.lambe) Cao.lambe(T, p.lambe); if (p.mascara.v) Cao.mascaraVidro(T, p.mascara, { tubo: this.tubo }); Cao.bolha(T, p.bolha); if (p.pata) Cao.patinha(T, this.raca, p.pata.x, p.pata.y); });
+      dentro(() => this.pintor.pinta(T, this.raca, p, this));
       if (this.c.size >= this.max) { const k = this.c.keys().next().value; c = this.c.get(k); this.c.delete(k); } else c = DL.Bio.mk(this.w, this.h);
       const g = c.getContext('2d'); g.clearRect(0, 0, this.w, this.h); g.drawImage(T.canvas(), 0, 0);
       this.c.set(ch, c);
