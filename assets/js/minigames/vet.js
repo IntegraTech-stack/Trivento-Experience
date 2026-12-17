@@ -47,7 +47,8 @@
   DL.VetModos = DL.VetModos || {};
   const registro = { titulo: TITULO, curso: 'medvet', abrir: (jogo) => abrir(jogo), aberto: () => aberto };
   DL.Minigames = DL.Minigames || {};
-  DL.Minigames[ID_PEQ] = registro;
+  // os PEQUENOS são o minigame novo (pasta veterinaria/, na moldura comum); esta janela ficou com o cavalo, o ranking e o álbum
+  DL.Minigames[ID_PEQ] = { titulo: TITULO, curso: 'medvet', abrir: (jogo) => DL.Vet.Fluxo.abrir(jogo), aberto: () => DL.Vet.Fluxo.aberto() || aberto };
   DL.Minigames[ID_GRA] = registro;
 
   /* ================================================================ utilidades */
@@ -65,7 +66,7 @@
   const FIGURINHAS = [
     { id: 'vet_estetoscopio', grupo: 'pequenos', nome: 'Estetoscópio', raridade: 'comum', desenho: 'vet_estetoscopio', frase: 'Escuta o coração e o pulmão: o primeiro passo de todo exame.', quando: 'Conclua uma cirurgia' },
     { id: 'vet_paciente_feliz', grupo: 'pequenos', nome: 'Paciente Feliz', raridade: 'comum', desenho: 'vet_paciente_feliz', frase: 'Cão operado, curativo no lugar e rabo abanando: alta!', quando: 'Opere o cão' },
-    { id: 'vet_gatinho', grupo: 'pequenos', nome: 'Gatinho Curado', raridade: 'rara', desenho: 'vet_gatinho', frase: 'Gatos escondem a dor: o veterinário observa cada sinal.', quando: 'Opere o gato' },
+    { id: 'vet_gatinho', grupo: 'pequenos', nome: 'Gatinho Curado', raridade: 'rara', desenho: 'vet_gatinho', frase: 'Gatos escondem a dor: o veterinário observa cada sinal.', quando: 'Opere os três cachorrinhos' },
     { id: 'vet_bisturi', grupo: 'pequenos', nome: 'Bisturi', raridade: 'rara', desenho: 'vet_bisturi', frase: 'Corte no ritmo certo: nem raso, nem fundo demais.', quando: 'Cirurgia com 2 estrelas ou mais' },
     { id: 'vet_ferradura', grupo: 'grandes', nome: 'Ferradura', raridade: 'comum', desenho: 'vet_ferradura', frase: 'O cavalo saudável come bem, e para isso precisa de dentes em ordem.', quando: 'Conclua um atendimento do cavalo' },
     { id: 'vet_lima', grupo: 'grandes', nome: 'Lima Dental', raridade: 'rara', desenho: 'vet_lima', frase: 'A grosa nivela as pontas dos dentes, uma passada calma de cada vez.', quando: 'Atendimento com 2 estrelas ou mais' },
@@ -152,12 +153,20 @@
   function cursorSistema(mostra) { const cv = document.getElementById('mgCanvas'); if (cv) cv.style.cursor = mostra ? '' : 'none'; }
 
   /* ================================================================ abrir e fechar */
-  function abrir(jogo) {
+  // (primeira: a tela; sem ela, o atendimento do cavalo — no celular, o aviso de tela pequena)
+  function abrir(jogo, primeira) {
     game = jogo || DL.game || null;
     aberto = true;
-    MG.abrir(game, telaInicio(), { rotulo: 'Minigame de Medicina Veterinária', placar: 0, base: [480, 540, 330, 370], aoFechar: aoFechar });
+    MG.abrir(game, primeira || (celular() ? telaCelular() : telaInstrucoes('grandes')), { rotulo: 'Minigame de Medicina Veterinária', placar: 0, base: [480, 540, 330, 370], aoFechar: aoFechar });
   }
-  function aoFechar() { pararSessao(); aberto = false; }
+  let voltaEscolha = false;
+  function aoFechar() { pararSessao(); aberto = false; if (voltaEscolha) { voltaEscolha = false; DL.Vet.Fluxo.abrir(game); } }
+  // abre esta janela direto numa tela (vem da escolha do paciente): 'grandes' | 'ranking' | 'album'
+  function abrirEm(jogo, qual) {
+    abrir(jogo, qual === 'ranking' ? telaRanking('pequenos') : qual === 'album' ? telaAlbum() : null);
+  }
+  // volta para a escolha do paciente (o minigame novo)
+  function escolherPaciente() { voltaEscolha = true; MG.fechar(); }
   function pararSessao() {
     if (sessao && modo && modo.sair) { try { modo.sair(); } catch (e) { console.warn('[Trivento] vet sair', e); } }
     sessao = null; proc = null;
@@ -172,60 +181,19 @@
     sim = true;
   }
 
-  /* ================================================================ TELA: início (escolha do modo) */
-  function telaInicio() {
-    pararSessao();
-    if (celular()) return telaCelular();
-    const L = () => {
-      const cw = Math.floor((U.W - 18) / 2), ch = U.H - ALT - 62;
-      return { c: (i) => [6 + i * (cw + 6), ALT + 8, cw, ch], rank: [6, U.H - 28, 120, 22], fig: [132, U.H - 28, 130, 22] };
-    };
-    const cartao = (chave, i) => {
-      const b = new MG.Botao({ rotulo: '', principal: i === 0, r: () => L().c(i), acao: () => MG.ir(telaInstrucoes(chave)) });
-      b.draw = function (g, t) {
-        const [x, y, w, h] = this.rect(), d = this.apertado ? 1 : 0, c = MODOS[chave].casos;
-        MG.caixa(g, x, y + d, w, h - d, C.creme, { sombra: !this.apertado });
-        // a capa em pixel (o cachorro na mesa / o cavalo)
-        const ah = Math.min(96, h - 70);
-        R(g, x + 6, y + 6 + d, w - 12, ah, C.contorno);
-        g.save(); g.beginPath(); g.rect(x + 7, y + 7 + d, w - 14, ah - 2); g.clip();
-        A().capa(g, chave, x + 7, y + 7 + d, w - 14, ah - 2, t);
-        g.restore();
-        let yy = y + ah + 12 + d;
-        escreve(g, c.titulo, x + 8, yy, C.verdeE); yy += 11;
-        escreve(g, cabe(c.subtitulo + (chave === 'pequenos' ? ' · cão ou gato' : ' · cavalo'), w - 16), x + 8, yy, C.cinzaE); yy += 13;
-        const rec = DL.Desafios && DL.Desafios.recordeJogo ? DL.Desafios.recordeJogo(MODOS[chave].id) : null;
-        const ls = MG.quebra(MG.limpaTexto(c.descricao), w - 16, 1);
-        for (const l of ls) { if (yy > y + h - 24) break; escreve(g, l, x + 8, yy, C.tinta); yy += 10; }
-        escreve(g, 'até ' + fmtRelogio(c.tempoMax) + ' · 5 etapas' + (rec ? ' · recorde ' + rec.pontos : ''), x + 8, y + h - 14 + d, C.azulE);
-        if (b.principal) { const a = 0.25 + 0.25 * Math.sin(t * 5); g.globalAlpha = a; MG.caixa(g, x - 2, y - 2, w + 4, h + 4, 'rgba(255,255,255,0)', { borda: C.branco, sombra: false, luz: 'rgba(0,0,0,0)', escuro: 'rgba(0,0,0,0)' }); g.globalAlpha = 1; }
-      };
-      return b;
-    };
-    const rank = new MG.Botao({ rotulo: 'Ranking', icone: 'estrela', cor: C.amarelo, r: () => L().rank, acao: () => MG.ir(telaRanking('pequenos')) });
-    const fig = new MG.Botao({ rotulo: 'Figurinhas', icone: 'livro', cor: C.azulC, r: () => L().fig, acao: () => MG.ir(telaAlbum()) });
-    return {
-      titulo: [TITULO + ' · Escolha o atendimento', TITULO],
-      botoes: [cartao('pequenos', 0), cartao('grandes', 1), rank, fig],
-      update() { fig.rotulo = 'Figurinhas ' + Figurinhas.total() + '/' + FIGURINHAS.length; },
-      draw(g, t) {
-        MG.fundoFesta(g, t * 0.4, U.W, U.H);
-        escreve(g, 'Conteúdo educativo, revisado pelo curso.', U.W - 8, U.H - 21, C.cremeE, { alinha: 'd' });
-      },
-    };
-  }
+  /* ================================================================ TELA: aviso de tela pequena (só o cavalo) */
   function telaCelular() {
-    const sair = new MG.Botao({ rotulo: 'Voltar à sala', icone: 'voltar', cor: C.amarelo, principal: true, r: () => [Math.round(U.W / 2 - 60), U.H - 40, 120, 24], acao: () => MG.fechar() });
+    const sair = new MG.Botao({ rotulo: 'Pacientes', icone: 'voltar', cor: C.amarelo, principal: true, r: () => [Math.round(U.W / 2 - 60), U.H - 40, 120, 24], acao: escolherPaciente });
     return {
       titulo: TITULO, botoes: [sair],
       draw(g, t) {
         MG.fundoFesta(g, t * 0.4, U.W, U.H);
         const w = U.W - 24, x = 12, y = ALT + 16, h = U.H - ALT - 70;
         MG.caixa(g, x, y, w, h, C.creme);
-        A().capa(g, 'pequenos', x + 8, y + 8, w - 16, 70, t);
+        A().capa(g, 'grandes', x + 8, y + 8, w - 16, 70, t);
         let yy = y + 86;
         escreve(g, 'Use um computador ou tablet', x + w / 2, yy, C.verdeE, { alinha: 'c' }); yy += 16;
-        MG.paragrafo(g, 'A Clínica Veterinária precisa de uma tela maior para os instrumentos e o campo cirúrgico. Abra o jogo num computador ou tablet para jogar.', x + 10, yy, w - 20, C.tinta);
+        MG.paragrafo(g, 'O atendimento do cavalo precisa de uma tela maior. Os cachorrinhos você pode operar aqui mesmo!', x + 10, yy, w - 20, C.tinta);
       },
     };
   }
@@ -235,7 +203,7 @@
     pararSessao();
     const c = MODOS[chave].casos, etapas = V.C[chave === 'pequenos' ? 'PEQUENOS' : 'GRANDES'];
     const comecar = new MG.Botao({ rotulo: 'Começar', icone: 'play', cor: C.verdeC, principal: true, pulsa: true, r: () => [U.W - 136, U.H - 30, 130, 24], acao: () => MG.ir(telaCaso(chave)) });
-    const trocar = new MG.Botao({ rotulo: 'Trocar de modo', icone: 'voltar', cor: C.cinzaC, r: () => [U.W - 276, U.H - 30, 134, 24], acao: () => MG.ir(telaInicio()) });
+    const trocar = new MG.Botao({ rotulo: 'Pacientes', icone: 'voltar', cor: C.cinzaC, r: () => [U.W - 276, U.H - 30, 134, 24], acao: escolherPaciente });
     const bNivel = NIVEIS.map(([id, nome], i) => new MG.Botao({ rotulo: nome, r: () => [6 + i * 70, U.H - 30, 66, 24], acao: () => { nivel = id; try { localStorage.setItem('trivento-vet-nivel', id); } catch (e) { /* tudo bem */ } } }));
     return {
       titulo: [c.titulo + ' · Como jogar', c.titulo],
@@ -624,17 +592,17 @@
     pararSessao();
     const depois = () => [
       { rotulo: 'Jogar de novo', icone: 'play', principal: true, acao: () => MG.ir(telaInstrucoes(chave)) },
-      { rotulo: 'Trocar de modo', icone: 'voltar', acao: () => MG.ir(telaInicio()) },
+      { rotulo: 'Pacientes', icone: 'voltar', acao: escolherPaciente },
     ];
     return MG.telaResultado({ titulo: ['Resultado · ' + c.titulo, 'Resultado'], linhas, estrelas: est, rodape, avisos, ganho: final.total, unidade: 'pts', placarAntes: 0,
       nivelAntes, nivelDepois: MG.nivel(),
-      continuar: () => MG.ir(figura ? MG.telaFigurinha({ figura, nova, botoes: depois() }) : telaInicio()) });
+      continuar: () => (figura ? MG.ir(MG.telaFigurinha({ figura, nova, botoes: depois() })) : escolherPaciente()) });
   }
 
   /* ================================================================ TELA: ranking (a tela comum do módulo) */
   function telaRanking(aba) {
     const lista = (id) => (DL.Ranking && DL.Ranking.listarMinigame ? DL.Ranking.listarMinigame(id) : Promise.resolve([]));
-    return MG.telaRanking({ titulo: 'Ranking · ' + TITULO, aba, rotuloVoltar: 'Escolher modo', voltar: () => MG.ir(telaInicio()), fmtTempo: fmtS,
+    return MG.telaRanking({ titulo: 'Ranking · ' + TITULO, aba, rotuloVoltar: 'Pacientes', voltar: escolherPaciente, fmtTempo: fmtS,
       abas: [
         { id: 'pequenos', nome: 'Pequenos', desc: 'Melhor partida de cada jogador na cirurgia. Empate: menor tempo.', carregar: () => lista(ID_PEQ).then((l) => V.ordenarRanking(l)) },
         { id: 'grandes', nome: 'Grandes', desc: 'Melhor partida na odontologia equina. Empate: menor tempo.', carregar: () => lista(ID_GRA).then((l) => V.ordenarRanking(l)) },
@@ -644,7 +612,7 @@
 
   /* ================================================================ TELA: o álbum da Veterinária */
   function telaAlbum() {
-    return MG.telaAlbum({ titulo: 'Figurinhas da Veterinária', colecao: Figurinhas, voltar: () => MG.ir(telaInicio()),
+    return MG.telaAlbum({ titulo: 'Figurinhas da Veterinária', colecao: Figurinhas, voltar: escolherPaciente,
       grupos: [
         { nome: 'Pequenos', sub: 'cirurgia', itens: FIGURINHAS.filter((f) => f.grupo === 'pequenos') },
         { nome: 'Grandes', sub: 'odontologia', itens: FIGURINHAS.filter((f) => f.grupo === 'grandes') },
@@ -658,5 +626,5 @@
 
   const problemas = V.validarCasos(CASOS);
   if (problemas.length) console.warn('[Trivento] vet-casos.js com problemas:', problemas);
-  DL.VetUI = { figurinhas: Figurinhas, FIGURINHAS, paciente, reagir, api, aberto: () => aberto }; // (para os testes)
+  DL.VetUI = { figurinhas: Figurinhas, FIGURINHAS, paciente, reagir, api, aberto: () => aberto, abrirEm }; // (abrirEm: usado por veterinaria/fluxo.js; o resto, para os testes)
 })();

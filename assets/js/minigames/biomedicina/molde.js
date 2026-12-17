@@ -300,7 +300,8 @@
   /* ================================================================ SAIR NO MEIO DA PARTIDA (confirmação) */
   // Sair (botão, Esc, o "Sair" do leitor de tela) no meio de uma partida pergunta antes: o progresso do caso se perde.
   // Fora da partida (menus, resultado) sai direto. Enquanto a pergunta está aberta, o jogo fica parado.
-  const emPartida = () => !!(Bio.Jogo && Bio.Jogo.ui && Bio.Jogo.ui.ativo && Bio.Jogo.partida && Bio.Jogo.partida() && Bio.Jogo.partida().ativo);
+  // (a tela que não usa o Bio.Jogo pode dizer ela mesma: tela.emPartida())
+  const emPartida = () => tela && tela.emPartida ? !!tela.emPartida() : !!(Bio.Jogo && Bio.Jogo.ui && Bio.Jogo.ui.ativo && Bio.Jogo.partida && Bio.Jogo.partida() && Bio.Jogo.partida().ativo);
   const estacao = () => (Bio.Jogo && Bio.Jogo.estacao ? Bio.Jogo.estacao() : null);
   Bio.pedeSair = function () {
     if (!Bio.aberto()) return;
@@ -517,10 +518,10 @@
     //  (só no celular/tablet: no PC, com mouse, a tela cheia esticava o minigame no monitor inteiro — fica como antes)
     const toque = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     const cheia = Bio.cheia && toque;
-    const mg = cheia ? 0 : 8, teto = cheia ? 640 : 400;
+    const mg = cheia ? 0 : 8, teto = cheia ? 640 : (!toque && Bio.teto) || 400; // (teto: o minigame pode pedir mais largura no PC)
     // (no PC, com mouse: uma janela de ~82% da tela e pixels menores — o lado menor com ~230 pontos de arte, e não
     //  170 — para o minigame não encher o monitor inteiro com pixels gigantes)
-    const pc = !cheia && !toque, fr = pc ? 0.82 : 1, base = pc ? 230 : 170;
+    const pc = !cheia && !toque, fr = pc ? 0.82 : 1, base = pc || (Bio.teto && Math.min(vw, vh) >= 600) ? 230 : 170;
     const aw = Math.max(200, Math.floor((vw - mg) * fr)), ah = Math.max(200, Math.floor((vh - mg) * fr));
     // (170 e não 180: um celular de 360 px de largura fica em 2× como os outros, e não em 1× com pixels miúdos)
     const K = Math.max(1, Math.floor(Math.min(aw, ah) / base));
@@ -563,6 +564,7 @@
     // jogo (dados, salvamento, guia: Bio.Jogo usa) e a frase da pergunta "Sair agora?"
     Bio.nome = (o && o.nome) || 'Biomedicina';
     Bio.perfil = (o && o.perfil) || null;
+    Bio.teto = (o && o.teto) || 0;
     Bio.cheia = o && o.cheia != null ? !!o.cheia : !(o && o.perfil); // (a Biomedicina, sem perfil, também é tela cheia)
     Bio.tema = Bio.TEMAS[(o && o.tema) || (Bio.perfil ? 'padrao' : 'trivento')] || Bio.TEMAS.padrao;
     Bio.textoSair = (o && o.textoSair) || 'O progresso deste caso se perde.';
