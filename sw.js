@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-15-celular-fonte-1';
+const RELEASE = '2026-12-16-ads-phishing-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -386,6 +386,8 @@ const PRECACHE = [
     "/assets/css/ui-minigame.css",
     "/assets/js/minigames/ads-codereview.js",
     "/assets/js/minigames/ads-fluxograma.js",
+    "/phishing/mensagens.js",
+    "/phishing/game.js",
     "/assets/css/ads-fluxograma.css",
     "/assets/js/maps/datalab-ads.js",
     "/assets/css/datalab-ads.css",

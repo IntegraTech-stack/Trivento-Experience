@@ -64,6 +64,9 @@
   // o multiplicador pelo número de acertos seguidos (contando o de agora)
   const multiplicador = (seguidos) => Math.min(4, 1 + Math.floor(seguidos / 3));
   // o anexo era malicioso? (confiar nele trava a tela)
+  // o ranking: só quando o minigame estiver no CATALOGO de desafios.js (e na tabela do Supabase); até lá, o recorde
+  // fica neste aparelho (MG.gravaMelhor) e nada é enviado
+  const noRanking = () => !!(DL.Desafios && DL.Desafios.info && DL.Desafios.info(ID) && DL.Desafios.registrarMinigame);
   const malware = (m) => !!(m.golpe && m.anexo && (m.sinais || []).some((s) => s.tipo === 'anexo'));
   const tiposDe = (m) => Array.from(new Set((m.sinais || []).map((s) => s.tipo)));
 
@@ -356,7 +359,7 @@
   function novaPartida() {
     MG.placar.zera(0);
     partida = { fase: 0, vidas: VIDAS, seguidos: 0, pontos: 0, t0: performance.now(), total: novoContador(), errosVistos: [], fasesFeitas: 0, fasesLimpas: 0, caiuEmDados: false };
-    partida.servidor = DL.Desafios && DL.Desafios.iniciarMinigame ? DL.Desafios.iniciarMinigame(ID) : Promise.resolve(null);
+    partida.servidor = noRanking() ? DL.Desafios.iniciarMinigame(ID) : Promise.resolve(null);
     MG.ir(telaJogo(0));
   }
   // conta a decisão nos contadores (da fase e da partida)
@@ -622,14 +625,14 @@
     if (!completou) avisos.push({ texto: 'Suas vidas acabaram na fase ' + (partida.fasesFeitas + 1) + '. Tente de novo!', cor: COR.vermelhoE });
     const salvo = { texto: 'Salvando sua pontuação…', cor: COR.azulE };
     avisos.push(salvo);
-    if (DL.Desafios && DL.Desafios.registrarMinigame) {
+    if (noRanking()) {
       Promise.resolve().then(() => DL.Desafios.registrarMinigame(ID, pontos, partida.servidor, tempo / 1000)).then((res) => {
         if (res && res.motivo === 'recorde') { salvo.texto = 'Novo recorde! +' + res.ganho + ' pontos no ranking geral.'; if (game && game.toast) game.toast('+' + res.ganho + ' pts · ADS', 'ok'); }
         else if (res && res.motivo === 'sem-recorde') salvo.texto = 'Pontuação registrada.';
         else if (res && res.motivo === 'sem-perfil') salvo.texto = 'Sem cadastro, a pontuação não entra no ranking.';
         else salvo.texto = 'Sem conexão: a pontuação não foi registrada.';
       }).catch(() => { salvo.texto = 'Sem conexão: a pontuação não foi registrada.'; });
-    } else salvo.texto = 'Pontuação salva neste aparelho.';
+    } else salvo.texto = 'Recorde salvo neste aparelho (ainda fora do ranking).';
     const resumo = partida; // (a tela do aprendizado lê a partida que acabou)
     return MG.telaResultado({ titulo: ['Resultado · ' + TITULO, 'Resultado'], linhas, estrelas: est, rodape, avisos, ganho: 0, unidade: 'pts', nivelAntes, nivelDepois: MG.nivel(),
       continuar: () => MG.ir(telaAprendeu(resumo, () => MG.ir(MG.telaFigurinha({ figura, nova, botoes: [
