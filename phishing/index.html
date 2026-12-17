@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Caça ao Phishing · Minigame de ADS</title>
+  <meta name="description" content="Minigame educativo de ADS: aprenda a reconhecer golpes de phishing em e-mail, SMS, WhatsApp, QR Code e falso suporte.">
+  <!-- a janela de minigame do jogo (o mesmo visual dos outros minigames) -->
+  <link rel="stylesheet" href="../assets/css/ui-minigame.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- aparece quando a janela do minigame está fechada (depois do "Sair") -->
+  <main class="phish" id="phishCapa" hidden>
+    <div class="phish__caixa">
+      <p class="phish__selo">ADS · Segurança da Informação</p>
+      <h1 class="phish__titulo">Caça ao Phishing</h1>
+      <p class="phish__texto">Mensagens caem do topo. Confie no que é verdadeiro e reporte o golpe.</p>
+      <button type="button" class="phish__botao" id="phishAbrir">Jogar</button>
+      <p class="phish__obs">Funciona com teclado, mouse e toque.</p>
+    </div>
+  </main>
+  <noscript><p class="phish__obs">Este minigame precisa de JavaScript.</p></noscript>
+
+  <!-- as peças comuns dos minigames do Trivento Experience (só leitura: nada delas é alterado aqui) -->
+  <script>window.DL = window.DL || {};</script>
+  <script src="../assets/js/minigames/ui-minigame.js"></script>
+  <script src="../assets/js/maps/aeroporto-mapa.js"></script>
+  <script src="../assets/js/minigames/biomedicina/molde.js"></script>
+  <script src="../assets/js/minigames/biomedicina/pixel.js"></script>
+  <script src="../assets/js/minigames/biomedicina/arte.js"></script>
+  <!-- o minigame -->
+  <script src="mensagens.js"></script>
+  <script src="game.js"></script>
+  <script>
+    (function () {
+      var capa = document.getElementById('phishCapa');
+      function abrir() {
+        capa.hidden = true;
+        DL.Minigames.ads_phishing.abrir(null, { rotuloSair: 'Sair', aoFechar: function () { capa.hidden = false; document.getElementById('phishAbrir').focus(); } });
+      }
+      document.getElementById('phishAbrir').onclick = abrir;
+      abrir();
+    })();
+  </script>
+</body>
+</html>
