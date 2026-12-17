@@ -131,15 +131,9 @@ test('a quadra anima dez alunos em aquecimentos e alongamentos, e o professor ab
   assert.equal(aquecendo[0].pose, 'warmupA');
   assert.equal(jogo.scene.npcNavigation.options.canWalk(120, 120), true);
   assert.equal(jogo.scene.npcNavigation.options.canWalk(40, 120), false);
-  let desenhouExclamacao = false;
-  const contextoMarcador = new Proxy({}, {
-    get: (target, key) => key === 'fillText'
-      ? texto => { if (texto === '!') desenhouExclamacao = true; }
-      : target[key] || (() => {}),
-    set: (target, key, value) => { target[key] = value; return true; },
-  });
-  mapaVolei.overlay(contextoMarcador, { S: 1, ox: 0, oy: 0, t: 0 });
-  assert.equal(desenhouExclamacao, true);
+  // o "!" do professor agora é de objetivos.js (some depois da partida): o mapa não desenha outro por cima
+  assert.equal(mapaVolei.overlay, undefined);
+  assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '../assets/js/objetivos.js'), 'utf8'), /'PROFESSOR-VOLEI': 'mg:volei'/);
   mapaVolei.update(jogo, 0.1);
   assert.ok(corredores.some(ator => ator.moving));
   for (let i = 0; i < 4; i++) mapaVolei.update(jogo, 0.1);

@@ -167,6 +167,7 @@
       if (DL.Save && typeof DL.Save.reinicia === 'function') {
         await DL.Save.reinicia();
       }
+      if (DL.Objetivos) DL.Objetivos.recomecarViagem();
       if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
         window.location.reload();
       }

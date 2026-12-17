@@ -1402,6 +1402,7 @@
     DL.Viagem.assento = d.assento;
     missao();
     if (DL.Progresso) DL.Progresso.libera(d.unidade);
+    if (DL.Objetivos) DL.Objetivos.comprouPassagem(d.assento);
     // o painel de partidas: Canaã dos Carajás vira de CHECK-IN para EMBARQUE (verde)
     if (PAINEL.status) { PAINEL.status.cor = COR.verde; escreve(PAINEL.status, 'EMBARQUE', 0.2); PAINEL.suja = true; }
   }
@@ -1542,6 +1543,9 @@
       prepara();
       GAME = game;
       Object.assign(st, { t: 0, fase: 'jogo', passagem: false, checkin: false, tc: 0, assento: null, pretoSai: 0, avisoEm: null, avisoAte: null, falaEm: null, cafe: false, pedido: null, fala: null });
+      // a passagem já comprada continua valendo (recarregou a página antes de chegar à faculdade)
+      const guardada = DL.Objetivos && DL.Objetivos.passagem();
+      if (guardada) { st.checkin = st.passagem = true; st.assento = DL.Viagem.assento = guardada.assento; }
       pintaChao(sc.floor);
       sc.camFree = false;
       sc.background = (g) => {

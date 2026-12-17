@@ -615,6 +615,7 @@
     ];
     const est = completou ? 1 + (okBarrados ? 1 : 0) + (okConfiou ? 1 : 0) : 1;
     const pontos = partida.pontos, antes = MG.melhor(ID), nivelAntes = MG.nivel(), recorde = !antes || pontos > antes.xp;
+    if (completou && DL.Objetivos) DL.Objetivos.concluir('mg:' + ID);
     MG.salvaResultado({ minigame: ID, fase: 0, tempo_ms: tempo, estrelas: est, xp: pontos });
     MG.gravaMelhor(ID, { estrelas: est, xp: pontos, tempo_ms: tempo });
     const cands = [est === 3 && 'ads_phish_trofeu', completou && 'ads_phish_escudo', completou && !partida.caiuEmDados && 'ads_phish_cadeado', partida.fasesLimpas > 0 && 'ads_phish_lupa', 'ads_phish_anzol'].filter(Boolean);

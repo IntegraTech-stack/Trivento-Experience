@@ -450,6 +450,7 @@
 
   function telaFim() {
     fase = 'fim';
+    if (DL.Objetivos) DL.Objetivos.concluir('mg:' + ID);
     esconderDica();
     DL.MgPadrao.etapa(painel, ARQUIVOS.length + 1);
     const segs = Math.max(1, Math.round((Date.now() - inicioMs) / 1000));

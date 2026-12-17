@@ -1,10 +1,11 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-16-arq-lote-casa-1';
+const RELEASE = '2026-12-17-objetivos-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
+    "/assets/js/objetivos.js?v=1",
     "/assets/css/celular-teletransporte.css?v=1",
     "/assets/js/ui/celular-teletransporte.js?v=1",
     "/assets/js/ui/celular-apps.js?v=tele-1",
@@ -21,8 +22,8 @@ const PRECACHE = [
 
     "/assets/js/maps/datalab-sala.js?v=collision-1",
     "/assets/js/maps/confins-entrada.js?v=collision-1",
-    "/assets/js/maps/aeroporto.js?v=collision-1",
-    "/assets/js/maps/faculdade-salas.js?v=collision-1",
+    "/assets/js/maps/aeroporto.js?v=obj-1",
+    "/assets/js/maps/faculdade-salas.js?v=obj-1",
     "/assets/js/maps/faculdade.js?v=collision-1",
     "/assets/js/maps/praca.js?v=collision-1",
     "/assets/js/maps/rua-praca.js?v=collision-1",
@@ -58,7 +59,7 @@ const PRECACHE = [
     "/assets/js/engine/zoom.js?v=zoom-1",
     "/assets/js/engine/zoom.js",
     "/assets/js/engine/iso.js?v=zoom-1",
-    "/assets/js/game.js?v=zoom-1",
+    "/assets/js/game.js?v=obj-1",
     "/assets/js/maps/praca.js?v=acad-3",
     "/assets/js/maps/praca-academia.js?v=acad-4",
     "/assets/css/skate-praca.css?v=acad-2",
@@ -77,7 +78,7 @@ const PRECACHE = [
     "/assets/js/engine/sprites.js?v=atl-3",
     "/assets/js/game.js?v=atl-2",
     "/assets/js/maps/arte.js?v=atl-2",
-    "/assets/js/maps/quadra-futsal.js?v=atl-2",
+    "/assets/js/maps/quadra-futsal.js?v=obj-1",
     "/assets/js/maps/praca.js?v=atl-2",
     "/assets/js/ui/perfil-publico.js?v=atl-2",
     "/assets/css/atleticas.css",

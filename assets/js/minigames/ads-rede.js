@@ -192,7 +192,7 @@
         timer = setTimeout(passo, window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 240); return;
       }
       timer = null; ocupado = false;
-      if (resultado.ok) { etapa = 2; render(); $('[data-action=avancar]').focus(); }
+      if (resultado.ok) { etapa = 2; if (DL.Objetivos) DL.Objetivos.concluir('mg:' + ID); render(); $('[data-action=avancar]').focus(); }
       else {
         render();
         const mensagens = { firewall: 'Pacote bloqueado por um firewall. Contorne o obstáculo e tente novamente.', borda: 'O pacote saiu da rede. Gire o último nó para manter a trilha dentro do painel.', desconectado: 'A trilha está interrompida. As duas pontas dos nós vizinhos precisam se encontrar.', loop: 'O pacote entrou em um ciclo. Abra um caminho até a nuvem.', cabos: 'Conecte todos os cabos antes de enviar o ping.' };
