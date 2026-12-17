@@ -162,7 +162,8 @@
     if (!(C.aberto && C.aberto()) && !C.abrir()) { abrindoCfg = false; cheia(false); return; }
     setTimeout(() => { abrindoCfg = false; if (C.abrirApp) C.abrirApp('config'); }, 0);
   }
-  window.addEventListener('venti:cel-app', (ev) => cheia(ligado && ev.detail && ev.detail.id === 'config'));
+  // (o Teletransporte também: a tela dele é pixel art em escala inteira e precisa de espaço)
+  window.addEventListener('venti:cel-app', (ev) => cheia(ligado && ev.detail && (ev.detail.id === 'config' || ev.detail.id === 'teleporte')));
   window.addEventListener('venti:cel-home', () => { if (!abrindoCfg) cheia(false); });
   // fechou: espera o celular descer (a animação de saída é a da tela cheia) e volta ao normal
   window.addEventListener('venti:cel-fechou', () => { clearTimeout(tiraCheia); tiraCheia = setTimeout(() => { if (!(DL.Celular && DL.Celular.aberto && DL.Celular.aberto())) document.body.classList.remove('phone-cheia'); }, 520); });

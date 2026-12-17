@@ -537,7 +537,7 @@
     let t = 0, feitas = 0, terminou = -1;
     const casas = f.etiquetas.map(() => null); // o que já foi posto em cada casa
     function L() {
-      const W = Bio.W, H = Bio.H, emPe = Bio.emPe(), topo = Bio.ALT_BARRA + 28;
+      const W = Bio.W, H = Bio.H, emPe = Bio.emPe(), topo = Bio.Jogo.topo() - 1;
       if (emPe) {
         const sw = Math.round(W * 0.46), sh = 34, gap = 8, y0 = topo + 14;
         return { emPe, casa: (i) => [8, y0 + i * (sh + gap), sw, sh], chip: (i) => [W - 8 - Math.round(W * 0.4), y0 + 6 + i * (sh + gap), Math.round(W * 0.4), 20] };
@@ -630,7 +630,7 @@
     const esc = () => (Bio.H >= 230 ? 2 : 1);
     // as posições (a máquina à direita, o tubo à esquerda num suporte)
     function L() {
-      const W = Bio.W, H = Bio.H, e = esc(), by = Math.round(H * 0.72), mw = Math.min(140, Math.round(W * 0.42)), mh = Math.min(74, by - Bio.ALT_BARRA - 56);
+      const W = Bio.W, H = Bio.H, e = esc(), by = Math.round(H * 0.72), mw = Math.min(140, Math.round(W * 0.42)), mh = Math.min(74, by - Bio.Jogo.topo() - 27);
       return { e, by, mx: W - mw - Math.round(W * 0.06), mw, mh, tx: Math.round(W * 0.14), ty: by - 26 * e - 2 };
     }
     const tubo = new Bio.Arrastavel({ x: 0, y: 0, w: 8, h: 26,
@@ -710,7 +710,7 @@
     // o quadro do resultado (entre o tubo e a máquina)
     function painel() {
       const l = L(), e = l.e, pw = e === 2 ? 150 : 116, ph = 8 + 26 * e + 30;
-      return [Math.max(6, Math.round(l.mx / 2 - pw / 2) + 10), Bio.ALT_BARRA + 25, pw, ph];
+      return [Math.max(6, Math.round(l.mx / 2 - pw / 2) + 10), Bio.Jogo.topo() - 4, pw, ph];
     }
     return tela;
   };

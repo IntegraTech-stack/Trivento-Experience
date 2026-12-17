@@ -28,19 +28,19 @@
   <link rel="stylesheet" href="assets/css/datalab-codigo.css">
   <link rel="stylesheet" href="assets/css/datalab-console.css">
   <link rel="stylesheet" href="assets/css/datalab-netlab.css">
-  <link rel="stylesheet" href="assets/css/celular.css?v=ios-1">
+  <link rel="stylesheet" href="assets/css/celular.css?v=ios-2">
   <link rel="stylesheet" href="assets/css/jogadores-online.css?v=online-1">
   <link rel="stylesheet" href="assets/css/celular-tutorial.css?v=1">
   <link rel="stylesheet" href="assets/css/celular-temas.css?v=shop-1">
   <link rel="stylesheet" href="assets/css/celular-whatsapp.css">
   <link rel="stylesheet" href="assets/css/room.css">
   <link rel="stylesheet" href="assets/css/celular-pixel.css">
+  <link rel="stylesheet" href="assets/css/celular-teletransporte.css?v=1">
   <link rel="stylesheet" href="assets/css/vet.css">
   <link rel="stylesheet" href="assets/css/arquitetura-obra.css">
   <link rel="stylesheet" href="assets/css/minigames.css?v=hud-1">
   <link rel="stylesheet" href="assets/css/biomedicina.css">
   <link rel="stylesheet" href="assets/css/ui-minigame.css">
-  <link rel="stylesheet" href="assets/css/volei.css">
   <link rel="stylesheet" href="assets/css/xadrez.css">
   <link rel="stylesheet" href="assets/css/streetball.css?v=sb6-1">
   <link rel="stylesheet" href="assets/css/quadra-volei.css?v=qv3d-1">
@@ -67,11 +67,11 @@
   <link rel="stylesheet" href="assets/css/emotes.css">
   <link rel="stylesheet" href="assets/css/mg-padrao.css">
   <link rel="stylesheet" href="assets/css/credencial.css">
-  <link rel="stylesheet" href="assets/css/primeiro-acesso.css">
+  <link rel="stylesheet" href="assets/css/primeiro-acesso.css?v=cfg-2">
   <!-- HUD do celular em zonas (vem por último: decide onde cada botão fica no toque) -->
   <link rel="stylesheet" href="assets/css/hud-zonas.css?v=2">
   <!-- celular em tela cheia com as Configurações deitadas (só no toque; quem liga é o hud-zonas.js) -->
-  <link rel="stylesheet" href="assets/css/config-cheia.css?v=2">
+  <link rel="stylesheet" href="assets/css/config-cheia.css?v=3">
   <script src="assets/js/ui/venti-ceu.js"></script>
   <script src="assets/js/ui/preload.js"></script>
   <script src="assets/js/ui/preferencias.js?v=aviao-1"></script>
@@ -481,7 +481,7 @@
   <script src="assets/vendor/supabase.js"></script>
   <script src="/api/supabase-config"></script>
   <script src="assets/js/api/supabase.js"></script>
-  <script src="assets/js/ui/celular.js?v=ios-1"></script>
+  <script src="assets/js/ui/celular.js?v=tele-1"></script>
   <!-- o progresso do jogador (unidades liberadas): cache no localStorage, sincronizado com o Supabase -->
   <script src="assets/js/progresso.js"></script>
   <script src="assets/js/save.js"></script>
@@ -555,8 +555,10 @@
   <script src="assets/js/minigames/ads-rede-logica.js"></script>
   <script src="assets/js/minigames/ads-rede.js"></script>
   <script src="assets/js/minigames/xadrez-logica.js"></script>
-  <script src="assets/js/minigames/xadrez.js"></script>
-  <script src="assets/js/minigames/volei-logica.js"></script>
+  <script src="assets/js/minigames/xadrez.js?v=tutorial-1"></script>
+  <!-- o tutorial interativo do xadrez (abre na 1ª vez e pelo "Como jogar") -->
+  <script src="assets/js/minigames/xadrez-tutorial.js?v=1"></script>
+  <script src="assets/js/minigames/volei-arcade-logica.js"></script>
   <script src="assets/js/minigames/volei.js"></script>
   <script src="assets/js/maps/quadra-futsal.js?v=atl-2"></script>
   <script src="assets/js/ui/pwa-notifications.js"></script>
@@ -577,8 +579,10 @@
   <script src="assets/js/ui/shop-fundos.js"></script>
   <script src="assets/js/ui/jogadores-online.js?v=online-1"></script>
   <script src="assets/js/celular-temas.js?v=shop-1"></script>
-  <script src="assets/js/ui/celular-apps.js?v=cheia-1"></script>
+  <script src="assets/js/ui/celular-apps.js?v=tele-1"></script>
   <script src="assets/js/ui/celular-tutorial.js?v=2"></script>
+  <!-- o app Teletransporte (faculdade ⇄ aeroporto), liberado ao chegar à faculdade -->
+  <script src="assets/js/ui/celular-teletransporte.js?v=1"></script>
   <!-- a rua da Faculdade Serra Dourada e da Praça Jovem (depois da viagem); a praça vem antes da rua, que a monta -->
   <script src="assets/js/minigames/streetball-logica.js?v=sb4-1"></script>
   <script src="assets/js/online/streetball-rede.js?v=sb4-1"></script>
@@ -643,6 +647,7 @@
   <script src="assets/js/maps/chegada.js"></script>
   <!-- a chegada a Confins: a foto aérea do aeroporto, pixelada, logo depois do menu -->
   <script src="assets/js/maps/confins.js"></script>
+  <script src="assets/js/maps/ida-quadra.js"></script>
   <!-- o lado de fora do aeroporto de Confins (jogável): a rua, a faixa, o terminal; logo depois do filme -->
   <script src="assets/js/maps/confins-entrada-arte.js"></script>
   <script src="assets/js/maps/confins-entrada-vida.js"></script>
@@ -673,6 +678,8 @@
   <script src="assets/js/minigames/biomedicina/microscopio-arte.js"></script>
   <script src="assets/js/minigames/biomedicina/microscopio.js"></script>
   <script src="assets/js/minigames/biomedicina/entradas.js"></script>
+  <script src="assets/js/minigames/padrao-minigame.js"></script>
+  <script src="assets/js/minigames/ef-arte.js"></script>
   <script src="assets/js/minigames/eng-telas.js"></script>
   <!-- o menu inicial e a tela de login (depois do voo: usa o céu e as nuvens do menu) -->
   <script src="assets/js/ui/login.js"></script>
@@ -681,7 +688,7 @@
   <script src="assets/js/ui/perfil-publico.js?v=atl-2"></script>
   <script src="assets/js/ui/atleticas-painel.js?v=atl-2"></script>
   <script src="assets/js/ui/menu.js"></script>
-  <script src="assets/js/ui/hud-zonas.js?v=3"></script>
+  <script src="assets/js/ui/hud-zonas.js?v=tele-1"></script>
   <script src="assets/js/main.js"></script>
 </body>
 </html>

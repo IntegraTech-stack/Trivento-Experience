@@ -132,7 +132,7 @@
     // o selo do canto (▶ SLOW, ▶▶ 1 MIN)
     function selo(g, x, y, texto, t) {
       const rapido = /MIN|DIA|HORA/.test(texto), w = Bio.larg(texto, 1) + (rapido ? 18 : 13);
-      R(g, x - 1, y - 1, w + 2, 15, KK); R(g, x, y, w, 13, Math.floor(t * 3) % 2 ? '#2c3550' : '#232a40');
+      R(g, x - 1, y - 1, w + 2, 15, KK); R(g, x, y, w, 13, Math.floor(t * 3) % 2 ? Bio.tc('faixa') : Bio.tc('faixa2'));
       const tri = (tx) => { for (let i = 0; i < 4; i++) R(g, tx + i, y + 3 + i, 1, 7 - 2 * i, '#ffffff'); };
       tri(x + 3); if (rapido) tri(x + 8);
       Bio.escreve(g, texto, x + (rapido ? 14 : 9), y + 3, '#ffffff');

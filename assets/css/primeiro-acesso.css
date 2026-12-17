@@ -14,8 +14,11 @@ html.a11y-ui-g :is(.mission, .hint, .toast, .held, .keys, .chat-sala, .done__box
 /* no Grande, os quadros largos continuam cabendo em telas estreitas */
 html.a11y-ui-g .mission { width: min(360px, calc((100vw - 32px) / var(--a11y-ui))); }
 html.a11y-ui-g .chat-sala { width: min(340px, calc((100vw - 32px) / var(--a11y-ui))); }
+/* o celular aberto: a largura vem da altura da tela, e o zoom entra por cima — divide por ele para o celular inteiro caber */
+html:is(.a11y-ui-p, .a11y-ui-g) .phone-overlay .phone { max-width: calc((100dvh - 40px) * 360 / 740 / var(--a11y-ui)); }
 /* as janelas grandes (painéis e minigames) mudam menos, para continuarem cabendo na tela */
-html.a11y-ui-p .panel, html.a11y-ui-g .panel { zoom: var(--a11y-ui-janela); }
+/* (menos a janela dos minigames, .bio: ela mesma calcula o tamanho pela tela; com zoom passava da tela e saía do centro) */
+html.a11y-ui-p .panel:not(.bio), html.a11y-ui-g .panel:not(.bio) { zoom: var(--a11y-ui-janela); }
 
 /* tamanho dos botões: os que se aperta por cima do jogo */
 html.a11y-bt-p :is(.touch-controls, .mobile-close-panel, .phone-widget, .som-btn, .emotes-btn, .perfil-hud-btn),
@@ -324,6 +327,9 @@ body:has(.pa) > .perfil-hud-btn { visibility: hidden; }
 @media (max-width: 720px) {
   .pa-wz__titulo { font-size: 23px; }
   .pa-op--grande { min-height: 54px; padding: 8px 8px; gap: 7px; font-size: 16px; }
+  /* com letras grandes as opções não cabem lado a lado: quebram em outra linha em vez de cortar o texto */
+  .pa-grupo--grande .pa-grupo__opcoes { flex-wrap: wrap; }
+  .pa-grupo--grande .pa-op--grande { flex: 1 1 auto; max-width: none; white-space: nowrap; }
   .pa-painel--passos .pa-painel__rodape .pa-btn { min-width: 0; flex: 1 1 0; }
   .pa-cfg { grid-template-columns: minmax(0, 1fr); }
   .pa-painel { padding: 12px 12px 10px; gap: 8px; }

@@ -821,3 +821,10 @@ textarea.phone__input { resize: vertical; }
   .phone-overlay.is-visible { transform: translate3d(-50%, -50%, 0) scale(1); }
 }
 .phone__back[hidden], .phone__header .phone__back[hidden] { display: none !important; }
+
+/* fonte/interface grandes: o conteúdo da tela inicial passa da altura do celular. A fileira de baixo (dock) e o
+   relógio ficam fixos; a grade de apps encolhe e rola, e a nota de rodapé some se não houver lugar */
+.phone__home-screen > .phone__widget-clock, .phone__home-screen > .phone__dock { flex-shrink: 0; }
+.phone__home-screen > .phone__apps { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.phone__home-screen > .phone__apps::-webkit-scrollbar { display: none; }
+.phone__home-screen > .phone__local-note { flex: 0 1 auto; min-height: 0; overflow: hidden; }

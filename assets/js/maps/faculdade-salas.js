@@ -3332,7 +3332,8 @@
         if (e.id === 'ADS-PROJECAO') return abrirProjecaoDataLab(game);
         if (e.id === 'AULA-4-BOLA-FUTSAL') {
           if (DL.sfx) DL.sfx.blip();
-          return game.goTo('quadra-futsal', [4, 9]);
+          // (antes da quadra, a cutscene da Kombi da Trivento até o ginásio: maps/ida-quadra.js)
+          return game.goTo(DL.MAPS && DL.MAPS['ida-quadra'] ? 'ida-quadra' : 'quadra-futsal', [4, 9]);
         }
         if (e.id && (e.id.indexOf('COORD-NOTEBOOK-') === 0 || e.id.indexOf('COORD-DESKTOP-') === 0)) {
           if (DL.sfx) DL.sfx.blip();

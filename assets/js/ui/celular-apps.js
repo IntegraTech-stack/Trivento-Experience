@@ -643,7 +643,27 @@
     atualizaWidget();
     if (!home.hidden) home.classList.remove('is-entering'), void home.offsetWidth, home.classList.add('is-entering');
   });
+  // Um app de outro arquivo entra na grade por aqui (ex.: ui/celular-teletransporte.js).
+  // def: { nome, sub, icone (elemento), montar(view, api), antesDe }; api.parar(fn) = o que desligar ao sair do app.
+  function registrarApp(id, def) {
+    apps[id] = [def.nome, def.sub, () => def.montar(view, { parar: (fn) => { stopApp = fn; }, home: renderHome })];
+    let button = home.querySelector('[data-phone-app="' + id + '"]');
+    if (button) return button;
+    button = el('button', 'phone__app'); button.type = 'button'; button.dataset.phoneApp = id;
+    button.setAttribute('role', 'listitem');
+    const icon = el('span', 'phone__app-icon phone__app-icon--' + id); icon.setAttribute('aria-hidden', 'true');
+    if (def.icone) icon.appendChild(def.icone);
+    button.append(icon, el('span', '', def.nome));
+    const grade = home.querySelector('.phone__apps') || home, antes = def.antesDe && grade.querySelector('[data-phone-app="' + def.antesDe + '"]');
+    grade.insertBefore(button, antes || null); // (def.antesDe: o id do app que fica logo depois)
+    button.style.setProperty('--i', String(home.querySelectorAll('[data-phone-app]').length));
+    button.addEventListener('pointerdown', () => { button.classList.add('is-pressed'); som('toque'); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => button.addEventListener(ev, () => button.classList.remove('is-pressed')));
+    button.addEventListener('click', () => renderApp(id));
+    return button;
+  }
   DL.Celular = Object.assign(DL.Celular || {}, {
+    registrarApp,
     abrirApp(id) { if (apps[id]) renderApp(id); },
     home() { if (!home.hidden) return; renderHome(); },
     appAtual: () => (home.hidden ? (screen.dataset.app || null) : null),

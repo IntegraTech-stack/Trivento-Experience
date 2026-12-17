@@ -6,13 +6,6 @@ const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
 
-const context = { window: { DL: {} }, Number, Math, Object, RangeError, TypeError };
-vm.runInNewContext(
-  fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'minigames', 'volei-logica.js'), 'utf8'),
-  context,
-  { filename: 'volei-logica.js' }
-);
-const Volei = context.window.DL.VoleiLogica;
 const mapaContexto = {
   window: {
     DL: {
@@ -68,83 +61,6 @@ vm.runInNewContext(
   mapaContexto,
   { filename: 'world.js' }
 );
-
-test('dificuldades válidas ajustam reação e alcance do professor', () => {
-  const facil = Volei.criar('facil').estado();
-  const medio = Volei.criar('medio').estado();
-  const dificil = Volei.criar('dificil').estado();
-
-  assert.equal(facil.modo, 'facil');
-  assert.equal(medio.modo, 'medio');
-  assert.equal(dificil.modo, 'dificil');
-  assert.ok(Volei.MODOS.facil.reacaoProfessor > Volei.MODOS.medio.reacaoProfessor);
-  assert.ok(Volei.MODOS.medio.reacaoProfessor > Volei.MODOS.dificil.reacaoProfessor);
-  assert.ok(Volei.MODOS.facil.alcanceProfessor < Volei.MODOS.dificil.alcanceProfessor);
-  assert.throws(() => Volei.criar('impossivel'), RangeError);
-});
-
-test('a bola ricocheteia nas laterais e no teto, sem sair da quadra', () => {
-  const bola = { x: 20, y: 35, vx: -100, vy: -80, raio: 10 };
-  assert.equal(Volei.ricochetearBordas(bola), true);
-  assert.equal(bola.x, 28);
-  assert.equal(bola.y, 52);
-  assert.ok(bola.vx > 0);
-  assert.ok(bola.vy > 0);
-
-  const paredeDireita = { x: 625, y: 100, vx: 100, vy: 0, raio: 10 };
-  Volei.ricochetearBordas(paredeDireita);
-  assert.equal(paredeDireita.x, 612);
-  assert.ok(paredeDireita.vx < 0);
-});
-
-test('o saque reduz a altura da trajetória e ainda passa por cima da rede', () => {
-  const partida = Volei.criar('facil');
-  let saque = null;
-  for (let i = 0; i < 20 && !saque; i++) {
-    saque = partida.atualizar(0.05, {}).bola;
-  }
-
-  assert.ok(saque);
-  assert.ok(saque.vy > -330);
-  let alturaMinima = saque.y;
-  let passouPelaRede = false;
-  for (let i = 0; i < 20; i++) {
-    const estado = partida.atualizar(0.05, {});
-    if (estado.bola) alturaMinima = Math.min(alturaMinima, estado.bola.y);
-    if (estado.bola && estado.bola.x >= 320) {
-      passouPelaRede = true;
-      assert.ok(estado.bola.y + estado.bola.raio < 158);
-      break;
-    }
-  }
-  assert.ok(alturaMinima > 115);
-  assert.equal(passouPelaRede, true);
-});
-
-test('jogador fica no próprio lado, consegue rebater e vence ao marcar cinco pontos', () => {
-  const partida = Volei.criar('medio');
-  partida.posicionarJogador(-100);
-  assert.ok(partida.estado().jogadorX >= 354);
-  partida.posicionarJogador(1000);
-  assert.ok(partida.estado().jogadorX <= 598);
-
-  partida.posicionarJogador(430);
-  let estado = partida.estado();
-  for (let i = 0; i < 20 && !estado.bola; i++) estado = partida.atualizar(0.05, {});
-  for (let i = 0; i < 20; i++) estado = partida.atualizar(0.05, {});
-  assert.equal(partida.rebater(), true);
-  assert.equal(partida.estado().bola.ultimoToque, 'jogador');
-
-  for (let i = 0; i < 5; i++) partida.marcarPonto('jogador');
-  assert.equal(partida.estado().vencedor, 'jogador');
-  assert.equal(partida.marcarPonto('professor'), false);
-});
-
-test('uma bola que cai no lado do jogador soma ponto para o professor', () => {
-  const partida = Volei.criar('facil');
-  for (let i = 0; i < 60; i++) partida.atualizar(0.05, {});
-  assert.ok(partida.estado().pontosProfessor > 0);
-});
 
 test('a quadra anima dez alunos em aquecimentos e alongamentos, e o professor abre o desafio', () => {
   const contextoCanvas = new Proxy({}, {

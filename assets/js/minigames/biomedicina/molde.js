@@ -297,6 +297,46 @@
   Bio.anel = anel;
   Bio.disco = MG.disco;
 
+  /* ================================================================ SAIR NO MEIO DA PARTIDA (confirmação) */
+  // Sair (botão, Esc, o "Sair" do leitor de tela) no meio de uma partida pergunta antes: o progresso do caso se perde.
+  // Fora da partida (menus, resultado) sai direto. Enquanto a pergunta está aberta, o jogo fica parado.
+  const emPartida = () => !!(Bio.Jogo && Bio.Jogo.ui && Bio.Jogo.ui.ativo && Bio.Jogo.partida && Bio.Jogo.partida() && Bio.Jogo.partida().ativo);
+  const estacao = () => (Bio.Jogo && Bio.Jogo.estacao ? Bio.Jogo.estacao() : null);
+  Bio.pedeSair = function () {
+    if (!Bio.aberto()) return;
+    if (confirma) { Bio.fechar(); return; }
+    if (!emPartida()) { Bio.fechar(); return; }
+    confirma = { t: 0, sim: new Botao({ rotulo: 'Sair', icone: 'xis', cor: COR.vermelhoC, r: [0, 0, 0, 0], acao: () => Bio.fechar() }),
+      nao: new Botao({ rotulo: 'Continuar', icone: 'play', cor: COR.amarelo, principal: true, pulsa: true, r: [0, 0, 0, 0], acao: () => { confirma = null; } }) };
+    som('cartao');
+  };
+  Bio.confirmandoSair = () => !!confirma;
+  function confirmaLayout() {
+    const w = Math.min(Bio.W - 16, 220), h = 82, x = Math.round((Bio.W - w) / 2), y = Math.round((Bio.H - h) / 2);
+    return { w, h, x, y };
+  }
+  function confirmaDraw(g) {
+    if (!confirma) return;
+    const L = confirmaLayout(), k = Bio.saidaVolta(Math.min(1, confirma.t / 0.25));
+    g.globalAlpha = 0.6; R(g, 0, 0, Bio.W, Bio.H, '#07040c'); g.globalAlpha = 1;
+    const y = Math.round(lerp(L.y + 12, L.y, k));
+    Bio.caixa(g, L.x, y, L.w, L.h, COR.creme);
+    Bio.escreve(g, 'Sair agora?', L.x + L.w / 2, y + 8, COR.tinta, { alinha: 'c' });
+    Bio.quebra(Bio.textoSair || 'O progresso deste caso se perde.', L.w - 12, 1).forEach((ln, i) => Bio.escreve(g, ln, L.x + L.w / 2, y + 21 + i * 9, COR.cinzaE, { alinha: 'c' }));
+    const bw = Math.floor((L.w - 24) / 2);
+    confirma.nao.r = [L.x + 8, y + L.h - 30, bw, 22];
+    confirma.sim.r = [L.x + L.w - 8 - bw, y + L.h - 30, bw, 22];
+    confirma.nao.draw(g, T); confirma.sim.draw(g, T);
+  }
+  function confirmaToque(tipo, x, y) {
+    if (!confirma) return false;
+    if (confirma.t < 0.2) return true;
+    const bs = [confirma.nao, confirma.sim];
+    if (tipo === 'down') bs.forEach((b) => { b.apertado = b.acerta(x, y); });
+    if (tipo === 'up') { const b = bs.find((q) => q.apertado && q.acerta(x, y)); bs.forEach((q) => { q.apertado = false; }); if (b) { som('clique'); b.acao(); } }
+    return true;
+  }
+
   /* ================================================================ CARTÃO TÉCNICO */
   // Bio.cartao({ titulo, texto, botao: 'Entendi', cor, icone }, aoFechar). Até 2 frases. Fica por cima de tudo.
   let cartaoAt = null;
@@ -392,9 +432,10 @@
 
   /* ================================================================ SALVAMENTO */
   // { album: { id: 1 }, emerg: { cobra: estrelas }, laminas: { 1: estrelas } }
-  const KEY = 'trivento-biomedicina';
+  // Bio.criaSalvo(chave): o mesmo salvamento para qualquer minigame da moldura (cada um com a sua chave)
+  Bio.criaSalvo = function (KEY) {
   let SALVO = null;
-  Bio.salvo = {
+  return {
     le() {
       if (SALVO) return SALVO;
       let v = {};
@@ -405,6 +446,8 @@
       // rodada 3: estrelas por nível ('emerg:cobra' → { normal: 3 }) e o ranking local (5 melhores pontos)
       if (v.porNivel && typeof v.porNivel === 'object') for (const k in v.porNivel) SALVO.porNivel[k] = obj(v.porNivel[k]);
       else { for (const k in SALVO.emerg) SALVO.porNivel['emerg:' + k] = { normal: SALVO.emerg[k] }; for (const k in SALVO.laminas) SALVO.porNivel['laminas:' + k] = { normal: SALVO.laminas[k] }; }
+      // (outros grupos de estrelas, de outros minigames da moldura: { volei: { facil: 3 } })
+      for (const k in v) if (!(k in SALVO) && v[k] && typeof v[k] === 'object' && !Array.isArray(v[k])) SALVO[k] = obj(v[k]);
       if (v.placar && typeof v.placar === 'object') for (const k in v.placar) { const l = Array.isArray(v.placar[k]) ? v.placar[k].map(Number).filter((n) => n >= 0 && isFinite(n)) : []; SALVO.placar[k] = l.slice(0, 5); }
       return SALVO;
     },
@@ -429,14 +472,16 @@
     ranking(chave) { return (this.le().placar[chave] || []).slice(); },
     vence(grupo, id, est) { const s = this.le(); if (!s[grupo]) s[grupo] = {}; if ((+s[grupo][id] || 0) < est) { s[grupo][id] = est; this.grava(); } },
   };
+  };
+  Bio.salvo = Bio.criaSalvo('trivento-biomedicina');
   function obj(v) { const o = {}; if (v && typeof v === 'object') for (const k in v) { const n = +v[k]; if (n > 0 && n <= 3) o[k] = n; } return o; }
 
   /* ================================================================ A JANELA E O LAÇO */
   const $ = (id) => document.getElementById(id);
   let painel = null, cv = null, g = null, raf = 0, ultimo = 0, game = null, tela = null, T = 0;
   let fade = null; // { t, prox, fase: 'sai' | 'entra' }
-  let botaoSair = null, aoSair = null;
-  Bio.W = 320; Bio.H = 200; Bio.K = 2;
+  let botaoSair = null, botaoVoltar = null, aoSair = null, confirma = null;
+  Bio.W = 320; Bio.H = 200; Bio.K = 2; Bio.nome = 'Biomedicina'; Bio.perfil = null;
 
   function montar() {
     if (painel) return;
@@ -446,7 +491,7 @@
         <button id="bioClose" class="bio__sr" type="button" data-a="fechar">Sair</button>
       </div>`);
     painel = $('bioPanel'); cv = $('bioCanvas'); g = cv.getContext('2d');
-    $('bioClose').onclick = () => Bio.fechar();
+    $('bioClose').onclick = () => Bio.pedeSair();
     const ponto = (ev) => { const r = cv.getBoundingClientRect(); return [(ev.clientX - r.left) * Bio.W / r.width, (ev.clientY - r.top) * Bio.H / r.height]; };
     cv.addEventListener('pointerdown', (ev) => { if (ev.button > 0) return; try { cv.setPointerCapture(ev.pointerId); } catch (e) { /* ok */ } const [x, y] = ponto(ev); entrada('down', x, y); ev.preventDefault(); });
     cv.addEventListener('pointermove', (ev) => { const [x, y] = ponto(ev); entrada('move', x, y); });
@@ -455,16 +500,34 @@
     cv.addEventListener('contextmenu', (ev) => ev.preventDefault());
     window.addEventListener('resize', () => { if (Bio.aberto()) ajustar(); });
     window.addEventListener('keydown', teclado, true);
-    botaoSair = new Botao({ rotulo: 'Sair', icone: 'xis', cor: COR.creme, r: () => [Bio.W - 52, 3, 49, Bio.ALT_BARRA - 3], acao: () => Bio.fechar() });
+    // (soltar a tecla: para os jogos de ação, ex.: parar de andar no vôlei)
+    window.addEventListener('keyup', (ev) => { if (Bio.aberto() && tela && tela.teclaSolta) { ev.stopImmediatePropagation(); tela.teclaSolta(ev); } }, true);
+    botaoSair = new Botao({ rotulo: 'Sair', icone: 'xis', cor: COR.creme, r: () => [Bio.W - 52, 3, 49, Bio.ALT_BARRA - 3], acao: () => Bio.pedeSair() });
+    // "‹ Sala": dentro de uma estação da emergência, volta para a sala sem terminar (Bio.Jogo.estacao())
+    // (tela estreita: só a seta, para o nome da estação caber)
+    botaoVoltar = new Botao({ rotulo: 'Sala', icone: 'voltar', cor: COR.creme, r: () => [3, 3, Bio.W < 260 ? 22 : Bio.larg('Sala', 1) + 26, Bio.ALT_BARRA - 3], acao: () => { const e = estacao(); if (e && e.voltar) e.voltar(); } });
   }
 
   // o tamanho lógico: o lado menor fica com ~180 a 230 px de arte, ampliado em escala inteira
   function ajustar() {
     const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
     const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-    const aw = Math.max(200, vw - 8), ah = Math.max(200, vh - 8);
-    const K = Math.max(1, Math.floor(Math.min(aw, ah) / 180));
-    const W = clamp(Math.floor(aw / K), 180, 400), H = clamp(Math.floor(ah / K), 180, 400);
+    // (o minigame pode pedir TELA CHEIA: { cheia: true } em DL.Moldura.abrir; sem margem e sem o teto de 400 pontos,
+    //  o canvas ocupa o celular inteiro — o vôlei usa, porque a quadra se ajusta a qualquer largura)
+    //  (só no celular/tablet: no PC, com mouse, a tela cheia esticava o minigame no monitor inteiro — fica como antes)
+    const toque = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const cheia = Bio.cheia && toque;
+    const mg = cheia ? 0 : 8, teto = cheia ? 640 : 400;
+    // (no PC, com mouse: uma janela de ~82% da tela e pixels menores — o lado menor com ~230 pontos de arte, e não
+    //  170 — para o minigame não encher o monitor inteiro com pixels gigantes)
+    const pc = !cheia && !toque, fr = pc ? 0.82 : 1, base = pc ? 230 : 170;
+    const aw = Math.max(200, Math.floor((vw - mg) * fr)), ah = Math.max(200, Math.floor((vh - mg) * fr));
+    // (170 e não 180: um celular de 360 px de largura fica em 2× como os outros, e não em 1× com pixels miúdos)
+    const K = Math.max(1, Math.floor(Math.min(aw, ah) / base));
+    const W = clamp(Math.floor(aw / K), 170, teto);
+    // (no PC a janela fica na proporção para a qual os minigames foram feitos: no máximo 0,55 de altura por largura;
+    //  mais alta que isso, a quadra do vôlei descia e sobrava parede vazia em cima)
+    const H = clamp(Math.floor(ah / K), 170, pc ? Math.max(170, Math.round(W * 0.55)) : teto);
     if (W !== Bio.W || H !== Bio.H) { cv.width = W; cv.height = H; Bio.W = W; Bio.H = H; if (tela && tela.redimensiona) tela.redimensiona(); }
     else if (cv.width !== W) { cv.width = W; cv.height = H; }
     Bio.K = K;
@@ -478,16 +541,37 @@
   Bio.aberto = () => !!(painel && painel.classList.contains('is-open'));
 
   // abre o minigame (por cima do jogo) já na tela pedida
+  // as cores do HUD (barra, missão, faixa de status, fundos de painel): 'padrao' (azul-noite) ou 'trivento'
+  // (roxo do menu do jogo + o rosa da logo) ou 'serra' (verde e âmbar). Biomedicina e vôlei: 'trivento'; xadrez: 'serra'.
+  Bio.TEMAS = {
+    padrao: { barra: '#120e18', acento: null, faixa: '#2c3550', faixa2: '#232a40', linha: '#47557a', status: '#1d2338', status2: '#323b58',
+      apagado: '#8a93ad', sub: '#c7d0e6', poço: '#141826', fundo: '#24304e', fundo2: '#202a45', lab: '#202838', lab2: '#232c3e', labLinha: '#2c3650', painel: '#2c3550' },
+    trivento: { barra: '#1d0b20', acento: '#fe0178', faixa: '#3a1640', faixa2: '#2a0f2e', linha: '#682a52', status: '#24102a', status2: '#4a1f45',
+      apagado: '#b48aa8', sub: '#e7bfd4', poço: '#1a0a1d', fundo: '#2a0f2e', fundo2: '#25102a', lab: '#2a1230', lab2: '#2e1535', labLinha: '#3d1d44', painel: '#3a1640' },
+    // a Faculdade Serra Dourada: verde e âmbar (as cores do tema do celular)
+    serra: { barra: '#062016', acento: '#ec7a1c', faixa: '#0b5a3c', faixa2: '#09442e', linha: '#1f7a55', status: '#072a1d', status2: '#145c40',
+      apagado: '#8fbfa8', sub: '#b9decb', poço: '#041810', fundo: '#0b3a28', fundo2: '#09301f', lab: '#0b3a28', lab2: '#09301f', labLinha: '#145c40', painel: '#0b5a3c' },
+  };
+  Bio.tema = Bio.TEMAS.padrao;
+  Bio.tc = (k) => Bio.tema[k];
   Bio.abrir = function (jogo, primeira, o) {
     montar();
     if (Bio.aberto()) return;
     game = jogo || DL.game || null;
     aoSair = o && o.aoSair;
-    dicasVistas.clear(); cartaoAt = null; faixa = null; pego = null; dicaAt = null;
+    // quem está usando a moldura agora (a Biomedicina é o padrão): o nome (leitor de tela e avisos), o perfil do
+    // jogo (dados, salvamento, guia: Bio.Jogo usa) e a frase da pergunta "Sair agora?"
+    Bio.nome = (o && o.nome) || 'Biomedicina';
+    Bio.perfil = (o && o.perfil) || null;
+    Bio.cheia = o && o.cheia != null ? !!o.cheia : !(o && o.perfil); // (a Biomedicina, sem perfil, também é tela cheia)
+    Bio.tema = Bio.TEMAS[(o && o.tema) || (Bio.perfil ? 'padrao' : 'trivento')] || Bio.TEMAS.padrao;
+    Bio.textoSair = (o && o.textoSair) || 'O progresso deste caso se perde.';
+    cv.setAttribute('aria-label', 'Minigame de ' + Bio.nome); painel.setAttribute('aria-label', 'Minigame de ' + Bio.nome);
+    dicasVistas.clear(); cartaoAt = null; faixa = null; pego = null; dicaAt = null; confirma = null;
     for (const p of PART) p.v = 0;
     for (const t of TXT) t.v = 0;
     painel.classList.add('is-open');
-    document.body.classList.add('bio-aberto');
+    document.body.classList.add('bio-aberto', 'moldura-aberta');
     ajustar();
     if (game) { game.locked = true; if (game.keys) game.keys.clear(); }
     tela = null; fade = { t: 0, prox: primeira, fase: 'entra' };
@@ -501,11 +585,11 @@
   Bio.fechar = function () {
     if (!Bio.aberto()) return;
     cancelAnimationFrame(raf); raf = 0;
-    if (tela && tela.sair) try { tela.sair(); } catch (e) { console.warn('[Biomedicina] sair', e); }
-    tela = null; cartaoAt = null; pego = null; dicaAt = null; fade = null;
+    if (tela && tela.sair) try { tela.sair(); } catch (e) { console.warn('[' + Bio.nome + '] sair', e); }
+    tela = null; cartaoAt = null; pego = null; dicaAt = null; fade = null; confirma = null;
     if (Bio.Jogo && Bio.Jogo.desligaUI) Bio.Jogo.desligaUI();
     painel.classList.remove('is-open');
-    document.body.classList.remove('bio-aberto');
+    document.body.classList.remove('bio-aberto', 'moldura-aberta');
     if (game) { game.locked = false; if (game.keys) game.keys.clear(); }
     const f = aoSair; aoSair = null;
     if (f) try { f(); } catch (e) { /* ok */ }
@@ -519,7 +603,7 @@
     Bio.semDica();
   };
   function trocar(prox) {
-    if (tela && tela.sair) try { tela.sair(); } catch (e) { console.warn('[Biomedicina] sair', e); }
+    if (tela && tela.sair) try { tela.sair(); } catch (e) { console.warn('[' + Bio.nome + '] sair', e); }
     tela = prox; pego = null; dicaAt = null;
     if (tela && tela.entrar) tela.entrar();
   }
@@ -534,7 +618,7 @@
     if (document.hidden) return;
     T += dt;
     try { passo(dt); desenha(dt); }
-    catch (e) { console.error('[Biomedicina] erro no quadro', e); Bio.fechar(); if (game && game.toast) game.toast('O minigame teve um problema e foi fechado.'); }
+    catch (e) { console.error('[' + Bio.nome + '] erro no quadro', e); Bio.fechar(); if (game && game.toast) game.toast('O minigame teve um problema e foi fechado.'); }
   }
   // hit-stop: congela a tela alguns quadros num acerto (dá "peso" ao toque). Efeitos e fade continuam.
   let congela = 0;
@@ -543,6 +627,7 @@
   let flash = 0, flashCor = '#ffffff';
   Bio.flash = (cor, f) => { flashCor = cor || '#ffffff'; flash = f || 0.18; };
   function passo(dt) {
+    if (confirma) { confirma.t += dt; return; } // (a pergunta de sair congela o jogo)
     flash = Math.max(0, flash - dt);
     if (congela > 0) { congela--; efeitosUpdate(dt); if (dicaAt) dicaAt.t += dt; return; }
     if (fade) {
@@ -576,6 +661,7 @@
     barra(g);
     dicaDraw(g);
     cartaoDraw(g);
+    confirmaDraw(g);
     if (fade) {
       const a = fade.fase === 'sai' ? clamp(fade.t / 0.22, 0, 1) : 1 - clamp(fade.t / 0.25, 0, 1);
       g.globalAlpha = a; R(g, 0, 0, Bio.W, Bio.H, '#000'); g.globalAlpha = 1;
@@ -583,20 +669,25 @@
   }
   // a barra de cima: título, pontos e "Sair"
   function barra(g) {
+    const est = tela && !tela.semBarra ? estacao() : null;
+    botaoVoltar.visivel = !!(est && est.voltar); botaoVoltar.rotulo = Bio.W < 260 ? '' : (est && est.rotulo) || 'Sala';
     if (!tela || tela.semBarra) { botaoSair.visivel = !!(tela && !tela.semSair); if (botaoSair.visivel) botaoSair.draw(g, T); return; }
     botaoSair.visivel = true;
-    g.globalAlpha = 0.82; R(g, 0, 0, Bio.W, Bio.ALT_BARRA + 2, '#120e18'); g.globalAlpha = 1;
-    R(g, 0, Bio.ALT_BARRA + 2, Bio.W, 1, COR.contorno);
-    const tit = typeof tela.titulo === 'function' ? tela.titulo() : tela.titulo;
-    const temPontos = !!tela.pontos;
+    g.globalAlpha = 0.9; R(g, 0, 0, Bio.W, Bio.ALT_BARRA + 2, Bio.tc('barra')); g.globalAlpha = 1;
+    R(g, 0, Bio.ALT_BARRA + 2, Bio.W, 1, Bio.tc('acento') || COR.contorno);
+    // o título (onde estou): o mais completo que couber; tela.tituloCurto (texto ou lista) são as versões menores.
+    // Numa estação da emergência o título é o da estação (ex.: "Emergência · Maca" / "Maca").
+    const tit = est ? est.titulo : typeof tela.titulo === 'function' ? tela.titulo() : tela.titulo;
+    const curtos = [].concat(est ? est.curto || [] : tela.tituloCurto || []);
+    const temPontos = !!tela.pontos, x0 = botaoVoltar.visivel ? botaoVoltar.rect()[2] + 9 : 6;
     if (tit) {
-      const max = Bio.W - 60 - (temPontos ? 60 : 0);
-      let s = tit;
-      while (s.length > 3 && Bio.larg(s, 1) > max) s = s.slice(0, -2);
-      if (s !== tit) s = s.slice(0, -2) + '…';
-      Bio.escreve(g, s, 6, 6, COR.amarelo, { sombra: COR.contorno });
+      const max = Bio.W - 54 - x0 - (temPontos ? Bio.larg(String(Math.round(Bio.pontos.mostrado)), 1) + 36 : 0);
+      let s = [tit].concat(curtos).find((c) => Bio.larg(c, 1) <= max);
+      if (!s) { s = curtos.length ? curtos[curtos.length - 1] : tit; const o = s; while (s.length > 3 && Bio.larg(s, 1) > max) s = s.slice(0, -2); if (s !== o) s = s.slice(0, -2) + '…'; }
+      Bio.escreve(g, s, x0, 6, COR.amarelo, { sombra: COR.contorno });
     }
-    if (temPontos) Bio.pontos.draw(g, Bio.W - 58, 3);
+    if (temPontos) Bio.pontos.draw(g, Bio.W - 56, 3);
+    if (botaoVoltar.visivel) botaoVoltar.draw(g, T);
     botaoSair.draw(g, T);
   }
 
@@ -605,17 +696,21 @@
   function entrada(tipo, x, y) {
     if (!tela) return;
     if (tipo === 'down') { if (dicaAt) dicaAt = null; if (Bio.Jogo && Bio.Jogo.tocou) Bio.Jogo.tocou(); }
+    if (confirmaToque(tipo, x, y)) return;
     if (fade) return;
     if (cartaoToque(tipo, x, y)) return;
-    const lista = [botaoSair].concat(tela.botoes || [], (Bio.Jogo && Bio.Jogo.botoesUI) ? Bio.Jogo.botoesUI(tela) : []);
+    const lista = [botaoSair, botaoVoltar].filter((b) => b.visivel !== false).concat(tela.botoes || [], (Bio.Jogo && Bio.Jogo.botoesUI) ? Bio.Jogo.botoesUI(tela) : []);
     if (tipo === 'down') {
       botaoDown = null;
       for (let i = lista.length - 1; i >= 0; i--) if (lista[i].acerta(x, y)) { botaoDown = lista[i]; botaoDown.apertado = true; return; }
+      // o dedo: no celular o botão desenhado pode ter menos de 44 px; vale um toque perto (o botão mais próximo)
+      const b = pertoDoDedo(lista, x, y);
+      if (b) { botaoDown = b; b.apertado = true; return; }
     }
     if (botaoDown) {
-      if (tipo === 'move') { botaoDown.apertado = botaoDown.acerta(x, y); return; }
+      if (tipo === 'move') { botaoDown.apertado = botaoDown.acerta(x, y) || pertoDoDedo([botaoDown], x, y) === botaoDown; return; }
       if (tipo === 'up' || tipo === 'cancel') {
-        const b = botaoDown; botaoDown = null; const ok = b.apertado && tipo === 'up'; b.apertado = false;
+        const b = botaoDown; botaoDown = null; const ok = (b.apertado || pertoDoDedo([b], x, y) === b) && tipo === 'up'; b.apertado = false;
         if (ok && b.acao) { som('clique'); b.acao(b); }
         return;
       }
@@ -624,6 +719,19 @@
     if (tela.toque) tela.toque(tipo, x, y);
   }
   Bio.entrada = entrada; // (para testes)
+  // a área de toque mínima: 44 px de tela (em px lógicos: 44 / K), centrada no botão
+  function pertoDoDedo(lista, x, y) {
+    const m = 44 / (Bio.K || 1);
+    let melhor = null, dm = Infinity;
+    for (const b of lista) {
+      if (!b || !b.visivel || !b.ativo) continue;
+      const [bx, by, bw, bh] = b.rect(), fx = Math.max(0, (m - bw) / 2), fy = Math.max(0, (m - bh) / 2);
+      if (!(fx || fy) || !dentro(x, y, [bx - fx, by - fy, bw + 2 * fx, bh + 2 * fy])) continue;
+      const d = Math.hypot(x - (bx + bw / 2), y - (by + bh / 2));
+      if (d < dm) { dm = d; melhor = b; }
+    }
+    return melhor;
+  }
   Bio.telaAtual = () => tela;
   // (para testes sem tela: avança o tempo em passos de 1/60 s e desenha um quadro)
   Bio._avanca = function (seg) { const n = Math.round((seg || 0) * 60); for (let i = 0; i < n; i++) { T += 1 / 60; passo(1 / 60); } desenha(1 / 60); };
@@ -633,7 +741,12 @@
     ev.stopImmediatePropagation();
     // (rodada 3) a tela pode tratar a tecla antes (ex.: a depuração das cutscenes, tecla D)
     if (tela && tela.tecla && !cartaoAt && tela.tecla(ev)) { ev.preventDefault(); return; }
-    if (ev.key === 'Escape') { ev.preventDefault(); if (cartaoAt) fechaCartao(); else Bio.fechar(); return; }
+    if (confirma) {
+      if (ev.key === 'Escape') { ev.preventDefault(); confirma = null; return; }
+      if (ev.key === 'Enter' || ev.code === 'Space') { ev.preventDefault(); confirma = null; return; }
+      return;
+    }
+    if (ev.key === 'Escape') { ev.preventDefault(); if (cartaoAt) fechaCartao(); else Bio.pedeSair(); return; }
     if (ev.key === 'Enter' || ev.code === 'Space') {
       ev.preventDefault();
       if (cartaoAt) { fechaCartao(); return; }
@@ -705,4 +818,7 @@
 
   /* ================================================================ estrelas pela quantidade de erros */
   Bio.estrelasPorErros = (erros) => (erros <= 0 ? 3 : erros <= 2 ? 2 : 1);
+  // A MOLDURA COMUM dos minigames (PADRAO_MINIGAMES.md): o mesmo objeto, com o nome de todos. Só um minigame
+  // fica aberto por vez; quem abre passa { nome, perfil, textoSair, aoSair } em DL.Moldura.abrir(game, tela, o).
+  DL.Moldura = Bio;
 })();
