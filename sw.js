@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-16-arq-lote-casa-1';
+const RELEASE = '2026-12-17-vet-cirurgia-3';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -378,6 +378,19 @@ const PRECACHE = [
     "/assets/js/minigames/biomedicina/microscopio.js",
     "/assets/js/minigames/biomedicina/entradas.js",
     "/assets/js/minigames/padrao-minigame.js",
+    "/assets/js/minigames/veterinaria/tinta.js",
+    "/assets/js/minigames/veterinaria/arte-cao.js",
+    "/assets/js/minigames/veterinaria/config.js",
+    "/assets/js/minigames/veterinaria/placar.js",
+    "/assets/js/minigames/veterinaria/dados.js",
+    "/assets/js/minigames/veterinaria/som.js",
+    "/assets/js/minigames/veterinaria/rosto.js",
+    "/assets/js/minigames/veterinaria/cena.js",
+    "/assets/js/minigames/veterinaria/reacao.js",
+    "/assets/js/minigames/veterinaria/arte-campo.js",
+    "/assets/js/minigames/veterinaria/etapas.js",
+    "/assets/js/minigames/veterinaria/fluxo.js",
+    "/assets/js/minigames/veterinaria/final.js",
     "/assets/js/minigames/ef-arte.js",
     "/assets/js/minigames/ui-minigame.js",
     "/assets/js/minigames/eng-telas.js",
@@ -402,7 +415,6 @@ const PRECACHE = [
     "/assets/js/minigames/vet-logica.js",
     "/assets/js/minigames/vet-arte.js",
     "/assets/js/minigames/vet.js",
-    "/assets/js/minigames/vet-pequenos.js",
     "/assets/js/minigames/vet-grandes.js",
     "/assets/js/ui/login.js",
     "/assets/js/ui/menu.js",
