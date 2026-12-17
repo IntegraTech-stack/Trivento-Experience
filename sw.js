@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-16-ads-phishing-1';
+const RELEASE = '2026-12-16-arq-lote-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -28,7 +28,7 @@ const PRECACHE = [
     "/assets/js/maps/rua-praca.js?v=collision-1",
     "/assets/js/maps/rua.js?v=collision-1",
 
-    "/assets/css/collision-debug.css?v=collision-1",
+    "/assets/css/collision-debug.css?v=collision-2",
     "/assets/js/engine/collision-debug.js?v=collision-1",
     "/assets/js/engine/scene.js?v=collision-1",
     "/assets/js/engine/world.js?v=collision-1",
@@ -388,6 +388,8 @@ const PRECACHE = [
     "/assets/js/minigames/ads-fluxograma.js",
     "/phishing/mensagens.js",
     "/phishing/game.js",
+    "/arquitetura/fases.js",
+    "/arquitetura/game.js",
     "/assets/css/ads-fluxograma.css",
     "/assets/js/maps/datalab-ads.js",
     "/assets/css/datalab-ads.css",

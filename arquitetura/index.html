@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Projeto no Lote · Minigame de Arquitetura</title>
+  <meta name="description" content="Minigame educativo de Arquitetura: projete casas, um posto de saúde e uma escola respeitando recuos, ocupação, sol, ventilação, circulação e orçamento.">
+  <!-- a janela de minigame do jogo (o mesmo visual dos outros minigames) -->
+  <link rel="stylesheet" href="../assets/css/ui-minigame.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- aparece quando a janela do minigame está fechada (depois do "Sair") -->
+  <main class="arq" id="arqCapa" hidden>
+    <div class="arq__caixa">
+      <p class="arq__selo">Arquitetura e Urbanismo</p>
+      <h1 class="arq__titulo">Projeto no Lote</h1>
+      <p class="arq__texto">Arraste os cômodos para dentro do lote e cumpra as regras do terreno.</p>
+      <button type="button" class="arq__botao" id="arqAbrir">Jogar</button>
+      <p class="arq__obs">Funciona com mouse (arrastar e soltar), teclado e toque.</p>
+    </div>
+  </main>
+  <noscript><p class="arq__obs">Este minigame precisa de JavaScript.</p></noscript>
+
+  <!-- as peças comuns dos minigames do Trivento Experience (só leitura: nada delas é alterado aqui) -->
+  <script>window.DL = window.DL || {};</script>
+  <script src="../assets/js/minigames/ui-minigame.js"></script>
+  <script src="../assets/js/maps/aeroporto-mapa.js"></script>
+  <script src="../assets/js/minigames/biomedicina/molde.js"></script>
+  <script src="../assets/js/minigames/biomedicina/pixel.js"></script>
+  <script src="../assets/js/minigames/biomedicina/arte.js"></script>
+  <!-- o minigame -->
+  <script src="fases.js"></script>
+  <script src="game.js"></script>
+  <script>
+    (function () {
+      var capa = document.getElementById('arqCapa');
+      function abrir() {
+        capa.hidden = true;
+        DL.Minigames.arq_lote.abrir(null, { rotuloSair: 'Sair', aoFechar: function () { capa.hidden = false; document.getElementById('arqAbrir').focus(); } });
+      }
+      document.getElementById('arqAbrir').onclick = abrir;
+      abrir();
+    })();
+  </script>
+</body>
+</html>

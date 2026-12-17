@@ -4,3 +4,5 @@
 .collision-debug__options, .collision-debug__status { display: block; margin-top: 6px; }
 .collision-debug__legend { margin: 6px 0; }
 .collision-debug:not(.is-active) .collision-debug__options, .collision-debug:not(.is-active) .collision-debug__legend, .collision-debug:not(.is-active) .collision-debug__status { display: none; }
+/* a caixa do inspetor só aparece depois do F8 (antes ela ficava sempre no canto da tela, em teste local) */
+.collision-debug:not(.is-active) { display: none; }

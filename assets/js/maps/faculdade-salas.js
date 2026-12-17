@@ -206,6 +206,38 @@
     px('#f2c14e', 0, 0); R(g, bx + 1, Y, 1, 5, '#fff2a8');
     return caixaTela(x - 7, y - 5, x + 7, y + 5, 0, ZT);
   }
+  // o TOTEM do minigame "Projeto no Lote" (arquitetura/game.js) na Sala 1, ao lado do totem do phishing: o mesmo pé e
+  // a mesma coluna, a tela azul com uma plantinha baixa (cômodos e o lote) e o "!" amarelo flutuando em cima
+  const EXCL_ARQ = ['###', '###', '###', '###', '###', '.#.', '.#.', '...', '###', '###'];
+  let haloArq = null;
+  function desenharTotemArquitetura(g, sc, e, t) {
+    const K = DL.isoKit, x = e.px + 8, y = e.py + 8, Z = 22, ZT = 38;
+    t = t || 0;
+    K.isoT(g, sc);
+    K.box(g, x - 6, y - 5, x + 6, y + 5, 0, 2, { s: '#2a2d33', e: '#1f2126', t: '#3a3e46' });
+    K.box(g, x - 1.5, y - 1.5, x + 1.5, y + 1.5, 2, Z, { s: '#4a4f58', e: '#3a3e46', t: '#5d636d' });
+    K.box(g, x - 7, y - 1, x + 7, y + 2, Z, ZT, { s: '#1b1d22', e: '#15161a', t: '#30333a' });
+    // a tela: fundo azul de planta, o lote (linha clara) e três cômodos coloridos
+    const P = (u, z) => [x + u, y + 2.05, z];
+    K.poly(g, [P(-6.2, Z + 1), P(6.2, Z + 1), P(6.2, ZT - 1), P(-6.2, ZT - 1)], '#24508f', false);
+    K.poly(g, [P(-5, Z + 2.5), P(5, Z + 2.5), P(5, ZT - 2.5), P(-5, ZT - 2.5)], '#3d7fd6', false);
+    K.poly(g, [P(-4.2, Z + 8), P(-0.6, Z + 8), P(-0.6, ZT - 3.5), P(-4.2, ZT - 3.5)], '#f2c46b', false);
+    K.poly(g, [P(0, Z + 8), P(4.2, Z + 8), P(4.2, ZT - 3.5), P(0, ZT - 3.5)], '#8fc1e8', false);
+    K.poly(g, [P(-4.2, Z + 3.5), P(4.2, Z + 3.5), P(4.2, Z + 7.4), P(-4.2, Z + 7.4)], '#f29a76', false);
+    K.line(g, P(-6.2, ZT - 1), P(6.2, ZT - 1), 'rgba(255,255,255,0.35)');
+    const X = Math.round(x - y), Y = Math.round((x + y) / 2) - ZT - 18 + Math.round(Math.sin(t * 3 + 1) * 2), bx = X - 3;
+    if (!haloArq) {
+      haloArq = DL.mk(16, 16);
+      const hg = haloArq.getContext('2d'), gr = hg.createRadialGradient(8, 8, 0, 8, 8, 8);
+      gr.addColorStop(0, 'rgba(255,210,60,0.9)'); gr.addColorStop(0.35, 'rgba(255,210,60,0.35)'); gr.addColorStop(1, 'rgba(255,210,60,0)');
+      hg.fillStyle = gr; hg.fillRect(0, 0, 16, 16);
+    }
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 + 0.2 * Math.sin(t * 6); g.drawImage(haloArq, bx - 7, Y - 4, 20, 20); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    const px = (cor, dx, dy) => EXCL_ARQ.forEach((row, j) => { for (let i = 0; i < 3; i++) if (row[i] === '#') R(g, bx + 1 + i + dx, Y + j + dy, 1, 1, cor); });
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) px('#2a1c08', dx, dy);
+    px('#f2c14e', 0, 0); R(g, bx + 1, Y, 1, 5, '#fff2a8');
+    return caixaTela(x - 7, y - 5, x + 7, y + 5, 0, ZT);
+  }
   function desenharDesktopCoordenacao(g, sc, e) {
     const K = DL.isoKit, x = e.px + 8, y = e.py + 8, Z = 16;
     const preto = { s: '#202429', e: '#121519', t: '#353b41' };
@@ -571,6 +603,11 @@
     out.push(Object.assign({ id: 'ADS-PHISHING', kind: 'minigame', minigameId: 'ads_phishing', tx: 1, ty: 15, solid: true, drawIso: desenharTotemPhishing, isoH: 40 },
       ver('Jogar · ' + (mgPhish ? mgPhish.titulo : 'Caça ao Phishing'), 'Task de ADS: confie nas mensagens verdadeiras e reporte os golpes.'),
       ponto(2 * T + 8, 15 * T + 8)));
+    // minigame "Projeto no Lote" (arquitetura/game.js): outro totem com "!" na mesma parede, 2 m antes do phishing
+    const mgArq = DL.Minigames && DL.Minigames.arq_lote;
+    out.push(Object.assign({ id: 'ARQ-LOTE', kind: 'minigame', minigameId: 'arq_lote', tx: 1, ty: 13, solid: true, drawIso: desenharTotemArquitetura, isoH: 40 },
+      ver('Jogar · ' + (mgArq ? mgArq.titulo : 'Projeto no Lote'), 'Minigame de Arquitetura: projete no lote respeitando recuos, sol, ventilação, circulação e orçamento.'),
+      ponto(2 * T + 8, 13 * T + 8)));
     out.push({ kind: 'ponto', solid: false, wall: true, tx: 1, ty: 4, drawIso: () => null, dica: 'Ler os avisos', texto: 'Quadro de avisos da sala de ADS.', ponto: [T + 10, 4.5 * T] });
     out.push({ id: 'PORTA', kind: 'porta', sala: 1, tx: S1.porta, ty: 1, solid: false, drawIso: desenharPortaAds, isoRect: [S1.porta * T, T + 12, S1.porta * T + T, 2 * T], isoH: 48, to: 'faculdade', toSpawn: F.VOLTA[1], ponto: [S1.porta * T + 8, 2 * T + 8] });
     return out;
