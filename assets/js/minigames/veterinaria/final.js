@@ -1,27 +1,26 @@
-/* Trivento Experience — VETERINÁRIA · o FIM da cirurgia (DL.Vet.Fluxo.fim): a alta, com estrelas, tempo, precisão, sustos
-   e a "foto" do maior susto. Salva do mesmo jeito dos outros minigames: ranking (desafios.js, id vet_pequenos), o melhor
+/* Trivento Experience — VETERINÁRIA · o FIM do atendimento (DL.Vet.Mesa.fim): a alta, com estrelas, tempo, precisão, sustos
+   e a "foto" do maior susto. Salva do mesmo jeito dos outros minigames: ranking (desafios.js, id em J.cfg.ID), o melhor
    resultado (DL.MG) e a figurinha (a mesma coleção da Veterinária, em vet.js). */
 (function () {
   'use strict';
-  const DL = window.DL, Vet = DL.Vet, Bio = DL.Bio, MG = DL.MG, CFG = Vet.CFG, D = Vet.DADOS, Cao = Vet.Cao, Cena = Vet.Cena, Som = Vet.Som;
+  const DL = window.DL, Vet = DL.Vet, Bio = DL.Bio, MG = DL.MG, Som = Vet.Som;
   const R = Bio.R, COR = Bio.COR, clamp = Bio.clamp, Botao = Bio.Botao, larg = Bio.larg;
   const escreve = (g, s, x, y, cor, o) => MG.escreve(g, s, x, y, cor, o);
-  const CHAVE_OPERADOS = 'trivento-vet-operados';
 
-  // quais cachorrinhos já tiveram alta (a figurinha do gatinho sai quando os três tiverem)
-  function marcaOperado(raca) {
+  // quais pacientes deste jogo já tiveram alta
+  function marcaOperado(J, raca) {
     let v = {};
-    try { v = JSON.parse(localStorage.getItem(CHAVE_OPERADOS) || '{}') || {}; v[raca] = 1; localStorage.setItem(CHAVE_OPERADOS, JSON.stringify(v)); } catch (e) { v[raca] = 1; }
-    return Cao.ORDEM.every((k) => v[k]);
+    try { v = JSON.parse(localStorage.getItem(J.fim.chave) || '{}') || {}; v[raca] = 1; localStorage.setItem(J.fim.chave, JSON.stringify(v)); } catch (e) { v[raca] = 1; }
+    return J.ordem.every((k) => v[k]);
   }
   // a figurinha: a primeira nova que a pessoa merece
-  function figurinha(est, todos) {
+  function figurinha(J, est, todos, op) {
     const c = DL.VetUI && DL.VetUI.figurinhas; if (!c) return null;
-    const id = [est === 3 && 'vet_ouro', todos && 'vet_gatinho', 'vet_paciente_feliz', est >= 2 && 'vet_bisturi', 'vet_estetoscopio'].filter(Boolean).find((x) => !c.tem(x));
+    const id = J.fim.figurinhas(est, todos, op).filter(Boolean).find((x) => !c.tem(x));
     return id && c.ganha(id) ? DL.VetUI.FIGURINHAS.find((f) => f.id === id) : null;
   }
   function registra(op, nota, salvo) {
-    const diz = (s) => { salvo.texto = s; };
+    const CFG = op.J.cfg, diz = (s) => { salvo.texto = s; };
     if (!DL.Desafios) return diz('Pontuação guardada neste aparelho.');
     Promise.resolve().then(() => DL.Desafios.registrarMinigame(CFG.ID, nota.total, op.partida, op.tempo)).then((r) => {
       if (r && r.motivo === 'recorde') { diz('Novo recorde! +' + r.ganho + ' no ranking geral'); if (DL.game && DL.game.toast) DL.game.toast('+' + r.ganho + ' pts · Medicina Veterinária', 'ok'); }
@@ -31,9 +30,9 @@
     }).catch((e) => { console.warn('[Trivento] registrar ' + CFG.ID, e); diz('Sem conexão: a pontuação não foi registrada.'); });
   }
 
-  Vet.Fluxo.fim = (op) => Bio.ir(telaFim(op));
+  Vet.Mesa.fim = (op) => Bio.ir(telaFim(op));
   function telaFim(op) {
-    const P = D.PACIENTES[op.raca], s = op.reacao.contas, sustos = s[2] + s[3], nota = Vet.Placar.calcula({ notas: op.notas, conforto: op.conforto, tempo: op.tempo });
+    const J = op.J, CFG = J.cfg, D = J.dados, P = D.PACIENTES[op.raca], s = op.reacao.contas, sustos = s[2] + s[3], nota = Vet.Placar.calcula({ notas: op.notas, conforto: op.conforto, tempo: op.tempo }, J);
     const foto = op.foto || { nivel: 0, pose: null }, leg = D.LEGENDAS[foto.nivel], sorte = Math.random(), salvo = { texto: 'Salvando sua pontuação...' };
     const seg = Math.round(op.tempo), tempo = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
     const LINHAS = [['Tempo', tempo], ['Precisão', nota.precisao + '%'], ['Sustos', sustos ? String(sustos) : 'nenhum!'], ['Pontos', String(nota.total)]];
@@ -42,9 +41,8 @@
     // a foto: o mesmo rosto da janela, na pose guardada
     function revela(f) {
       if (img && lado === f) return img;
-      const r = new Vet.Rosto({ raca: op.raca, w: f, h: f, x: f / 2, y: f * 0.55, esc: f / 116, tubo: [14, 84], max: 2 });
-      let p = foto.pose; if (!p) { p = new Vet.Sono().pose(); }
-      const c = Bio.mk(f, f), g = c.getContext('2d'); g.drawImage(op.fazFundo(f), 0, 0); g.drawImage(r.quadro(p), 0, 0);
+      const r = J.retrato(op.raca, f), p = foto.pose || J.sono(op.raca).pose();
+      const c = Bio.mk(f, f), g = c.getContext('2d'); g.drawImage(J.fundoRosto(f), 0, 0); g.drawImage(r.quadro(p), 0, 0);
       const e = f > 90 ? 3 : 2; if (foto.nivel) escreve(g, ['', '?', '!', '!!'][foto.nivel], f - (foto.nivel === 3 ? 8 : 5) * e + 2, 5, ['', COR.branco, COR.amarelo, '#ff6b5e'][foto.nivel], { esc: e, alinha: 'c', contorno: COR.contorno });
       lado = f; return (img = c);
     }
@@ -60,12 +58,12 @@
     return {
       titulo: 'Alta do paciente', tituloCurto: ['Alta'], resultado: { nota, sustos, foto, get figura() { return figura; }, salvo },
       botoes: [
-        new Botao({ rotulo: 'Jogar de novo', cor: COR.amarelo, principal: true, r: r(0), acao: () => pronta() && Vet.Fluxo.operar(op.raca) }),
-        new Botao({ rotulo: 'Outro paciente', cor: COR.creme, r: r(1), acao: () => pronta() && Vet.Fluxo.escolher() }),
+        new Botao({ rotulo: 'Jogar de novo', cor: COR.amarelo, principal: true, r: r(0), acao: () => pronta() && Vet.Mesa.operar(J, op.raca) }),
+        new Botao({ rotulo: J.outro || 'Outro paciente', cor: COR.creme, r: r(1), acao: () => pronta() && Vet.Mesa.escolher(J) }),
         new Botao({ rotulo: 'Sair', cor: COR.creme, r: r(2), acao: () => Bio.fechar() }),
       ],
       entrar() {
-        Som.toca('bom'); figura = figurinha(nota.estrelas, marcaOperado(op.raca));
+        Som.toca('bom'); figura = figurinha(J, nota.estrelas, marcaOperado(J, op.raca), op);
         MG.salvaResultado({ minigame: CFG.ID, fase: 0, tempo_ms: Math.round(op.tempo * 1000), estrelas: nota.estrelas, xp: nota.total });
         MG.gravaMelhor(CFG.ID, { estrelas: nota.estrelas, xp: nota.total, tempo_ms: Math.round(op.tempo * 1000) });
         registra(op, nota, salvo);

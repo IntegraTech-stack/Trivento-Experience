@@ -11,7 +11,8 @@
         tinge      troca a rampa mantendo a sombra que já existe (manchas, pele tosada)
      T.contorno(cor)                     1 px em volta de tudo
      T.canvas()                          o canvas pronto (reaproveitado)
-   As formas (distância com sinal, negativa dentro): F.el, F.tubo, F.une, F.corta, F.tufos. Não usa DOM até canvas(). */
+   As formas (distância com sinal, negativa dentro): F.el, F.tubo, F.une, F.corta, F.tufos; F.malha acelera as
+   grandes. Não usa DOM até canvas(). */
 (function () {
   'use strict';
   const DL = (window.DL = window.DL || {}), Vet = (DL.Vet = DL.Vet || {});
@@ -44,6 +45,16 @@
         let d = L[0](x, y);
         for (let i = 1; i < L.length; i++) { const e = L[i](x, y), h = Math.max(k - Math.abs(d - e), 0) / k; d = Math.min(d, e) - (h * h * k) / 4; }
         return d;
+      };
+    },
+    // forma grande e lisa: a distância é calculada numa malha de N em N (só onde precisa) e interpolada no meio
+    malha(f, cx, N) {
+      const x0 = cx[0] - 2, y0 = cx[1] - 2, w = Math.ceil((cx[2] + 2 - x0) / N) + 3, h = Math.ceil((cx[3] + 2 - y0) / N) + 3, M = new Float32Array(w * h).fill(1e9);
+      const v = (i, j) => { const k = j * w + i; let d = M[k]; if (d === M0) d = M[k] = f(x0 + i * N, y0 + j * N); return d; }, M0 = M[0];
+      return (x, y) => {
+        const a = (x - x0) / N, b = (y - y0) / N, i = Math.floor(a), j = Math.floor(b);
+        if (i < 0 || j < 0 || i >= w - 1 || j >= h - 1) return f(x, y);
+        const u = a - i, q = b - j; return (v(i, j) * (1 - u) + v(i + 1, j) * u) * (1 - q) + (v(i, j + 1) * (1 - u) + v(i + 1, j + 1) * u) * q;
       };
     },
     corta: (a, b) => (x, y) => Math.max(a(x, y), -b(x, y)),
@@ -137,8 +148,9 @@
       let p = GUARDA.get(ch);
       if (!p) {
         const T = new Tinta(this.w, this.h); T.m = m; fn(T); if (contorno) T.contorno(contorno);
-        const n = []; for (let i = 0; i < T.px.length; i++) if (T.px[i]) n.push(i);
-        p = { i: Uint32Array.from(n), px: Uint32Array.from(n, (k) => T.px[k]), tom: Uint8Array.from(n, (k) => T.tom[k]), ids: Uint8Array.from(n, (k) => T.ids[k]) };
+        const q = T.px; let n = 0; for (let i = 0; i < q.length; i++) if (q[i]) n++;
+        p = { i: new Uint32Array(n), px: new Uint32Array(n), tom: new Uint8Array(n), ids: new Uint8Array(n) };
+        for (let i = 0, k = 0; k < n; i++) if (q[i]) { p.i[k] = i; p.px[k] = q[i]; p.tom[k] = T.tom[i]; p.ids[k++] = T.ids[i]; }
         if (GUARDA.size > 220) GUARDA.delete(GUARDA.keys().next().value);
         GUARDA.set(ch, p);
       }
