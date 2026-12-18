@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-17-vet-cavalo-2';
+const RELEASE = '2026-12-18-agro-inseticida-5';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -389,6 +389,7 @@ const PRECACHE = [
     "/assets/js/minigames/veterinaria/cena.js",
     "/assets/js/minigames/veterinaria/reacao.js",
     "/assets/js/minigames/veterinaria/arte-campo.js",
+    "/assets/js/minigames/comum/painel-jogo.js",
     "/assets/js/minigames/veterinaria/etapas.js",
     "/assets/js/minigames/veterinaria/mesa.js",
     "/assets/js/minigames/veterinaria/fluxo.js",
@@ -400,6 +401,19 @@ const PRECACHE = [
     "/assets/js/minigames/veterinaria/etapas-cavalo.js",
     "/assets/js/minigames/veterinaria/gestos-cavalo.js",
     "/assets/js/minigames/veterinaria/cavalo.js",
+    "/assets/js/minigames/agronomia/config.js",
+    "/assets/js/minigames/agronomia/dados.js",
+    "/assets/js/minigames/agronomia/arte-bichos.js",
+    "/assets/js/minigames/agronomia/arte-campo.js",
+    "/assets/js/minigames/agronomia/reacao.js",
+    "/assets/js/minigames/agronomia/som.js",
+    "/assets/js/minigames/agronomia/etapas.js",
+    "/assets/js/minigames/agronomia/aplicar.js",
+    "/assets/js/minigames/agronomia/preparar.js",
+    "/assets/js/minigames/agronomia/conferir.js",
+    "/assets/js/minigames/agronomia/campo.js",
+    "/assets/js/minigames/agronomia/fim.js",
+    "/assets/js/minigames/agronomia/fluxo.js",
     "/assets/js/minigames/ef-arte.js",
     "/assets/js/minigames/ui-minigame.js",
     "/assets/js/minigames/eng-telas.js",
