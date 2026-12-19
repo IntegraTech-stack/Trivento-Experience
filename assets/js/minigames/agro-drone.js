@@ -6,12 +6,10 @@
    Engenharia e da Veterinária. A arte (a lavoura de lado, as plantas, o solo, o céu, a fazenda vista de cima e o
    drone) fica em agro-arte.js (DL.AgroArte).
 
-   Telas: início → 3 rodadas de dose (cada uma com retorno: as plantas reagem) → instruções da Fase 2 → voo do
-   drone → resultado (3 critérios, medalha, nível, figurinha) → de novo.
-   As REAÇÕES da lavoura: dose abaixo da bula → as daninhas continuam; dose acima → a planta murcha e amarela;
-   dose certa → ela brota e balança. Calda demais → chuva; de menos → sol forte.
-   O painel de cada rodada continua em HTML (os mesmos controles e contas), desenhado em pixel pelo
-   MG.PainelHTML; o medidor da dose é desenhado na cena (o HTML dele fica escondido: data-mg-oculto).
+   Telas (a FASE 2): instruções do drone → voo → resultado (3 critérios, medalha, nível, figurinha); ranking e figurinhas.
+   A FASE 1 (inseticidas: amostrar, decidir, escolher, preparar, aplicar, conferir) é o minigame novo em agronomia/
+   (DL.Agro.Fluxo). Quem abre a Agronomia cai lá; no fim dela, "Seguir para o drone" chama AgroUI.abrirDrone com a
+   pontuação da fase 1, a calda medida (L/ha) e a mesma partida do servidor.
    Aberto pela mesa do professor da Sala 6 (faculdade-salas.js → DL.Minigame.abrir('agro_drone')). */
 (function () {
   'use strict';
@@ -22,14 +20,16 @@
   const Px = () => DL.Bio.Px, A = () => DL.AgroArte;
 
   let game = null, aberto = false;
-  let partida = null, servidor = null, rodada = 0, resultados = [], escolha = null;
+  let partida = null, servidor = null, resultados = [], depois = null;
   let sim = null, cobertura = null, covDados = null, covSujo = false;
   let toque = null, alerta = { texto: '', ate: 0, tipo: '' }, parado = 0, avisos = {}, particulas = [], rumo = 0;
-  let conteudo = null, painel = null, cenaEstado = null;
+  let conteudo = null, painel = null;
   const teclas = new Set();
 
   DL.Minigames = DL.Minigames || {};
-  DL.Minigames[ID] = { titulo: TITULO, curso: 'agronomia', abrir: (jogo) => abrir(jogo), aberto: () => aberto };
+  // a Agronomia começa pela fase 1 nova (agronomia/fluxo.js); sem ela, direto no drone
+  const Agro = () => DL.Agro && DL.Agro.Fluxo;
+  DL.Minigames[ID] = { titulo: TITULO, curso: 'agronomia', abrir: (jogo) => (Agro() ? Agro().abrir(jogo) : abrirDrone(jogo, {})), aberto: () => aberto || !!(Agro() && Agro().aberto()) };
 
   /* ================================================================ utilidades */
   const $ = (id) => document.getElementById(id);
@@ -37,23 +37,12 @@
   const fmt = (v, casas) => (+v || 0).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
   const fmtL = (v) => { const r = Math.round(v * 10) / 10; return fmt(r, Number.isInteger(r) ? 0 : 1); };
   const fmtS = (t) => fmt(t, 1) + ' s';
-  const lerNumero = (txt) => { const v = parseFloat(String(txt).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(v) ? v : null; };
-  const CULTURA = (nome) => (/milho/i.test(nome) ? 'milho' : /past/i.test(nome) ? 'pastagem' : 'soja');
-
-  const AVISOS_DOSE = {
-    acima: 'Acima do máximo da bula: risco de fitotoxicidade (a cultura pode "queimar") e de contaminar o solo e a água.',
-    abaixo: 'Abaixo do mínimo da bula: o controle fica ineficaz e a planta daninha pode sobreviver e criar resistência.',
-  };
-  const AVISOS_CALDA = {
-    baixa: 'Pouca água: as gotas ficam concentradas demais e cobrem mal as folhas.',
-    alta: 'Água demais para um drone: o tanque esvazia rápido e o voo rende menos.',
-  };
 
   /* ================================================================ figurinhas da Agronomia */
   // a lendária ("Safra de Ouro") só sai com 3 estrelas (PERFEITO!)
   const FIGURINHAS = [
     { id: 'agro_broto', nome: 'Primeiro Broto', raridade: 'comum', desenho: 'agro_broto', frase: 'Semente, broto, planta e fruto: cada fase pede um cuidado.', quando: 'Termine uma partida' },
-    { id: 'agro_gota', nome: 'Gota na Medida', raridade: 'comum', desenho: 'agro_gota', frase: 'Dose por hectare × área: a conta que protege a lavoura e o solo.', quando: 'Acerte as 3 doses' },
+    { id: 'agro_gota', nome: 'Gota na Medida', raridade: 'comum', desenho: 'agro_gota', frase: 'Aplicar só quando a praga passa do nível de ação: o resto, a natureza resolve.', quando: 'Decida certo na lavoura (aplicar ou esperar)' },
     { id: 'agro_drone', nome: 'Drone', raridade: 'rara', desenho: 'agro_drone', frase: 'O drone aplica pouca água, na faixa certa, só onde precisa.', quando: 'Conclua a missão do drone' },
     { id: 'agro_trator', nome: 'Trator', raridade: 'rara', desenho: 'agro_trator', frase: 'Sem desperdício: nada de calda no córrego nem fora do talhão.', quando: 'Partida sem desperdício' },
     { id: 'agro_safra', nome: 'Safra de Ouro', raridade: 'lendaria', desenho: 'agro_safra', frase: 'Dose certa, voo rápido e nenhum desperdício: colheita perfeita!', quando: 'Faça um PERFEITO! (3 estrelas)' },
@@ -61,13 +50,28 @@
   const Figurinhas = MG.Colecao('trivento-figurinhas-agro', FIGURINHAS);
 
   /* ================================================================ abrir e fechar */
-  function abrir(jogo) {
+  // abre a janela do drone numa tela (primeira: () => tela)
+  function abrir(jogo, primeira, placar) {
     game = jogo || DL.game || null;
     aberto = true;
     if (!conteudo) { conteudo = document.createElement('div'); conteudo.id = 'agroConteudo'; conteudo.hidden = true; document.body.appendChild(conteudo); painel = MG.PainelHTML(conteudo); }
-    MG.abrir(game, telaInicio(), { rotulo: 'Minigame de Agronomia', placar: 0, base: [600, 660, 330, 370], aoFechar: aoFechar });
+    MG.abrir(game, primeira(), { rotulo: 'Minigame de Agronomia', placar: placar || 0, base: [600, 660, 330, 370], aoFechar: aoFechar });
   }
-  function aoFechar() { aberto = false; sim = null; teclas.clear(); toque = null; window.removeEventListener('keyup', soltaTecla, true); }
+  function aoFechar() {
+    aberto = false; sim = null; teclas.clear(); toque = null; window.removeEventListener('keyup', soltaTecla, true);
+    const f = depois; depois = null; if (f) f();
+  }
+  // fecha esta janela e volta para a escolha do talhão (fase 1)
+  function voltaAoCampo() { depois = () => { if (Agro()) Agro().abrir(game); }; MG.fechar(); }
+  // f1 = { fase1: pontos (0–300), caldaHa, servidor: a partida já aberta, certo: decidiu certo }
+  function abrirDrone(jogo, f1) {
+    f1 = f1 || {};
+    partida = L.montarPartida();
+    const calda = f1.caldaHa >= C.CALDA_MIN && f1.caldaHa <= C.CALDA_MAX ? f1.caldaHa : 15;
+    resultados = [{ pontos: f1.fase1 || 0, escolha: { caldaHa: calda }, aviso: 'ok', boa: !!f1.certo }];
+    servidor = f1.servidor || (DL.Desafios ? DL.Desafios.iniciarMinigame(ID) : Promise.resolve(null));
+    abrir(jogo, telaBriefing, f1.fase1 || 0);
+  }
   function mostrar(html) { conteudo.innerHTML = html; painel.topo(); }
 
   // o layout das telas com cena: a lavoura à esquerda, o painel (HTML desenhado em pixel) à direita
@@ -99,203 +103,9 @@
     }, extra || {});
   }
 
-  /* ================================================================ início (instruções da fase 1) */
-  function telaInicio() {
-    mostrar(`
-      <h3>Você é o agrônomo da fazenda-escola.</h3>
-      <p>As plantas daninhas estão competindo com as lavouras. Prepare o herbicida na medida certa e aplique com o drone.</p>
-      <ol>
-        <li><b>Fase 1 · Dose</b> Leia a ficha técnica e coloque no tanque a quantidade certa de herbicida. São 3 rodadas.</li>
-        <li><b>Fase 2 · Drone</b> Pilote o drone e pulverize só os talhões marcados, sem desperdiçar calda.</li>
-      </ol>
-      <p class="agro__obs">Não precisa saber agronomia: a ficha mostra a conta e o medidor avisa se a dose está boa.</p>
-      <button type="button" id="agroIr" data-primario>Começar a Fase 1</button>
-      <button type="button" id="agroVerRanking">Ranking</button>
-      <button type="button" id="agroVerFig">Figurinhas ${Figurinhas.total()}/${FIGURINHAS.length}</button>`);
-    $('agroIr').onclick = novaPartida;
-    $('agroVerRanking').onclick = () => MG.ir(telaRanking());
-    $('agroVerFig').onclick = () => MG.ir(telaAlbum());
-    return telaComPainel([TITULO + ' · Agronomia', TITULO], (g, r, t) => {
-      // a lavoura crescendo em loop (semente → broto → planta → fruto)
-      const k = (t * 0.25) % 1.4;
-      A().cena(g, r[0], r[1], r[2], r[3], t, { cultura: 'soja', estagio: 3, cresce: Math.min(1, k), saude: 'ok', ceu: 'sol', balanca: k > 1 ? 1 : 0 });
-    });
-  }
-
-  function novaPartida() {
-    partida = L.montarPartida();
-    resultados = [];
-    rodada = 0;
-    servidor = DL.Desafios ? DL.Desafios.iniciarMinigame(ID) : Promise.resolve(null);
-    MG.ir(telaRodada());
-  }
-
-  /* ================================================================ fase 1 · rodadas de dose */
-  function telaRodada() {
-    const r = partida.rodadas[rodada];
-    const ideal = L.doseIdeal(r);
-    const maxProduto = Math.ceil(r.max * 1.6 * r.area);
-    escolha = { produtoL: 0, caldaHa: 15, ajuda: false, dica: false };
-    const talhoes = r.talhoes ? ` (talhões ${r.talhoes.join(' e ')})` : '';
-    mostrar(`
-      <span class="agro__etapa">Fase 1 · Rodada ${rodada + 1} de ${partida.rodadas.length}</span>
-      <h4>Ficha técnica</h4>
-      <dl>
-        <div><dt>Cultura</dt><dd>${esc(r.cultura)}${esc(talhoes)}</dd></div>
-        <div><dt>Planta daninha</dt><dd>${esc(r.alvo)}</dd></div>
-        <div><dt>Herbicida</dt><dd>${esc(r.produto)}</dd></div>
-        <div><dt>Dose recomendada</dt><dd>${fmt(r.doseHa, 1)} L/ha</dd></div>
-        <div><dt>Faixa da bula</dt><dd>${fmt(r.min, 1)} a ${fmt(r.max, 1)} L/ha</dd></div>
-        <div><dt>Área do talhão</dt><dd>${fmt(r.area, 0)} ha</dd></div>
-      </dl>
-      <p class="agro__obs">${esc(r.nota)}${r.missao ? ' Esta é a calda que vai no drone na Fase 2.' : ''}</p>
-      <div class="agro__passo">
-        <h4>1 · Quanto herbicida vai no tanque?</h4>
-        <p>Dose recomendada × área = ${fmt(r.doseHa, 1)} L/ha × ${fmt(r.area, 0)} ha = ?</p>
-        <div class="agro__ajuste">
-          <button type="button" class="agro__passinho" data-alvo="produto" data-d="-0.5" aria-label="Menos 0,5 litro">−</button>
-          <input type="range" id="agroProduto" min="0" max="${maxProduto}" step="0.5" value="0" aria-label="Herbicida no tanque (litros)">
-          <button type="button" class="agro__passinho" data-alvo="produto" data-d="0.5" aria-label="Mais 0,5 litro">+</button>
-          <label class="agro__campo"><input type="text" inputmode="decimal" id="agroProdutoN" value="0"><span>L</span></label>
-        </div>
-      </div>
-      <div class="agro__passo">
-        <h4>2 · Quanta água (calda) por hectare?</h4>
-        <p>Drones aplicam pouca água: o ideal fica entre ${C.CALDA_MIN} e ${C.CALDA_MAX} L/ha.</p>
-        <div class="agro__ajuste">
-          <button type="button" class="agro__passinho" data-alvo="calda" data-d="-1" aria-label="Menos 1 litro por hectare">−</button>
-          <input type="range" id="agroCalda" min="5" max="30" step="1" value="15" aria-label="Calda por hectare (L/ha)">
-          <button type="button" class="agro__passinho" data-alvo="calda" data-d="1" aria-label="Mais 1 litro por hectare">+</button>
-          <label class="agro__campo"><input type="text" inputmode="decimal" id="agroCaldaN" value="15"><span>L/ha</span></label>
-        </div>
-      </div>
-      <ul class="agro__valores">
-        <li><span>Dose por hectare</span> <b id="agroVDose">0 L/ha</b></li>
-        <li><span>Calda total</span> <b id="agroVCalda">0 L</b></li>
-        <li><span>Concentração</span> <b id="agroVConc">0%</b></li>
-      </ul>
-      <p class="agro__aviso" id="agroAviso"></p>
-      <div class="agro__ajuda" id="agroAjudaTexto" hidden>
-        <p>Para cada hectare vão ${fmt(r.doseHa, 1)} L. O talhão tem ${fmt(r.area, 0)} hectares. Então multiplique: ${fmt(r.doseHa, 1)} × ${fmt(r.area, 0)}. Ajuste até o ponteiro ficar na marca laranja do medidor.</p>
-        <button type="button" id="agroResposta">Mostrar a resposta (a rodada passa a valer no máximo ${C.AJUDA_MAX})</button>
-      </div>
-      <button type="button" id="agroAjuda">Me ajuda</button>
-      <button type="button" id="agroConfirmar" data-primario>Confirmar dose</button>`);
-
-    const prod = $('agroProduto'), prodN = $('agroProdutoN'), calda = $('agroCalda'), caldaN = $('agroCaldaN');
-    const limitar = (v, min, max, passo) => Math.max(min, Math.min(max, Math.round(v / passo) * passo));
-    function atualizar(origem) {
-      if (origem !== 'texto') { prodN.value = fmtL(escolha.produtoL); caldaN.value = fmt(escolha.caldaHa, 0); }
-      prod.value = escolha.produtoL; calda.value = escolha.caldaHa;
-      const f = L.formulacao({ produtoL: escolha.produtoL, caldaHa: escolha.caldaHa, area: r.area });
-      $('agroVDose').textContent = fmt(f.doseHa, 2) + ' L/ha';
-      $('agroVCalda').textContent = fmtL(f.caldaTotal) + ' L';
-      $('agroVConc').textContent = fmt(f.concentracao, 1) + '%';
-      const aviso = L.avisoDose(r, f.doseHa), ac = L.avisoCalda(escolha.caldaHa);
-      const el = $('agroAviso');
-      let txt = '', tipo = '';
-      if (escolha.produtoL <= 0) { txt = 'Comece colocando o herbicida no tanque (passo 1).'; tipo = ''; }
-      else if (aviso !== 'ok') { txt = AVISOS_DOSE[aviso]; tipo = 'is-ruim'; }
-      else if (ac !== 'ok') { txt = AVISOS_CALDA[ac]; tipo = 'agro__obs'; }
-      else { txt = 'Dose dentro da faixa da bula.'; tipo = 'is-bom'; }
-      el.textContent = txt;
-      el.className = 'agro__aviso ' + tipo;
-      // a lavoura reage na hora: sem herbicida (sementes), abaixo (daninhas), acima (murcha), certa (saudável)
-      const antes = cenaEstado && cenaEstado.saude;
-      cenaEstado = { cultura: CULTURA(r.cultura), doseHa: f.doseHa, caldaHa: escolha.caldaHa, aviso, calda: ac,
-        estagio: escolha.produtoL <= 0 ? 1 : 2, saude: escolha.produtoL <= 0 ? 'daninha' : aviso === 'abaixo' ? 'daninha' : aviso === 'acima' ? 'murcha' : 'ok',
-        ceu: ac === 'alta' ? 'chuva' : ac === 'baixa' ? 'sol' : escolha.produtoL > 0 && aviso !== 'ok' ? 'nuvem' : 'sol', balanca: aviso === 'ok' && escolha.produtoL > 0 ? 0.6 : 0 };
-      if (antes && antes !== cenaEstado.saude) { if (cenaEstado.saude === 'murcha') MG.SOM.murcha(); else if (cenaEstado.saude === 'ok') MG.SOM.brota(); }
-    }
-    prod.oninput = () => { escolha.produtoL = +prod.value; atualizar(); };
-    calda.oninput = () => { escolha.caldaHa = +calda.value; atualizar(); };
-    prodN.oninput = () => { const v = lerNumero(prodN.value); if (v != null) { escolha.produtoL = Math.max(0, Math.min(maxProduto, v)); atualizar('texto'); } };
-    caldaN.oninput = () => { const v = lerNumero(caldaN.value); if (v != null) { escolha.caldaHa = Math.max(5, Math.min(30, v)); atualizar('texto'); } };
-    conteudo.querySelectorAll('.agro__passinho').forEach((b) => {
-      b.onclick = () => {
-        const d = +b.dataset.d;
-        if (b.dataset.alvo === 'produto') escolha.produtoL = limitar(escolha.produtoL + d, 0, maxProduto, 0.5);
-        else escolha.caldaHa = limitar(escolha.caldaHa + d, 5, 30, 1);
-        atualizar();
-      };
-    });
-    $('agroAjuda').onclick = () => { escolha.dica = true; $('agroAjudaTexto').hidden = false; $('agroAjuda').disabled = true; };
-    $('agroResposta').onclick = () => {
-      escolha.ajuda = true;
-      escolha.produtoL = ideal;
-      $('agroResposta').outerHTML = `<p class="is-bom">Resposta: ${fmt(r.doseHa, 1)} × ${fmt(r.area, 0)} = ${fmtL(ideal)} L</p>`;
-      atualizar();
-    };
-    $('agroConfirmar').onclick = confirmarDose;
-    cenaEstado = null;
-    atualizar();
-    return telaComPainel(['Fase 1 · Dose · Rodada ' + (rodada + 1) + '/' + partida.rodadas.length, 'Dose ' + (rodada + 1) + '/' + partida.rodadas.length], (g, rc, t) => {
-      const [x, y, w, h] = rc, gh = 34;
-      A().cena(g, x, y, w, h - gh, t, cenaEstado || {});
-      medidorDose(g, [x, y + h - gh, w, gh], r, cenaEstado ? cenaEstado.doseHa : 0);
-    });
-  }
-  // o medidor da dose (na cena): pouco · faixa da bula · demais; a marca laranja é a dose recomendada
-  function medidorDose(g, rc, r, dose) {
-    const [x, y, w, h] = rc, esc0 = r.max * 1.6, k = (v) => Math.max(0, Math.min(1, v / esc0));
-    R(g, x, y, w, h, '#16212e');
-    const bx = x + 8, bw = w - 16, by = y + 12;
-    R(g, bx - 1, by - 1, bw + 2, 10, COR.contorno);
-    R(g, bx, by, Math.round(bw * k(r.min)), 8, '#e8c860');
-    R(g, bx + Math.round(bw * k(r.min)), by, Math.round(bw * (k(r.max) - k(r.min))), 8, '#3fae5a');
-    R(g, bx + Math.round(bw * k(r.max)), by, bw - Math.round(bw * k(r.max)), 8, '#d8433b');
-    R(g, bx, by, bw, 2, 'rgba(255,255,255,0.3)');
-    const rx = bx + Math.round(bw * k(r.doseHa)); R(g, rx - 1, by - 3, 3, 14, '#ED721B');
-    const px = bx + Math.round(bw * k(dose)); R(g, px - 3, by + 9, 7, 2, COR.branco); R(g, px - 2, by + 11, 5, 1, COR.branco); R(g, px - 1, by + 12, 3, 1, COR.branco); R(g, px, by - 2, 1, 12, COR.branco);
-    escreve(g, 'pouco', bx, y + 1, '#e8c860'); escreve(g, 'faixa da bula', bx + bw / 2, y + 1, '#9ee6a6', { alinha: 'c' }); escreve(g, 'demais', bx + bw, y + 1, '#ff9a8a', { alinha: 'd' });
-  }
-
-  function confirmarDose() {
-    const r = partida.rodadas[rodada];
-    const av = L.avaliarRodada(r, escolha);
-    resultados[rodada] = Object.assign({ rodada: r, escolha: Object.assign({}, escolha) }, av);
-    if (av.pontos >= 80) MG.SOM.estrela(); else MG.SOM.clique();
-    MG.ir(telaRetorno(resultados[rodada]));
-  }
-
-  function telaRetorno(res) {
-    const r = res.rodada, ultimaRodada = rodada >= partida.rodadas.length - 1;
-    const d = res.desvio;
-    const titulo = res.pontos === 100 ? 'Dose exata!' : res.pontos >= 80 ? 'Muito perto!' : res.pontos >= 40 ? 'Quase lá' : 'Errou a mão';
-    const desvio = Math.abs(d) < 0.05 ? 'na medida certa' : `${fmt(Math.abs(d), 1)}% ${d > 0 ? 'a mais' : 'a menos'}`;
-    const f = res.formulacao;
-    mostrar(`
-      <span class="agro__etapa">Fase 1 · Rodada ${rodada + 1} de ${partida.rodadas.length}</span>
-      <h3>${titulo} +${res.pontos} pontos</h3>
-      <dl>
-        <div><dt>Dose certa</dt><dd>${fmt(r.doseHa, 1)} L/ha × ${fmt(r.area, 0)} ha = ${fmtL(res.ideal)} L</dd></div>
-        <div><dt>Você colocou</dt><dd>${fmtL(res.escolha.produtoL)} L (${desvio})</dd></div>
-        <div><dt>Calda</dt><dd>${fmt(res.escolha.caldaHa, 0)} L/ha × ${fmt(r.area, 0)} ha = ${fmtL(f.caldaTotal)} L · concentração ${fmt(f.concentracao, 1)}%</dd></div>
-      </dl>
-      ${res.aviso !== 'ok' ? `<p class="is-ruim">${esc(AVISOS_DOSE[res.aviso])}</p>` : ''}
-      ${res.calda !== 'ok' ? `<p class="agro__obs">${esc(AVISOS_CALDA[res.calda])}</p>` : ''}
-      ${res.escolha.ajuda ? `<p class="agro__obs">Você viu a resposta: a rodada valeu no máximo ${C.AJUDA_MAX}.</p>` : ''}
-      <button type="button" id="agroSeguir" data-primario>${ultimaRodada ? 'Ir para a Fase 2' : 'Próxima rodada'}</button>`);
-    $('agroSeguir').onclick = () => { if (ultimaRodada) MG.ir(telaBriefing()); else { rodada++; MG.ir(telaRodada()); } };
-    MG.placar.soma(res.pontos);
-    // a reação: acerto → brota (até o fruto) e balança; erro → murcha e amarela
-    const bom = res.pontos >= 80, ruim = res.pontos < 40;
-    const e = { cultura: CULTURA(r.cultura), estagio: bom ? 3 : 2, saude: ruim ? (res.aviso === 'abaixo' ? 'daninha' : 'murcha') : 'ok', ceu: res.calda === 'alta' ? 'chuva' : ruim ? 'nuvem' : 'sol', balanca: bom ? 9 : 0 };
-    let t0 = null;
-    if (bom) setTimeout(() => { if (aberto) MG.SOM.brota(); }, 300); else if (ruim) setTimeout(() => { if (aberto) MG.SOM.murcha(); }, 300);
-    return telaComPainel(['Rodada ' + (rodada + 1) + ' · ' + titulo, titulo], (g, rc, t) => {
-      if (t0 == null) t0 = t;
-      const k = Math.min(1, (t - t0) / 1.6);
-      A().cena(g, rc[0], rc[1], rc[2], rc[3], t, Object.assign({ cresce: bom ? k : 1 }, e));
-      // o selo dos pontos em cima da cena
-      MG.caixa(g, rc[0] + 6, rc[1] + 6, 58, 22, bom ? COR.verdeC : ruim ? COR.vermelhoC : COR.amarelo);
-      escreve(g, '+' + res.pontos, rc[0] + 35, rc[1] + 13, COR.tinta, { alinha: 'c' });
-    });
-  }
-
   /* ================================================================ fase 2 · instruções */
   function missaoAtual() {
-    const res = resultados[partida.rodadas.length - 1];
+    const res = resultados[resultados.length - 1];
     const caldaHa = res.escolha.caldaHa;
     return { alvos: partida.missao.alvos, areaHa: partida.missao.areaHa, caldaHa, tanqueL: L.tanqueDaMissao(caldaHa, partida.missao.areaHa) };
   }
@@ -485,7 +295,7 @@
     const f2 = L.pontosFase2(st);
     const final = L.pontuacaoFinal({ rodadas: resultados, fase2: f2, tempo: st.tempo });
     // os critérios (a pontuação é a de sempre; as estrelas só leem o que já foi medido)
-    const certas = resultados.filter((x) => x.pontos >= 80).length, talh = sim.alvos.filter((id) => sim.coberturaTalhao(id) >= C.COBERTURA_META).length;
+    const certas = resultados.filter((x) => x.boa).length, talh = sim.alvos.filter((id) => sim.coberturaTalhao(id) >= C.COBERTURA_META).length;
     const saudaveis = certas + talh, total = resultados.length + sim.alvos.length;
     const rapido = !!f2.completa && final.bonus >= C.PTS_TEMPO / 2;
     const limpo = !f2.penalidades.length && resultados.every((x) => x.aviso === 'ok');
@@ -500,10 +310,10 @@
     MG.salvaResultado({ minigame: ID, fase: 0, tempo_ms: st.tempo * 1000, estrelas: est, xp: final.total });
     MG.gravaMelhor(ID, { estrelas: est, xp: final.total, tempo_ms: st.tempo * 1000 });
     // a figurinha: a primeira nova que ele merece (a de ouro só com 3 estrelas)
-    const cands = [est === 3 && 'agro_safra', f2.completa && 'agro_drone', limpo && 'agro_trator', certas === resultados.length && 'agro_gota', 'agro_broto'].filter(Boolean);
+    const cands = [est === 3 && 'agro_safra', f2.completa && 'agro_drone', limpo && 'agro_trator', certas && 'agro_gota', 'agro_broto'].filter(Boolean);
     const fid = cands.find((x) => !Figurinhas.tem(x)) || cands[0], figura = FIGURINHAS.find((f) => f.id === fid), nova = Figurinhas.ganha(fid);
     const rodape = [{ texto: 'Agronomia · ' + final.total + ' pts · ' + (recorde ? 'RECORDE!' : 'recorde ' + antes.xp), cor: recorde ? Px().c('h') : COR.tinta, ponto: COR.verde }];
-    const avisos = [{ texto: 'Dose ' + final.fase1 + ' + drone ' + final.fase2 + ' + tempo ' + final.bonus + (f2.completa ? '' : ' (missão não concluída: sem bônus)'), cor: COR.cinzaE }];
+    const avisos = [{ texto: 'Campo ' + final.fase1 + ' + drone ' + final.fase2 + ' + tempo ' + final.bonus + (f2.completa ? '' : ' (missão não concluída: sem bônus)'), cor: COR.cinzaE }];
     const salvo = { texto: 'Salvando sua pontuação…', cor: COR.azulE };
     avisos.push(salvo);
     if (!Figurinhas.tem('agro_safra') && est < 3) avisos.push({ texto: 'Figurinha LENDÁRIA: só no PERFEITO! (3 estrelas)', cor: Px().c('e') });
@@ -517,21 +327,23 @@
     } else salvo.texto = 'Pontuação registrada neste aparelho.';
     return MG.telaResultado({ titulo: ['Resultado · ' + TITULO, 'Resultado'], linhas, estrelas: est, rodape, avisos, ganho: final.total - MG.placar.valor, unidade: 'pts', nivelAntes, nivelDepois: MG.nivel(),
       continuar: () => MG.ir(MG.telaFigurinha({ figura, nova, botoes: [
-        { rotulo: 'Jogar de novo', icone: 'play', principal: true, acao: () => { MG.placar.zera(0); novaPartida(); } },
+        { rotulo: 'Jogar de novo', icone: 'play', principal: true, acao: () => voltaAoCampo() },
         { rotulo: 'Voltar à sala', icone: 'voltar', acao: () => MG.fechar() },
       ] })) });
   }
   function telaRanking() {
-    return MG.telaRanking({ titulo: 'Ranking · ' + TITULO, voltar: () => MG.ir(telaInicio()), fmtTempo: fmtS,
+    return MG.telaRanking({ titulo: 'Ranking · ' + TITULO, voltar: () => voltaAoCampo(), fmtTempo: fmtS,
       abas: [{ id: 'agro', nome: 'Agronomia', desc: 'Melhor partida de cada jogador. Empate: menor tempo.', carregar: () => (DL.Ranking && DL.Ranking.listarMinigame ? DL.Ranking.listarMinigame(ID) : Promise.resolve([])) }] });
   }
   function telaAlbum() {
-    return MG.telaAlbum({ titulo: 'Figurinhas da Agronomia', colecao: Figurinhas, voltar: () => MG.ir(telaInicio()), falta: (it) => it.quando,
-      grupos: [{ nome: 'Lavoura', sub: 'dose e drone', itens: FIGURINHAS.slice(0, 4) }, { nome: 'Lendária', sub: 'só no PERFEITO!', itens: FIGURINHAS.slice(4) }] });
+    return MG.telaAlbum({ titulo: 'Figurinhas da Agronomia', colecao: Figurinhas, voltar: () => voltaAoCampo(), falta: (it) => it.quando,
+      grupos: [{ nome: 'Lavoura', sub: 'campo e drone', itens: FIGURINHAS.slice(0, 4) }, { nome: 'Lendária', sub: 'só no PERFEITO!', itens: FIGURINHAS.slice(4) }] });
   }
 
   // o nível do jogador conta a melhor nota (estrelas) da Agronomia
   MG.registraEstrelas(() => (MG.melhor(ID) || {}).estrelas || 0);
-  DL.AgroUI = { figurinhas: Figurinhas, FIGURINHAS, sim: () => sim, aberto: () => aberto, partida: () => partida, resultados: () => resultados }; // (para os testes)
+  // o ranking e as figurinhas abertos de fora (da escolha do talhão)
+  function abrirEm(jogo, qual) { abrir(jogo, qual === 'album' ? telaAlbum : telaRanking); }
+  DL.AgroUI = { abrirDrone, abrirEm, figurinhas: Figurinhas, FIGURINHAS, sim: () => sim, aberto: () => aberto, partida: () => partida, resultados: () => resultados }; // (para os testes)
   window.addEventListener('blur', () => teclas.clear());
 })();

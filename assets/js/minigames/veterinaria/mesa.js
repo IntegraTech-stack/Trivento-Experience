@@ -14,6 +14,7 @@
   const DL = window.DL, Vet = DL.Vet, Bio = DL.Bio, Cena = Vet.Cena, Som = Vet.Som, Tinta = Vet.Tinta;
   const R = Bio.R, COR = Bio.COR, clamp = Bio.clamp, Botao = Bio.Botao, larg = Bio.larg;
   const escreve = (g, s, x, y, cor, o) => DL.MG.escreve(g, s, x, y, cor, o);
+  const PJ = DL.PainelJogo;
   const Mesa = (Vet.Mesa = {});
 
   /* ================================================================ A ESCOLHA: três cartões grandes */
@@ -43,7 +44,7 @@
       return c;
     }
     function cartao(raca, i) {
-      const P = D.PACIENTES[raca], b = new Botao({ rotulo: P.nome, r: () => ret(i), acao: () => { Som.toca(E.som); Mesa.operar(J, raca); } });
+      const P = D.PACIENTES[raca], b = new Botao({ rotulo: P.nome, r: () => ret(i), acao: () => { Som.toca(E.som); (J.operar || Mesa.operar)(J, raca); } });
       let ult = null, prox = 0;
       b.limpa = () => { ult = null; };
       b.draw = function (g) {
@@ -79,7 +80,7 @@
     const baixo = E.botoes().map((o, k) => pequeno(k, o)), ICO = baixo.map((b) => [b, b.icone]);
     const cartoes = ORDEM.map(cartao);
     return {
-      titulo: D.TITULO, tituloCurto: ['Veterinária'], botoes: cartoes.concat(baixo),
+      titulo: D.TITULO, tituloCurto: J.tituloCurto || ['Veterinária'], botoes: cartoes.concat(baixo),
       redimensiona() { quadros.clear(); cartoes.forEach((b) => b.limpa()); },
       sair() { quadros.clear(); },
       update(dt) {
@@ -167,80 +168,38 @@
       if (e === 'susto') Bio.tremer(0.12);
       if (e === 'panico') { op.estouro = CFG.REACAO.PANICO.estoura; if (op.passo && op.passo.larga) op.passo.larga(); }
     }
-    /* ---------------- os botões: som e pausa na barra; o menu da pausa */
-    const largMenu = () => Math.min(170, Bio.W - 24), menuY = () => Math.round(Bio.H / 2 - 58);
-    const quadradinho = (o) => {
-      const b = new Botao(Object.assign({ rotulo: '', cor: COR.creme }, o));
-      b.draw = function (g) { const [x, y, w, h] = this.rect(), d = this.apertado ? 1 : 0; Bio.caixa(g, x, y + d, w, h - d, this.cor, { sombra: false }); Bio.Arte.icone(g, this.icone, x + Math.round(w / 2) - 5, y + d + 2); };
-      return b;
-    };
-    const bPausa = quadradinho({ icone: 'vt_pausa', r: () => [Bio.W - 78, 3, 23, 15], acao: () => pausa(true) });
-    const bSom = quadradinho({ icone: Som.mudo() ? 'vt_mudo' : 'vt_som', r: () => [Bio.W - 104, 3, 23, 15], acao: () => som() });
-    const item = (i, o) => new Botao(Object.assign({ visivel: false, cor: COR.creme, r: () => [Math.round((Bio.W - largMenu()) / 2) + 8, menuY() + 19 + i * 24, largMenu() - 16, 20] }, o));
-    const mSom = item(1, { rotulo: 'Som', acao: () => som() });
-    const menu = [item(0, { rotulo: 'Continuar', icone: 'play', cor: COR.amarelo, principal: true, acao: () => pausa(false) }), mSom,
-      item(2, { rotulo: 'Começar de novo', acao: () => Mesa.operar(J, raca) }), item(3, { rotulo: J.outro || 'Outro paciente', acao: () => Mesa.escolher(J) })];
-    function som(mantem) {
-      const m = mantem === true ? Som.mudo() : Som.alterna();
-      bSom.icone = m ? 'vt_mudo' : 'vt_som'; mSom.rotulo = m ? 'Som: desligado' : 'Som: ligado';
-    }
-    function pausa(v) {
-      if (op.pausado === v || (v && !pronto())) return;
-      op.pausado = v; Som.toca(v ? 'pausa' : 'volta'); som(true);
-      menu.forEach((b) => { b.visivel = v; }); bPausa.visivel = bSom.visivel = !v;
-    }
+    /* ---------------- os botões: som e pausa na barra; o menu da pausa (painel-jogo.js) */
+    const PZ = PJ.Pausa({ Som, pode: pronto, muda: (v) => { op.pausado = v; },
+      extras: [{ rotulo: 'Começar de novo', acao: () => Mesa.operar(J, raca) }, { rotulo: J.outro || 'Outro paciente', acao: () => Mesa.escolher(J) }] });
+    const pausa = PZ.pausa, som = PZ.som;
     const sumiu = () => { if (document.hidden) pausa(true); };
 
     /* ---------------- os painéis */
     function topo(g, l) {
-      R(g, 0, 0, l.W, l.bar - 1, '#162536'); R(g, 0, l.bar - 1, l.W, 1, COR.amarelo);
       const E = D.ETAPAS[op.etapa], n = (op.etapa + 1) + '/' + N;
-      escreve(g, ['Etapa ' + n + ' · ' + E.nome, n + ' ' + E.nome, n].find((s) => larg(s, 1) <= l.W - 112) || n, 5, 6, COR.amarelo, { sombra: COR.contorno });
+      PJ.topo(g, l, ['Etapa ' + n + ' · ' + E.nome, n + ' ' + E.nome, n]);
     }
     function instrucao(g, l) {
-      const [x, y, w, h] = l.instr, L = Bio.quebra(pronto() ? (op.passo && op.passo.faz) || D.ETAPAS[op.etapa].faz : (bicho.chegou ? bicho.chegou() : P.nome + ' chegou!'), w - 10, 1).slice(0, 2);
-      R(g, x, y, w, h, COR.creme); R(g, x, y + h - 1, w, 1, COR.contorno);
-      L.forEach((s, i) => escreve(g, s, x + w / 2, y + (l.pe ? (L.length > 1 ? 4 : 9) : 4) + i * 10, COR.tinta, { alinha: 'c' }));
+      PJ.instrucao(g, l.instr, pronto() ? (op.passo && op.passo.faz) || D.ETAPAS[op.etapa].faz : (bicho.chegou ? bicho.chegou() : P.nome + ' chegou!'), l.pe);
     }
     // as ferramentas: a da vez em destaque; as usadas em verde; as próximas apagadas
-    function ferramentas(g, l) {
-      const [x, y, w, h] = l.ferr, gr = h >= 32, cab = gr ? 30 : 20, vis = Math.min(N, Math.floor((w - 8) / cab)), i0 = clamp(op.etapa - Math.floor(vis / 2), 0, N - vis), x0 = x + Math.round((w - vis * cab) / 2), e = gr ? 2 : 1;
-      R(g, x, y, w, h, '#1b2c3f'); R(g, x, y, w, 1, '#3d5a78');
-      for (let k = 0; k < vis; k++) {
-        const i = i0 + k, on = i === op.etapa && pronto(), foi = i < op.etapa, up = on ? 1 : 0, bx = x0 + k * cab + 1, by = y + 3 - up, bw = cab - 2, bh = h - 5 + up;
-        Bio.caixa(g, bx, by, bw, bh, on ? COR.amarelo : foi ? '#7fae8a' : '#54697f', { sombra: false });
-        if (!on) g.globalAlpha = foi ? 0.75 : 0.42;
-        Bio.Arte.icone(g, D.ETAPAS[i].icone, bx + Math.round(bw / 2) - 6 * e, by + Math.round(bh / 2) - 6 * e, e);
-        g.globalAlpha = 1;
-      }
-    }
+    const ICONES = D.ETAPAS.map((e) => e.icone);
+    function ferramentas(g, l) { PJ.ferramentas(g, l.ferr, ICONES, op.etapa, pronto()); }
     function zzz(g, x, y) {
       for (let i = 0; i < 2; i++) { const f = (op.sono.t / CFG.SONO.ciclo + i * 0.5) % 1; if (f > 0.8) continue; escreve(g, i ? 'z' : 'Z', Math.round(x + Math.sin(f * 7) * 3 + f * 8), Math.round(y - f * 18), COR.branco, { contorno: '#24506b' }); }
     }
     // a curiosidade da etapa que acabou, no respiro antes da próxima
     function curiosidade(g, l) {
       if (!(op.acaba > 0) || !op.passo) return;
-      const [cx, cy, cw, ch] = l.cena, f = CFG.PAUSA_ETAPA - op.acaba, k = Bio.saidaVolta(clamp((f - 0.45) / 0.25, 0, 1)); if (k <= 0) return;
-      const w = Math.min(cw - 10, 330), L = Bio.quebra(D.ETAPAS[op.etapa].sabia, w - 14, 1), h = 19 + L.length * 10, x = cx + Math.round((cw - w) / 2), y = cy + ch - Math.round((h + 4) * k);
-      g.save(); g.beginPath(); g.rect(cx, cy, cw, ch); g.clip();
-      Bio.caixa(g, x, y, w, h, COR.creme); escreve(g, 'Você sabia?', x + 7, y + 5, COR.azulE); L.forEach((s, i) => escreve(g, s, x + 7, y + 16 + i * 10, COR.tinta));
-      if (f > CFG.PULA) R(g, x + 3, y + h - 3, Math.round(((w - 6) * op.acaba) / (CFG.PAUSA_ETAPA - CFG.PULA)), 1, COR.laranja);
-      g.restore();
+      PJ.curiosidade(g, l.cena, D.ETAPAS[op.etapa].sabia, op.acaba, CFG);
     }
     // a pose para a foto do fim: guarda a do maior susto (empate: sorteia)
     function fotografa() {
       const r = op.reacao, n = r.nivel, id = r.contas.join(); if (!n || r.t < [0, 0.9, 0.24, 0.3][n] || op.fotoDe === id) return;
       op.fotoDe = id; if (!op.foto || n > op.foto.nivel || (n === op.foto.nivel && Math.random() < 0.5)) op.foto = { nivel: n, pose: JSON.parse(JSON.stringify(r.ultPose)), etapa: op.etapa };
     }
-    function painelPausa(g) {
-      const w = largMenu(), y = menuY();
-      g.globalAlpha = 0.6; R(g, 0, 0, Bio.W, Bio.H, '#07040c'); g.globalAlpha = 1;
-      Bio.caixa(g, Math.round((Bio.W - w) / 2), y, w, 120, '#2c4258');
-      escreve(g, 'PAUSA', Bio.W / 2, y + 8, COR.amarelo, { alinha: 'c', sombra: COR.contorno });
-    }
-
     return {
-      op, titulo: D.TITULO, semBarra: true, botoes: [bPausa, bSom].concat(menu),
+      op, titulo: D.TITULO, semBarra: true, botoes: PZ.botoes,
       emPartida: () => true,
       entrar() { monta(); Vet.Fluxo.op = op; op.partida = DL.Desafios ? DL.Desafios.iniciarMinigame(CFG.ID) : Promise.resolve(null); document.addEventListener('visibilitychange', sumiu); },
       sair() { cursor(''); document.removeEventListener('visibilitychange', sumiu); if (Vet.Fluxo.op === op) Vet.Fluxo.op = null; },
@@ -312,7 +271,7 @@
         topo(g, l);
         if (bicho.naLente) bicho.naLente(g, l, t);
         if (CFG.AJUSTE()) painelAjuste(g, l);
-        if (op.pausado) painelPausa(g);
+        if (op.pausado) PZ.draw(g);
       },
       toque(tipo, x, y) {
         const [cx, cy, cw, ch] = op.l.cena, na = x >= cx && y >= cy && x < cx + cw && y < cy + ch;
@@ -328,11 +287,7 @@
     };
 
     // "?" e "!!" em cima da cabeça
-    function balao(g, x, y, e) {
-      const r = op.reacao, n = r.nivel; if (!n || (n === 3 && r.t > CFG.REACAO.PANICO.patinha) || (n < 3 && r.t > 1.1) || r.t < CFG.REACAO.PANICO.estoura) return;
-      const k = r.t < 0.2 ? 1 : 0;
-      escreve(g, ['', '?', '!', '!!'][n], Math.round(x), Math.round(y - k * 3), ['', COR.branco, COR.amarelo, '#ff6b5e'][n], { esc: n === 3 ? e + k : e, alinha: 'c', contorno: COR.contorno });
-    }
+    function balao(g, x, y, e) { PJ.balao(g, x, y, e, op.reacao, CFG.REACAO.PANICO); }
     // a ferramenta seguindo a mão, e a mãozinha fantasma na primeira vez
     function naMao(g, l, t) {
       const ps = op.passo; if (!ps || op.pausado) { cursor(''); return; }
@@ -340,33 +295,17 @@
       cursor(!toque && op.ponteiro && pronta ? 'none' : '');
       g.save(); g.beginPath(); g.rect(cx, cy, cw, ch); g.clip();
       const d = ps.dica && ps.dica();
-      if (d && op.dicaT > 0.6) {
-        const f = (op.dicaT - 0.6) % 2.6, k = clamp((f - 0.4) / 1.6, 0, 1), [x, y] = mesa.tela(...d[2][Math.round(k * (d[2].length - 1))]);
-        g.globalAlpha = f < 0.2 ? f * 5 : f > 2.3 ? Math.max(0, (2.6 - f) / 0.3) : 1; Bio.Arte.mao(g, x, y); g.globalAlpha = 1;
-      }
+      if (d) PJ.maoFantasma(g, (k) => mesa.tela(...d[2][Math.round(k * (d[2].length - 1))]), op.dicaT);
       if (pronta) { const [x, y] = mesa.tela(pt[0], pt[1]), tr2 = op.reacao.forte ? (Math.floor(t * 30) % 2 ? 2 : -2) : 0; J.ferramenta(g, ps.ferramenta, x + tr2, y, op.cam.Z, ps); }
       g.restore();
     }
     // AJUSTE (só no endereço local, tecla G): a tensão ao vivo; + e - mudam a sensibilidade; 1, 2, 3 disparam cada nível
     function ajuste(k) {
-      const r = op.reacao;
-      if (k === 'g' || k === 'G') op.ajuste = !op.ajuste;
-      else if (k === '+' || k === '=') r.sensivel = Math.min(3, Math.round((r.sensivel + 0.1) * 10) / 10);
-      else if (k === '-') r.sensivel = Math.max(0.2, Math.round((r.sensivel - 0.1) * 10) / 10);
-      else if ((k === 'n' || k === 'N') && pronto() && !op.acaba && op.etapa < N - 1) { op.etapa++; comecaEtapa(); } // (pula a etapa)
-      else if ('123'.includes(k) && pronto() && r.nivel < 3) { r.descanso = 0; r.tensao = [0, 25, 60, 100][k]; r.calma = 0; r.entra(+k); }
-      else return false;
-      return true;
+      return PJ.ajuste(k, op.reacao, { mostra: op, pode: pronto, pula: () => { if (!(pronto() && !op.acaba && op.etapa < N - 1)) return false; op.etapa++; comecaEtapa(); return true; } });
     }
     function painelAjuste(g, l) {
       if (!op.ajuste) return;
-      const r = op.reacao, c = CFG.REACAO, x = 4, y = l.cena[1] + 4, w = 176, v = op.passo && op.passo.mao ? op.passo.mao.vel : 0;
-      g.globalAlpha = 0.85; R(g, x, y, w, 52, '#0f1a26'); g.globalAlpha = 1;
-      escreve(g, 'nível ' + r.nivel + ' · tensão ' + Math.round(r.tensao), x + 4, y + 5, COR.branco);
-      R(g, x + 4, y + 16, w - 8, 7, '#2b2f3e'); R(g, x + 4, y + 16, Math.round((w - 8) * r.tensao / 100), 7, ['#55b552', '#f6c443', '#d6812a', '#e04a3f'][r.nivel]);
-      for (const s of [1, 2, 3]) R(g, x + 4 + Math.round((w - 8) * c.SOBE[s] / 100), y + 15, 1, 9, COR.branco);
-      escreve(g, 'mão ' + Math.round(v) + ' · N pula a etapa', x + 4, y + 29, '#86cbe0');
-      escreve(g, 'sensível ' + r.sensivel.toFixed(1) + ' · teclas + e -', x + 4, y + 41, COR.amarelo);
+      PJ.painelAjuste(g, l.cena[1], op.reacao, CFG.REACAO, op.passo && op.passo.mao ? op.passo.mao.vel : 0);
     }
   }
 })();
