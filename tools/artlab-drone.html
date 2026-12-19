@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>ART LAB · Drone de precisão</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; background: #14161c; color: #e8e2d0; font: 14px/1.4 monospace; }
+  header { padding: 12px 18px; background: #1d2230; border-bottom: 2px solid #fe0178; }
+  h1 { margin: 0; font-size: 18px; color: #ff6fb3; } h2 { font-size: 15px; color: #9fd0ff; margin: 22px 18px 8px; }
+  p { margin: 4px 18px; color: #b9b2a0; }
+  canvas { image-rendering: pixelated; display: block; margin: 6px 18px; }
+  .barra { margin: 8px 18px; } .barra button { font: inherit; padding: 4px 10px; margin-right: 6px; cursor: pointer; }
+</style>
+</head>
+<body>
+<header><h1>ART LAB · Drone de precisão (drone Trivento, lavoura e mapa de saúde)</h1>
+<p>Página de conferência da arte, fora do jogo. Tudo desenhado em código com a Tinta (o pincel do cachorro), em escala inteira, sem suavizar. Grade: a mesma janela de até 560 px de arte dos minigames aprovados (escala inteira). Quadros: drone 64 × 64 (envergadura 42 / 48 / 54 px em BAIXA / MÉDIA / ALTA), plantas da lavoura vista do drone 3 a 6 px em fileiras a cada 8 px, ladrilho 32 × 32, mapa em células de 4 / 8 / 16 px. Insetos aprovados: 48 × 48; planta da fase 1: 40 × 40; trator: 96 × 96.</p></header>
+<div class="barra"><button data-v="0.25">lento</button><button data-v="1">normal</button><button id="pausa">pausar</button></div>
+
+<h2>1 · O drone nas 3 cores e nas 3 alturas (BAIXA · MÉDIA · ALTA), 1x, fundo claro, escuro e sobre a soja</h2>
+<canvas id="d1"></canvas>
+<h2>2 · O drone em 4x (as 3 cores, MÉDIA) e 8x (Rosa Trivento)</h2>
+<canvas id="d4"></canvas>
+<h2>3 · Inclinação ao acelerar (9 direções), 4x</h2>
+<canvas id="di"></canvas>
+<h2>4 · Decolagem e pouso: a sombra cresce, se afasta e fica rala (sobre o milho, 1x e 3x)</h2>
+<canvas id="dd"></canvas>
+<h2>5 · O tanque com cada carga (inseticida, herbicida, água, fertilizante) e o nível baixando, 4x</h2>
+<canvas id="dc"></canvas>
+<h2>6 · A lavoura vista do drone: soja, milho e feijão-caupi em 3 estágios (1x e 4x)</h2>
+<canvas id="lv"></canvas>
+<h2>7 · O mapa de saúde: as 7 classes + daninha, e o mesmo talhão em BAIXA (4 px), MÉDIA (8 px) e ALTA (16 px), 2x</h2>
+<p>Manchas de teste: praga em reboleira (esq.), daninha "verde demais" (meio em cima), seca na borda (dir.), faixas de nutriente nas fileiras (meio embaixo), alarme falso pequeno (baixo à esq.).</p>
+<canvas id="mp"></canvas>
+<h2>8 · Mapeando ao vivo: o drone voa em faixas e o mapa acende por onde passa (2x)</h2>
+<canvas id="mv"></canvas>
+<h2>9 · Lado a lado com o cachorro, o trator e os insetos aprovados (mesma grade, 1x e 3x)</h2>
+<canvas id="lado"></canvas>
+
+<h2>10 · As manchas de longe: no campo e no mapa BAIXA, nas 3 lavouras (em cima normal, embaixo "sutil" das missões difíceis), 2x</h2>
+<p>praga · daninha · seca (na borda) · nutriente · alarme falso (sombra e terra)</p>
+<canvas id="ml"></canvas>
+<h2>11 · As manchas de perto: a foto do drone (112 × 80), 2x · e a careta da planta nos 4 níveis, 8x</h2>
+<canvas id="mf"></canvas>
+<h2>12 · Os bichos: vaca (4 níveis × 4 quadros), passarinho (4 níveis × asas, 8 direções), abelha, pena e colmeia — 1x e 4x</h2>
+<canvas id="bi"></canvas>
+<h2>13 · O campo experimental: base, estação de bateria, galão, árvore, poste e fio, estação meteorológica, pluviômetro, placas, galpão, estufa e biruta (1x e 3x)</h2>
+<canvas id="ce"></canvas>
+<h2>14 · Partículas: gota, névoa e deriva de cada carga, poeira da decolagem, brilho de acerto, 8x</h2>
+<canvas id="pa"></canvas>
+<h2>15 · HUD: ícones (1x e 3x), altímetro, bateria e tanque em blocos, e o HUD montado sobre o campo (2x)</h2>
+<canvas id="hu"></canvas>
+<h2>16 · A cena montada: o campo experimental da faculdade com tudo junto (2x)</h2>
+<canvas id="cn"></canvas>
+
+<script>window.DL = window.DL || {};</script>
+<script src="../assets/js/minigames/ui-minigame.js"></script>
+<script src="../assets/js/engine/sprites.js"></script>
+<script src="../assets/js/minigames/biomedicina/molde.js"></script>
+<script src="../assets/js/minigames/biomedicina/pixel.js"></script>
+<script src="../assets/js/minigames/veterinaria/tinta.js"></script>
+<script src="../assets/js/minigames/veterinaria/arte-cao.js"></script>
+<script src="../assets/js/minigames/agronomia/arte-insetos.js"></script>
+<script src="../assets/js/minigames/agronomia/arte-lavoura.js"></script>
+<script src="../assets/js/minigames/drone/arte-drone.js"></script>
+<script src="../assets/js/minigames/drone/arte-campo.js"></script>
+<script src="../assets/js/minigames/biomedicina/arte.js"></script>
+<script src="../assets/js/minigames/drone/arte-manchas.js"></script>
+<script src="../assets/js/minigames/drone/arte-bichos.js"></script>
+<script src="../assets/js/minigames/drone/arte-cenario.js"></script>
+<script src="artlab-drone2.js"></script>
+<script>
+(function () {
+  const A = DL.Drone.Arte, C = DL.Drone.Campo, La = DL.Agro.Lavoura, I = DL.Agro.Insetos;
+  const CLARO = '#e8edd6', ESCURO = '#1e2622', COR = ['rosa', 'vinho', 'ouro'], ALT = [1, 2, 3], NOME_ALT = ['', 'BAIXA', 'MÉDIA', 'ALTA'];
+  let vel = 1, pausado = false, t = 0;
+  document.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => vel = +b.dataset.v);
+  document.getElementById('pausa').onclick = (e) => { pausado = !pausado; e.target.textContent = pausado ? 'continuar' : 'pausar'; };
+  function prepara(id, w, h) { const cv = document.getElementById(id); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; return g; }
+  function txt(g, s, x, y, c) { g.fillStyle = c || '#c8c0aa'; g.font = '11px monospace'; g.fillText(s, x, y); }
+  // desenha num canvas pequeno em 1x e amplia (escala inteira)
+  const tmp = document.createElement('canvas'), gt = tmp.getContext('2d');
+  function ampliado(g, w, h, k, x, y, fn) { tmp.width = w; tmp.height = h; gt.imageSmoothingEnabled = false; gt.clearRect(0, 0, w, h); fn(gt); g.drawImage(tmp, 0, 0, w, h, x, y, w * k, h * k); }
+
+  /* 1 */
+  const g1 = prepara('d1', 3 * 3 * 76 + 40, 3 * 84 + 30);
+  function s1() {
+    g1.fillStyle = '#14161c'; g1.fillRect(0, 0, g1.canvas.width, g1.canvas.height);
+    ['claro', 'escuro', 'soja'].forEach((fundo, fi) => {
+      const y0 = 14 + fi * 84;
+      COR.forEach((cor, ci) => ALT.forEach((alt, ai) => {
+        const x0 = 10 + (ci * 3 + ai) * 76 + ci * 10;
+        if (fundo === 'soja') g1.drawImage(C.lavoura('soja', 2, 72, 72), x0, y0); else { g1.fillStyle = fundo === 'claro' ? CLARO : ESCURO; g1.fillRect(x0, y0, 72, 72); }
+        A.sombra(g1, x0 + 36, y0 + 36, { alt });
+        A.drone(g1, x0 + 36, y0 + 36, { cor, alt, t: t + ci * 0.3 + ai * 0.2, carga: 'inseticida', nivel: 0.8 });
+        if (fi === 0) txt(g1, CORES_N(cor).slice(0, 6) + ' ' + NOME_ALT[alt], x0, y0 - 3);
+      }));
+    });
+  }
+  const CORES_N = (c) => A.CORES[c].nome;
+
+  /* 2 */
+  const g4 = prepara('d4', 3 * 76 * 4 + 40 + 0, 76 * 4 + 76 * 8 - 140);
+  function s2() {
+    g4.fillStyle = '#14161c'; g4.fillRect(0, 0, g4.canvas.width, g4.canvas.height);
+    COR.forEach((cor, i) => ampliado(g4, 72, 72, 4, 10 + i * 300, 4, (g) => { g.fillStyle = i === 1 ? CLARO : ESCURO; g.fillRect(0, 0, 72, 72); A.sombra(g, 36, 36, { alt: 2 }); A.drone(g, 36, 36, { cor, alt: 2, t, carga: 'agua', nivel: 1 }); }));
+    ampliado(g4, 72, 56, 8, 10, 300, (g) => { g.fillStyle = CLARO; g.fillRect(0, 0, 72, 56); A.drone(g, 36, 30, { cor: 'rosa', alt: 2, t, gira: 0, carga: 'inseticida', nivel: 1 }); });
+    txt(g4, 'hélices paradas (8x)', 600, 320);
+  }
+
+  /* 3 */
+  const gi = prepara('di', 9 * 270 + 20, 290);
+  function s3() {
+    gi.fillStyle = '#14161c'; gi.fillRect(0, 0, gi.canvas.width, gi.canvas.height);
+    let n = 0;
+    for (let ly = -1; ly <= 1; ly++) for (let lx = -1; lx <= 1; lx++, n++) {
+      const col = n % 9;
+      ampliado(gi, 64, 64, 4, 10 + col * 270, 20, (g) => { g.fillStyle = CLARO; g.fillRect(0, 0, 64, 64); A.drone(g, 32, 32, { cor: 'rosa', alt: 2, t, lx, ly }); });
+      txt(gi, 'lx ' + lx + ' ly ' + ly, 10 + col * 270, 14);
+    }
+  }
+
+  /* 4 */
+  const gd = prepara('dd', 1300, 300);
+  const milho = () => C.lavoura('milho', 1, 420, 96);
+  function s4() {
+    gd.fillStyle = '#14161c'; gd.fillRect(0, 0, gd.canvas.width, gd.canvas.height);
+    // 1x: 7 quadros da decolagem (alt 0 → 3)
+    gd.drawImage(milho(), 10, 10);
+    for (let i = 0; i <= 6; i++) { const alt = i * 0.5; A.sombra(gd, 40 + i * 58, 58, { alt }); A.drone(gd, 40 + i * 58, 58 - alt * 3, { cor: 'rosa', alt, t, gira: i === 0 ? 0 : 1 }); txt(gd, alt.toFixed(1), 30 + i * 58, 104); }
+    // 3x: animado, sobe e desce em laço
+    const q = (t * 0.35) % 2, alt = q < 1 ? q * 3 : (2 - q) * 3;
+    ampliado(gd, 120, 90, 3, 460, 10, (g) => { g.drawImage(C.lavoura('milho', 1, 120, 96), 0, 0); A.sombra(g, 60, 48, { alt }); A.drone(g, 60, 48 - alt * 3, { cor: 'ouro', alt, t, gira: Math.min(1, alt * 2) }); });
+    txt(gd, 'alt ' + alt.toFixed(2) + ' (' + (NOME_ALT[Math.round(alt)] || 'no chão') + ')', 460, 290);
+  }
+
+  /* 5 */
+  const gc = prepara('dc', 1300, 300);
+  function s5() {
+    gc.fillStyle = '#14161c'; gc.fillRect(0, 0, gc.canvas.width, gc.canvas.height);
+    ['inseticida', 'herbicida', 'agua', 'fertilizante'].forEach((carga, i) => {
+      const nivel = 1 - ((t * 0.2 + i * 0.25) % 1);
+      ampliado(gc, 64, 64, 4, 10 + i * 270, 18, (g) => { g.fillStyle = CLARO; g.fillRect(0, 0, 64, 64); A.drone(g, 32, 32, { cor: 'rosa', alt: 2, t, carga, nivel }); });
+      txt(gc, carga + ' ' + Math.round(nivel * 100) + '%', 10 + i * 270, 12);
+    });
+  }
+
+  /* 6 */
+  const gl = prepara('lv', 1300, 3 * 140 + 20);
+  function s6() {
+    gl.fillStyle = '#14161c'; gl.fillRect(0, 0, gl.canvas.width, gl.canvas.height);
+    ['soja', 'milho', 'caupi'].forEach((cult, i) => [0, 1, 2].forEach((est, e) => {
+      const x0 = 10 + e * 420, y0 = 14 + i * 140;
+      gl.drawImage(C.lavoura(cult, est, 96, 128), x0, y0);
+      gl.drawImage(C.ladrilho(cult, est, 0), 0, 0, 32, 32, x0 + 104, y0, 128, 128);
+      gl.drawImage(C.ladrilho(cult, est, 1), 0, 0, 32, 32, x0 + 240, y0, 128, 128);
+      txt(gl, cult + ' · ' + ['muda', 'crescendo', 'fechada'][est], x0, y0 - 3);
+    }));
+  }
+
+  /* 7 · o talhão de teste */
+  const W = 240, H = 140;
+  const ruido = (x, y) => Math.sin(x * 0.31 + y * 0.17) * 0.5 + Math.sin(x * 0.07 - y * 0.23) * 0.5;
+  function vigor(x, y) {
+    let v = 0.9 + ruido(x, y) * 0.035;
+    // praga: reboleira redonda de borda mordida
+    { const dx = x - 50, dy = y - 60, a = Math.atan2(dy, dx), r = 22 + Math.sin(a * 5) * 3 + Math.sin(a * 11) * 1.5, d = Math.hypot(dx, dy); if (d < r) v = Math.min(v, 0.08 + (d / r) * 0.5); }
+    // daninha: irregular, espalhada ("verde demais")
+    { const d = Math.hypot((x - 120) / 1.4, y - 30) + Math.sin(x * 0.5) * 3 + Math.cos(y * 0.6) * 3; if (d < 16) return 'daninha'; }
+    // seca: na borda direita, solo claro
+    if (x > W - 30 - Math.sin(y * 0.08) * 6 && y > 30 && y < 110) v = Math.min(v, 0.22 + (W - x) / 120);
+    // nutriente: faixas regulares nas fileiras (uma sim, uma não)
+    if (x > 100 && x < 172 && y > 82 && y < 128 && Math.floor(x / 8) % 2 === 0) v = Math.min(v, 0.5);
+    // alarme falso: pequeno
+    { const d = Math.hypot(x - 30, y - 120); if (d < 6) v = Math.min(v, 0.42); }
+    return v;
+  }
+  const M = C.mapa(W, H, vigor);
+  const gm = prepara('mp', 1600, 360);
+  function s7() {
+    gm.fillStyle = '#14161c'; gm.fillRect(0, 0, gm.canvas.width, gm.canvas.height);
+    C.CLASSES.concat(C.DANINHA[0]).forEach((cor, i) => { gm.fillStyle = cor; gm.fillRect(10 + i * 36, 10, 30, 16); txt(gm, i < 7 ? String(i) : 'dan.', 10 + i * 36, 40); });
+    [4, 8, 16].forEach((res, i) => { gm.drawImage(M.canvas(res), 0, 0, W, H, 10 + i * 500, 60, W * 2, H * 2); txt(gm, NOME_ALT[i + 1] + ' · células de ' + res + ' px', 10 + i * 500, 56); });
+  }
+
+  /* 8 · mapeando ao vivo */
+  const gv = prepara('mv', W * 2 + 20, H * 2 + 20);
+  const vis = document.createElement('canvas'); vis.width = W; vis.height = H; const gvis = vis.getContext('2d');
+  const lav = C.lavoura('soja', 2, W, H);
+  const feito = new Uint8Array(Math.ceil(W / 4) * Math.ceil(H / 4));
+  let brilhos = [], fx = [], ultT = 0;
+  const tela = document.createElement('canvas'); tela.width = W; tela.height = H; const gtela = tela.getContext('2d');
+  function s8(dt) {
+    // o caminho: faixas verticais (ida e volta), alt MÉDIA (faixa de 24 px), e de vez em quando BAIXA
+    const per = 9, q = (t % (per * 8)) / per, faixa = Math.floor(q), u = q - faixa;
+    if (q < 0.02 && feito.some((v) => v)) { feito.fill(0); gvis.clearRect(0, 0, W, H); }
+    const alt = faixa % 3 === 2 ? 1 : 2, larg = alt === 1 ? 12 : 24, res = alt === 1 ? 4 : 8;
+    const x = 14 + faixa * 30, y = faixa % 2 ? H - 8 - u * (H - 16) : 8 + u * (H - 16);
+    // revela as células de 4 px dentro da faixa
+    const r = larg / 2;
+    for (let cy = Math.floor((y - r) / 4); cy <= Math.floor((y + r) / 4); cy++) for (let cx = Math.floor((x - r) / 4); cx <= Math.floor((x + r) / 4); cx++) {
+      if (cx < 0 || cy < 0 || cx * 4 >= W || cy * 4 >= H) continue;
+      if (Math.hypot(cx * 4 + 2 - x, cy * 4 + 2 - y) > r) continue;
+      const k = cy * Math.ceil(W / 4) + cx, nivel = res === 4 ? 3 : 2;
+      if (feito[k] >= nivel) continue;
+      feito[k] = nivel;
+      gvis.drawImage(M.canvas(res), cx * 4, cy * 4, 4, 4, cx * 4, cy * 4, 4, 4);
+      brilhos.push({ x: cx * 4, y: cy * 4, v: 0.3 });
+      if (Math.random() < 0.18) fx.push({ x: cx * 4 + 2, y: cy * 4 + 2, vx: (Math.random() - 0.5) * 14, vy: -6 - Math.random() * 10, v: 0.5, cor: C.corClasse(M.classe(cx * 4, cy * 4, res)) });
+    }
+    gtela.drawImage(lav, 0, 0);
+    gtela.fillStyle = C.VEU.cor; gtela.globalAlpha = C.VEU.alfa; gtela.fillRect(0, 0, W, H); gtela.globalAlpha = 1;
+    gtela.drawImage(vis, 0, 0);
+    // o acendimento: a célula nova fica mais clara por 0,3 s (2 degraus, sem alfa suave)
+    brilhos = brilhos.filter((b) => (b.v -= dt) > 0);
+    for (const b of brilhos) { gtela.fillStyle = b.v > 0.15 ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.2)'; gtela.fillRect(b.x, b.y, 4, 4); }
+    // a linha de varredura sob o drone
+    gtela.fillStyle = '#eafff2'; for (let i = -r; i <= r; i += 2) gtela.fillRect(Math.round(x + i), Math.round(y), 1, 1);
+    fx = fx.filter((p) => (p.v -= dt) > 0);
+    for (const p of fx) { p.x += p.vx * dt; p.y += p.vy * dt; gtela.fillStyle = p.cor; gtela.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
+    A.sombra(gtela, x, y, { alt });
+    A.drone(gtela, x, y - alt * 3, { cor: 'rosa', alt, t, ly: faixa % 2 ? -1 : 1 });
+    gv.fillStyle = '#14161c'; gv.fillRect(0, 0, gv.canvas.width, gv.canvas.height);
+    gv.drawImage(tela, 0, 0, W, H, 10, 10, W * 2, H * 2);
+  }
+
+  /* 9 · lado a lado */
+  const gL = prepara('lado', 1500, 330);
+  let cao = null;
+  function s9() {
+    if (!cao && DL.Vet.Cao) { const Cao = DL.Vet.Cao, T = new DL.Vet.Tinta(150, 120), pz = Object.assign(Cao.POSE(), { resp: 0, rabo: 0, pulo: 0, giro: 0, boca: 'feliz' }); T.em(70, 112, 0, 0.62, 0.62, () => Cao.sentado(T, 'caramelo', pz)); T.contorno(Cao.RACAS.caramelo.contorno); cao = T.canvas(); }
+    gL.fillStyle = '#14161c'; gL.fillRect(0, 0, gL.canvas.width, gL.canvas.height);
+    ampliado(gL, 340, 100, 1, 10, 10, (g) => {
+      g.fillStyle = CLARO; g.fillRect(0, 0, 340, 100);
+      if (cao) g.drawImage(cao, 0, -20);
+      g.drawImage(La.trator(0, 0, 1), 120, 2);
+      A.sombra(g, 260, 50, { alt: 2 }); A.drone(g, 260, 50, { cor: 'rosa', alt: 2, t, carga: 'inseticida', nivel: 1 });
+      I.desenha(g, 'abelha', { estado: 'voa', f: Math.floor(t * 20), dir: 0, nivel: 0 }, 310, 40);
+      I.desenha(g, 'lagarta_soja', { estado: 'anda', f: Math.floor(t * 10), dir: 0, nivel: 0 }, 318, 80);
+    });
+    ampliado(gL, 340, 100, 3, 380, 10, (g) => g.drawImage(gL.canvas, 10, 10, 340, 100, 0, 0, 340, 100));
+  }
+
+  let ult = performance.now();
+  function laco(agora) {
+    const dt = Math.min(0.1, (agora - ult) / 1000) * vel; ult = agora;
+    if (!pausado) t += dt;
+    s1(); s2(); s3(); s4(); s5(); if (!s6.feito) { s6(); s6.feito = 1; } if (!s7.feito) { s7(); s7.feito = 1; } s8(pausado ? 0 : dt); s9();
+    requestAnimationFrame(laco);
+  }
+  requestAnimationFrame(laco);
+  window.__lab = { pronto: true };
+})();
+</script>
+</body>
+</html>

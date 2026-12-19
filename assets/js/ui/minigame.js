@@ -23,7 +23,7 @@
    Para pontuar, o id precisa estar no CATALOGO de desafios.js e numa migration (ver o passo a passo lá).
 
    Minigame com janela própria (várias fases, formulários...): registre DL.Minigames[id] = { titulo, curso, abrir(game), aberto() }
-   e cuide da tela e da pontuação nele mesmo (ex.: minigames/agro-drone.js). */
+   e cuide da tela e da pontuação nele mesmo (ex.: minigames/drone/ e minigames/agronomia/). */
 (function () {
   'use strict';
   const DL = window.DL;
