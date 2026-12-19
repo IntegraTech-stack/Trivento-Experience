@@ -4,7 +4,7 @@
    vez dele, sozinho) as plantas balançam e a praga principal sai andando.
      Fluxo.abrir(game)        abre na escolha (é o que a mesa do professor da Sala 6 chama)
      Fluxo.escolher()         volta para a escolha
-     Fluxo.drone(op, nota)    fecha esta janela e abre a fase 2 (agro-drone.js) com a mesma partida */
+     Fluxo.drone(op, nota)    fecha esta janela e abre o drone de precisão (drone/fluxo.js) com a mesma partida */
 (function () {
   'use strict';
   const DL = window.DL, Agro = DL.Agro, Bio = DL.Bio, MG = DL.MG;
@@ -25,11 +25,11 @@
   }
   Fluxo.aberto = () => Bio.aberto() && Bio.nome === NOME;
   Fluxo.escolher = () => Bio.ir(telaEscolha());
-  // o ranking e as figurinhas ficam na janela do drone (agro-drone.js): fecha esta e abre lá
-  Fluxo.outraJanela = (qual) => { saindoPara = () => DL.AgroUI.abrirEm(game, qual); Bio.fechar(); };
+  // o ranking e as figurinhas abrem na janela dos minigames (drone/album.js): fecha esta, abre lá e volta para cá
+  Fluxo.outraJanela = (qual) => { saindoPara = () => DL.Drone.Album.abrir(game, qual, () => Fluxo.abrir(game)); Bio.fechar(); };
   Fluxo.drone = (op, nota) => {
     op.foiDrone = true;
-    saindoPara = () => DL.AgroUI.abrirDrone(game, { fase1: nota.total, caldaHa: op.caldaHa, servidor: op.partida, certo: nota.certo });
+    saindoPara = () => DL.Drone.Fluxo.abrir(game, { fase1: nota.total, servidor: op.partida });
     Bio.fechar();
   };
 
@@ -97,11 +97,13 @@
       };
       return b;
     }
-    const pequeno = (j, o) => new Bio.Botao(Object.assign({ cor: COR.creme, r: () => { const w = Math.min(104, Math.floor((Bio.W - 24) / 3)), x0 = Math.round((Bio.W - (w * 3 + 8)) / 2); return [x0 + j * (w + 4), Bio.H - 24, w, 20]; } }, o));
+    const pequeno = (j, o) => new Bio.Botao(Object.assign({ cor: COR.creme, r: () => { const w = Math.min(104, Math.floor((Bio.W - 24) / 4)), x0 = Math.round((Bio.W - (w * 4 + 12)) / 2); return [x0 + j * (w + 4), Bio.H - 24, w, 20]; } }, o));
     const baixo = [
       pequeno(0, { rotulo: 'Sair', icone: 'xis', acao: () => Bio.fechar() }),
       pequeno(1, { rotulo: 'Ranking', icone: 'estrela', acao: () => Fluxo.outraJanela('ranking') }),
       pequeno(2, { rotulo: 'Figurinhas', icone: 'livro', acao: () => Fluxo.outraJanela('album') }),
+      // (o drone direto, para quem já fez a lavoura: sem a nota da fase 1)
+      pequeno(3, { rotulo: 'Drone', icone: 'dr_drone', cor: COR.verdeC, acao: () => { saindoPara = () => DL.Drone.Fluxo.abrir(game); Bio.fechar(); } }),
     ];
     const ICO = baixo.map((b) => [b, b.icone]);
     const cartoes = ORDEM.map(cartao);

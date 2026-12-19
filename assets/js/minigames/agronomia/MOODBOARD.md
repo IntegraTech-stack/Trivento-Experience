@@ -284,3 +284,243 @@ amarelo `#ffd23a`, laranja `#f0832a`. As rampas novas puxam para o laranja e o d
 Fontes que falharam ou bloquearam: Wikimedia Commons sem resultado para pano de batida, EPI de aplicador e lagarta de
 *Anticarsia*; preview do pacote da Skab pequeno e com marca d'água; a página do inpEV apareceu só citada (usei o IMA-SC e a
 Agrolink). As fotos da Embrapa dentro dos PDFs de monitoramento só foram lidas como texto, menos a caderneta, que vi.
+
+---
+---
+
+# PARTE 2 · O drone de precisão (Agricultura de precisão com o drone Trivento)
+
+Pesquisa feita em 2026-12-19, antes de desenhar o drone novo. Valem todas as regras da parte 1 (item 0): 4 tons por material,
+contorno colorido de 1 px, luz de cima à esquerda, escala inteira, fundo calmo e ação forte. As páginas foram abertas em Chrome
+headless e fotografadas para estudo (prints fora do repositório). Nada de terceiros entra no jogo.
+
+## D0 · O grid (medido no jogo, para igualar)
+
+A janela é a mesma `DL.Bio` do cachorro, do cavalo e da agronomia: até **560 px de arte** na largura (`TELA.teto`), ampliada
+em **escala inteira** (2× numa tela de 1280). Os tamanhos aprovados que o drone segue:
+
+| Sprite aprovado | Quadro | Drone (novo) |
+|---|---|---|
+| inseto (`arte-insetos.js`) | 48 × 48 | abelha e ave de cima: **16 a 24 px** dentro de quadro 32 |
+| planta (`arte-lavoura.js`) | 40 × 40 | a lavoura do mapa reaproveita as plantas e o chão (32 × 32) da fase 1 |
+| trator, de cima | 96 px | **drone: quadro 64 × 64**, corpo ~28 px, envergadura com hélices ~56 px |
+| vaca (nova) | — | **32 × 24** de cima, mesma escala do trator |
+
+O drone é menor que o trator (na vida real ele tem ~2,5 m de envergadura e o trator é maior). Com 56 px ele ainda lê o
+logo e as luzes, e na altura ALTA ele encolhe por **troca de sprite** (64 → 48), nunca por escala fracionada.
+
+---
+
+## D1 · O drone agrícola de pulverização (de cima, de lado e de frente; base; bateria; controle)
+
+**Consultei:**
+- DJI Agriculture, *Agras T50*: foto de capa do drone pulverizando no fim de tarde, ficha técnica (tanque de 40 L em HDPE,
+  2 atomizadores centrífugos atrás, faixa de 4 a 11 m a 3 m de altura). https://ag.dji.com/t50 · ficha: https://coptrz.com/wp-content/uploads/2024/07/DJI-AGRAS-T50.pdf
+- Ohio State University (CFAES), *Drones Spraying Pesticides: Opportunities and Challenges*: foto de **hexacóptero**,
+  tanque branco no centro, 6 braços, bico vermelho **embaixo de cada motor**, trem de pouso de 4 pernas, e o controle
+  remoto com 2 antenas na mão do piloto. https://cfaes.osu.edu/fact-sheet/drones-spraying-pesticides-opportunities-and-challenges
+- UF/IFAS, *AE611* (drones de pulverização): foto de baixo, com o **leque de névoa** saindo dos bicos e a deriva indo
+  com o vento; sumário com herbicida, inseticida, fertilizante e **água para irrigação** como cargas. https://ask.ifas.ufl.edu/publication/AE611
+- Wikipedia, *Agricultural drone*: foto do drone sobre um **reboque-base** (bancada, gerador, tanques de recarga). https://en.wikipedia.org/wiki/Agricultural_drone
+- itch.io, *Free Drones Pack Pixel Art* (CraftPix): drones pequenos de lado com **2 quadros de hélice** e bloco de luz
+  ciano; bom para ver o que **não** fazer (silhueta genérica de robô, sem tanque). https://free-game-assets.itch.io/free-drones-pack-pixel-art
+
+**Regras:**
+1. **Hexacóptero em X, visto de cima.** Corpo central em losango arredondado, o **tanque redondo no meio** (o elemento mais
+   claro), 6 braços finos e escuros, motor no fim de cada braço. Embaixo de cada motor, 1 px de bico rosa (como os bicos
+   vermelhos da foto da OSU). A frente é marcada por **2 LEDs verdes** e a traseira por **2 vermelhos** (padrão de navegação).
+2. **Hélice girando = 3 quadros**, não um borrão: quadro A (pá em diagonal), quadro B (pá na outra diagonal) e quadro C (disco
+   pontilhado em dither, 40% dos pixels). Em voo rápido fica só o disco. Os 6 rotores ficam fora de fase (cada um começa num quadro).
+3. **Sombra no chão** = a silhueta do drone com **borda dura** e transparência fixa por altura (0,42 → 0,16), deslocada para
+   baixo à direita. BAIXA: sombra grande, forte e colada no drone. ALTA: pequena, fraca e longe. É o principal indicador de
+   altura, antes do HUD. *(Na rodada 1 a sombra era dither: em cima da lavoura parecia sujeira, então virou silhueta translúcida.)*
+4. **Inclina ao acelerar:** o corpo desloca 1 px para o lado do movimento, e os 2 rotores daquele lado ficam 1 px menores
+   (efeito de perspectiva barato). **Decolagem e pouso** em 6 quadros: a sombra encolhe e cresce, e a poeira sai em anel
+   de 1 px.
+5. **Base de pouso** = um H pintado sobre uma lona quadrada (como o heliponto do reboque da Wikipedia). Do lado fica a
+   **estação de bateria** (caixa com 3 baterias e LEDs de carga) e o **galão de recarga**. A troca de bateria é uma animação
+   de ~1 s: o braço do técnico entra, a bateria sai e entra, LED verde.
+6. **Controle remoto** (OSU: 2 antenas, 2 sticks, tela no meio): aparece só como ícone no HUD e na tela de início.
+
+### A pintura da Trivento (do próprio jogo, nada inventado)
+
+A identidade já está no código: `DL.logoTrivento(g, cx, cy, r, anel)` (círculo **rosa `#fe0178`** com os triângulos brancos,
+em `maps/aeroporto.js`; abaixo de r = 6 ele vira o triângulo simples) e a pintura `PINTURA_TRIVENTO` do avião
+(`maps/aeroporto-aviao.js`: faixa rosa `#fe0178` / `#b3004f`, nome "TRIVENTO EDUCAÇÃO"). A interface do jogo usa o
+pôr do sol (vinho `#4A2545` `#5D2E46`, contorno `#2B1429`, dourado `#FFD166` `#F4A261` `#FFE8A3`).
+
+- O **logo vai em cima do tanque** (r = 5 a 7 px, legível a 1×), com anel branco de 1 px.
+- Nos braços vai uma faixa rosa de 2 px. Na lateral (de lado), "TRIVENTO" em letra de 3 px só na tela de início, onde o drone aparece grande.
+
+| Rampa (sombra → base → luz → brilho), contorno | | | | | |
+|---|---|---|---|---|---|
+| Rosa Trivento | `#6e0032` | `#b3004f` | `#fe0178` | `#ff6fb3` | cont. `#3e0820` |
+| Casco branco | `#8f8794` | `#c9c2c9` | `#eeeaee` | `#ffffff` | cont. `#3a2440` |
+| Braço / motor (carbono) | `#1e2029` | `#2f333f` | `#4a5060` | `#7a8396` | cont. `#14151b` |
+| Tanque (translúcido) | `#9fb3b8` | `#cfe0e3` | `#eef7f8` | `#ffffff` | + a cor da carga dentro |
+| LEDs | frente `#3dff8a` | trás `#ff3b4a` | status `#ffd166` | | |
+
+**As 3 cores na tela de início:** (1) **Rosa Trivento**: casco branco com faixas rosa (a padrão). (2) **Vinho pôr do sol**: casco
+vinho `#4A2545`/`#5D2E46` com faixas douradas `#FFD166` e logo rosa. (3) **Dourado**: casco branco com faixas `#F4A261`/`#FFD166` e logo rosa.
+O logo nunca muda de cor.
+
+---
+
+## D2 · O mapa de vigor (NDVI) em pixel art
+
+**Consultei:**
+- Esri, *ArcGIS Pro, NDVI Colorized function*: o mapa padrão **NDVI3** pinta **vermelho e laranja = sem vegetação, amarelo =
+  pouca a moderada, verde = vegetação densa e vigorosa**; exemplo com pivôs verdes sobre fundo laranja. https://pro.arcgis.com/en/pro-app/3.6/help/analysis/raster-functions/ndvi-colorized-function.htm
+- Wikipedia, *Normalized difference vegetation index*: imagem "Precision Agriculture NDVI 4 cm/pixel" (talhão inteiro com
+  **listras das fileiras** visíveis no mapa) e a legenda em degraus da NOAA. https://en.wikipedia.org/wiki/Normalized_difference_vegetation_index
+- OpenWeather, *Discover NDVI and its practical uses in agriculture* (texto): um talhão de várias cores pede visita ao campo;
+  **verde forte no meio de uma área fraca pode ser planta daninha**, e listras amarelas leves podem ser só o jeito de semear.
+  https://openweather.co.uk/blog/post//discover-ndvi-and-its-practical-uses-agriculture
+- Revista Pesquisa FAPESP, *Drones mapeiam áreas rurais* (texto): softwares da Embrapa Instrumentação usam cores para indicar
+  falhas, pragas, deficiência hídrica e problemas de solo. https://revistapesquisa.fapesp.br/drones-mapeiam-areas-rurais/
+
+**Regras:**
+1. **7 classes em degraus, não gradiente.** Pixel art não tem rampa contínua: o mapa é uma grade de células de **4 × 4 px**
+   (o detalhe da altura BAIXA). Cada célula recebe 1 das 7 cores. Na MÉDIA as células viram 8 × 8 e na ALTA 16 × 16 (por isso
+   a ALTA "só mostra a cor").
+2. **Borda suave sem borrão:** entre duas classes vizinhas, a célula da borda usa **dither de xadrez** com as duas cores.
+   Nunca dá um salto de 2 classes (verde → vermelho sem passar pelo amarelo).
+3. **As fileiras aparecem no mapa** (como na foto de 4 cm/pixel): 1 linha mais escura a cada 2 células, na direção do plantio.
+   É isso que deixa a **deficiência de nutriente** (faixas regulares ao longo das fileiras) legível.
+4. **Revelar é satisfatório:** a faixa que o drone acabou de varrer **acende** (a classe + 1 de brilho por 0,3 s), um traço de
+   **linha de varredura** clara passa sob o drone e saem faíscas de 1 px na cor da célula. Onde ainda não foi mapeado fica a
+   foto normal da lavoura, com uma película azulada `#24304e` a 35%.
+5. **Daninha engana o NDVI** (OpenWeather): a mancha de daninha no mapa é **verde-escura demais e com textura diferente**,
+   não vermelha. Isso vira pista do jogo: "verde demais também é sinal".
+
+**Paleta do mapa** (do pior para o melhor), testada para não brigar com o rosa do drone:
+`#8e2433` `#c8432f` `#ec7a2c` `#f4c542` `#b9d24a` `#6fb143` `#2f7d3a` · daninha `#1f5e3a` com pontilhado `#3f8f4a` ·
+não mapeado: foto + `#24304e` a 35%. O vermelho do mapa é tijolo (`#c8432f`), nunca o rosa da marca.
+
+---
+
+## D3 · A lavoura de cima e as manchas (praga, daninha, seca, nutriente, alarme falso)
+
+**Consultei:**
+- Revista Cultivar, *Eficiência de princípios ativos no controle de Spodoptera albula em soja* (texto): lagartas em
+  **reboleiras de cerca de 12 m de diâmetro**, "ilhas" irregulares de infestação, desfolha no terço de cima, nervuras preservadas.
+  https://revistacultivar.com.br/artigos/eficiencia-de-principios-ativos-no-controle-de-spodoptera-albula-em-soja
+- Centro Paula Souza, estudo de caso em soja (Ourinhos, SP) (texto): pragas concentradas **"na forma de reboleiras"**,
+  amostragem georreferenciada. https://ric.cps.sp.gov.br/bitstream/123456789/39806/1/mecanizacaoemagriculturadeprecisao_2025_2_afonsomariano_estudodecasodadistribuicao.pdf
+- Aegro, *Lagarta-das-folhas*: folha **esqueletizada**. https://aegro.com.br/blog/lagarta-das-folhas/
+- Embrapa (Algodão e Soja), capítulos sobre plantas daninhas (texto): a daninha **compete com a cultura por água, luz e nutrientes**.
+  https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/262668/1/COMPLEXO.pdf · https://www.alice.cnptia.embrapa.br/alice/bitstream/doc/1146841/1/Cap-Manejo.pdf
+- A lavoura de cima já aprovada na parte 1 (soja, milho e feijão-caupi em 40 px, chão de 32 px): é a base de todas as manchas.
+
+**Regras (cada causa com uma forma e uma textura próprias, para a altura BAIXA mostrar a diferença):**
+1. **Praga:** reboleira **arredondada de borda irregular** (círculo com "mordidas"), plantas com folhas **furadas** (1 px de
+   chão aparecendo dentro da folha). De perto: lagartinhas e folha roída.
+2. **Daninha:** forma **irregular e espalhada**. As plantas são **mais altas** (sombra maior) e de **outra silhueta** (folha
+   estreita de capim no meio da soja, folha larga no meio do milho), num verde diferente `#1f5e3a`/`#3f8f4a`. De perto: plantas
+   estranhas entre as da cultura.
+3. **Falta de água:** sempre **na borda do talhão ou no morrinho** (ponto alto). O **solo fica claro e rachado**
+   (`#d9b98a` com rachaduras de 1 px `#9c7a50`) e as plantas ficam menores e cinza-esverdeadas. De perto: folha murcha (caída) e chão seco.
+4. **Deficiência de nutriente:** **faixas amarelas retas e regulares, alinhadas às fileiras** (uma sim, uma não, ou 3 seguidas).
+   De perto: a folha toda amarela por igual (sem furos, sem murcha).
+5. **Alarme falso:** mancha **pequena** de **sombra** (de uma árvore ou de uma nuvem que passa) ou de **terra exposta** num
+   trecho sem planta. No mapa parece "ruim", mas de perto a planta está **saudável**. Ensina a conferir antes de aplicar.
+6. **Missões mais difíceis:** a borda das manchas fica mais suave e entram **pares parecidos** (seca × nutriente, os dois
+   amarelados; praga × alarme falso, os dois pequenos), o que exige descer para a BAIXA ou inspecionar.
+
+---
+
+## D4 · Os bichos: aves, vacas, abelhas e colmeia (de cima, fofos)
+
+**Consultei:**
+- itch.io, *Cute Fantasy RPG – Update 4: Farm Animals* (Kenmi): **abelhas de 16 px** com listras de 2 px e asa branca, colmeia
+  e caixa de abelha de cima, cercas. https://kenmi-art.itch.io/cute-fantasy-rpg/devlog/742909/cute-fantasy-update-4-farm-animals
+- itch.io, *Farming: Ranch – 16x16* (Tolee Mi): **vacas vistas de cima** em 4 direções (de costas é um retângulo malhado com
+  orelhas), animação de comer, sombra verde-escura. https://tolee-mi.itch.io/ranch
+- itch.io, *Cow – Top-down pixel art animal* (SanctumPixel): 6 cores de vaca em quadro 64 × 64, com **mancha branca na cara**
+  que lê de longe. https://sanctumpixel.itch.io/cow-top-down-pixel-art-animal
+- Wikipedia PT, *Colmeia*: forma das caixas de abelha (texto e foto). https://pt.wikipedia.org/wiki/Colmeia
+- A parte 1 deste moodboard (item 3: abelha com listras de 2 px, tórax pontilhado e asa com brilho), que continua valendo.
+
+**Regras:**
+1. **Vaca de cima, 32 × 24:** malhada (branco `#f4efe6` e marrom `#5a3a2a`), **focinho rosa** e **orelhas** que se mexem. O que
+   lê de cima é o **retângulo do corpo + a cabeça**. Ela **olha para cima**: a cabeça gira e aparece a cara de frente (2 olhos e
+   o focinho), que é o gancho da reação.
+2. **Aves:** passarinho de **12 px** em **V** de asas (2 quadros), com a sombra no chão. Cruzam a tela em linha (obstáculo da
+   etapa 1). Na reação, a pena solta e cai rodando.
+3. **Abelhas:** 8 px no campo, sempre **em grupo de 3 a 6** perto da **colmeia** (caixa de madeira de 20 × 16, de cima: tampa
+   com 4 tábuas e o alvado com abelhinhas entrando). Quando são atingidas pela deriva, **saem em nuvem** e fazem cara feia.
+4. **Fofura padrão do jogo:** olhos de 2 × 2 com 1 px de brilho, nenhum bicho morre ou se machuca. O pior que acontece é susto,
+   tosse cômica ou correr para longe.
+
+---
+
+## D5 · O campo experimental da faculdade (galpão, estufa, placas, pluviômetro, estação, biruta)
+
+**Consultei:**
+- Embrapa Informática, *Estações agrometeorológicas automáticas* (texto): sensores de temperatura e umidade, **anemômetro**,
+  radiômetro, **pluviômetro** e umidade do solo. https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/61592/1/estacoesagrometautomatic.pdf
+- Wikipedia PT, *Biruta*: foto, e o texto "cone horizontal = vento forte; inclinado = fraco; caído = sem vento". https://pt.wikipedia.org/wiki/Biruta
+- Wikipedia PT, *Pluviômetro*: forma (funil sobre cilindro num poste baixo). https://pt.wikipedia.org/wiki/Pluvi%C3%B4metro
+- UNESP Jaboticabal (texto): estação automática dentro da área experimental da faculdade. https://repositorio.unesp.br/bitstreams/b4d75c2f-8fb0-4364-b133-426f1bd8942a/download
+
+**Regras:**
+1. **Campo experimental = parcelas.** Talhões retangulares com **placas de identificação** brancas em estaca ("PARCELA 3 ·
+   SOJA"), corredores de grama entre eles, uma **cerca** em volta e a lavoura vizinha (de outro dono) do outro lado da cerca.
+2. **Estação meteorológica** (mastro com anemômetro de 3 conchas girando, caixinha branca e painel solar) + **pluviômetro** + **biruta**:
+   ficam juntos num canto, perto da base. A **biruta mostra o vento de verdade do jogo** (mesmas regras da parte 1, item 7)
+   e é o obstáculo alto mais perigoso na altura BAIXA.
+3. **Galpão e estufa** ficam na borda da tela, cortados pela moldura (fundo calmo): telhado de zinco em faixas, estufa com
+   reflexo branco em diagonal. O poste com fio e as árvores são os outros obstáculos.
+4. **Tudo dessaturado** perto da lavoura viva, para o mapa e o drone serem as únicas coisas fortes da tela.
+
+---
+
+## D6 · HUD de simulação e de drone
+
+**Consultei:**
+- VP0, *DJI drone controller app UI template* (texto): telemetria **nas bordas**, bateria, altura e distância "de relance nos
+  cantos de cima", **mapa pequeno com o drone e o ponto de volta**, aviso claro de bateria baixa pedindo retorno. https://vp0.com/blogs/dji-drone-controller-app-ui-template
+- Rocketbrush, *Designing practical and pretty HUD in video games* (texto): dados principais nos **cantos de baixo** para
+  deixar a ação livre; minimapa e bússola como navegação. https://rocketbrush.com/blog/designing-practical-and-pretty-hud-in-video-games
+- Wayline, *Game UI & HUD Pixel Art, lição 1* (texto): a UI "lê na hora, sai do caminho e pertence ao mesmo mundo", **uma paleta e uma escala**. https://www.wayline.io/learn/game-ui-art/0
+- itch.io devlog de jogo de drone (texto): o **altímetro** é o que o piloto mais precisa quando não dá para julgar a altura pela imagem. https://itch.io/post/7866578
+- O próprio jogo: as placas do HUD do trator (`placa()` em `combater.js`), já aprovadas.
+
+**Regras:**
+1. **No máximo 5 peças de HUD, todas nas bordas:** em cima à esquerda, **altímetro de 3 degraus** (ícone de drone + 3 barrinhas,
+   a ativa acesa, e o nome BAIXA/MÉDIA/ALTA); em cima no centro, a **etapa + cronômetro** discreto; em cima à direita,
+   **bateria e tanque** como 2 pilhas segmentadas (blocos de 6 px, vão de 1 px, como a parte 1). Embaixo à direita, o
+   **minimapa** (a cobertura do mapa em 1 px por célula + o ponto da base). Embaixo, a **barra de cobertura** com a marca dos 80%.
+2. **Vento** = a seta da biruta no canto do minimapa (3 tamanhos), não um número.
+3. **As cores de alerta** são as do mapa (âmbar e tijolo), piscando a 2 Hz só quando falta menos de 20%.
+4. **Os botões de toque** (direita: subir/descer, liberar, inspecionar) usam os botões padrão `Bio.Botao` em tamanho de dedo
+   (≥ 44 px de tela). O joystick é o mesmo **joystick flutuante** do trator.
+5. Tudo usa as placas já aprovadas: creme `#f6ecd2`, contorno `#1b1422`, sombra de 2 px.
+
+---
+
+## D7 · Licenças das referências do drone e o que falhou
+
+| Fonte | Licença anotada | Usado no jogo? |
+|---|---|---|
+| DJI (site e ficha T50) | direitos reservados | não, só forma e dados técnicos |
+| OSU CFAES, UF/IFAS | direitos reservados (fotos creditadas) | não, só anatomia do drone |
+| Wikipedia / Commons | CC-BY-SA e outras, por foto | não |
+| Esri ArcGIS (documentação) | direitos reservados | não, só a convenção de cores |
+| OpenWeather, Rocketbrush, VP0, Wayline | direitos reservados | não, só texto |
+| Kenmi Cute Fantasy, Tolee Mi Ranch, SanctumPixel Cow | pagos; uso em jogo do comprador, sem redistribuir | não, só estudo de leitura |
+| CraftPix Free Drones Pack | licença CraftPix (gratuita com condições) | não |
+| Revista Cultivar, Aegro, Centro Paula Souza, Embrapa | direitos reservados (Lei 9.610) | não: só o conteúdo técnico, reescrito |
+
+**O que falhou ou não serviu:** o Wikimedia Commons não tem foto clara de drone pulverizando nem do drone visto de cima (a busca
+voltou fotos de estande e de pulverizador de chão). A vista de cima saiu das fotos de baixo e de lado (OSU, UF/IFAS, DJI) e da
+ficha técnica (posição dos bicos e do tanque). Também não achei imagem aérea pública de reboleira com licença clara: a forma
+veio do texto (Cultivar, Centro Paula Souza). A página "8 directional drone robot" (hormelz, CC0) era um robô de chão: descartada.
+O artigo da OpenWeather só mostrou o texto no print (as imagens do NDVI não carregaram).
+
+**Curiosidades aprovadas para o jogo** (só as que têm fonte acima, sem números do mundo real):
+- "Plantas daninhas competem com a cultura por água, luz e nutrientes." (Embrapa)
+- "Plantas saudáveis refletem mais luz infravermelha, e é isso que os mapas de vigor mostram." (Wikipedia NDVI, Esri)
+- "Deriva é o desvio do produto para fora do alvo, e o vento e a altura aumentam esse desvio." (Embrapa Algodão, Aegro/Andef)
+- "Pragas costumam aparecer em reboleiras: manchas que começam pequenas e crescem." (Cultivar, Centro Paula Souza)
+- "Um talhão de várias cores no mapa pede uma visita ao campo antes de qualquer aplicação." (OpenWeather)

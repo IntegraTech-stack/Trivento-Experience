@@ -1,5 +1,5 @@
 /* Trivento Experience — o PADRÃO das janelas dos minigames das salas de aula (css: mg-padrao.css).
-   Modelo: a Agronomia (minigames/agro-drone.js). Cada minigame continua com o seu jogo; daqui vêm só:
+   Modelo: a Agronomia (a antiga minigames/agro-drone.js, hoje substituída pelo drone de precisão em minigames/drone/). Cada minigame continua com o seu jogo; daqui vêm só:
      DL.MgPadrao.cabecalho({ curso, titulo, tituloId, etapas, etapasId, dica, fechar })  → HTML do cabeçalho verde
      DL.MgPadrao.etapa(raiz, n)        → acende a pílula n (as anteriores ficam com ✓)
      DL.MgPadrao.intro(caixa, cfg)     → tela de início por cima do conteúdo: desenho, fases, dica e "Começar"

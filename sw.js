@@ -1,7 +1,7 @@
 /* Bump the release when deploying changed static files. Never cache user data.
    Updates wait for existing tabs to close, avoiding mixed game versions. */
 'use strict';
-const RELEASE = '2026-12-19-agro-2etapas-3';
+const RELEASE = '2026-12-19-drone-precisao-1';
 const PREFIX = 'venti-static-';
 const CACHE = PREFIX + RELEASE;
 const PRECACHE = [
@@ -230,7 +230,6 @@ const PRECACHE = [
     "/assets/css/violao.css",
     "/assets/css/trivento.css",
     "/assets/css/minigame.css",
-    "/assets/css/agro-drone.css",
     "/assets/css/mg-padrao.css",
     "/assets/js/ui/mg-padrao.js",
     "/assets/css/credencial.css",
@@ -352,9 +351,6 @@ const PRECACHE = [
     "/assets/js/perfil.js",
     "/assets/js/ui/ranking.js",
     "/assets/js/ui/minigame.js",
-    "/assets/js/minigames/agro-drone-logica.js",
-    "/assets/js/minigames/agro-arte.js",
-    "/assets/js/minigames/agro-drone.js",
     "/assets/js/minigames/biomedicina/molde.js",
     "/assets/js/minigames/biomedicina/pixel.js",
     "/assets/js/minigames/biomedicina/arte.js",
@@ -413,6 +409,22 @@ const PRECACHE = [
     "/assets/js/minigames/agronomia/final.js",
     "/assets/js/minigames/agronomia/jogo.js",
     "/assets/js/minigames/agronomia/fluxo.js",
+    "/assets/js/minigames/drone/arte-drone.js",
+    "/assets/js/minigames/drone/arte-campo.js",
+    "/assets/js/minigames/drone/arte-manchas.js",
+    "/assets/js/minigames/drone/arte-bichos.js",
+    "/assets/js/minigames/drone/arte-cenario.js",
+    "/assets/js/minigames/drone/config.js",
+    "/assets/js/minigames/drone/reacao.js",
+    "/assets/js/minigames/drone/mundo.js",
+    "/assets/js/minigames/drone/voo.js",
+    "/assets/js/minigames/drone/som.js",
+    "/assets/js/minigames/drone/mapear.js",
+    "/assets/js/minigames/drone/tratar.js",
+    "/assets/js/minigames/drone/final.js",
+    "/assets/js/minigames/drone/jogo.js",
+    "/assets/js/minigames/drone/fluxo.js",
+    "/assets/js/minigames/drone/album.js",
     "/assets/js/minigames/ef-arte.js",
     "/assets/js/minigames/ui-minigame.js",
     "/assets/js/minigames/eng-telas.js",

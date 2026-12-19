@@ -1,5 +1,5 @@
 /* Trivento Experience — minigame de Medicina Veterinária "Clínica Veterinária" (minigames/vet*.js).
-   Cores da faculdade: verde #044C34, laranja #ED721B, verde claro #E9F2EE. Mesmo padrão visual do agro-drone.css. */
+   Cores da faculdade: verde #044C34, laranja #ED721B, verde claro #E9F2EE. Mesmo padrão visual da Agronomia antiga (agro-drone.css, removido). */
 .vet {
   --vt-verde: #044C34; --vt-verde-2: #0b6447; --vt-laranja: #ED721B; --vt-laranja-2: #c95c0d; --vt-claro: #E9F2EE;
   --vt-texto: #13281f; --vt-suave: #4d6359; --vt-linha: #c9dbd2; --vt-branco: #fbfdfc; --vt-alerta: #b3261e;
