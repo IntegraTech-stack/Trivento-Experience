@@ -22,7 +22,6 @@
   <link rel="stylesheet" href="assets/css/cockpit.css?v=giro-1">
   <link rel="stylesheet" href="assets/css/trivento.css">
   <link rel="stylesheet" href="assets/css/minigame.css">
-  <link rel="stylesheet" href="assets/css/agro-drone.css">
   <link rel="stylesheet" href="assets/css/ads-codereview.css">
   <link rel="stylesheet" href="assets/css/ads-fluxograma.css">
   <link rel="stylesheet" href="assets/css/datalab-ads.css">
@@ -475,7 +474,7 @@
   <!-- as nuvens que fecham na chegada e abrem no lago (as mesmas nos dois) -->
   <script src="assets/js/engine/nuvens.js"></script>
   <script src="assets/js/engine/world.js?v=collision-1"></script>
-  <script src="assets/js/game.js?v=zoom-1"></script>
+  <script src="assets/js/game.js?v=obj-1"></script>
   <script src="assets/js/engine/collision-debug.js?v=collision-1"></script>
   <!-- Supabase: biblioteca (versão fixa, assets/vendor/VERSOES.md), config pública e cliente (sessão anônima) -->
   <script src="assets/vendor/supabase.js"></script>
@@ -509,17 +508,11 @@
   <script src="assets/js/data/equipe.js"></script>
   <script src="assets/js/ui/credencial.js"></script>
   <script src="assets/js/minigames/ui-minigame.js"></script>
-  <script src="assets/js/minigames/agro-drone-logica.js"></script>
-  <script src="assets/js/minigames/agro-arte.js"></script>
-  <script src="assets/js/minigames/agro-drone.js"></script>
   <script src="assets/js/minigames/ads-codereview.js"></script>
   <script src="assets/js/minigames/ads-fluxograma.js"></script>
-  <script src="assets/js/minigames/vet-casos.js"></script>
   <script src="assets/js/minigames/vet-logica.js"></script>
   <script src="assets/js/minigames/vet-arte.js"></script>
   <script src="assets/js/minigames/vet.js"></script>
-  <script src="assets/js/minigames/vet-pequenos.js"></script>
-  <script src="assets/js/minigames/vet-grandes.js"></script>
   <script src="assets/js/ui/rack-panel.js"></script>
   <script src="assets/js/ui/terminal.js"></script>
   <script src="assets/js/ui/monitor.js"></script>
@@ -547,7 +540,7 @@
   <script src="assets/js/maps/datalab-gente.js?v=baloes-1"></script>
   <script src="assets/js/maps/datalab-som.js"></script>
   <script src="assets/js/maps/faculdade.js?v=collision-1"></script>
-  <script src="assets/js/maps/faculdade-salas.js?v=collision-1"></script>
+  <script src="assets/js/maps/faculdade-salas.js?v=obj-1"></script>
   <!-- Arquitetura (Sala 8): Casa em Reforma — lógica, mapa/cena e HUD -->
   <script src="assets/js/minigames/ads-rede-logica.js"></script>
   <script src="assets/js/minigames/ads-rede.js"></script>
@@ -557,7 +550,7 @@
   <script src="assets/js/minigames/xadrez-tutorial.js?v=1"></script>
   <script src="assets/js/minigames/volei-arcade-logica.js"></script>
   <script src="assets/js/minigames/volei.js"></script>
-  <script src="assets/js/maps/quadra-futsal.js?v=atl-2"></script>
+  <script src="assets/js/maps/quadra-futsal.js?v=obj-1"></script>
   <script src="assets/js/ui/pwa-notifications.js"></script>
   <script src="assets/js/ui/room-icones.js"></script>
   <script src="assets/js/online/fone.js?v=online-1"></script>
@@ -624,7 +617,7 @@
   <!-- o começo do jogo: aeroporto (jogável) → pista (decolagem) → cabine (dentro do avião) → cockpit (pilotar; o Tony assume) → chegada (janela → nuvens) → lago
        (o voo.js, do Thiago, saiu do caminho mas continua aqui: ?mapa=voo) -->
   <script src="assets/js/maps/aeroporto-shop.js"></script>
-  <script src="assets/js/maps/aeroporto.js?v=collision-1"></script>
+  <script src="assets/js/maps/aeroporto.js?v=obj-1"></script>
   <script src="assets/js/maps/aeroporto-lojas.js"></script>
   <script src="assets/js/maps/aeroporto-lazer.js"></script>
   <script src="assets/js/maps/aeroporto-aviao.js"></script>
@@ -682,8 +675,61 @@
   <script src="assets/js/minigames/biomedicina/microscopio.js"></script>
   <script src="assets/js/minigames/biomedicina/entradas.js"></script>
   <script src="assets/js/minigames/padrao-minigame.js"></script>
+  <!-- Veterinária: a cirurgia do cachorrinho (usa a moldura da Biomedicina) -->
+  <script src="assets/js/minigames/veterinaria/tinta.js"></script>
+  <script src="assets/js/minigames/veterinaria/arte-cao.js"></script>
+  <script src="assets/js/minigames/veterinaria/config.js"></script>
+  <script src="assets/js/minigames/veterinaria/placar.js"></script>
+  <script src="assets/js/minigames/veterinaria/dados.js"></script>
+  <script src="assets/js/minigames/veterinaria/som.js"></script>
+  <script src="assets/js/minigames/veterinaria/rosto.js"></script>
+  <script src="assets/js/minigames/veterinaria/cena.js"></script>
+  <script src="assets/js/minigames/veterinaria/reacao.js"></script>
+  <script src="assets/js/minigames/veterinaria/arte-campo.js"></script>
+  <script src="assets/js/minigames/comum/painel-jogo.js"></script>
+  <script src="assets/js/minigames/veterinaria/etapas.js"></script>
+  <script src="assets/js/minigames/veterinaria/mesa.js"></script>
+  <script src="assets/js/minigames/veterinaria/fluxo.js"></script>
+  <script src="assets/js/minigames/veterinaria/final.js"></script>
+  <script src="assets/js/minigames/veterinaria/dados-cavalo.js"></script>
+  <script src="assets/js/minigames/veterinaria/arte-cavalo.js"></script>
+  <script src="assets/js/minigames/veterinaria/arte-boca.js"></script>
+  <script src="assets/js/minigames/veterinaria/sustos-cavalo.js"></script>
+  <script src="assets/js/minigames/veterinaria/etapas-cavalo.js"></script>
+  <script src="assets/js/minigames/veterinaria/gestos-cavalo.js"></script>
+  <script src="assets/js/minigames/veterinaria/cavalo.js"></script>
+  <script src="assets/js/minigames/agronomia/config.js"></script>
+  <script src="assets/js/minigames/agronomia/dados.js"></script>
+  <script src="assets/js/minigames/agronomia/arte-insetos.js"></script>
+  <script src="assets/js/minigames/agronomia/arte-lavoura.js"></script>
+  <script src="assets/js/minigames/agronomia/arte-objetos.js"></script>
+  <script src="assets/js/minigames/agronomia/reacao.js"></script>
+  <script src="assets/js/minigames/agronomia/som.js"></script>
+  <script src="assets/js/minigames/agronomia/identificar.js"></script>
+  <script src="assets/js/minigames/agronomia/combater.js"></script>
+  <script src="assets/js/minigames/agronomia/final.js"></script>
+  <script src="assets/js/minigames/agronomia/jogo.js"></script>
+  <script src="assets/js/minigames/agronomia/fluxo.js"></script>
+  <script src="assets/js/minigames/drone/arte-drone.js"></script>
+  <script src="assets/js/minigames/drone/arte-campo.js"></script>
+  <script src="assets/js/minigames/drone/arte-manchas.js"></script>
+  <script src="assets/js/minigames/drone/arte-bichos.js"></script>
+  <script src="assets/js/minigames/drone/arte-cenario.js"></script>
+  <script src="assets/js/minigames/drone/config.js"></script>
+  <script src="assets/js/minigames/drone/reacao.js"></script>
+  <script src="assets/js/minigames/drone/mundo.js"></script>
+  <script src="assets/js/minigames/drone/voo.js"></script>
+  <script src="assets/js/minigames/drone/som.js"></script>
+  <script src="assets/js/minigames/drone/mapear.js"></script>
+  <script src="assets/js/minigames/drone/tratar.js"></script>
+  <script src="assets/js/minigames/drone/final.js"></script>
+  <script src="assets/js/minigames/drone/jogo.js"></script>
+  <script src="assets/js/minigames/drone/fluxo.js"></script>
+  <script src="assets/js/minigames/drone/album.js"></script>
   <script src="assets/js/minigames/ef-arte.js"></script>
   <script src="assets/js/minigames/eng-telas.js"></script>
+  <!-- o "!" dos objetivos: depois de todos os mapas e minigames, que ele consulta -->
+  <script src="assets/js/objetivos.js?v=1"></script>
   <!-- o menu inicial e a tela de login (depois do voo: usa o céu e as nuvens do menu) -->
   <script src="assets/js/ui/login.js"></script>
   <script src="assets/js/ui/avatar-editor-ui.js"></script>

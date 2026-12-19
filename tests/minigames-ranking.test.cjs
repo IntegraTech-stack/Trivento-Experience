@@ -32,7 +32,8 @@ function carregarDesafios(extra) {
   console.log('1. todo minigame do código está no CATALOGO');
   const dir = path.join(repo, 'assets/js/minigames');
   const achados = [];   // { desafio, arquivo }
-  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) {
+  // (e o drone de precisão, que fica na pasta dele: drone/album.js registra o agro_drone)
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js')).concat(['drone/album.js'])) {
     const t = fs.readFileSync(path.join(dir, f), 'utf8');
     // Atividades didáticas podem optar explicitamente por não pontuar (sem catálogo/migration).
     if (/\branking:\s*false/.test(t)) {

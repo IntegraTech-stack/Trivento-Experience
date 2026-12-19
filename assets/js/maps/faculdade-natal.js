@@ -154,7 +154,8 @@
     g.drawImage(c, X - 14, Y - c.height + 1);
     // o papel acende de leve (luz de dentro do totem)
     g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.12; g.fillStyle = '#ffe2b0'; g.fillRect(X - 12, Y - c.height + 10, 24, 21); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-    // o "!" amarelo, flutuando e pulsando em cima do totem
+    // o "!" amarelo, flutuando e pulsando em cima do totem (até o jogador abrir o mapa pela primeira vez)
+    if (DL.Objetivos && DL.Objetivos.feito('visto:mapa')) return;
     const by = Math.round(Y - c.height - 16 + Math.sin(t * 3) * 2), bx = X - 3;
     g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 + 0.2 * Math.sin(t * 6); g.drawImage(halo('255,210,60'), bx - 7, by - 4, 20, 20); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     const px = (cor, dx, dy) => EXCL.forEach((row, j) => { for (let i = 0; i < 3; i++) if (row[i] === '#') R(g, bx + 1 + i + dx, by + j + dy, 1, 1, cor); });
@@ -348,7 +349,7 @@
     }
     g.restore();
   }
-  function abrir(game) { st.aberto = true; st.t0 = st.t; game.locked = true; game.keys.clear(); if (DL.sfx) DL.sfx.blip(); }
+  function abrir(game) { st.aberto = true; if (DL.Objetivos) DL.Objetivos.concluir('visto:mapa'); st.t0 = st.t; game.locked = true; game.keys.clear(); if (DL.sfx) DL.sfx.blip(); }
   function fechar(game) { st.aberto = false; game.locked = false; }
 
   /* ------------------------------------------------------------------ */

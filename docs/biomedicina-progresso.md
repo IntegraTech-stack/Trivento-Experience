@@ -154,7 +154,7 @@ Fluxo: menu → aeroporto → pista → cabine → cockpit (voo por anéis) → 
 
 **Minigames (modelo).** O voo do avião é um mapa inteiro (cockpit.js). O modelo mais próximo do
 que precisamos é o de "janela própria": `DL.Minigames[id] = { titulo, curso, abrir(game), aberto() }`
-(ex.: `minigames/agro-drone.js`): um painel por cima do jogo, `game.locked = true` enquanto aberto
+(ex.: o antigo `minigames/agro-drone.js`, hoje `minigames/drone/`): um painel por cima do jogo, `game.locked = true` enquanto aberto
 (o jogador fica parado no mesmo lugar), `Esc`/Fechar devolvem o controle. Há também a base
 `ui/minigame.js` (canvas + tempo) e `minigames/comum.js` (engenharia, estrelas 1–3 no localStorage).
 

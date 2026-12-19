@@ -173,9 +173,7 @@
     return caixaTela(c - w, yd - 6, c + w, yd + 6, Z, Z + 8);
   }
   // o TOTEM do minigame "Caça ao Phishing" (phishing/game.js) na Sala 1: pé, coluna, a tela vermelha com
-  // o envelope fisgado pelo anzol e o "!" amarelo flutuando em cima (o mesmo do totem do mapa da faculdade)
-  const EXCL_PHISH = ['###', '###', '###', '###', '###', '.#.', '.#.', '...', '###', '###'];
-  let haloPhish = null;
+  // o envelope fisgado pelo anzol (o "!" em cima é de objetivos.js: some quando a tarefa é concluída)
   function desenharTotemPhishing(g, sc, e, t) {
     const K = DL.isoKit, x = e.px + 8, y = e.py + 8, Z = 22, ZT = 38;
     t = t || 0;
@@ -192,24 +190,10 @@
     K.line(g, P(4.5, ZT - 3.4), P(4.5, Z + 8), '#e6e8ec');
     K.line(g, P(4.5, Z + 8), P(3.2, Z + 6.5), '#e6e8ec');
     K.line(g, P(-6.2, ZT - 1), P(6.2, ZT - 1), 'rgba(255,255,255,0.35)');
-    // o "!" amarelo, flutuando e pulsando em cima do totem
-    const mx = x, my = y, X = Math.round(mx - my), Y = Math.round((mx + my) / 2) - ZT - 18 + Math.round(Math.sin(t * 3) * 2), bx = X - 3;
-    if (!haloPhish) {
-      haloPhish = DL.mk(16, 16);
-      const hg = haloPhish.getContext('2d'), gr = hg.createRadialGradient(8, 8, 0, 8, 8, 8);
-      gr.addColorStop(0, 'rgba(255,210,60,0.9)'); gr.addColorStop(0.35, 'rgba(255,210,60,0.35)'); gr.addColorStop(1, 'rgba(255,210,60,0)');
-      hg.fillStyle = gr; hg.fillRect(0, 0, 16, 16);
-    }
-    g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 + 0.2 * Math.sin(t * 6); g.drawImage(haloPhish, bx - 7, Y - 4, 20, 20); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-    const px = (cor, dx, dy) => EXCL_PHISH.forEach((row, j) => { for (let i = 0; i < 3; i++) if (row[i] === '#') R(g, bx + 1 + i + dx, Y + j + dy, 1, 1, cor); });
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) px('#2a1c08', dx, dy);
-    px('#f2c14e', 0, 0); R(g, bx + 1, Y, 1, 5, '#fff2a8');
     return caixaTela(x - 7, y - 5, x + 7, y + 5, 0, ZT);
   }
   // o TOTEM do minigame "Projeto no Lote" (arquitetura/game.js) na Sala 8 · Arquitetura (AULAS[8].totem): o mesmo pé
-  // e a mesma coluna do totem do phishing, a tela azul com uma plantinha baixa e o "!" amarelo flutuando em cima
-  const EXCL_ARQ = ['###', '###', '###', '###', '###', '.#.', '.#.', '...', '###', '###'];
-  let haloArq = null;
+  // e a mesma coluna do totem do phishing, a tela azul com uma plantinha baixa (o "!" é de objetivos.js)
   function desenharTotemArquitetura(g, sc, e, t) {
     const K = DL.isoKit, x = e.px + 8, y = e.py + 8, Z = 22, ZT = 38;
     t = t || 0;
@@ -225,17 +209,6 @@
     K.poly(g, [P(0, Z + 8), P(4.2, Z + 8), P(4.2, ZT - 3.5), P(0, ZT - 3.5)], '#8fc1e8', false);
     K.poly(g, [P(-4.2, Z + 3.5), P(4.2, Z + 3.5), P(4.2, Z + 7.4), P(-4.2, Z + 7.4)], '#f29a76', false);
     K.line(g, P(-6.2, ZT - 1), P(6.2, ZT - 1), 'rgba(255,255,255,0.35)');
-    const X = Math.round(x - y), Y = Math.round((x + y) / 2) - ZT - 18 + Math.round(Math.sin(t * 3 + 1) * 2), bx = X - 3;
-    if (!haloArq) {
-      haloArq = DL.mk(16, 16);
-      const hg = haloArq.getContext('2d'), gr = hg.createRadialGradient(8, 8, 0, 8, 8, 8);
-      gr.addColorStop(0, 'rgba(255,210,60,0.9)'); gr.addColorStop(0.35, 'rgba(255,210,60,0.35)'); gr.addColorStop(1, 'rgba(255,210,60,0)');
-      hg.fillStyle = gr; hg.fillRect(0, 0, 16, 16);
-    }
-    g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 + 0.2 * Math.sin(t * 6); g.drawImage(haloArq, bx - 7, Y - 4, 20, 20); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
-    const px = (cor, dx, dy) => EXCL_ARQ.forEach((row, j) => { for (let i = 0; i < 3; i++) if (row[i] === '#') R(g, bx + 1 + i + dx, Y + j + dy, 1, 1, cor); });
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) px('#2a1c08', dx, dy);
-    px('#f2c14e', 0, 0); R(g, bx + 1, Y, 1, 5, '#fff2a8');
     return caixaTela(x - 7, y - 5, x + 7, y + 5, 0, ZT);
   }
   function desenharDesktopCoordenacao(g, sc, e) {
@@ -2645,6 +2618,7 @@
       else if (r.motivo === 'bloqueado' && correta) extra = ' (Sem pontos: as tentativas acabaram.)';
       else if (r.motivo === 'falha') extra = ' (Sem conexão com o servidor: a pontuação não foi registrada. Tente de novo.)';
       if (nivel) nivel.textContent = textoEstado();
+      if (correta && r.motivo !== 'falha' && DL.Objetivos) DL.Objetivos.concluir('conta:' + item.atividadeId);
       mostrar(correta, texto, extra);
       if (correta && r.motivo === 'sem-perfil') {
         setTimeout(() => { fecharAtividade(game); DL.Perfil.abrirCadastro('Você acertou! Cadastre-se para os próximos acertos valerem pontos no ranking.'); }, 1400);

@@ -448,6 +448,7 @@
 
   /* ---------------------------------------------------------------- o fim */
   function resultado(modo, s) {
+    if (DL.Objetivos) DL.Objetivos.concluir('mg:volei');
     const venceu = s.vencedor === 'jogador', folgado = venceu && s.pontosProfessor <= 2;
     return DL.Padrao.resultado({
       titulo: 'Vôlei · ' + V.MODOS[modo].nome, grupo: 'volei', id: 'partida', tempoAlvo: 150,

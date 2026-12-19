@@ -349,6 +349,7 @@
         if (def.overlay) def.overlay(g, sc, this);
         if (B) B.fim(sc, this.player);
         fx.draw(g, sc, this.locked ? null : this.near);
+        if (DL.Objetivos) DL.Objetivos.desenhar(g, sc, this); // o "!" dos lugares com tarefa pendente (objetivos.js)
         if (DL.Online && DL.Online.Remotos) DL.Online.Remotos.draw(g, sc);
         if (DL.EmotesRender) DL.EmotesRender.draw(g, sc); // partículas e balões dos emotes
         this.drawFade(g, sc);

@@ -89,7 +89,7 @@ const ok = (c, m) => { if (c) passes++; else { fails++; console.log('  FALHOU:',
   perfil = { id: 'v1', apelido: 'Ana', tipo: 'visitante' };
 
   console.log('6. nada de bolsa nem contato no navegador');
-  const fonte = ['assets/js/desafios.js', 'assets/js/perfil.js', 'assets/js/ui/ranking.js', 'assets/js/minigames/agro-drone.js', 'assets/js/minigames/agro-drone-logica.js']
+  const fonte = ['assets/js/desafios.js', 'assets/js/perfil.js', 'assets/js/ui/ranking.js', 'assets/js/minigames/drone/final.js', 'assets/js/minigames/drone/album.js']
     .map((f) => fs.readFileSync(path.join(repo, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/ \/\/ .*$/gm, ''))
     .join('\n');
   const achado = fonte.split('\n').find((l) => /até 30%|bolsa/i.test(l));

@@ -10,7 +10,7 @@
    com Tab + Enter). Tocar num bloco já colocado devolve ele à bandeja. Botão [?] Dica: destaca o próximo
    espaço obrigatório do fluxo e o bloco que vai nele, com um balão explicando.
 
-   Janela própria (como agro-drone.js): DL.Minigames.ads_fluxograma = { titulo, curso, abrir, aberto },
+   Janela própria (como era o antigo agro-drone.js): DL.Minigames.ads_fluxograma = { titulo, curso, abrir, aberto },
    aberta pelo notebook da 4ª fileira da Sala 1 (faculdade-salas.js → DL.Minigame.abrir('ads_fluxograma')).
    Cores: as da Serra Dourada (trivento.css). Progresso (estrelas por fase) no localStorage. */
 (function () {

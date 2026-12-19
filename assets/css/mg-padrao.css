@@ -1,5 +1,5 @@
 /* Trivento Experience — o PADRÃO das janelas dos minigames das salas (ui/mg-padrao.js).
-   O modelo é o da Agronomia (agro-drone.css): cabeçalho verde com o curso em laranja claro, etapas em pílulas,
+   O modelo é o da Agronomia (o antigo agro-drone.css, removido): cabeçalho verde com o curso em laranja claro, etapas em pílulas,
    botão Fechar, e a tela de início com o desenho à esquerda, as fases em cartões, a dica e o botão laranja.
    Cores da faculdade: verde #044C34, laranja #ED721B, verde claro #E9F2EE. */
 .mgp {
