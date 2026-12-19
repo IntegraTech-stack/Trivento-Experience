@@ -1,8 +1,18 @@
-/* Venti Experience — o MENU INICIAL: "Bem-vindo(a) ao Data Experience".
+/* Trivento Experience — a TELA DE NUVENS (o antigo menu inicial): DESATIVADA.
 
+   Ela não aparece mais: o jogo abre no título de abertura-cinema.js, e quem decide é main.js (MENU_DE_NUVENS).
+   Ficou guardada aqui e em assets/css/menu.css. NÃO apague este arquivo inteiro: o voo, a cabine, o cockpit, a
+   chegada, as nuvens das passagens e o próprio título usam o céu, as nuvens e as letras daqui (DL.CeuMenu).
+   Se um dia for apagar:
+     pode sair   a parte marcada com "DESATIVADO: A TELA DE NUVENS", mais abaixo; o arquivo assets/css/menu.css; e
+                 MENU_DE_NUVENS em main.js
+     fica        tudo o que vem antes dessa marca
+
+   COMO ELA FUNCIONAVA
    O jogo abre aqui. Por trás, o mapa do começo (o aeroporto) é montado escondido (o botão mostra
-   "Carregando…" até terminar). Ao apertar Jogar, o título some e as NUVENS do menu se abrem para os
-   lados e para cima, mostrando o aeroporto. O céu e as nuvens do menu voltam no voo (voo.js: DL.CeuMenu).
+   "Carregando…" até terminar). Ao apertar Jogar, numa partida nova, toca a cutscene de Confins
+   (abertura-cinema.js) e o jogo começa na calçada do aeroporto; com um jogo salvo, o título some e as
+   NUVENS do menu se abrem para os lados e para cima, mostrando o mapa. O céu e as nuvens do menu voltam no voo (voo.js: DL.CeuMenu).
    (Se o mapa por trás for o lago, ele fica parado no começo do filme até o Jogar: DL.menuEspera.)
 
    Como roda leve:
@@ -265,6 +275,16 @@
     ig.translate(w, 0); ig.scale(-1, 1); ig.drawImage(c, 0, 0);
     return [out, inv];
   }
+  // (aeroporto / voo.js) o mesmo céu e as mesmas nuvens, para o avião voar dentro delas
+  // (bloco e OURO: as letras douradas do título, para a abertura de cinema)
+  DL.CeuMenu = { fazCeu, fazClarao, fazNuvem, PALETAS, MODELOS, rng, BAYER, bloco, OURO };
+
+  /* ================================================================== */
+  /* DESATIVADO: A TELA DE NUVENS (daqui até "FIM DO DESATIVADO")         */
+  /* Não aparece mais no jogo. Se for apagar, deixe no lugar só isto, que */
+  /* diz ao resto do jogo que o jogador ainda está no título:             */
+  /*   DL.Menu = { get aberto() { return !!(DL.AberturaCinema && DL.AberturaCinema.aberta); } }; */
+  /* ================================================================== */
   let SPR = null; // por camada: lista de imagens
   function fazNuvens() {
     SPR = [[], [], [], []];
@@ -307,7 +327,7 @@
   /* ------------------------------------------------------------------ */
   /* A tela do menu                                                      */
   /* ------------------------------------------------------------------ */
-  let root = null, cv = null, g = null, tcv = null, tg = null, btn = null, lab = null, ceu = null, clarao = null;
+  let root = null, cv = null, g = null, tcv = null, tg = null, btn = null, lab = null, rever = null, ceu = null, clarao = null;
   let W = 0, H = 0, S = 1, estado = 'fechado', t = 0, tt = 0, ant = 0, raf = 0;
   // 'cena' = as telas do primeiro acesso (primeiro-acesso.js): as nuvens param de andar e abrem/fecham
   // sob comando (anim), com o céu do menu sempre atrás
@@ -325,14 +345,14 @@
       if (m >= 2 || s === 1) return { s, w, h, m: Math.max(1, m), linhas };
     }
   }
-  function rotulo(txt, m, cor, luz) {
-    const mask = mascara(txt, m);
-    lab.width = mask.width; lab.height = mask.height + 1;
-    const lg = lab.getContext('2d');
+  function rotulo(txt, m, cor, luz, onde) {
+    const mask = mascara(txt, m), alvo = onde || lab;
+    alvo.width = mask.width; alvo.height = mask.height + 1;
+    const lg = alvo.getContext('2d');
     lg.drawImage(tinge(mask, luz), 0, 1);
     lg.drawImage(tinge(mask, cor), 0, 0);
-    lab.style.width = lab.width * S + 'px';
-    lab.style.height = lab.height * S + 'px';
+    alvo.style.width = alvo.width * S + 'px';
+    alvo.style.height = alvo.height * S + 'px';
   }
   function botao() {
     const pronto = estado !== 'carrega';
@@ -340,6 +360,7 @@
     btn.setAttribute('aria-label', pronto ? 'Jogar' : 'Carregando…');
     if (pronto) rotulo('JOGAR', 2, '#3a1230', '#fff3c0');
     else rotulo('CARREGANDO...', 1, '#e8cfd0', '#2a0f2e');
+    if (rever) { rever.disabled = !pronto; rotulo('VER ABERTURA', S > 1 ? 1 : 2, '#fff3c0', '#2a0f2e', rever.querySelector('canvas')); }
   }
   function monta() {
     const L = medidas();
@@ -385,6 +406,7 @@
     if (estado === 'fechado') return;
     const dt = clamp((now - ant) / 1000 || 0, 0, 0.05);
     ant = now;
+    if (DL.AberturaCinema && DL.AberturaCinema.aberta) { raf = requestAnimationFrame(quadro); return; } // (a abertura cobre o menu: não gasta desenhando atrás)
     t += dt;
     if (estado === 'carrega' && atrasPronto()) { estado = 'pronto'; botao(); }
     const abre = estado === 'abre', cena = estado === 'cena';
@@ -437,10 +459,27 @@
     }
     entrar();
   }
-  // as nuvens se abrem de vez e o jogo começa (o filme por trás)
+  // o botão "Ver abertura": toca de novo a abertura de cinema (abertura-cinema.js) e volta para o menu
+  function verAbertura() { if (estado === 'pronto' && DL.AberturaCinema) DL.AberturaCinema.tocar(); }
+  // uma partida nova (o aeroporto está por trás): a tela escurece, toca a cutscene de Confins (abertura-cinema.js)
+  // e o jogo segue para o boneco na calçada (confins-entrada.js). O filme antigo de confins.js não toca mais: fica
+  // parado atrás do menu (DL.menuEspera) até a troca de mapa.
+  function cutscene() {
+    const AC = DL.AberturaCinema, novo = () => !!(DL.game && DL.game.map && DL.game.map.id === 'confins');
+    if (!AC || !AC.confins || !DL.MAPS['confins-entrada'] || !novo()) return false;
+    const larga = () => { if (estado !== 'fechado') fecha(); };
+    AC.confins(() => {
+      larga();
+      if (novo()) DL.game.loadMap('confins-entrada'); // (se um jogo salvo carregou no meio, vale o salvo)
+      DL.menuEspera = false;
+    }, larga);
+    return true;
+  }
+  // as nuvens se abrem de vez e o jogo começa (quando há um jogo salvo, ou outro mapa, por trás)
   function entrar() {
     if (estado !== 'cena' && estado !== 'pronto') return;
     anim = null;
+    if (cutscene()) return;
     estado = 'abre';
     tt = 0;
     destinos();
@@ -468,21 +507,20 @@
     window.removeEventListener('resize', monta);
     document.body.classList.remove('menu-on');
     root.remove();
-    root = cv = g = tcv = tg = btn = lab = ceu = clarao = null;
+    root = cv = g = tcv = tg = btn = lab = rever = ceu = clarao = null;
     NUV = []; SPR = null;
   }
   // enquanto o menu está na tela o teclado é dele (senão Enter/Espaço pulariam o filme por trás)
   function tecla(ev) {
     if (estado === 'login' || estado === 'cena') return; // nas telas do primeiro acesso o teclado é delas
+    if (DL.AberturaCinema && DL.AberturaCinema.aberta) return; // a abertura está por cima: o teclado é dela
     ev.stopImmediatePropagation();
+    if (rever && document.activeElement === rever) return; // Enter/Espaço no "Ver abertura" apertam ele, não o Jogar
     if (ev.code === 'Enter' || ev.code === 'NumpadEnter' || ev.code === 'Space') {
       ev.preventDefault();
       if (!ev.repeat) jogar();
     }
   }
-
-  // (aeroporto / voo.js) o mesmo céu e as mesmas nuvens, para o avião voar dentro delas
-  DL.CeuMenu = { fazCeu, fazClarao, fazNuvem, PALETAS, MODELOS, rng, BAYER };
 
   DL.Menu = {
     abrir() {
@@ -494,7 +532,8 @@
       root.className = 'menu';
       root.innerHTML = '<canvas class="menu__ceu" aria-hidden="true"></canvas>' +
         '<div class="menu__ui"><h1 class="menu__titulo" aria-label="Bem-vindo(a) ao Trivento Experience"><canvas aria-hidden="true"></canvas></h1>' +
-        '<button class="menu__btn" type="button" disabled><canvas aria-hidden="true"></canvas></button></div>';
+        '<button class="menu__btn" type="button" disabled><canvas aria-hidden="true"></canvas></button>' +
+        (DL.AberturaCinema ? '<button class="menu__rever" type="button" aria-label="Ver abertura" disabled><canvas aria-hidden="true"></canvas></button>' : '') + '</div>';
       document.body.appendChild(root);
       document.body.classList.add('menu-on');
       cv = root.querySelector('.menu__ceu');
@@ -502,6 +541,8 @@
       btn = root.querySelector('.menu__btn');
       lab = btn.querySelector('canvas');
       btn.addEventListener('click', jogar);
+      rever = root.querySelector('.menu__rever');
+      if (rever) rever.addEventListener('click', verAbertura);
       fazNuvens();
       monta();
       window.addEventListener('keydown', tecla, true);
@@ -509,6 +550,8 @@
       ant = performance.now();
       raf = requestAnimationFrame(quadro);
     },
-    get aberto() { return estado !== 'fechado'; },
+    // o jogador ainda não entrou no jogo (a tela de nuvens, ou a abertura e o título: abertura-cinema.js)
+    get aberto() { return estado !== 'fechado' || !!(DL.AberturaCinema && DL.AberturaCinema.aberta); },
   };
+  /* FIM DO DESATIVADO */
 })();

@@ -1,0 +1,28 @@
+/* Trivento Experience — a abertura de cinema (assets/js/abertura-cinema.js).
+   Fica por cima do menu e do jogo, mas embaixo do aviso de girar o celular (99990), da janela de instalar
+   (100000) e da tela de carregamento (100001). */
+.abcine { position: fixed; inset: 0; z-index: 90000; overflow: hidden; background: #000; outline: 0; cursor: default; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: opacity 0.4s ease; }
+.abcine.is-saindo { opacity: 0; pointer-events: none; }
+.abcine.is-entrando { animation: abcine-entra 0.4s ease both; } /* a cutscene de Confins escurece o menu antes de começar */
+@keyframes abcine-entra { from { opacity: 0; } }
+.abcine canvas { display: block; image-rendering: crisp-edges; image-rendering: pixelated; }
+.abcine__tela { position: absolute; left: 0; top: 0; }
+
+/* Pular ▶▶: no canto de baixo à direita, com área de toque de 44 px */
+.abcine__pular {
+  position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(6px, env(safe-area-inset-bottom));
+  display: grid; place-items: center; min-width: 44px; min-height: 44px; margin: 0; padding: 0 14px;
+  border: 2px solid #5a4a6a; border-radius: 0; background: rgba(16, 12, 28, 0.82); color: #fff; cursor: pointer;
+}
+.abcine__pular[hidden] { display: none; }
+.abcine__pular:hover { border-color: #fdd46a; background: #2a1c3c; }
+.abcine__pular:focus-visible { outline: 3px solid #fdd46a; outline-offset: 2px; }
+
+/* o crédito da foto aérea (cutscene de Confins): pequeno, na barra preta de baixo */
+.abcine__credito { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); color: #8f87a6; font: 12px/1.2 system-ui, sans-serif; pointer-events: none; }
+.abcine__credito[hidden] { display: none; }
+
+/* o texto da cena para leitores de tela */
+.abcine__leitor { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) { .abcine { transition: none; } .abcine.is-entrando { animation: none; } }

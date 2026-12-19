@@ -1,4 +1,4 @@
-/* Venti Experience — o menu inicial (assets/js/ui/menu.js).
+/* Trivento Experience — a tela de nuvens (assets/js/ui/menu.js): DESATIVADA, não aparece mais no jogo.
    --px = quantos pixels da página vale 1 pixel do menu (o menu.js calcula conforme o tamanho da janela). */
 .menu { --px: 3px; position: fixed; inset: 0; z-index: 45; overflow: hidden; display: grid; place-items: center; user-select: none; -webkit-user-select: none; }
 .menu canvas { display: block; image-rendering: crisp-edges; image-rendering: pixelated; }
@@ -41,6 +41,15 @@
     calc(var(--p) * 2) calc(var(--p) * 4) 0 rgba(30, 22, 48, 0.4);
 }
 .menu__btn:active::after, .menu__btn.is-down::after, .menu__btn:disabled::after { animation: none; opacity: 0; }
+
+/* "Ver abertura": discreto, embaixo do Jogar (área de toque de 44 px) */
+.menu__rever {
+  display: grid; place-items: center; min-height: 44px; margin: calc(var(--px) * 6) 0 0; padding: 0 max(14px, calc(var(--px) * 7));
+  border: 0; border-radius: 0; background: rgba(42, 15, 46, 0.72); cursor: pointer; transition: background 0.15s, opacity 0.2s;
+}
+.menu__rever:hover:not(:disabled) { background: #682a52; }
+.menu__rever:focus-visible { outline: var(--px) solid #fff3c0; outline-offset: 0; }
+.menu__rever:disabled { opacity: 0; cursor: default; }
 
 /* "Carregando…": apagado, sem pulsar */
 .menu__btn:disabled { cursor: default; padding: calc(var(--p) * 8) calc(var(--p) * 12); background: linear-gradient(#8a5a78 0 calc(var(--p) * 3), #74305c calc(var(--p) * 3) 60%, #5e2a52 60%); }
