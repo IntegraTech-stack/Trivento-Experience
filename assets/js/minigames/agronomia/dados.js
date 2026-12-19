@@ -1,72 +1,75 @@
-/* Trivento Experience — AGRONOMIA · OS TEXTOS E OS DADOS da fase 1 (DL.Agro.DADOS): talhões, etapas, bichos e produtos.
+/* Trivento Experience — AGRONOMIA · OS TEXTOS E OS DADOS da fase 1 (DL.Agro.DADOS): plantações, bichos (o Bestiário) e produtos.
    Tudo o que é técnico está marcado: CONFERIR COM O PROFESSOR. Os produtos são FICTÍCIOS (nenhum nome comercial, nenhuma dose
-   real) e os níveis de ação estão na escala do jogo (poucos bichos por pano, para dar para contar com o dedo). */
+   real). */
 (function () {
   'use strict';
   const DL = (window.DL = window.DL || {}), Agro = (DL.Agro = DL.Agro || {});
 
-  const ETAPAS = [
-    { id: 'amostrar', nome: 'Amostrar', icone: 'ag_pano', faz: 'Sacuda a planta e toque nas pragas do pano.',
-      sabia: 'O pano de batida tem 1 metro e é claro de propósito: o inseto escuro aparece na hora. (Embrapa Soja)' },
-    { id: 'decidir', nome: 'Decidir', icone: 'ag_medidor', faz: 'Passou do nível de ação? Aplicar ou esperar?',
-      sabia: 'Nível de ação é quando o prejuízo da praga começa a custar mais que a aplicação. Abaixo dele, os inimigos naturais dão conta.' },
-    { id: 'escolher', nome: 'Escolher', icone: 'ag_produto', faz: 'Qual produto? Pense na praga e nos vizinhos.',
-      sabia: 'Inseticida seletivo mata a praga e poupa joaninhas e vespinhas: elas continuam trabalhando de graça.' },
-    { id: 'preparar', nome: 'Preparar', icone: 'ag_epi', faz: 'Vista o EPI e meça o produto na zona verde.',
-      sabia: 'O boné árabe vai por cima da viseira e as luvas entram por último. Na saída, lave as luvas antes de tirar o resto.' },
-    { id: 'aplicar', nome: 'Aplicar', icone: 'ag_bico', faz: 'Cubra o talhão em faixas, de olho no vento.',
-      sabia: 'O vento bom para pulverizar fica entre 3 e 10 km/h. Acima disso, a gota fina voa para longe: é a deriva.' },
-    { id: 'conferir', nome: 'Conferir', icone: 'ag_lupa', faz: 'Volte à lavoura e confira o resultado.',
-      sabia: 'Embalagem vazia passa pela tríplice lavagem, é furada no fundo e volta para a revenda. Ela vira embalagem de novo.' },
-  ];
-
-  // os bichos (o Bestiário do Agrônomo): praga = conta no pano; amigo = não conta
-  const BICHOS = {
-    lagarta_soja: { nome: 'Lagarta-da-soja', ciencia: 'Anticarsia gemmatalis', praga: true, ficha: 'Verde de listras claras. Come as folhas e se debate quando é tocada.' },
-    lagarta_cartucho: { nome: 'Lagarta-do-cartucho', ciencia: 'Spodoptera frugiperda', praga: true, ficha: 'Tem um Y de cabeça para baixo na testa e mora no cartucho do milho.' },
-    percevejo_marrom: { nome: 'Percevejo-marrom', ciencia: 'Euschistus heros', praga: true, ficha: 'Escudo com dois espinhos. Suga o grão ainda verde dentro da vagem.' },
-    percevejo_bv: { nome: 'Percevejo-barriga-verde', ciencia: 'Dichelops melacanthus', praga: true, ficha: 'Costas marrons, barriga verde. Ataca o milho bem novinho.' },
-    mosca_branca: { nome: 'Mosca-branca', ciencia: 'Bemisia tabaci', praga: true, ficha: 'Minúscula, vive embaixo da folha, suga a seiva e transmite vírus.' },
-    joaninha: { nome: 'Joaninha', ciencia: 'Cycloneda sanguinea', praga: false, ficha: 'Vermelha lisa, sem pintas. Come dezenas de pulgões e ovinhos por dia.' },
-    vespinha: { nome: 'Vespinha', ciencia: 'Trichogramma pretiosum', praga: false, ficha: 'Menor que 1 mm. Põe o ovo dela dentro do ovo da lagarta.' },
-    abelha: { nome: 'Abelha', ciencia: 'Apis mellifera', praga: false, ficha: 'Poliniza a lavoura e o mato em volta. Trabalha menos no fim da tarde.' },
-  };
-
-  // os produtos: FICTÍCIOS. modo = categoria genérica; poupa = inimigos naturais; abelha: 'sim' | 'tarde' | 'nao'; carencia em dias
-  const PRODUTOS = {
-    bio: { nome: 'Lagartex Bio', modo: 'Biológico (bactéria)', alvo: ['lagarta_soja', 'lagarta_cartucho'], poupa: true, abelha: 'sim', carencia: 1, faixa: 'verde', cor: '#55b552' },
-    fisio: { nome: 'Mudafim', modo: 'Regulador de crescimento', alvo: ['lagarta_soja', 'lagarta_cartucho'], poupa: true, abelha: 'sim', carencia: 14, faixa: 'azul', cor: '#3d7fd6' },
-    suga: { nome: 'Sugadeiro S', modo: 'Sistêmico seletivo', alvo: ['percevejo_marrom', 'percevejo_bv', 'mosca_branca'], poupa: true, abelha: 'tarde', carencia: 21, faixa: 'amarela', cor: '#f6c443' },
-    oleo: { nome: 'Óleo Fininho', modo: 'Contato (óleo)', alvo: ['mosca_branca'], poupa: true, abelha: 'sim', carencia: 3, faixa: 'verde', cor: '#55b552' },
-    tudo: { nome: 'Varre-Tudo 500', modo: 'Amplo espectro', alvo: ['lagarta_soja', 'lagarta_cartucho', 'percevejo_marrom', 'percevejo_bv', 'mosca_branca'], poupa: false, abelha: 'nao', carencia: 30, faixa: 'vermelha', cor: '#e04a3f' },
-  };
-
-  // os talhões, do mais fácil ao mais difícil. nivel: pragas por amostra (escala do jogo). vento em km/h
+  // as plantações, do mais fácil ao mais difícil (o cartão da escolha mostra o nome, a praga principal, a dificuldade e a dica)
   const TALHOES = {
-    soja: {
-      nome: 'Soja', praga: 'Lagarta-da-soja', estadio: 'Florescendo (R2)', dif: 1, colheita: 45,
-      pragas: ['lagarta_soja', 'percevejo_marrom'], amigos: ['joaninha', 'vespinha'], nivel: { lagarta_soja: 6, percevejo_marrom: 2 },
-      vento: [3, 6], rajada: 0, perto: { colmeia: false, rio: false, vizinho: false }, produtos: ['bio', 'tudo', 'suga'], certo: 'bio',
-      dica: 'Vento calmo. Ninguém por perto.',
-    },
-    milho: {
-      nome: 'Milho', praga: 'Lagarta-do-cartucho', estadio: 'Vegetativo (V6)', dif: 2, colheita: 70,
-      pragas: ['lagarta_cartucho', 'percevejo_bv'], amigos: ['joaninha', 'vespinha'], nivel: { lagarta_cartucho: 4, percevejo_bv: 2 },
-      vento: [4, 8], rajada: 5, perto: { colmeia: false, rio: true, vizinho: false }, produtos: ['fisio', 'tudo', 'suga'], certo: 'fisio',
-      dica: 'Vento médio. Um rio na divisa.',
-    },
-    caupi: {
-      nome: 'Feijão-caupi', praga: 'Mosca-branca', estadio: 'Enchendo as vagens', dif: 3, colheita: 25,
-      pragas: ['mosca_branca', 'percevejo_marrom'], amigos: ['joaninha', 'vespinha', 'abelha'], nivel: { mosca_branca: 8, percevejo_marrom: 2 },
-      vento: [4, 8], rajada: 8, perto: { colmeia: true, rio: true, vizinho: true }, produtos: ['oleo', 'suga', 'tudo'], certo: 'oleo',
-      dica: 'Rajadas. Colmeia, rio e o vizinho do lado.',
-    },
+    soja: { nome: 'Soja', praga: 'Lagarta-da-soja', dif: 1, dica: 'Lavoura aberta, poucas pedras.' },
+    milho: { nome: 'Milho', praga: 'Lagarta-do-cartucho', dif: 2, dica: 'Mais faixas, abelhas na borda.' },
+    caupi: { nome: 'Feijão-caupi', praga: 'Mosca-branca', dif: 3, dica: 'Rótulos parecidos e muita abelha.' },
+  };
+
+  /* ================ O BESTIÁRIO E AS PLANTAÇÕES. Os nomes dos bichos são os da arte (arte-insetos.js). CONFERIR COM O PROFESSOR:
+     qual praga é a principal de cada plantação, as outras pragas e os amigos que aparecem em cada uma. */
+  const BESTIARIO = {
+    lagarta_soja: { nome: 'Lagarta-da-soja', ciencia: 'Anticarsia gemmatalis', ficha: 'Come as folhas até sobrar só o talo.', vel: 7 },
+    lagarta_cartucho: { nome: 'Lagarta-do-cartucho', ciencia: 'Spodoptera frugiperda', ficha: 'Mora no cartucho do milho e tem um Y na testa.', vel: 7 },
+    percevejo: { nome: 'Percevejo-marrom', ciencia: 'Euschistus heros', ficha: 'Suga o grão ainda verde dentro da vagem.', vel: 11 },
+    mosca_branca: { nome: 'Mosca-branca', ciencia: 'Bemisia tabaci', ficha: 'Minúscula, suga a seiva e espalha vírus.', vel: 16 },
+    cigarrinha: { nome: 'Cigarrinha-do-milho', ciencia: 'Dalbulus maidis', ficha: 'Pula longe e passa a doença do enfezamento.', vel: 9 },
+    vaquinha: { nome: 'Vaquinha', ciencia: 'Diabrotica speciosa', ficha: 'Fura as folhas e a larva come a raiz.', vel: 12 },
+    pulgao: { nome: 'Pulgão-preto', ciencia: 'Aphis craccivora', ficha: 'Vive em turma no broto e suga a seiva.', vel: 4 },
+    joaninha: { nome: 'Joaninha', ciencia: 'Cycloneda sanguinea', ficha: 'Come dezenas de pulgões por dia.', vel: 12, fala: ['Ei! Eu como pulgão!', 'Sou do bem, viu?', 'Que falta de respeito!'] },
+    vespinha: { nome: 'Vespinha', ciencia: 'Trichogramma pretiosum', ficha: 'Põe o ovo dela dentro do ovo da lagarta.', vel: 18, fala: ['Sou aliada!', 'Eu caço lagarta!', 'Ô, pera aí!'] },
+    abelha: { nome: 'Abelha', ciencia: 'Apis mellifera', ficha: 'Poliniza a lavoura e o mato em volta.', vel: 16, fala: ['Bzz! Eu polinizo!', 'Tô trabalhando!', 'Bzz?! Grosseria!'] },
+    crisopa: { nome: 'Crisopa', ciencia: 'Chrysoperla externa', ficha: 'A larva dela devora pulgão e mosca-branca.', vel: 10, fala: ['Olha o respeito!', 'Eu sou amiga!', 'Que isso?!'] },
+  };
+  const CULTURAS = {
+    soja: { principal: 'lagarta_soja', outras: ['percevejo', 'vaquinha'], amigos: ['joaninha', 'vespinha', 'abelha', 'crisopa'],
+      sabia1: 'Uma joaninha come até 50 pulgões por dia: matar a amiga sai caro.' },
+    milho: { principal: 'lagarta_cartucho', outras: ['cigarrinha', 'pulgao'], amigos: ['joaninha', 'crisopa', 'vespinha', 'abelha'],
+      sabia1: 'A vespinha Trichogramma é criada em laboratório e solta no milho para caçar a lagarta.' },
+    caupi: { principal: 'mosca_branca', outras: ['pulgao', 'vaquinha'], amigos: ['abelha', 'joaninha', 'crisopa', 'vespinha'],
+      sabia1: 'A mosca-branca é tão pequena que se esconde embaixo da folha: o agrônomo vira a folha para contar.' },
+  };
+
+  /* A ETAPA 2: os 3 produtos FICTÍCIOS de cada plantação (só um é o certo). Os ícones do cartão mostram a praga-alvo, a
+     plantação para a qual o produto é registrado e se ele poupa as abelhas. calda = a cor da mistura no tanque.
+     CONFERIR COM O PROFESSOR: as curiosidades (sabia2). */
+  const P2 = (nome, emb, faixa, calda, alvo, cultura, abelha, certo) => ({ nome, emb, faixa, calda, alvo, cultura, abelha, certo: !!certo });
+  CULTURAS.soja.produtos = [
+    P2('Lagartex Bio', 'galao', '#55b552', '#b4d86a', 'lagarta_soja', 'soja', true, 1),
+    P2('Percevex 200', 'frasco', '#f6c443', '#e8d070', 'percevejo', 'soja', true),
+    P2('Varre-Tudo 500', 'bombona', '#e04a3f', '#e8a070', 'lagarta_soja', 'soja', false),
+  ];
+  CULTURAS.milho.produtos = [
+    P2('Cartuchex', 'frasco', '#3d7fd6', '#8cc0ec', 'lagarta_cartucho', 'milho', true, 1),
+    P2('Pula-Pula Stop', 'galao', '#e0a41c', '#e8cc70', 'cigarrinha', 'milho', true),
+    P2('Varre-Tudo 500', 'bombona', '#e04a3f', '#e8a070', 'lagarta_cartucho', 'milho', false),
+  ];
+  CULTURAS.caupi.produtos = [
+    P2('Óleo Fininho', 'frasco', '#55b552', '#e6e094', 'mosca_branca', 'caupi', true, 1),
+    P2('Mosquex Milho', 'galao', '#3d7fd6', '#9cc8e8', 'mosca_branca', 'milho', true),
+    P2('Varre-Tudo 500', 'bombona', '#e04a3f', '#e8a070', 'mosca_branca', 'caupi', false),
+  ];
+  CULTURAS.soja.sabia2 = 'Os rastros do trator na lavoura têm nome: linhas de tráfego. Elas guiam cada passada.';
+  CULTURAS.milho.sabia2 = 'Vento forte leva a gota para longe do alvo: é a deriva. Por isso se pulveriza com vento fraco.';
+  CULTURAS.caupi.sabia2 = 'Aplicar no fim da tarde protege as abelhas: é a hora em que elas voltam para a colmeia.';
+  // a reação engraçada de cada erro de produto (quem aparece em cima do cartão e o que fala) e o motivo em uma linha
+  const ERRO_PRODUTO = {
+    praga: { falas: ['Hihi! Nem fez cosquinha!', 'Esse aí não me pega!', 'Cócegas! Hihi!'], motivo: (p, pr) => 'Esse é para ' + BESTIARIO[p.alvo].nome.toLowerCase() + '. A ' + BESTIARIO[pr].nome.toLowerCase() + ' nem ligou!' },
+    planta: { falas: ['Ei! Eu não sou milho!', 'Esse rótulo não é meu!', 'Leu o rótulo?'], motivo: (p) => 'Esse é registrado para ' + (p.cultura === 'caupi' ? 'feijão-caupi' : p.cultura) + ', não para esta lavoura.' },
+    abelha: { falas: ['Bzz?! E as abelhas?!', 'Bzz! Eu também morro!', 'Bzzz! Que perigo!'], motivo: () => 'Mata a praga... e as abelhas junto. Tem opção melhor!' },
   };
 
   Agro.DADOS = {
+    BESTIARIO, CULTURAS, ERRO_PRODUTO,
     TITULO: 'Lavoura sem pragas · Agronomia',
     PERGUNTA: ['Qual talhão hoje?', 'Qual talhão você vai cuidar hoje?'],
-    ETAPAS, BICHOS, PRODUTOS, TALHOES, ORDEM: ['soja', 'milho', 'caupi'],
+    TALHOES, ORDEM: ['soja', 'milho', 'caupi'],
     AVISO: 'Produtos fictícios. Números didáticos: confira sempre a bula e o agrônomo responsável.',
   };
 })();

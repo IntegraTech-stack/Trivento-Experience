@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>ART LAB · Agronomia</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; background: #14161c; color: #e8e2d0; font: 14px/1.4 monospace; }
+  header { padding: 12px 18px; background: #1d2230; border-bottom: 2px solid #f6c443; }
+  h1 { margin: 0; font-size: 18px; color: #f6c443; } h2 { font-size: 15px; color: #9fd0ff; margin: 22px 18px 8px; }
+  p { margin: 4px 18px; color: #b9b2a0; }
+  canvas { image-rendering: pixelated; display: block; margin: 6px 18px; }
+  .barra { margin: 8px 18px; } .barra button { font: inherit; padding: 4px 10px; margin-right: 6px; cursor: pointer; }
+</style>
+</head>
+<body>
+<header><h1>ART LAB · Agronomia (insetos)</h1>
+<p>Página de conferência da arte, fora do jogo. Tudo é desenhado em código com a Tinta (o pincel do cachorro), em escala inteira, sem suavizar.</p></header>
+<div class="barra"><button data-v="0.5">lento</button><button data-v="1">normal</button><button id="pausa">pausar</button> <span id="info"></span></div>
+
+<h2>1 · Todos os estados, 4x (claro e escuro)</h2>
+<p>parado · anda ou voa · desconfiado · assustado (antecipa, estica, assenta) · pânico · ofendida (amigos) / pego (pragas)</p>
+<canvas id="c4"></canvas>
+<h2>2 · Tamanho real do jogo, 1x (claro, escuro e sobre a folha)</h2>
+<canvas id="c1"></canvas>
+<h2>3 · 8x (toque num inseto acima para trocar)</h2>
+<canvas id="c8"></canvas>
+<h2>4 · As 16 direções (1x e 3x)</h2>
+<canvas id="cd"></canvas>
+<h2>5 · Lado a lado com o cachorro (mesma grade de pixel, 1x e 3x)</h2>
+<canvas id="cc"></canvas>
+
+<h2>6 · As 3 plantações: chão, estágios (muda, crescendo, adulta) e molhada depois do jato (1x e 4x)</h2>
+<canvas id="pl"></canvas>
+<h2>7 · Um pedaço de cada lavoura, metade já pulverizada (1x)</h2>
+<canvas id="cp"></canvas>
+<h2>8 · O trator pulverizador: 16 direções (1x), barra aberta e fechada (3x), rodas andando</h2>
+<canvas id="tr"></canvas>
+<h2>9 · Obstáculos, colmeia com abelhas, biruta (vento 0 a 3) e partículas (1x e 4x)</h2>
+<canvas id="ob"></canvas>
+<h2>10 · EPI: as 6 peças (1x e 4x) e o boneco padrão vestindo uma por uma (1x e 4x)</h2>
+<canvas id="ep"></canvas>
+<h2>11 · Proveta, tanque de mistura e as 3 embalagens fictícias (1x e 3x)</h2>
+<canvas id="oj"></canvas>
+
+<script>window.DL = window.DL || {};</script>
+<script src="../assets/js/minigames/ui-minigame.js"></script>
+<script src="../assets/js/engine/sprites.js"></script>
+<script src="../assets/js/minigames/biomedicina/molde.js"></script>
+<script src="../assets/js/minigames/biomedicina/pixel.js"></script>
+<script src="../assets/js/minigames/veterinaria/tinta.js"></script>
+<script src="../assets/js/minigames/veterinaria/arte-cao.js"></script>
+<script src="../assets/js/minigames/agronomia/arte-insetos.js"></script>
+<script src="../assets/js/minigames/agronomia/arte-lavoura.js"></script>
+<script src="../assets/js/minigames/agronomia/arte-objetos.js"></script>
+<script>
+(function () {
+  const I = DL.Agro.Insetos, Q = I.QUADRO, ORDEM = I.ORDEM;
+  let vel = 1, pausado = false, t = 0, sel = 'joaninha';
+  const CLARO = '#e8edd6', ESCURO = '#1e2622', FOLHA = ['#3f7a2a', '#5c9a36'];
+  document.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => vel = +b.dataset.v);
+  document.getElementById('pausa').onclick = (e) => { pausado = !pausado; e.target.textContent = pausado ? 'continuar' : 'pausar'; };
+
+  // as colunas: [rótulo, estado, nível, quadros, fps]
+  function colunas(tipo) {
+    const inf = I.INFO[tipo], mexe = inf.voa && tipo !== 'joaninha' ? ['voa', 4, 10] : ['anda', 6, 10];
+    return [['parado', 'parado', 0, 4, 4], [mexe[0], mexe[0], 0, mexe[1], mexe[2]], ['desconfia', 'parado', 1, 4, 4], ['assusta', 'susto', 2, 3, 6],
+      ['pânico', 'anda', 3, 6, 16], inf.praga ? ['pego', 'pego', 0, 2, 4] : ['ofendida', 'ofendida', 0, 2, 4], ...(tipo === 'joaninha' ? [['voa', 'voa', 0, 4, 12]] : [])];
+  }
+  const pose = (c, k) => ({ estado: c[1], nivel: c[2], f: Math.floor(k * c[4]) % c[3] });
+  function prepara(cv, w, h) { cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; return g; }
+  function txt(g, s, x, y, c) { g.fillStyle = c || '#c8c0aa'; g.font = '11px monospace'; g.fillText(s, x, y); }
+
+  const c4 = document.getElementById('c4'), C4 = 4, cel = Q * C4, NC = 7;
+  const g4 = prepara(c4, 110 + NC * cel * 2 + 20, ORDEM.length * (cel + 8) + 20);
+  c4.onclick = (e) => { const r = c4.getBoundingClientRect(), i = Math.floor((e.clientY - r.top - 20) / (cel + 8)); if (ORDEM[i]) sel = ORDEM[i]; };
+  function quadro4(k) {
+    g4.fillStyle = '#14161c'; g4.fillRect(0, 0, c4.width, c4.height);
+    ORDEM.forEach((tipo, i) => {
+      const y = 20 + i * (cel + 8), cols = colunas(tipo);
+      txt(g4, tipo, 4, y + cel / 2, I.INFO[tipo].praga ? '#ffb08a' : '#8fe0a0');
+      for (const [b, fundo] of [[0, CLARO], [1, ESCURO]]) cols.forEach((c, j) => {
+        const x = 110 + b * (NC * cel + 20) + j * cel;
+        g4.fillStyle = fundo; g4.fillRect(x, y, cel - 2, cel);
+        g4.drawImage(I.quadro(tipo, pose(c, k)), x, y, cel, cel);
+        if (i === 0) txt(g4, c[0], x + 4, 14);
+      });
+    });
+  }
+
+  const c1 = document.getElementById('c1'), g1 = prepara(c1, ORDEM.length * 40 + 20, 3 * 44 + 10);
+  function quadro1(k) {
+    [CLARO, ESCURO, null].forEach((fundo, b) => {
+      const y = 4 + b * 44;
+      if (fundo) { g1.fillStyle = fundo; g1.fillRect(0, y, c1.width, 42); }
+      else for (let x = 0; x < c1.width; x += 6) { g1.fillStyle = FOLHA[(x / 6) % 2]; g1.fillRect(x, y, 6, 42); }
+      ORDEM.forEach((tipo, i) => { const c = colunas(tipo)[1]; I.desenha(g1, tipo, Object.assign(pose(c, k), { dir: b === 2 ? (i * 3) % 16 : 0 }), 30 + i * 40, y + 21); });
+    });
+  }
+
+  const c8 = document.getElementById('c8'), C8 = 8, V = 40, g8 = prepara(c8, 7 * (V * C8 + 4) + 20, 2 * (V * C8 + 6) + 30);
+  function quadro8(k) {
+    g8.fillStyle = '#14161c'; g8.fillRect(0, 0, c8.width, c8.height);
+    const cols = colunas(sel), s = V * C8;   // (mostra o miolo de 40 px do quadro em 8x)
+    [CLARO, ESCURO].forEach((fundo, b) => cols.forEach((c, j) => {
+      const x = 10 + j * (s + 4), y = 20 + b * (s + 6);
+      g8.fillStyle = fundo; g8.fillRect(x, y, s, s);
+      g8.drawImage(I.quadro(sel, pose(c, k)), (Q - V) / 2, (Q - V) / 2, V, V, x, y, s, s);
+      if (b === 0) txt(g8, c[0], x, 14);
+    }));
+    document.getElementById('info').textContent = 'selecionado: ' + sel;
+  }
+
+  const cd = document.getElementById('cd'), gd = prepara(cd, 16 * 76 + 20, 160);
+  function quadroD(k) {
+    gd.fillStyle = CLARO; gd.fillRect(0, 0, cd.width, cd.height);
+    for (let d = 0; d < 16; d++) {
+      const c = colunas(sel)[1], p = Object.assign(pose(c, k), { dir: d });
+      I.desenha(gd, sel, p, 46 + d * 76, 26);
+      gd.drawImage(I.quadro(sel, p), (Q - 32) / 2, (Q - 32) / 2, 32, 32, 10 + d * 76, 58, 96 * 0 + 72, 72);
+    }
+  }
+
+  const cc = document.getElementById('cc'), gc = prepara(cc, 980, 260);
+  let cao = null;
+  try {
+    const Cao = DL.Vet.Cao, T = new DL.Vet.Tinta(150, 120), pz = Object.assign(Cao.POSE(), { resp: 0, rabo: 0, pulo: 0, giro: 0, boca: 'feliz' });
+    T.em(70, 112, 0, 0.62, 0.62, () => Cao.sentado(T, 'caramelo', pz)); T.contorno(Cao.RACAS.caramelo.contorno); cao = T.canvas();
+  } catch (e) { console.warn('cachorro de referência', e); }
+  function quadroC(k) {
+    gc.fillStyle = CLARO; gc.fillRect(0, 0, cc.width, cc.height);
+    if (cao) { gc.drawImage(cao, 10, 10); gc.drawImage(cao, 0, 0, 150, 120, 170, 10, 450, 360 * 0 + 240 * 1.0 * 1); }
+    ['joaninha', 'lagarta_soja', 'abelha', 'percevejo'].forEach((tipo, i) => {
+      const c = colunas(tipo)[0];
+      I.desenha(gc, tipo, pose(c, k), 40 + i * 34, 150);
+      gc.drawImage(I.quadro(tipo, pose(c, k)), Q / 4, Q / 4, Q / 2, Q / 2, 640 + (i % 2) * 72, 10 + Math.floor(i / 2) * 76, 72, 72);
+    });
+    txt(gc, 'cachorro 1x                insetos 1x', 10, 190, '#3a3a3a');
+  }
+
+  let ult = performance.now();
+  function laco(agora) {
+    const dt = Math.min(0.1, (agora - ult) / 1000); ult = agora;
+    if (!pausado) t += dt * vel;
+    quadro4(t); quadro1(t); quadro8(t); quadroD(t); quadroC(t);
+    requestAnimationFrame(laco);
+  }
+  requestAnimationFrame(laco);
+  window.__artlab = { quadro4, quadro1, quadro8, quadroD, quadroC, set: (s, k) => { sel = s; t = k; } };
+})();
+</script>
+
+<script>
+(function () {
+  const La = DL.Agro.Lavoura, Ob = DL.Agro.Objetos, I = DL.Agro.Insetos, CULT = ['soja', 'milho', 'caupi'];
+  const CLARO = '#e8edd6', ESCURO = '#1e2622';
+  const prep = (id, w, h) => { const c = document.getElementById(id); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return g; };
+  const txt = (g, s, x, y, c) => { g.fillStyle = c || '#c8c0aa'; g.font = '11px monospace'; g.fillText(s, x, y); };
+  const amplia = (g, src, sx, sy, sw, sh, x, y, k) => g.drawImage(src, sx, sy, sw, sh, x, y, sw * k, sh * k);
+  const ladrilha = (g, cult, x, y, w, h) => { const t = La.chao(cult); for (let yy = 0; yy < h; yy += 32) for (let xx = 0; xx < w; xx += 32) g.drawImage(t, 0, 0, Math.min(32, w - xx), Math.min(32, h - yy), x + xx, y + yy, Math.min(32, w - xx), Math.min(32, h - yy)); };
+
+  const gpl = prep('pl', 1400, 3 * 190 + 10);
+  function plantas() {
+    gpl.fillStyle = '#14161c'; gpl.fillRect(0, 0, 1400, gpl.canvas.height);
+    CULT.forEach((cult, i) => {
+      const y = 10 + i * 190;
+      txt(gpl, cult, 4, y + 10, '#f6c443');
+      // 1x: o chão com as plantas dos 3 estágios e 4 variantes, e a adulta molhada
+      ladrilha(gpl, cult, 4, y + 16, 256, 160);
+      for (let e = 0; e < 3; e++) for (let v = 0; v < 4; v++) gpl.drawImage(La.planta(cult, e, v, false), 4 + v * 40 + (e === 2 ? 0 : 0), y + 16 + e * 40);
+      for (let v = 0; v < 4; v++) { gpl.drawImage(La.planta(cult, 1, v, true), 164 + (v % 2) * 46, y + 16 + Math.floor(v / 2) * 40); gpl.drawImage(La.planta(cult, 2, v, true), 164 + (v % 2) * 46, y + 96 + Math.floor(v / 2) * 40); }
+      // 4x: chão e cada estágio, seca e molhada
+      amplia(gpl, La.chao(cult), 0, 0, 32, 32, 280, y + 16, 4);
+      for (let e = 0; e < 3; e++) { gpl.fillStyle = CLARO; gpl.fillRect(420 + e * 164, y + 16, 160, 160); amplia(gpl, La.planta(cult, e, 1, false), 0, 0, 40, 40, 420 + e * 164, y + 16, 4); }
+      gpl.fillStyle = CLARO; gpl.fillRect(912, y + 16, 160, 160); amplia(gpl, La.planta(cult, 2, 1, true), 0, 0, 40, 40, 912, y + 16, 4);
+      gpl.fillStyle = ESCURO; gpl.fillRect(1076, y + 16, 160, 160); amplia(gpl, La.planta(cult, 2, 2, false), 0, 0, 40, 40, 1076, y + 16, 4);
+      if (i === 0) ['chão 4x', 'muda', 'crescendo', 'adulta', 'adulta molhada', 'fundo escuro'].forEach((s, k) => txt(gpl, s, [280, 420, 584, 748, 912, 1076][k], y + 10));
+    });
+  }
+
+  const gcp = prep('cp', 3 * 260 + 20, 170);
+  function campo() {
+    gcp.fillStyle = '#14161c'; gcp.fillRect(0, 0, gcp.canvas.width, 170);
+    CULT.forEach((cult, i) => {
+      const x0 = 10 + i * 260;
+      ladrilha(gcp, cult, x0, 10, 250, 150);
+      for (let r = 0; r < 6; r++) for (let k = 0; k < 11; k++) {
+        const x = x0 + 4 + k * 22 + (r % 2) * 11, y = 10 + 8 + r * 24 - 20;
+        gcp.drawImage(La.planta(cult, 2 - (cult === 'milho' && r % 3 === 2 ? 1 : 0), (r * 3 + k) % 4, k >= 6), Math.round(x) - 10, y);
+      }
+      txt(gcp, cult + ' · seca | molhada', x0 + 4, 168, '#c8c0aa');
+    });
+  }
+
+  const gtr = prep('tr', 1400, 470);
+  function trator(t) {
+    gtr.fillStyle = '#14161c'; gtr.fillRect(0, 0, 1400, 470);
+    ladrilha(gtr, 'soja', 0, 0, 1400, 110);
+    const roda = Math.floor(t * 10) % 4;
+    for (let d = 0; d < 16; d++) gtr.drawImage(La.trator(d, roda, 1), d * 86 - 4, 8);
+    ladrilha(gtr, 'milho', 0, 120, 700, 300);
+    amplia(gtr, La.trator(0, roda, 1), 0, 0, 96, 96, 10, 124, 3);
+    amplia(gtr, La.trator(0, roda, 0), 0, 0, 96, 96, 330, 124, 3);
+    gtr.fillStyle = CLARO; gtr.fillRect(710, 120, 290, 290);
+    amplia(gtr, La.trator(2, roda, 1), 0, 0, 96, 96, 712, 122, 3);
+    txt(gtr, 'barra aberta 3x', 14, 440); txt(gtr, 'barra fechada 3x', 334, 440); txt(gtr, 'fundo claro, 22,5°', 714, 440);
+  }
+
+  const gob = prep('ob', 1400, 330);
+  function obstaculos(t) {
+    gob.fillStyle = '#14161c'; gob.fillRect(0, 0, 1400, 330);
+    ladrilha(gob, 'caupi', 0, 0, 420, 150);
+    const f = Math.floor(t * 3) % 2;
+    ['pedra', 'poca', 'toco', 'colmeia'].forEach((o, i) => { gob.drawImage(La.obstaculo(o, f), 10 + i * 40, 10); amplia(gob, La.obstaculo(o, f), 0, 0, 32, 32, 440 + i * 132, 10, 4); });
+    gob.drawImage(La.cerca(false), 170, 20); gob.drawImage(La.cerca(false), 202, 20); gob.drawImage(La.cerca(true), 240, 8);
+    // as abelhas voando em volta da colmeia
+    for (let k = 0; k < 3; k++) { const a = t * 2.2 + k * 2.1; I.desenha(gob, 'abelha', { estado: 'voa', f: Math.floor(t * 14 + k) % 4, dir: (Math.round((a + Math.PI / 2) / (Math.PI / 8)) + 16) % 16 }, 146 + Math.cos(a) * 18, 26 + Math.sin(a) * 12); }
+    // biruta: vento 0 a 3, dos dois lados
+    for (let v = 0; v < 4; v++) { const b = La.biruta(v, Math.floor(t * 6) % 4, 1); gob.drawImage(b, 10 + v * 34, 70); amplia(gob, b, 0, 0, 28, 30, 10 + v * 120, 180, 4); }
+    gob.drawImage(La.biruta(3, Math.floor(t * 6) % 4, -1), 150, 70);
+    // partículas
+    const T = [['gota', 2], ['brilho', 2], ['nevoa', 3], ['poeira', 3], ['arco', 1]];
+    let x = 500;
+    T.forEach(([tipo, n]) => { for (let k = 0; k < n; k++) { gob.fillStyle = k % 2 ? ESCURO : CLARO; gob.fillRect(x, 180, 72, 72); amplia(gob, La.particula(tipo, k), 0, 0, 9, 9, x, 180, 8); x += 76; } });
+    txt(gob, 'gota · brilho · névoa · poeira · arco-íris (8x)', 500, 270);
+  }
+
+  const gep = prep('ep', 1400, 300);
+  function epi(t) {
+    gep.fillStyle = CLARO; gep.fillRect(0, 0, 1400, 300);
+    Ob.PECAS.forEach((n, i) => { gep.drawImage(Ob.peca(n), 10 + i * 32, 10); amplia(gep, Ob.peca(n), 0, 0, 28, 28, 220 + i * 116, 6, 4); txt(gep, Ob.NOME[n], 222 + i * 116, 128, '#444'); });
+    const look = { skin: '#f2c8a0', hair: '#2a1c16', hairStyle: 'short', shirt: '#7c3aed', pants: '#232a36', shoes: '#eceff3' };
+    for (let k = 0; k <= 6; k++) {
+      const vest = {}; Ob.PECAS.slice(0, k).forEach((n) => vest[n] = true);
+      const c = document.createElement('canvas'); c.width = 22; c.height = 31; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+      Ob.boneco(g, look, 11, 29, vest, { sombra: false, t });
+      gep.drawImage(c, 14 + k * 28, 150);
+      amplia(gep, c, 0, 0, 22, 31, 230 + k * 96, 146, 4);
+    }
+    txt(gep, '0 a 6 peças (na ordem do jogo) · o boneco padrão do jogador', 230, 290, '#444');
+  }
+
+  const goj = prep('oj', 1400, 260);
+  function objetos(t) {
+    goj.fillStyle = CLARO; goj.fillRect(0, 0, 1400, 260);
+    const c = document.createElement('canvas'); c.width = 230; c.height = 70; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    g.fillStyle = CLARO; g.fillRect(0, 0, 230, 70);
+    Ob.proveta(g, 14, 66, 0.3, { zona: [0.45, 0.6] }); Ob.proveta(g, 40, 66, 0.52, { zona: [0.45, 0.6] }); Ob.proveta(g, 66, 66, 0.92, { zona: [0.45, 0.6], derrama: 1 });
+    Ob.tanque(g, 130, 66, 0.35, {}); Ob.tanque(g, 192, 66, 0.6, { produto: 1, cor: '#8ac84a', mexe: t, espuma: 0.6 });
+    goj.drawImage(c, 10, 10); amplia(goj, c, 0, 0, 230, 70, 260, 10, 3);
+    [['galao', '#2fa84a'], ['frasco', '#2f74c4'], ['bombona', '#e0302a']].forEach(([e, fx], i) => { const q = Ob.embalagem(e, { faixa: fx }); goj.drawImage(q, 10 + i * 44, 100); amplia(goj, q, 0, 0, 40, 44, 960 + i * 128, 10, 3); });
+  }
+
+  let ult = performance.now(), t = 0;
+  let parado2 = false; function laco(agora) { if (!parado2) t += Math.min(0.1, (agora - ult) / 1000); ult = agora; trator(t); obstaculos(t); epi(t); objetos(t); requestAnimationFrame(laco); }
+  plantas(); campo(); requestAnimationFrame(laco);
+  window.__lab2 = { plantas, campo, trator, obstaculos, epi, objetos, para: (k) => { parado2 = true; t = k; } };
+})();
+</script>
+</body>
+</html>
